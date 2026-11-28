@@ -267,7 +267,7 @@ enum BarMagnificationStore {
 
     private struct Stored: Codable {
         let version: Int
-        /// Whether each bar magnifies, by `BarMagnification`'s keys.
+        /// Whether each bar magnifies, by `BarKey.magnification`.
         let magnifies: [String: Bool]
     }
 

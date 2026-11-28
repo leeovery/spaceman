@@ -156,12 +156,12 @@ struct BarLayout {
 
 /// The keys a bar is kept by, each made of those of its parts that decide what is kept: its display, its screen's size
 /// in whole points, its height and its number of thumbnails. On disk a display goes by its UUID, which, unlike its ID,
-/// stays the same from one launch to the next. The string forms name what is on disk letter for letter: one changed
-/// loses all that was kept by it.
+/// stays the same from one launch to the next. The looks key is the screen's part, which the strip key builds on. The
+/// string forms name what is on disk letter for letter: one changed loses all that was kept by it.
 enum BarKey {
 
-    /// A bar for the run, by display, screen width and number of thumbnails: each magnifying bar's hover.
-    struct Run: Hashable {
+    /// A magnifying bar's hover, kept for the run by display, screen width and number of thumbnails.
+    struct Hover: Hashable {
         let display: CGDirectDisplayID
         let width: Int
         let count: Int

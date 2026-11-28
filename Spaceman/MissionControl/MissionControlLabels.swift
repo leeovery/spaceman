@@ -122,7 +122,7 @@ final class MissionControlLabels {
     /// How fast the pointer moves across the bars, noted each frame.
     private(set) var pointerPace = PointerPace()
     /// Each magnifying bar's hover as last drawn, for the label the hover just left.
-    var hoverTrails: [BarKey.Run: HoverTrail] = [:]
+    var hoverTrails: [BarKey.Hover: HoverTrail] = [:]
     /// When the window server last said Mission Control had finished closing (system uptime).
     var missionControlEndedAt: TimeInterval?
 

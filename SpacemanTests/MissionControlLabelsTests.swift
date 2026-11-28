@@ -2933,14 +2933,14 @@ final class MissionControlLabelsTests: XCTestCase {
     /// Each magnifying bar's hover is kept for the run by display, screen width to the nearest whole point and number
     /// of thumbnails, whatever the thumbnails' widths.
     func testAMagnifyingBarsHoverIsKeptForTheRunByDisplayScreenWidthAndNumberOfThumbnails() {
-        func hover(count: Int = 9, width: CGFloat) -> BarKey.Run {
-            BarKey.Run(thumbnailBar(count: count, on: CGRect(x: 2560, y: 0, width: width, height: 982.5)))
+        func hover(count: Int = 9, width: CGFloat) -> BarKey.Hover {
+            BarKey.Hover(thumbnailBar(count: count, on: CGRect(x: 2560, y: 0, width: width, height: 982.5)))
         }
         XCTAssertEqual(hover(width: 1511.4), hover(width: 1511))
         XCTAssertEqual(hover(width: 1510.5), hover(width: 1511))
         XCTAssertNotEqual(hover(width: 1511.4), hover(width: 1511.6))
         XCTAssertNotEqual(hover(width: 1511), hover(count: 8, width: 1511))
-        XCTAssertEqual(BarKey.Run(magnifiedBar), BarKey.Run(thumbnailBar()))
+        XCTAssertEqual(BarKey.Hover(magnifiedBar), BarKey.Hover(thumbnailBar()))
     }
 
     // MARK: - Files written by v2.1.0
