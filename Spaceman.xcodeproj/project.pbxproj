@@ -30,6 +30,7 @@
 		5A1C0E7F3B2D4A6E8F901B2C /* SpacesBarProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A1C0E7F3B2D4A6E8F901B2D /* SpacesBarProbe.swift */; };
 		ba4854810646fb57c2ff4934 /* WindowServerEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = bafadfa18500937bad9c0c2a /* WindowServerEvents.swift */; };
 		b6a7392876116d235dd8164a /* DockMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9bd265fd2148a1acc46cde3d /* DockMotion.swift */; };
+		dc83f602863205233be882c4 /* Motion.swift in Sources */ = {isa = PBXBuildFile; fileRef = b76c2f5961543ceb38d48403 /* Motion.swift */; };
 		fb6b8753b9d656f36046df4f /* MissionControlLabelOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 685a59fbb9e296c1fbc25bb5 /* MissionControlLabelOverlay.swift */; };
 		2ab81e2eaff3cc9f4aa98951 /* MissionControlCaptionLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073dd535a4c7b2759c2a727c /* MissionControlCaptionLook.swift */; };
 		db7ecf9e00cbae0e436081d7 /* MissionControlLabelStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = f05b0a7cf0343dff5ea47d0f /* MissionControlLabelStyle.swift */; };
@@ -152,6 +153,7 @@
 		5A1C0E7F3B2D4A6E8F901B2D /* SpacesBarProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpacesBarProbe.swift; sourceTree = "<group>"; };
 		bafadfa18500937bad9c0c2a /* WindowServerEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowServerEvents.swift; sourceTree = "<group>"; };
 		9bd265fd2148a1acc46cde3d /* DockMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockMotion.swift; sourceTree = "<group>"; };
+		b76c2f5961543ceb38d48403 /* Motion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Motion.swift; sourceTree = "<group>"; };
 		685a59fbb9e296c1fbc25bb5 /* MissionControlLabelOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlLabelOverlay.swift; sourceTree = "<group>"; };
 		073dd535a4c7b2759c2a727c /* MissionControlCaptionLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlCaptionLook.swift; sourceTree = "<group>"; };
 		f05b0a7cf0343dff5ea47d0f /* MissionControlLabelStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlLabelStyle.swift; sourceTree = "<group>"; };
@@ -375,6 +377,7 @@
 				B8D4EA2F5C306B19D6F28E53 /* MissionControlCaches.swift */,
 				216CC514A3A17A6E56A4681D /* CaptionStrip.swift */,
 				9bd265fd2148a1acc46cde3d /* DockMotion.swift */,
+				b76c2f5961543ceb38d48403 /* Motion.swift */,
 				3BFFD88C0EEE9909DA388BDB /* DockReader.swift */,
 				CA38D229D429EF3A9F098DD9 /* FrameClock.swift */,
 				073dd535a4c7b2759c2a727c /* MissionControlCaptionLook.swift */,
@@ -668,6 +671,7 @@
 				5A1C0E7F3B2D4A6E8F901B2C /* SpacesBarProbe.swift in Sources */,
 				ba4854810646fb57c2ff4934 /* WindowServerEvents.swift in Sources */,
 				b6a7392876116d235dd8164a /* DockMotion.swift in Sources */,
+				dc83f602863205233be882c4 /* Motion.swift in Sources */,
 				fb6b8753b9d656f36046df4f /* MissionControlLabelOverlay.swift in Sources */,
 				2ab81e2eaff3cc9f4aa98951 /* MissionControlCaptionLook.swift in Sources */,
 				db7ecf9e00cbae0e436081d7 /* MissionControlLabelStyle.swift in Sources */,

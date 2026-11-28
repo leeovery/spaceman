@@ -172,7 +172,7 @@ extension MissionControlLabels {
     /// ride having been fitted against the labels' frames as they reach the screen. Onto any other, as the
     /// thumbnails grow, started half a frame of `frameDuration` early, as for `slide`.
     static func growTiming(magnifies: Bool, frameDuration: TimeInterval)
-        -> (timing: DockMotion.Timing, lead: TimeInterval) {
+        -> (timing: MotionTiming, lead: TimeInterval) {
         magnifies ? (DockMotion.growCaptions, 0) : (DockMotion.expand, frameDuration / 2)
     }
 

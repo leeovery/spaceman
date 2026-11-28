@@ -147,7 +147,7 @@ extension MissionControlLabels {
         guard centres.count == count,
               let predicted = Self.predictedLayout(before, centres: centres, removing: removed)
         else { return }
-        let timing: DockMotion.Timing
+        let timing: MotionTiming
         if case .add = change { timing = DockMotion.add } else { timing = DockMotion.remove }
         reflow = Reflow(screen: before.screen, timing: timing, reference: time, from: Self.centres(of: before),
                         spacesBefore: before.spaceIDs, count: count, predicted: predicted)
