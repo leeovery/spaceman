@@ -588,6 +588,27 @@ extension MissionControlTraceTests {
     }
 }
 
+extension MissionControlTraceTests {
+
+    /// The built-in's 16 thumbnails, known to magnify (invented), in the native look with looks kept for its names
+    /// row but no strip for its thumbnails: hovered, the labels wait `hoverWait` for a strip, then fall back to plates
+    /// in the colours measured on the built-in, placed under its top, and the strip capture, failing, leaves them so.
+    func testPlatesOnTheBuiltInWhileItsStripIsAwaited() throws {
+        let trace = harness(desktops: 15, style: .nativeLook, screens: bothScreens, otherDesktops: 16)
+        trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"]), looksOn: builtIn,
+                       magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
+        open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
+        trace.movePointer(to: name(2, of: 16, on: builtIn), at: 500)
+        trace.dockShows([.names(15), .thumbnails(16, on: builtIn, magnified: 2)], at: 650)
+        trace.movePointer(to: thumbnail(2, of: 16, on: builtIn), at: 800)
+        trace.wait(until: 2000)
+        trace.stripCaptureFails(at: 2000)
+        trace.wait(until: 2300)
+        escape(trace, at: 2300)
+        assertTrace(trace)
+    }
+}
+
 // MARK: - 120 frames a second
 
 extension MissionControlTraceTests {
@@ -969,9 +990,9 @@ extension MissionControlTraceTests {
 
     /// 16 desktops in the native look, the bar known to magnify, its names row's looks kept but no strip: hovered,
     /// the labels wait for a strip, then, once none has come for `hoverWait`, fall back to plates of the bar's
-    /// colour. The capture's strip, when it comes, is drawn. The hover moves on, and a capture there comes back
-    /// after the pointer has moved on again, so it is taken as moved; one after, back on that thumbnail, agrees with
-    /// the first, and the strip is kept.
+    /// colour. The capture's strip, when it comes, is drawn. The next capture, to confirm it, is shot as the Dock
+    /// moves the bar 6pt along, the hover unchanged, so it is taken as moved; the one after agrees with the first,
+    /// and the strip is kept.
     func testSixteenDesktopsWithNoKeptStrip() throws {
         let trace = harness(desktops: 16, style: .nativeLook)
         trace.readKept(looks: try lookedUp(["Mail", "Code", "Music"]), magnifying: [(.thumbnails(16), .magnifies)],
@@ -982,15 +1003,9 @@ extension MissionControlTraceTests {
         trace.movePointer(to: thumbnail(1, of: 16), at: 900)
         let strip = try XCTUnwrap(FakeCaptures.strip(background: "hills"))
         trace.stripCaptureBrings(strip, at: 2300)
-        trace.movePointer(to: thumbnail(2, of: 16), at: 2500)
-        trace.dockShows([.thumbnails(16, magnified: 2)], at: 2510)
-        trace.movePointer(to: thumbnail(3, of: 16), at: 2740)
-        trace.dockShows([.thumbnails(16, magnified: 3)], at: 2745)
-        trace.stripCaptureBrings(strip, at: 2780)
-        trace.movePointer(to: thumbnail(2, of: 16), at: 2900)
-        trace.dockShows([.thumbnails(16, magnified: 2)], at: 2910)
-        trace.wait(until: 3100)
-        trace.stripCaptureBrings(strip, at: 3300)
+        trace.dockShows([.thumbnails(16, dx: 6, magnified: 1)], at: 2600)
+        trace.stripCaptureBrings(strip, at: 2650)
+        trace.stripCaptureBrings(strip, at: 3200)
         trace.wait(until: 3600)
         escape(trace, at: 3600)
         assertTrace(trace)

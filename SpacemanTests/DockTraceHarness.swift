@@ -354,14 +354,16 @@ final class TraceHarness {
 
     // MARK: What was kept, and captures
 
-    /// What earlier runs kept, read back as at launch: `looks` by name for the first screen's names row, `strips` for
-    /// bars of thumbnails, and what is known of `magnifying` bars, each keyed as the tracker keys them.
+    /// What earlier runs kept, read back as at launch: `looks` by name for the names row on `looksOn`, the first
+    /// screen unless given, `strips` for bars of thumbnails, and what is known of `magnifying` bars, each keyed as the
+    /// tracker keys them.
     func readKept(
-        looks: [String: NativeCaptionLook] = [:], strips: [(bar: DockBar, strip: CaptionStrip)] = [],
+        looks: [String: NativeCaptionLook] = [:], looksOn looksScreen: ScreenInfo? = nil,
+        strips: [(bar: DockBar, strip: CaptionStrip)] = [],
         magnifying: [(bar: DockBar, learned: BarMagnification.Learned)] = [], at ms: Double
     ) {
         wait(until: ms)
-        let screen = system.screens[0]
+        let screen = looksScreen ?? system.screens[0]
         let display = screen.uuid ?? ""
         let shown = spaces[screen.displayID] ?? []
         let names = DockBar.names(shown.count, on: screen)
