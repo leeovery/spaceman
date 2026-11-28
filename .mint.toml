@@ -19,6 +19,7 @@ diff_exclude = [
     '.press.toml',
     'SpacemanTests/**',
     'scripts/**',
+    'tools/**',
     "Spaceman.xcodeproj/project.pbxproj",
 ]
 

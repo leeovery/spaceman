@@ -1,0 +1,441 @@
+# macOS 27's Spaces Bar, measured from film
+
+Measured on 2026-11-28 from two filmed runs on macOS 27 (Darwin 27.2): `runs/r1` with 15 desktops and `runs/r2` with
+16, plus the entry log of `runs/e2`. All from `native.mov`. Every number is in points, y down from the top of the
+main display (2560x1440pt at 2x), and every AX position is a button's centre.
+
+The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "Measured" means read from pixels.
+"Inferred" is marked as such.
+
+## The short version
+
+- **15 and 16 desktops are different bars.** At 15, every thumbnail has a caption under it, and the bar doesn't
+  magnify. At 16, the thumbnails have **no captions**. Only the thumbnail under the pointer shows one, and the bar
+  magnifies around the pointer.
+- **The names row** sits in a 40.5pt band at the top. Each caption is centred on its AX centre to within 0.2pt, and
+  its baseline is 6.0pt above the AX button's bottom edge (y 26.0). This is the same at 15 and 16.
+- **The grow at 15:** the names captions (about 14pt) crossfade into the thumbnail captions (about 12pt). The two
+  share their left edge. The captions ride down from y 16 to y 116 and across, moving up to 491pt.
+  - The first frame throws them **11pt up**.
+  - Motion starts 41–55ms after the pointer reaches y 40, and settles about 650ms after it.
+- **The grow at 16:** the names captions **cut out in one frame**, with no fade, 35-68ms after the pointer reaches
+  y 40. Nothing takes their place.
+- **AX at 16** leads the film by about **20ms** while the bar magnifies. At that lag, the AX centres match the film to
+  0.28pt rms.
+- **AX at 15** puts the thumbnails too far apart. The error grows by 0.5pt a desktop, reaching 7.5pt at Desktop 15.
+- **Every close slides the bar straight up, without fading.** The first moved frame comes 31–61ms after AX reports
+  `bar closed` (99ms once, across a gap in the film).
+- **Leaving the bar** keeps it expanded until Mission Control closes or the pointer comes back, at both counts.
+  - At 16, the magnification relaxes and the strip draws in 28pt at each end.
+  - At 15 nothing moves, unless the strip was off centre: entered at x 600, it slides back after the pointer leaves.
+- **The films drop or repeat frames in every fast motion.** Of the frames in a motion, 10-25% showed what belonged a
+  refresh earlier or later. Each fit below is given on the on-time frames, with the error on all of them alongside.
+
+## 1. Resting geometry
+
+### Names row (15 and 16 alike)
+
+Measured over 7 frames a run, each just before a `mark enter`, `click names` or `escape names`: 75 captions at 15
+and 80 at 16.
+
+- **AX buttons:** 190x129 at centre y -32.5, so the top is at -97 and the bottom at 32. The centres sit at
+  634.5 ... 1922 at 15, and 586.5 ... 1970 at 16.
+- **Band:** y 0 to 40.5. AX's group is (0, 0, 2560, 40).
+
+The caption text box:
+
+| | value |
+|---|---|
+| text centre x − AX centre x | +0.20 (−0.25 … +0.74) |
+| width, "Desktop 1" | 61.0 |
+| width, "Desktop 2"–"Desktop 9" | 63.5–64.5 |
+| width, "Desktop 10"–"Desktop 16" | 67.5–70.9 |
+| cap top / baseline / descender bottom | 16.09 / 26.00 / 28.48 (0.01 spread) |
+| cap height | 9.91 (≈ 14pt SF Pro) |
+| baseline − AX bottom | −6.00 |
+| ink contrast at rest | 162–175 luma levels (138 on the pill) |
+
+The pill behind the current desktop was Desktop 15 in both runs:
+
+| | value |
+|---|---|
+| x | AX centre ± 47.0 (94 wide); centre exactly on the AX centre |
+| y | 8.0 to 32.0 (24 tall); its bottom is the AX bottom |
+| corner radius | ≈ 5 (fitted to the edge's inset row by row) |
+| padding beside the text | 12.0 left, 11.75 right |
+| brightness | luma 115–118 on a band of 80–83 |
+
+At 15 only, an add-desktop "+" sits at x 2524–2544, y 15–27.5 in the names row.
+
+### Thumbnails at 15
+
+Measured on 10 resting frames from r1: the pointer at rest off the bar, or at rest on the end thumbnails. Every
+frame agreed to 0.5pt.
+
+- **AX cells:** 160.27x108.81 at centre y 77.5. The centres run 144, 306.5, 468.5, … 2416, a pitch of 162 and
+  162.5 in turn.
+- **Pictures:** 134.5x76.24, with the top at 35.38 and the bottom at 111.62. That is 0.839 of the cell's width and
+  0.701 of its height. A picture's centre y is 73.5, which is AX centre y − 4.0.
+- **Ring around the current desktop:** 4.25pt outside the picture at the sides and 4pt at the top, so 143 wide.
+- **Band:** its bottom is at 146.5. AX's group is (0, 0, 2560, 146).
+- **The "+":** at x 2524–2544, level with the middle of the pictures.
+
+A picture's centre x against its AX centre x:
+
+| desktop | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| film − AX | −0.75 | −1.0 | −1.25 | −2.0 | −2.5 | −3.25 | −3.75 | −4.25 | −4.75 | −5.25 | −5.75 | −6.25 | −6.75 | −7.25 | −7.5 |
+
+So the filmed pitch is 161.8 against AX's 162.3, and the film's row is centred 4pt left of AX's.
+
+The caption under every picture:
+
+| | value |
+|---|---|
+| caption centre x | the picture's centre to within 0.5pt; AX centre − 0.49 (Desktop 1) … − 7.14 (Desktop 15) |
+| cap top / baseline | 116.47 / 124.97 |
+| cap height | 8.50 (≈ 12pt SF Pro) |
+| baseline − picture bottom | 13.35 |
+| baseline − AX cell bottom (131.91) | −6.94 |
+| width, "Desktop 1" | 53.05 |
+| width, "Desktop 2"–"Desktop 9" | 55.3–56.2 |
+| width, "Desktop 10"–"Desktop 15" | 58.7–61.6 |
+
+Hovering a thumbnail at 15 shows a white close button, about 22pt across, over the picture's top-left corner, at
+y 26–48. The captions don't change.
+
+### Thumbnails at 16
+
+Measured on 14 resting frames from r2, and on 2752 frames of the sweeps (section 3).
+
+- **AX cells:** 150x101.84 at centre y 77.5 when not magnified. Every entry x lays them out the same way: the e2 log
+  for x 300, 600, 900, 1280, 1700, 2000 and 2300 puts Desktop 1 at 111 and Desktop 16 at 2449, with only the
+  magnification differing. Their span is 36…2524 AX, which puts the pictures at 48.0…2512.5.
+- **Pictures:** 127x71.23 when not magnified, with centre y 74.0, which is AX centre y − 3.5. A picture's centre x
+  matches its AX centre to within 0.25 at rest.
+- **Magnified pictures:**
+  - an AX width of 171 gives a picture 144x81.2, from y 32.9 to 114.1;
+  - 178 gives 150x84.8, from 30.9 to 115.6;
+  - 185 gives 156x87.7, from 29.5 to 117.1;
+  - in general, film width = 0.840 × AX width + 1.5, with an rms of 2.0pt (section 3).
+- **Ring:** the same 4pt as at 15, so 135 wide around a 127 picture.
+- **No "+" button.**
+- **Captions:** none, except under the thumbnail the pointer is over. That caption shows only while the pointer is
+  on the picture itself: resting at x 40, left of Desktop 1's picture, Desktop 1 magnifies but has no caption.
+
+The hovered thumbnail's caption, measured on 1979 captions:
+
+| | value |
+|---|---|
+| caption centre x − picture centre x | +0.14 (p5 −0.54, p95 +0.71) |
+| baseline, pictures 152–160 wide (most hovers) | 133.78 |
+| baseline, pictures 145–152 wide | 131.70 |
+| baseline against picture width | 0.267 × width + 91.65 |
+| baseline − picture bottom | 16.4 (p5 15.4, p95 17.2) |
+| baseline − AX cell bottom | ≈ −6.5 (inferred from a 185-wide cell: bottom 140.3) |
+| cap height | 8.47, at every magnification |
+| width, "Desktop N" | median 56.2 |
+
+### Agreement between AX and the film
+
+| | AX against the film |
+|---|---|
+| names row, x | caption centre = AX centre + 0.2 (worst 0.74) |
+| names row, y | baseline = AX bottom − 6.00 exactly |
+| 15, thumbnails, x | film = AX − (0.25 + 0.5·n) for Desktop n: worst 7.5pt at Desktop 15 |
+| 15, thumbnails, y | picture centre = AX centre − 4.0; caption baseline = AX bottom − 6.94 |
+| 16, thumbnails at rest, x | within 0.25 |
+| 16, while magnifying | AX leads the film by 20ms; at that lag, centres 0.28 rms (worst 8) and widths 2.0 rms |
+| 16, y | picture centre = AX centre − 3.5 (−4.0 magnified); hovered caption baseline ≈ AX bottom − 6.5 |
+
+Inferred: the caption's baseline sits 6.0–6.9pt above the AX button's bottom in all three layouts. So one rule,
+baseline ≈ AX bottom − 6.5 ± 0.5, places it from AX. At 15, x needs the per-desktop correction in the table above.
+
+## 2. The grow: the pointer reaching the names row
+
+The driver glides the pointer up x = entry at 120Hz; one step takes it from y 41.2 to y 15. Times below count from
+that step, the pointer's first sample at or above y 40.
+
+Three grows a run started from a resting names row: entries 1280, 600 and 2000. The closes round's two grows began
+while Mission Control was still opening (AX switched 184–195ms after the pointer). They are not fitted.
+
+### When it starts
+
+| run | grow | AX names → thumbnails | captions: last still frame, first moved | band: last still, first moved |
+|---|---|---|---|---|
+| 15 | entry 1280 | +41 | +41, +57 | +57, +74 |
+| 15 | entry 600 | +28 | +38, +55 | +55, +71 |
+| 15 | entry 2000 | +34 | +37, +71 | +71, +87 |
+| 16 | entry 1280 | +37 | names cut between +45 and +62 | +78, +95 |
+| 16 | entry 600 | +27 | names cut between +35 and +52 | +52, +68 |
+| 16 | entry 2000 | +27 | names cut between +35 and +68 | +68, +85 |
+
+- **AX switches in one step**, from the names-row layout straight to the final thumbnail layout, 27–41ms after the
+  pointer. No AX sample is logged mid-move. At 16 the first layout is already magnified around the pointer.
+- **At 15, the captions start** 41–55ms after the pointer: the interval common to all three grows. Against AX, the
+  common interval is 10–16ms after the switch. AX is not a tighter reference than the pointer: grow by grow, the
+  captions start anywhere from 0 to 37ms after it.
+- **The band starts one frame after the captions.**
+
+### At 15: the captions ride from the names row to under the thumbnails
+
+Measured on 15 captions in 3 grows, after removing captions hidden under the pointer. That is 43 tracks and 1189
+frame samples.
+
+- **The first frame** throws every caption 11pt up: its ink box goes from y 15.5–28 to 4.5–17.5, and its x moves
+  +1.5pt. It holds there for about one frame, then everything descends.
+- **x:** the captions travel from their names-row positions to their thumbnail positions. Desktop 1 goes from
+  634.5 to 143.5 (−491pt) and Desktop 15 from 1922 to 2408.6 (+487pt).
+- **y:** the ink box ends at 115.0–126.5.
+- **It settles** 650–700ms after the pointer.
+- **The crossfade:**
+  - Both captions show from the first frame to about +241ms, about 11 frames.
+  - The two share their left edge. The outgoing names caption is 7.5–9pt wider, so its last digit sticks out past
+    the incoming one.
+  - The names caption is the stronger of the two until about +130ms. After that, its opacity, from the ink past the
+    incoming caption's right edge, runs: 0.29 at +141, 0.21 at +157, 0.15 at +174, 0.11 at +191, 0.07 at +207,
+    0.04 at +224, 0.02 at +241, and 0 from +257.
+  - The box around all the ink is the names caption's width (median 64.5) until +174ms, and the thumbnail caption's
+    (57) after it.
+  - Neither caption scales: each keeps its own size and fades.
+
+Fits from the pointer reaching y ≤ 40, all three grows pooled:
+
+| part | delay | duration | curve | samples | rms / worst (on all) |
+|---|---|---|---|---|---|
+| caption left edge, x (shared by both captions; from rest) | 105ms | 544ms | (0.160, 1.089, 0.493, 0.980) | 924 of 1189 | 0.60 / 2.78 (3.97 / 23.8) |
+| caption ink top, y (from the jumped position 4.5 to 116.0) | 105ms | 628ms | (0.143, 1.033, 0.301, 0.992) | 986 of 1145 | 0.48 / 1.84 (1.46 / 5.67) |
+| caption ink bottom, y (17.5 to 126.5) | 105ms | 453ms | (0.153, 0.744, 0.258, 1.002) | 981 of 1145 | 0.47 / 1.68 (1.45 / 5.40) |
+| band bottom (40.5 to 146.5) | 106ms | 421ms | (0.153, 1.152, 0.780, 0.939) | 88 of 98 | 0.56 / 1.96 (1.90 / 10.5) |
+| pictures' bottom edge (from about 34, when they first show, to 111.5) | 139ms | 475ms | (0.220, 0.986, 0.407, 0.982) | 73 of 73 | 0.30 / 1.38 |
+| first picture's left edge (to 76.0) | 139ms | 504ms | (0.217, 1.038, 0.402, 0.979) | 71 of 73 | 0.56 / 2.12 (1.12 / 6.72) |
+
+Timed from the AX switch instead, the same parts fit with delays 22–101ms and slightly larger errors. For example,
+caption x: 63ms, 587ms, (0.156, 1.067, 0.426, 0.986), rms 0.67, worst 2.50 on 883 of 1189.
+
+Read these with three things in mind:
+
+- **The 11pt jump is a step**, made at the first frame, 41–55ms after the pointer. The y fits start from the jumped
+  position, so a label replaying them must jump at the start too.
+- **The left fit counts.** The y fits put their start at 105ms, but the captions are already moving from about 60ms:
+  from 4.5 to 8 by about 70ms, and 26.5 by about 90ms. The curves' steep starts (y1 > 1) absorb this.
+- **The "on all" numbers are the real worst case.** The left-out samples are frames shown a refresh early or late:
+  one fast-moving frame is 20–40pt. The grows also start up to 16ms apart against the pointer, and that is in the
+  pooled error.
+
+The pictures slide in from above the top of the screen. They first show between +121 and +141ms, as a strip of their
+bottoms, and are fully on screen (bottom past 76) by about +207ms. They move with the captions: the picture bottom
+and the top of the caption ink keep a 3.5pt gap throughout (4.5pt to the incoming caption alone).
+
+### At 16: the names captions cut out, then the band grows
+
+- **The names captions are at full contrast** (168, as at rest) and at their resting place in the last frame they
+  show. In the next frame they are gone, with nothing caption-like left in the top 30pt. The cut comes between +35
+  and +68ms after the pointer: 8–41ms after AX switches, and before the band starts to move.
+- **The band then grows** from 40.5 to 146.5, before any picture shows: delay 53ms, duration 472ms,
+  (0.359, 0.146, 0.000, 0.995). That rests on 114 of 137 samples, with rms 0.52 and worst 2.18. On all of them, the
+  rms is 2.26 and the worst 11.1.
+- **The pictures follow later and faster.** Their bottom edge: delay 152ms, duration 243ms,
+  (0.261, 0.869, 0.268, 0.943), rms 0.94, worst 2.96, on 118 of 119.
+- **The strip's ends:**
+  - left: delay 153ms, duration 334ms, (0.185, 1.052, 0.347, 0.979), rms 0.32, worst 2.37 on 100 of 119;
+  - right: 154ms, 336ms, (0.168, 1.056, 0.343, 0.981), rms 0.33, worst 2.21 on 99 of 119.
+- **No caption appears during the grow.** The pointer stays at y 15, above the pictures.
+
+## 3. Magnification at 16, while hovering
+
+Measured on 2752 film frames in the sweeps, every one with all 16 pictures found, and 2166 AX samples logged in the
+same time.
+
+- **AX leads the film by 20ms.** Each frame was compared with the AX sample in force at the frame's time + L, for
+  L from −60 to +160ms in 4ms steps, then in 1ms steps around the best.
+  - Both the widths (through a fitted line) and the centres are best at L = −20ms. That is, the film shows what AX
+    reported 20ms earlier.
+  - At −20ms, centres agree to 0.28pt rms (worst 8) and widths to 2.0pt rms. At L = 0 they agree to 1.11 and 2.37.
+  - film width = 0.840 × AX width + 1.47.
+  - AX logs a change every 19.3ms (median; p10 9.9, p90 20.5) while the pointer moves.
+- **The hovered caption moves with its picture but doesn't scale.**
+  - Its centre stays on the picture's centre (+0.14, p5..p95 −0.54..+0.71).
+  - Its baseline follows the picture's bottom edge as the picture grows: baseline = 0.267 × width + 91.65.
+  - The text stays at cap height 8.47.
+  - It changes desktop in one frame, from full contrast to full contrast, with no crossfade. In 30 hover changes, one
+    frame showed two captions.
+  - It vanishes while the pointer is between two pictures.
+- **The strip never slides.** In all three sessions and all seven phases, including the rests at x 8 and x 2552
+  (`to left edge`, `to right edge`), the first picture's left edge stayed at 48.0 and the last one's right edge at
+  2512.5. The magnification squeezes the neighbours inside that fixed span.
+
+## 4. The closes
+
+Measured on every close in both runs: 6 Escape closes from the thumbnails, 4 Escape closes from the names row (2 of
+them, the warm-ups, during the open), 4 click closes from the thumbnails and 2 from the names row.
+
+The tracker matches the bar's detail against the frame before the key, moved up s points. It counts only rows below
+26pt for the thumbnails, since the menu bar comes back over the top. It also tracks the band's bottom edge at
+x 2–30, and that edge stays on screen longer.
+
+- **How the bar goes:** it slides straight up, without fading or scaling. The match gain stays 0.96–1.0 while the bar
+  is on the film.
+  - From the names row it slides up until it is off the top. The captions are gone once it has risen 28.5pt, and the
+    band once it has risen 40.5pt.
+  - From the thumbnails the bar slides up and goes under the menu bar, which comes back over the top 24pt in the
+    same frames. Mission Control's dimming lifts at the same time.
+- **AX reports `bar closed` before the bar moves**, every time, in all 14 closes from rest. The last still frame
+  comes 14–49ms after it and the first moved frame 31–61ms after it (99ms in one Escape close at 15, whose last still
+  frame is 50ms before its first moved one).
+
+When each close started:
+
+| close | AX `bar closed` | first frame moved (frame before → first moved) |
+|---|---|---|
+| Escape, names row (15) | +112 | +134 → +167 |
+| Escape, names row (16) | +107 | +141 → +157 |
+| Escape, thumbnails (15) | +131, +143, +120 | +153 → +169, +173 → +190, +169 → +219 |
+| Escape, thumbnails (16) | +118, +126, +128 | +162 → +179, +160 → +176, +170 → +187 |
+| Click, names row (15) | +64 (+19 after up) | +90 → +107 after down; +45 → +62 after up |
+| Click, names row (16) | +60 (+17 after up) | +99 → +115 after down; +56 → +72 after up |
+| Click, thumbnails (15) | +65, +63 (+24, +19 after up) | +98 → +114, +92 → +109 after down |
+| Click, thumbnails (16) | +76, +70 (+31, +25 after up) | +110 → +127, +84 → +101 after down |
+
+Times count from the key or from click down. Click up came 40–45ms after click down.
+
+How far the bar rose. Rows are frames, about 16.7ms apart, from the first that moved:
+
+| close | rise, pt |
+|---|---|
+| names row (click or Escape, both runs alike) | 3.5, 9.5, 16.2, 22.5, 27.8, 32.0, 35.5, 38.0, then off the film |
+| thumbnails, by the band edge (16, click) | 15.6, 37.5, 60.2, 80.6, 97.6, then under the menu bar |
+| thumbnails, by the bar's detail (Escape) | 10, 30.5, 53.5, 75, 93, 108, then gone |
+
+The names row starts at about 0.38pt/ms and slows down. The thumbnails go at an even 1.2–1.4pt/ms and leave the
+film within 6 frames, so their end and the shape of their finish lie off the film.
+
+During the thumbnails' rise the band's edge runs one frame ahead of the pictures. They are separate layers, updated
+in different frames.
+
+Fits, with `closes_fixed.py` on the closes from rest (warm-ups left out):
+
+**The names row**, on the band's bottom edge, pooling 2 click and 2 Escape closes from both runs, with the travel
+fixed at 44pt:
+
+| timed from | delay | duration | curve | samples | rms / worst |
+|---|---|---|---|---|---|
+| AX `bar closed` | 27ms | 243ms | (0.222, 0.060, 0.270, 1.005) | 34 | 1.48 / 3.18 |
+| click up (clicks only) | 52ms | 230ms | (0.275, 0.333, 0.290, 0.945) | 18 | 1.54 / 2.29 |
+| the key, or click down | 88ms | 254ms | poor fit | 34 | 6.23 / 12.6 |
+
+- **The travel is inferred.** 44pt is what each single close solved to when its end was left free. The band shows
+  until 38pt of rise.
+- **Time this close from AX.** Escape and the click reach AX at different delays, so timing from the input doesn't
+  fit.
+- **Click and Escape run the same motion.** Fitted alone, r2's click and Escape closes gave the same curve to
+  three decimals: 219–221ms, (0.238, 0.006, 0.28, 0.92), travel 44pt.
+
+**The thumbnails: no fit is good enough to use.**
+
+- **The start:** the first moved frame comes 31–61ms after AX `bar closed` in 7 of the 8 closes, and 99ms in one.
+  That one has a 50ms gap in the film.
+- **The speed:** about 20pt a frame (1.2–1.4pt/ms), so a refresh's jitter is a 20pt error.
+- **What the fits gave:** with the travel fixed at the band's height (146.5pt) and timed from AX, the band edge fits
+  with delay 19ms, 206ms, and worst 24pt on 60 of 67 samples. The detail fits with worst 0.8pt, but only on 73 of
+  109 samples.
+- **Why:** the bar is under the menu bar or off the film within about 6 frames, so the end and the shape of the
+  finish are not on these films.
+
+## 5. Leaving, and entering again
+
+Measured on 3 leaves a run.
+
+- **Confirmed: the bar stays expanded.** After `mark leave` it stayed as thumbnails for the whole 1.22s until
+  `mark enter again`, in all 6 leaves. AX stayed in the thumbnails layout throughout.
+- **At 15, the strip doesn't move**, unless it was off centre. The two centred sessions showed no change at all.
+- **At 16, the hover caption goes and the strip draws in:**
+  - The caption goes as soon as the pointer leaves the picture.
+  - 11–26ms after the pointer leaves the band (y > 146), AX switches to an unmagnified, contracted layout: cells
+    150.125 wide, Desktop 1 at 139 and Desktop 16 at 2421.
+  - The film follows. The magnified picture shrinks back to 127 (widest picture: delay 81ms from the pointer
+    leaving, 95ms long, rms 0.40 on 205 of 218), and the ends draw in 28pt each: the first picture's left edge goes
+    from 48 to 76 and the last one's right edge from 2512.5 to 2484.5.
+  - First picture centre: delay 76ms after the pointer leaves the band, duration 289ms,
+    (0.351, 1.044, 0.471, 0.912). That rests on 217 of 218 samples, rms 0.36 and worst 1.89.
+  - It settles by +350ms.
+
+### 15, entered at x 600
+
+- **During the sweeps the strip did not slide at all.**
+  - AX put Desktop 1's centre at 600, and the film at 598.0–603.5 across all 576 frames of the sweeps.
+  - Only 13 pictures were on screen: Desktop 13 was cut off by the right edge, and Desktops 14 and 15 were off it.
+  - The pointer's rest at x 2552, the right edge, did not bring them in.
+- **After the leave, it slid back** to the centred layout (Desktop 1 at 143.2):
+  - AX reported the centred layout 23ms after the pointer left the band.
+  - The film started moving between +30 and +63ms.
+  - First picture centre: delay 58ms after the pointer left, duration 631ms, (0.358, 0.967, 0.159, 0.994). That
+    rests on 60 of 73 samples, rms 0.44 and worst 2.5; on all of them, the rms is 6.1 and the worst 35.6, from frames
+    shown a refresh off. It is one slide, so this curve needs more film before it is relied on.
+- **At 16, entry x makes no difference** (e2, section 1).
+
+## 6. Other things a label over these captions needs
+
+- **What to cover:**
+  - At 16, there is nothing to cover under the thumbnails except the hovered caption. It cuts in and out with the
+    pointer, from frame to frame, and follows the picture's bottom edge as the picture magnifies.
+  - The names row at 16 cuts out in one frame at the grow, so a label there has to vanish in the same frame. Holding
+    on would show a label over nothing.
+- **Covering the crossfade at 15:** a label must cover the union of both captions.
+  - Their left edges coincide.
+  - The right edge is the names caption's until about +250ms after the pointer: 7.5–9pt wider than the thumbnail
+    caption's.
+  - Vertically, the ink box is 12.5pt tall until the swap, then 11.5pt.
+- **The opening:** the names row slides down from above the screen, without fading. The r1 warm-up, opened with
+  `open -a "Mission Control"` at 2240.992, shows it: nothing in frame 38 (2241.110), part of the row in frames
+  39–40, and the row at rest by frame 41 (2241.177). That is 118–185ms after the open command, and 62–129ms after AX
+  first reported the bar (2241.048). This was not measured further. A film of a few opens would give its curve.
+- **The film's timing:**
+  - About one frame in five during a fast motion repeats the frame before it, or arrives a refresh off. One layer
+    (band, pictures or captions) can update while another doesn't.
+  - Native and shown matched within 24 levels in every frame pair on the same clock: 314 in r1 and 440 in r2.
+  - r1 dropped 18 and 12 frames from native, around 2243.66–2244.11 and 2272.46–2272.74.
+    - The first burst falls in the tail of the first grow, from about +470ms after the pointer, so that grow's
+      settling is sampled sparsely there.
+    - The second falls in the rest before the click close, and touches no motion.
+- **The pointer's own picture:** the films show the cursor. Captions under it were left out of every fit.
+
+## What these films can't answer
+
+- **The thumbnails' close at full length.** The bar leaves the film, or goes under the menu bar, within about 6
+  frames, so the fits above leave the end free. A film of the top 300pt, or a close with the menu bar hidden, would
+  show the whole curve.
+- **The open from the keyboard or a hot corner.** Neither film has one. Film 5 or more opens from rest, with Ctrl+Up
+  and with `open -a`.
+- **Whether the 15-desktop AX spread is fixed or depends on the entry point.** Entry 600 showed the same 0.5pt a
+  desktop. A film entered at 300, 900, 1700 and 2300 at 15 desktops would settle it.
+- **The hovered caption's own timing at 16** against the pointer crossing a picture's edge. It changes in one frame;
+  a slow sweep at a known speed across edges, filmed at 120fps, would pin the crossing point to under a point.
+- **The grow when entered at the ends at 15** (x 300 or 2300): only 600, 1280 and 2000 were filmed.
+
+## Rerunning
+
+Every script runs with numpy from uv's cache:
+
+```
+export MC27_CACHE=/path/with/10GB/free    # decoded luma, one file a film (default: the temp folder)
+PY="uv run --offline --no-project --with numpy python"
+$PY tools/measure/analysis/check_films.py runs/r1 --decode      # timing, drops, decode into the cache
+$PY tools/measure/analysis/compare_films.py runs/r1             # native against shown on one clock
+$PY tools/measure/analysis/rest.py runs/r1                      # section 1
+$PY tools/measure/analysis/grow.py runs/r1 --csv grow.csv       # section 2, frame by frame
+$PY tools/measure/analysis/grow_fit.py runs/r1 grow.csv         # section 2, timing and fits
+$PY tools/measure/analysis/crossfade.py runs/r1 grow.csv 0      # section 2, the outgoing caption's opacity
+$PY tools/measure/analysis/track_thumbs.py runs/r2 > thumbs.csv # thumbnails and captions in every frame
+$PY tools/measure/analysis/magnify.py runs/r2 thumbs.csv        # section 3
+$PY tools/measure/analysis/closes.py runs/r1 > closes_r1.txt    # section 4, frame by frame
+$PY tools/measure/analysis/closes_fixed.py "names row" 44 closes_r1.txt closes_r2.txt   # section 4, pooled fits
+$PY tools/measure/analysis/leave.py runs/r1 thumbs.csv          # section 5
+```
+
+Helpers:
+
+- `mc27.py`: log parsing, the decode cache, detectors, and Bézier fitting. `fit_robust` refits without the frames a
+  refresh off and reports both fits.
+- `crop.py`, `sheet.py` and `follow.py`: images for checking by eye.
+- `ax.py`: the AX layout at any uptime.
