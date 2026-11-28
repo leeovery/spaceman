@@ -218,6 +218,39 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertNotNil(overlay.renders.last?.labels.first?.strip)
     }
 
+    // MARK: - Pointer, trackpad and display
+
+    func testAPressLetGoWhereItWentDownIsAClickAndOneThatMovedADropThePressHeldMeanwhile() {
+        var seen: [String] = []
+        swipe.onClick = { [unowned self] in seen.append("click \($0.x), pressed \(self.swipe.pressedAt != nil)") }
+        swipe.onDrop = { [unowned self] in seen.append("drop \($0.x), pressed \(self.swipe.pressedAt != nil)") }
+
+        swipe.press(at: CGPoint(x: 10, y: 10))
+        swipe.release(at: CGPoint(x: 10 + MissionControlSwipeTracker.clickSlop, y: 10))
+        swipe.press(at: CGPoint(x: 10, y: 10))
+        swipe.release(at: CGPoint(x: 15, y: 10))
+        swipe.release(at: CGPoint(x: 20, y: 10))
+
+        XCTAssertEqual(seen, ["click 14.0, pressed true", "drop 15.0, pressed true"])
+        XCTAssertNil(swipe.pressedAt)
+    }
+
+    func testAFrameWithNoDurationLastsAsLongAsTheLast() {
+        clock.start()
+        clock.frame(target: 1, duration: 1.0 / 120)
+        clock.frame(target: 2)
+
+        XCTAssertEqual(clock.frameDuration, 1.0 / 120)
+    }
+
+    func testThePointerIsPutInAccessibilitysCoordinatesFromTheFirstScreensTop() {
+        system.screens = [ScreenInfo(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117), displayID: 2, uuid: "BUILT-IN", scale: 2)]
+        system.mouseLocation = NSPoint(x: 100, y: 1000)
+
+        XCTAssertEqual(system.environment().axMouseLocation(), CGPoint(x: 100, y: 117))
+    }
+
     // MARK: - Caption watcher
 
     func testTheCaptionWatcherHandsOnlyChangesToTheMainThreadAndOnlyWhileStreaming() {

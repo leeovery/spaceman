@@ -110,7 +110,7 @@ final class FakeSystem {
         TrackerEnvironment(
             now: { [unowned self] in self.now },
             mouseLocation: { [unowned self] in self.mouseLocation },
-            axPoint: { CGPoint(x: $0.x, y: Self.screen.frame.maxY - $0.y) },
+            axPoint: { [unowned self] in CGPoint(x: $0.x, y: (self.screens.first?.frame.maxY ?? 0) - $0.y) },
             isTrusted: { [unowned self] in
                 self.trustAsked += 1
                 return true
@@ -318,6 +318,24 @@ final class FakeSwipeSource: SwipeSource {
         state = .idle
         isGestureActive = false
     }
+
+    /// The button going down at `point`, in Accessibility's coordinates.
+    func press(at point: CGPoint) {
+        pressedAt = point
+    }
+
+    /// The button let go at `point`: a click where it went down, a drop once it moved further, the press kept until
+    /// either has been handed on, as `MissionControlSwipeTracker` hands them on.
+    func release(at point: CGPoint) {
+        if let pressed = pressedAt {
+            if hypot(point.x - pressed.x, point.y - pressed.y) <= MissionControlSwipeTracker.clickSlop {
+                onClick?(point)
+            } else {
+                onDrop?(point)
+            }
+        }
+        pressedAt = nil
+    }
 }
 
 /// A display whose frames come when the test calls `frame(target:duration:)`, and only while running.
@@ -327,11 +345,12 @@ final class FakeFrameClock: FrameTicking {
     private(set) var frameDuration: TimeInterval = 1.0 / 60
     private(set) var isRunning = false
 
-    /// A frame reaching the screen at `target`, lasting `duration`, through the tracker's own frame callback.
-    func frame(target: TimeInterval, duration: TimeInterval = 1.0 / 60) {
+    /// A frame reaching the screen at `target`, through the tracker's own frame callback: lasting `duration`, or, as
+    /// the display link keeps it when it measures none, as long as the last.
+    func frame(target: TimeInterval, duration: TimeInterval? = nil) {
         guard isRunning else { return }
         targetTime = target
-        frameDuration = duration
+        if let duration { frameDuration = duration }
         onFrame?()
     }
 

@@ -37,7 +37,7 @@ final class MissionControlSwipeTracker: SwipeSource {
     var onDrop: ((CGPoint) -> Void)?
     /// Where the left button went down, while it is down.
     private(set) var pressedAt: CGPoint?
-    private static let clickSlop: CGFloat = 4
+    static let clickSlop: CGFloat = 4
 
     /// The bar's retraction as a swipe starts: 0 while Mission Control is open, 1 while closed.
     var currentRetraction: () -> CGFloat = { 1 }
