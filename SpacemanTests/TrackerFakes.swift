@@ -25,12 +25,17 @@ final class FakeQueue {
     }
 }
 
-/// The system as a tracker test has it: one screen, the Dock running, Accessibility granted, nothing named or kept,
-/// the debug recording off, and the main and background queues and the window server's events driven by the test.
+/// The system as a tracker test has it: its screens, the Dock running, Accessibility granted, nothing named or kept,
+/// the debug recording off, text measured by `FakeText`, and the main and background queues, the poll and the window
+/// server's events driven by the test.
 final class FakeSystem {
     static let dockPID: pid_t = 4242
+    /// The owner's displays: a 2560x1440 primary, and a 1728x1117 built-in to its right, its top 904pt below the
+    /// primary's, as `MissionControlLabelsTests` has them.
     static let screen = ScreenInfo(
         frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), displayID: 1, uuid: "FAKE-SCREEN", scale: 2)
+    static let builtIn = ScreenInfo(
+        frame: CGRect(x: 2560, y: 904, width: 1728, height: 1117), displayID: 2, uuid: "FAKE-BUILT-IN", scale: 2)
 
     struct Note: Equatable {
         let text: String
@@ -41,6 +46,8 @@ final class FakeSystem {
         let jobs: [MissionControlLabels.LookJob]
         let backgrounds: [String: String]
         let done: (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
+        /// When the tracker asked for it.
+        let asked: TimeInterval
 
         /// Hands the tracker what each job's screen brought back, nil where its capture failed, put together as a
         /// capture puts it together.
@@ -57,11 +64,21 @@ final class FakeSystem {
         let hovered: CaptionToMatch
         let background: String
         let done: (MissionControlCaptionLook.StripShot?) -> Void
+        /// When the tracker asked for it.
+        let asked: TimeInterval
+    }
+
+    /// A poll scheduled: every `interval` from `since`, until stopped.
+    struct Poll {
+        let interval: TimeInterval
+        let since: TimeInterval
+        let poll: () -> Void
+        var stopped = false
     }
 
     var now: TimeInterval = 1000
     var mouseLocation = NSPoint(x: 1280, y: 720)
-    var screens = [screen]
+    var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
     var spaceOrder: [String: [String]] = [:]
     var labelStyle = MissionControlLabelStyle.spaceColors
@@ -74,7 +91,7 @@ final class FakeSystem {
     var takesWindowServerEvents = true
     /// Whether the Dock shows Mission Control, as a poll finds it.
     var dockShowsMissionControl = false
-    var textMetrics = TextMetrics.system
+    let text = FakeText()
     var needsScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
@@ -91,17 +108,17 @@ final class FakeSystem {
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
     private(set) var reorders = 0
     private(set) var backgroundReads = 0
-    /// Each poll scheduled, by its interval, and whether it has been stopped. Never run: a poll messages the Dock's
-    /// element through Accessibility.
-    private(set) var polls: [(interval: TimeInterval, stopped: Bool)] = []
+    /// Each poll scheduled, run only when the test runs it.
+    private(set) var polls: [Poll] = []
     private(set) var windowServerHandler: WindowServerEvents.Handler?
     private(set) var screenRecordingRequests = 0
     private(set) var recorderStarts = 0
     private(set) var recorderStops = 0
     private let defaults: UserDefaults
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, screens: [ScreenInfo] = [screen]) {
         self.defaults = defaults
+        self.screens = screens
     }
 
     /// The window server posting a Mission Control event, to whoever listens.
@@ -139,11 +156,13 @@ final class FakeSystem {
                 return self.backgrounds
             },
             captureLooks: { [unowned self] jobs, backgrounds, done in
-                self.lookCaptures.append(LookCapture(jobs: jobs, backgrounds: backgrounds, done: done))
+                self.lookCaptures.append(
+                    LookCapture(jobs: jobs, backgrounds: backgrounds, done: done, asked: self.now))
             },
             captureStrip: { [unowned self] displayID, screen, hovered, background, done in
                 self.stripCaptures.append(StripCapture(
-                    displayID: displayID, screen: screen, hovered: hovered, background: background, done: done))
+                    displayID: displayID, screen: screen, hovered: hovered, background: background, done: done,
+                    asked: self.now))
             },
             makeCaptionWatcher: { [unowned self] in
                 let watcher = FakeCaptionWatcher(now: { [unowned self] in self.now }, main: self.main)
@@ -161,9 +180,9 @@ final class FakeSystem {
             isDebuggingLooks: { [unowned self] in self.isDebuggingLooks },
             onMain: { [unowned self] in self.main.run($0) },
             offMain: { [unowned self] in self.background.run($0) },
-            schedulePoll: { [unowned self] interval, _ in
+            schedulePoll: { [unowned self] interval, poll in
                 let index = self.polls.count
-                self.polls.append((interval, false))
+                self.polls.append(Poll(interval: interval, since: self.now, poll: poll))
                 return { [unowned self] in self.polls[index].stopped = true }
             },
             observeWindowServer: { [unowned self] handler in
@@ -175,7 +194,7 @@ final class FakeSystem {
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
             showsMissionControl: { [unowned self] _ in self.dockShowsMissionControl },
-            textMetrics: textMetrics)
+            textMetrics: text.metrics)
     }
 }
 
@@ -459,114 +478,52 @@ enum FakeCaptures {
         return look
     }
 
-    /// A magnifying bar's caption strip across the fake screen, `top` below its top, captured over `background`.
-    static func strip(top: CGFloat = 112, background: String) -> CaptionStrip? {
-        let screen = FakeSystem.screen
+    /// A magnifying bar's caption strip across `screen`, `top` below its top, captured over `background`, its text
+    /// `color`.
+    static func strip(
+        top: CGFloat = 112, background: String, on screen: ScreenInfo = FakeSystem.screen,
+        color: CGColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    ) -> CaptionStrip? {
         guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
         else { return nil }
         return CaptionStrip(
             image: image, scale: screen.scale, top: top, baseline: 19, lineOffset: 0.5,
-            text: CaptionStrip.TextStyle(fontSize: 12, color: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)),
-            background: background)
+            text: CaptionStrip.TextStyle(fontSize: 12, color: color), background: background)
     }
 }
 
-/// A Spaces Bar on the fake system's 2560x1440pt screen as the Dock lays it out on macOS 26: a 40pt row of names
-/// 92pt apart in the middle, or 146pt of thumbnails across the screen with the margins measured, magnified about the
-/// hovered one where there are 16, as measured.
-struct DockBar: CustomStringConvertible {
-    let count: Int
-    let expanded: Bool
-    /// How far right of the middle the thumbnails sit, as when the bar grew under a pointer off it.
-    var dx: CGFloat = 0
-    /// The thumbnail magnified under the pointer, by place, its neighbours shrunk.
-    var magnified: Int?
+/// Text measured with fixed metrics, invented, so a revision of macOS's fonts moves nothing a test checks: a label
+/// as tall as the system's 13pt semibold measured when the traces were first recorded, and ink half as wide a
+/// character as its text is tall, its middle a 56th of the size right of its advance's. Names drawn are plain images,
+/// each remembered with the style it was drawn in.
+final class FakeText {
+    static let labelHeight: CGFloat = 20
 
-    static let screen = FakeSystem.screen.frame
-    static let namesHeight: CGFloat = 40
-    static let thumbnailsHeight: CGFloat = 146
-    static let namesPitch: CGFloat = 92
-    static let nameSize = CGSize(width: 80, height: 24)
-    static let nameTop: CGFloat = 8
-    /// The thumbnails' gap for their width, and the margin at each end of a strip filling the screen.
-    static let gapRatio: CGFloat = 25 / 127
-    static let fullMargin: CGFloat = 77.5
-    static let widestThumbnail: CGFloat = 135
-    static let thumbnailTop: CGFloat = 34
-    static let thumbnailHeight: CGFloat = 77
-    static let magnifiedWidth: CGFloat = 164
-    static let besideMagnifiedWidth: CGFloat = 104
+    private var drawn: [(image: CGImage, style: CaptionStrip.TextStyle)] = []
 
-    static func names(_ count: Int) -> DockBar {
-        DockBar(count: count, expanded: false)
-    }
-
-    static func thumbnails(_ count: Int, dx: CGFloat = 0, magnified: Int? = nil) -> DockBar {
-        DockBar(count: count, expanded: true, dx: dx, magnified: magnified)
-    }
-
-    var description: String {
-        guard expanded else { return "names row of \(count)" }
-        return "\(count) thumbnails" + (dx == 0 ? "" : String(format: " %.0f off the middle", dx))
-            + (magnified.map { ", \($0 + 1) magnified" } ?? "")
-    }
-
-    var height: CGFloat { expanded ? Self.thumbnailsHeight : Self.namesHeight }
-
-    /// The thumbnails' width, filling the screen, but no wider than they grow.
-    var thumbnailWidth: CGFloat {
-        let filling = (Self.screen.width - 2 * Self.fullMargin) / (CGFloat(count) + CGFloat(count - 1) * Self.gapRatio)
-        return min(Self.widestThumbnail, filling.rounded())
-    }
-
-    var pitch: CGFloat { expanded ? (thumbnailWidth * (1 + Self.gapRatio)).rounded() : Self.namesPitch }
-
-    /// The middle of the thumbnail or name at `place`.
-    func middle(of place: Int) -> CGFloat {
-        Self.screen.midX + dx + (CGFloat(place) - CGFloat(count - 1) / 2) * pitch
-    }
-
-    /// Each thumbnail's or name's frame, with the bar at rest.
-    var frames: [CGRect] {
-        (0..<count).map { place in
-            guard expanded else {
-                return CGRect(origin: CGPoint(x: middle(of: place) - Self.nameSize.width / 2, y: Self.nameTop),
-                              size: Self.nameSize)
-            }
-            var width = thumbnailWidth
-            if let magnified {
-                if place == magnified { width = Self.magnifiedWidth }
-                if abs(place - magnified) == 1 { width = Self.besideMagnifiedWidth }
-            }
-            return CGRect(x: middle(of: place) - width / 2, y: Self.thumbnailTop, width: width,
-                          height: Self.thumbnailHeight)
+    var metrics: TextMetrics {
+        TextMetrics(labelHeight: Self.labelHeight, ink: Self.ink(of:size:)) { [unowned self] in
+            self.name($0, $1, $2)
         }
     }
 
-    /// The button that adds a desktop, in the bar's top right corner.
-    var addButton: CGRect {
-        expanded ? CGRect(x: 2500, y: 50, width: 44, height: 44) : CGRect(x: 2520, y: 8, width: 24, height: 24)
+    /// The style a name drawn here was drawn in.
+    func style(of image: CGImage) -> CaptionStrip.TextStyle? {
+        drawn.first { $0.image === image }?.style
     }
 
-    /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, showing the
-    /// first of `spaces`, its captions matched as a session labelling unnamed spaces or not matches them.
-    func layout(
-        spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo]
-    ) -> BarLayout {
-        let lift = retraction * height
-        let element = AXUIElementCreateApplication(getpid())
-        let found: [AX.Button] = frames.enumerated().map { place, frame in
-            (element, frame.offsetBy(dx: 0, dy: -lift), "Desktop \(place + 1)")
-        }
-        let shown = Array(spaces.prefix(count))
-        return BarLayout(
-            bar: nil, firstButton: nil,
-            frame: CGRect(x: Self.screen.minX, y: Self.screen.minY - lift, width: Self.screen.width, height: height),
-            firstButtonX: found.first?.frame.minX, screen: Self.screen, displayID: FakeSystem.screen.displayID,
-            captions: MissionControlLabels.dockCaptions(
-                found, spaceIDs: shown, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
-                labelHeight: MissionControlLabelOverlay.labelHeight).captions,
-            buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: shown,
-            lastButtonX: found.last?.frame.minX, addButton: addButton.offsetBy(dx: 0, dy: -lift))
+    static func ink(of text: String, size: CGFloat) -> StripNames.Ink {
+        StripNames.Ink(width: CGFloat(text.count) * size / 2, offset: size / 56)
+    }
+
+    private func name(_ text: String, _ style: CaptionStrip.TextStyle, _ scale: CGFloat) -> NameImage? {
+        let inkWidth = Self.ink(of: text, size: style.fontSize).width
+        let size = CGSize(width: ((inkWidth + 2) * scale).rounded(.up) / scale,
+                          height: ((style.fontSize * 1.25 + 2) * scale).rounded(.up) / scale)
+        guard let image = FakeCaptures.image(width: Int(size.width * scale), height: Int(size.height * scale))
+        else { return nil }
+        drawn.append((image, style))
+        return NameImage(image: image, size: size, inkWidth: inkWidth, inkMidX: 1 + inkWidth / 2,
+                         baseline: size.height - 1 - style.fontSize / 4)
     }
 }

@@ -3,7 +3,8 @@
 //  SpacemanTests
 //
 //  What every golden trace of the Mission Control labels shares, whichever macOS's Spaces Bar its harness drives: the
-//  trace and how it is written, the overlay and reader that write to it, and the golden files it is checked against.
+//  trace and how it is written, the overlay, reader, trackpad and world that write to it, and the golden files it is
+//  checked against.
 //
 
 import AppKit
@@ -16,7 +17,7 @@ import XCTest
 /// did then. Short calls go on the moment's line; a render whose labels changed lists them under it.
 final class TraceLog {
     /// The longest line short calls are gathered into.
-    static let width = 110
+    static let width = 116
 
     private(set) var lines: [String] = []
     private let origin: TimeInterval
@@ -80,16 +81,37 @@ final class TraceLog {
         "\(point(rect.origin)) \(size(rect.size))"
     }
 
+    /// A screen by its top-left corner.
+    static func screen(_ screen: CGRect) -> String {
+        "\(number(screen.minX, 0)),\(number(screen.minY, 0))"
+    }
+
     static func color(_ color: CGColor) -> String {
         (color.components ?? []).map { number($0, 3) }.joined(separator: ",")
     }
+
+    /// `items` as lines no longer than `width`, the first starting with `head`, the rest indented under it.
+    static func wrapped(_ head: String, _ items: [String], width: Int = TraceLog.width - 6) -> [String] {
+        var lines = [head]
+        for item in items {
+            if lines[lines.count - 1].count + 1 + item.count > width {
+                lines.append("  " + item)
+            } else {
+                lines[lines.count - 1] += " " + item
+            }
+        }
+        return lines
+    }
 }
 
-/// How a trace writes what the overlay is asked to draw: every part of a label that changes what is on the screen.
+/// How a trace writes what the overlay is asked to draw: every part of a label that changes what is on the screen,
+/// and where each label is at the moment its frame reaches the screen.
 struct TraceFormat {
     let log: TraceLog
     /// The style the labels are drawn in, which tells a box in its space's colour from the native look's fallback.
     let style: () -> MissionControlLabelStyle
+    /// The text style a strip face's name was drawn in.
+    let nameStyle: (CGImage) -> CaptionStrip.TextStyle?
 
     func timing(_ timing: MotionTiming) -> String {
         let curve = timing.curve
@@ -105,8 +127,8 @@ struct TraceFormat {
     func label(_ label: MissionControlLabel) -> [String] {
         var head = "\(label.key) \"\(label.name)\""
         if label.covers != label.name { head += " over \"\(label.covers)\"" }
-        head += " at \(TraceLog.point(label.centre)) max \(TraceLog.number(label.maxWidth, 2))"
-            + " bar \(TraceLog.number(label.barHeight, 0))"
+        head += " on \(TraceLog.screen(label.screen)) at \(TraceLog.point(label.centre))"
+            + " max \(TraceLog.number(label.maxWidth, 2)) bar \(TraceLog.number(label.barHeight, 2))"
         var lines: [String] = []
         let face = look(of: label)
         if !face.isEmpty {
@@ -139,8 +161,11 @@ struct TraceFormat {
         if let strip = label.strip {
             let crop = [strip.crop.minX, strip.crop.minY, strip.crop.width, strip.crop.height]
                 .map { TraceLog.number($0, 4) }.joined(separator: ",")
+            let text = nameStyle(strip.name).map {
+                " in \(TraceLog.number($0.fontSize, 2))pt \(TraceLog.color($0.color))"
+            } ?? " in a style not drawn here"
             return ["strip \(TraceLog.size(strip.layout.size)) cut \(TraceLog.number(strip.layout.cut, 2))" + origin,
-                    "  crop \(crop), name at \(TraceLog.rect(strip.layout.nameFrame))"]
+                    "  crop \(crop), name at \(TraceLog.rect(strip.layout.nameFrame))" + text]
         }
         if let plate = label.plate {
             return ["plate \(TraceLog.size(plate.size)) base \(TraceLog.number(plate.baseline, 2))"
@@ -148,19 +173,58 @@ struct TraceFormat {
         }
         return []
     }
+
+    /// Where each label is in the frame reaching the screen at `time`, as the overlay draws it, with the bar
+    /// `retraction` of its height off its screen or moving with `slide`: its top-left where a look, strip or plate
+    /// gives one, else its centre, moved by its own move, and by its screen's lift and sideways shift, each window
+    /// taking them from its first label, as the overlay's do.
+    func drawn(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, at time: TimeInterval)
+        -> [String] {
+        let places = labels.map { label -> String in
+            let first = labels.first { $0.screen == label.screen } ?? label
+            let height = first.barHeight
+            let lift = slide.flatMap { height > 0 ? $0.retraction(at: time) : nil } ?? retraction
+            let glide = first.shift?.offset(at: time) ?? 0
+            let moved = label.grow?.offset(at: time) ?? .zero
+            let anchor = label.lookOrigin.map { CGPoint(x: $0.x - (label.lookPadding?.width ?? 0), y: $0.y) }
+                ?? label.centre
+            return "\(label.key) " + TraceLog.point(
+                CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * height + moved.dy))
+        }
+        return TraceLog.wrapped("drawn", places)
+    }
+
+    /// A look capture's jobs: each screen, and each caption asked about, by its key, its centre, the bar's top and
+    /// bottom and how wide it may be.
+    func lookJobs(_ jobs: [MissionControlLabels.LookJob]) -> [String] {
+        jobs.flatMap { job in
+            ["screen \(TraceLog.screen(job.screen)) on display \(job.displayID)"]
+                + job.captions.map { "  " + caption($0) }
+        }
+    }
+
+    /// A caption a capture is asked to match.
+    func caption(_ caption: CaptionToMatch) -> String {
+        "\(caption.key) at \(TraceLog.point(caption.centre)) bar \(TraceLog.number(caption.barTop, 2))"
+            + "-\(TraceLog.number(caption.barBottom, 2)) max \(TraceLog.number(caption.maxWidth, 2))"
+    }
 }
 
 // MARK: - Collaborators that write the trace
 
-/// The fake overlay, each call written to the trace as it is made.
+/// The fake overlay, each call written to the trace as it is made, with where the labels are as each frame reaches the
+/// screen, at `frameTime`.
 final class TracingOverlay: LabelDrawing {
     let fake = FakeLabelDrawing()
     private let format: TraceFormat
+    private let frameTime: () -> TimeInterval
     private var lastLabels: [String]?
     private var lastSlide: TimedSlide?
+    private var lastDrawn: [String]?
 
-    init(format: TraceFormat) {
+    init(format: TraceFormat, frameTime: @escaping () -> TimeInterval) {
         self.format = format
+        self.frameTime = frameTime
     }
 
     var isShowing: Bool { fake.isShowing }
@@ -172,30 +236,46 @@ final class TracingOverlay: LabelDrawing {
         if let slide { header += slide == lastSlide ? ", same slide" : ", slide " + format.slide(slide) }
         if redrawing { header += ", redrawing" }
         let lines = labels.flatMap(format.label)
+        let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
         if labels.isEmpty {
             format.log.call(header + ", no labels")
         } else if lines == lastLabels {
-            format.log.call(header + ", same labels")
+            if drawn == lastDrawn {
+                format.log.call(header + ", same labels")
+            } else {
+                format.log.block(header + ", same labels:", drawn)
+            }
         } else {
-            format.log.block(header + ":", lines)
+            format.log.block(header + ":", lines + drawn)
         }
         lastLabels = lines
         lastSlide = slide
+        lastDrawn = drawn
     }
 
     func prepare(screens: [CGRect]) {
         fake.prepare(screens: screens)
+        forget()
         format.log.call("prepare " + screens.map(TraceLog.rect).joined(separator: " "))
     }
 
     func hide() {
         fake.hide()
+        forget()
         format.log.call("hide")
     }
 
     func close() {
         fake.close()
+        forget()
         format.log.call("close")
+    }
+
+    /// Forgets what was last drawn, as the windows do when hidden, closed or readied: the next render lists it all.
+    private func forget() {
+        lastLabels = nil
+        lastSlide = nil
+        lastDrawn = nil
     }
 
     func showOnEveryDesktop(_ every: Bool) {
@@ -208,40 +288,181 @@ final class TracingOverlay: LabelDrawing {
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel] { fake.drawnLabels(at: time) }
 }
 
-/// The fake reader, each call but the frame's look at its latest reading written to the trace.
+/// A reader each call to which is written to the trace: how long a frame waits for the latest reading when that
+/// changes, and the bars its readings show that the magnification passed with each request follows, when they change.
 final class TracingReader: BarReader {
-    let fake = FakeBarReader()
+    let inner: BarReader
     private let log: TraceLog
     /// Whether this session's readings label spaces never named, as the tracker asked at `begin`.
     private(set) var labelsUnnamed = true
+    private var lastWait: TimeInterval?
+    private var lastFollowed: String?
+    private var latestBars: [BarLayout] = []
 
-    init(log: TraceLog) {
+    init(_ inner: BarReader, log: TraceLog) {
+        self.inner = inner
         self.log = log
     }
 
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
         self.labelsUnnamed = labelsUnnamed
-        fake.begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed)
+        inner.begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed)
+        latestBars = []
         log.call("reader begins" + (labelsUnnamed ? " labelling unnamed spaces" : ""))
     }
 
     func end() {
-        fake.end()
+        inner.end()
+        latestBars = []
         log.call("reader ends")
     }
 
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading {
-        fake.latest(waitingUpTo: timeout)
+        if timeout != lastWait {
+            lastWait = timeout
+            log.call("latest waits " + (timeout == 0 ? "0" : "\(TraceLog.number(timeout * 1000, 0))ms"))
+        }
+        let reading = inner.latest(waitingUpTo: timeout)
+        latestBars = reading.layouts
+        return reading
     }
 
     func request(remeasure: Bool, magnification: BarMagnification) {
-        fake.request(remeasure: remeasure, magnification: magnification)
+        inner.request(remeasure: remeasure, magnification: magnification)
         log.call(remeasure ? "request remeasure" : "request")
+        let followed = latestBars.filter(magnification.follows)
+            .map { "display \($0.displayID)'s \($0.buttons.count)" }.joined(separator: ", ")
+        if followed != lastFollowed {
+            lastFollowed = followed
+            log.call("following " + (followed.isEmpty ? "no thumbnails" : "the thumbnails of " + followed))
+        }
     }
 
     func remeasureSoon() {
-        fake.remeasureSoon()
+        inner.remeasureSoon()
         log.call("remeasure soon")
+    }
+}
+
+/// The fake trackpad, the tracker's calls to start, stop and settle it written to the trace.
+final class TracingSwipe: SwipeSource {
+    let fake = FakeSwipeSource()
+    private let log: TraceLog
+
+    init(log: TraceLog) {
+        self.log = log
+    }
+
+    var state: SwipeState { fake.state }
+    var gesture: Int { fake.gesture }
+    var gestureStart: CGFloat { fake.gestureStart }
+    var isGestureActive: Bool { fake.isGestureActive }
+    var pressedAt: CGPoint? { fake.pressedAt }
+
+    var onSwipe: (() -> Void)? {
+        get { fake.onSwipe }
+        set { fake.onSwipe = newValue }
+    }
+
+    var onClick: ((CGPoint) -> Void)? {
+        get { fake.onClick }
+        set { fake.onClick = newValue }
+    }
+
+    var onDrop: ((CGPoint) -> Void)? {
+        get { fake.onDrop }
+        set { fake.onDrop = newValue }
+    }
+
+    var currentRetraction: () -> CGFloat {
+        get { fake.currentRetraction }
+        set { fake.currentRetraction = newValue }
+    }
+
+    func start() {
+        fake.start()
+        log.call("swipes start")
+    }
+
+    func stop() {
+        fake.stop()
+        log.call("swipes stop")
+    }
+
+    func settle() {
+        fake.settle()
+        log.call("swipes settle")
+    }
+}
+
+extension TrackerEnvironment {
+
+    /// This world with what the tracker asks of it written to `log` as `format` writes it: its captures, what it
+    /// keeps, the poll it schedules and stops, the window server's events it listens for, the Screen Recording it
+    /// asks for, the debug recorder it starts and stops, the backgrounds it reads and the caption watchers it makes.
+    func tracing(to log: TraceLog, format: TraceFormat) -> TrackerEnvironment {
+        var traced = self
+        traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
+            log.call("capture looks of " + jobs.flatMap(\.captions).map(\.name).joined(separator: ", "))
+            log.block("asked:", format.lookJobs(jobs))
+            captureLooks(jobs, backgrounds, done)
+        }
+        traced.captureStrip = { [captureStrip] displayID, screen, hovered, background, done in
+            log.call("capture strip under \(hovered.covers) over \(background)")
+            log.block("asked:", ["screen \(TraceLog.screen(screen)) on display \(displayID)",
+                                 "  " + format.caption(hovered)])
+            captureStrip(displayID, screen, hovered, background, done)
+        }
+        traced.saveMagnification = { [saveMagnification] kept in
+            log.call("keep " + kept.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+            saveMagnification(kept)
+        }
+        traced.saveStrip = { [saveStrip] strip, key in
+            log.call("keep strip \(key)")
+            saveStrip(strip, key)
+        }
+        traced.saveLooks = { [saveLooks] looks, file in
+            log.call("keep \(looks.entries.count) looks in \(file)")
+            saveLooks(looks, file)
+        }
+        traced.spacesReordered = { [spacesReordered] in
+            log.call("names keep the spaces' new places")
+            spacesReordered()
+        }
+        traced.schedulePoll = { [schedulePoll] interval, poll in
+            log.call("polls every \(TraceLog.number(interval, 3))s")
+            let stop = schedulePoll(interval, poll)
+            return {
+                log.call("poll stops")
+                stop()
+            }
+        }
+        traced.observeWindowServer = { [observeWindowServer] handler in
+            let taken = observeWindowServer(handler)
+            log.call("listens to the window server" + (taken ? "" : ", which won't tell"))
+            return taken
+        }
+        traced.requestScreenRecording = { [requestScreenRecording] in
+            log.call("asks for Screen Recording")
+            requestScreenRecording()
+        }
+        traced.startRecorder = { [startRecorder] in
+            log.call("recorder starts")
+            startRecorder()
+        }
+        traced.stopRecorder = { [stopRecorder] in
+            log.call("recorder stops")
+            stopRecorder()
+        }
+        traced.backgrounds = { [backgrounds] in
+            log.call("reads backgrounds")
+            return backgrounds()
+        }
+        traced.makeCaptionWatcher = { [makeCaptionWatcher] in
+            log.call("makes a caption watcher")
+            return makeCaptionWatcher()
+        }
+        return traced
     }
 }
 
