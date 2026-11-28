@@ -13,6 +13,11 @@ import XCTest
 final class MissionControlLabelsTests: XCTestCase {
 
     private let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+    private let labelHeight = MissionControlLabelOverlay.labelHeight
+
+    private func captionCentre(_ frame: CGRect) -> CGPoint {
+        MissionControlLabels.captionCentre(below: frame, labelHeight: labelHeight)
+    }
     private let builtIn = CGRect(x: 2560, y: 904, width: 1728, height: 1117)
     private var screens: [CGRect] { [primary, builtIn] }
 
@@ -1009,7 +1014,8 @@ final class MissionControlLabelsTests: XCTestCase {
         labelsUnnamed: Bool, titles: [String] = ["Desktop 1", "Desktop 2", "Desktop 3"]
     ) -> [Caption] {
         MissionControlLabels.dockCaptions(
-            thumbnails(titles), spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed, storedNames: storedNames
+            thumbnails(titles), spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+            labelHeight: labelHeight
         ).captions
     }
 
@@ -1035,7 +1041,8 @@ final class MissionControlLabelsTests: XCTestCase {
         let named = ["1": SpaceNameInfo(spaceNum: 1, spaceName: "", spaceLabel: "1")]
         let match = { (labelsUnnamed: Bool) in
             MissionControlLabels.dockCaptions(
-                self.thumbnails(["Desktop 1"]), spaceIDs: ["1"], labelsUnnamed: labelsUnnamed, storedNames: named
+                self.thumbnails(["Desktop 1"]), spaceIDs: ["1"], labelsUnnamed: labelsUnnamed, storedNames: named,
+                labelHeight: self.labelHeight
             ).captions
         }
         XCTAssertEqual(match(true).map(\.name), ["Desktop 1"])
@@ -1071,18 +1078,21 @@ final class MissionControlLabelsTests: XCTestCase {
             bar: nil, firstButton: nil, frame: CGRect(x: 0, y: 0, width: 2560, height: 40), firstButtonX: nil,
             screen: primary, displayID: 1,
             captions: MissionControlLabels.dockCaptions(
-                found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames).captions,
+                found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+                labelHeight: labelHeight).captions,
             buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: spaceIDs)
     }
 
     func testAKeptLayoutIsRematchedInTheNewSessionsStyle() {
         let native = dockBar(["Desktop 1", "Desktop 2", "Desktop 3"], spaceIDs: ["11", "12", "13"])
         XCTAssertEqual(native.captions.map(\.spaceID), ["11"])
-        let colours = native.rematched(labelsUnnamed: true, storedNames: storedNames)
+        let colours = native.rematched(labelsUnnamed: true, storedNames: storedNames, labelHeight: labelHeight)
         XCTAssertEqual(colours.captions.map(\.name), ["Mail", "Desktop 2", "Desktop 3"])
         XCTAssertEqual(colours.captions.map(\.centre), matchedCaptions(labelsUnnamed: true).map(\.centre))
-        XCTAssertEqual(colours.rematched(labelsUnnamed: false, storedNames: storedNames).captions.map(\.spaceID),
-                       ["11"])
+        XCTAssertEqual(
+            colours.rematched(labelsUnnamed: false, storedNames: storedNames, labelHeight: labelHeight).captions
+                .map(\.spaceID),
+            ["11"])
     }
 
     func testADraggedThumbnailIsKnownByItsPlaceNotItsTitle() {
@@ -1178,12 +1188,12 @@ final class MissionControlLabelsTests: XCTestCase {
         let titles = ["Desktop 1", "Desktop 2", "Desktop 3"]
         let grown = dockBar(titles, spaceIDs: ["12", "13", "11"], spacing: 300)
         let now = dockBar(titles, spaceIDs: ["13", "11", "12"], labelsUnnamed: true)
-        let placed = grown.placing(now)
+        let placed = grown.placing(now, labelHeight: labelHeight)
         XCTAssertEqual(placed.spaceIDs, now.spaceIDs)
         XCTAssertEqual(placed.captions.map(\.spaceID), ["13", "11", "12"])
         XCTAssertEqual(placed.captions.map(\.name), ["Desktop 1", "Mail", "Desktop 3"])
         XCTAssertEqual(placed.captions.map(\.centre), grown.buttons.map {
-            MissionControlLabels.captionCentre(below: $0.frame)
+            captionCentre($0.frame)
         })
         XCTAssertEqual(placed.captions.map(\.maxWidth), [300, 300, 300].map { $0 - MissionControlLabels.labelGap })
     }
@@ -1205,7 +1215,7 @@ final class MissionControlLabelsTests: XCTestCase {
                     CGRect(x: midX - width / 2, y: screen.minY + 8, width: width, height: thumbnailHeight))
         }
         let captions = buttons.indices.map { index in
-            Caption(centre: MissionControlLabels.captionCentre(below: buttons[index].frame), maxWidth: 148,
+            Caption(centre: captionCentre(buttons[index].frame), maxWidth: 148,
                     index: index, covers: buttons[index].title, name: "Space \(index + 1)", colorHex: nil,
                     spaceID: "\(index + 1)")
         }
@@ -1403,9 +1413,9 @@ final class MissionControlLabelsTests: XCTestCase {
     func testReReadThumbnailsMoveTheirCaptionsUnderThemAtTheWidthsLeft() throws {
         let bar = thumbnailBar()
         let frames = magnifiedBar.buttons.map(\.frame)
-        let followed = try XCTUnwrap(bar.following(count: 16, frames: frames))
+        let followed = try XCTUnwrap(bar.following(count: 16, frames: frames, labelHeight: labelHeight))
         XCTAssertEqual(followed.buttons.map(\.frame), frames)
-        XCTAssertEqual(followed.captions.map(\.centre), frames.map(MissionControlLabels.captionCentre(below:)))
+        XCTAssertEqual(followed.captions.map(\.centre), frames.map(captionCentre))
         XCTAssertEqual(followed.captions.map(\.spaceID), bar.captions.map(\.spaceID))
         let centres = frames.map(\.midX)
         XCTAssertEqual(followed.captions[5].maxWidth, min(centres[5] - centres[4], centres[6] - centres[5])
@@ -1418,24 +1428,24 @@ final class MissionControlLabelsTests: XCTestCase {
         var bar = thumbnailBar()
         bar.captions = [bar.captions[2], bar.captions[9]]
         let frames = magnifiedBar.buttons.map(\.frame)
-        let followed = try XCTUnwrap(bar.following(count: 16, frames: frames))
+        let followed = try XCTUnwrap(bar.following(count: 16, frames: frames, labelHeight: labelHeight))
         XCTAssertEqual(followed.captions.map(\.centre),
-                       [frames[2], frames[9]].map(MissionControlLabels.captionCentre(below:)))
+                       [frames[2], frames[9]].map(captionCentre))
     }
 
     func testThumbnailsThatCannotBeReReadOrChangedInNumberAreMeasuredAgain() {
         let bar = thumbnailBar()
         let frames = magnifiedBar.buttons.map(\.frame)
-        XCTAssertNil(bar.following(count: 16, frames: nil))
-        XCTAssertNil(bar.following(count: nil, frames: frames))
-        XCTAssertNil(bar.following(count: 17, frames: frames))
-        XCTAssertNil(bar.following(count: 16, frames: Array(frames.dropLast())))
+        XCTAssertNil(bar.following(count: 16, frames: nil, labelHeight: labelHeight))
+        XCTAssertNil(bar.following(count: nil, frames: frames, labelHeight: labelHeight))
+        XCTAssertNil(bar.following(count: 17, frames: frames, labelHeight: labelHeight))
+        XCTAssertNil(bar.following(count: 16, frames: Array(frames.dropLast()), labelHeight: labelHeight))
     }
 
     /// So the reader's test for the strip sliding compares with the thumbnails as last read.
     func testReReadThumbnailsMoveTheFirstAndLastMarkers() throws {
         let frames = magnifiedBar.buttons.map(\.frame)
-        let followed = try XCTUnwrap(thumbnailBar().following(count: 16, frames: frames))
+        let followed = try XCTUnwrap(thumbnailBar().following(count: 16, frames: frames, labelHeight: labelHeight))
         XCTAssertEqual(followed.firstButtonX, frames[0].minX)
         XCTAssertEqual(followed.lastButtonX, frames[15].minX)
     }
@@ -1468,7 +1478,7 @@ final class MissionControlLabelsTests: XCTestCase {
             index == 5 ? CGRect(x: frame.minX, y: frame.minY, width: frame.width + 30, height: frame.height)
                 : index > 5 ? frame.offsetBy(dx: 30, dy: 0) : frame
         }
-        let after = try XCTUnwrap(before.following(count: 16, frames: frames))
+        let after = try XCTUnwrap(before.following(count: 16, frames: frames, labelHeight: labelHeight))
         XCTAssertEqual(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: false), 15)
         XCTAssertNil(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: true))
         let slid = before.offsetBy(dx: -40)

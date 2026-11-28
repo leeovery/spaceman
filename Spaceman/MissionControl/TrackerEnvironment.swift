@@ -89,6 +89,10 @@ struct TrackerEnvironment {
     var startRecorder: () -> Void
     /// Stops the debug motion recording.
     var stopRecorder: () -> Void
+    /// Whether the Dock, by its element, shows Mission Control.
+    var showsMissionControl: (AXUIElement) -> Bool
+    /// How the labels measure text.
+    var textMetrics: TextMetrics
 
     /// The pointer in Accessibility's coordinates.
     func axMouseLocation() -> CGPoint {
@@ -135,7 +139,9 @@ extension TrackerEnvironment {
         needsScreenRecording: { MissionControlLabelStyle.needsScreenRecordingNow() },
         requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
         startRecorder: { MissionControlMotionRecorder.shared.start() },
-        stopRecorder: { MissionControlMotionRecorder.shared.stop() })
+        stopRecorder: { MissionControlMotionRecorder.shared.stop() },
+        showsMissionControl: { AX.children(of: $0).contains { AX.title(of: $0) == "Mission Control" } },
+        textMetrics: .system)
 
     /// The running app's process, and its element, answering within `MissionControlLabels.axMessagingTimeout`.
     private static func findRunningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {
@@ -145,5 +151,29 @@ extension TrackerEnvironment {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, MissionControlLabels.axMessagingTimeout)
         return (app.processIdentifier, element)
+    }
+}
+
+/// How the labels measure text: the height of a label in its box, which places a caption's centre below its thumbnail,
+/// and, for the strips, the native captions' ink and the names drawn in their text. `system` measures the system's
+/// fonts; a test hands in fixed metrics, so a font revision moves nothing it checks.
+struct TextMetrics {
+
+    /// The height of one label.
+    var labelHeight: CGFloat
+    /// A native caption's ink, its text at a size in points.
+    var ink: (String, CGFloat) -> StripNames.Ink
+    /// A name drawn on clear in a caption's text, at a scale in pixels to the point.
+    var name: (String, CaptionStrip.TextStyle, CGFloat) -> NameImage?
+
+    /// The system's fonts, measured on the main thread.
+    static var system: TextMetrics {
+        TextMetrics(
+            labelHeight: MissionControlLabelOverlay.labelHeight,
+            ink: { text, size in
+                StripNames.Ink(width: MissionControlCaptionLook.inkBounds(of: text, size: size).width,
+                               offset: MissionControlCaptionLook.inkOffset(of: text, size: size))
+            },
+            name: { NameImage.render($0, style: $1, scale: $2) })
     }
 }

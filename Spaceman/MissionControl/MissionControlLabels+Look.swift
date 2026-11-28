@@ -139,6 +139,7 @@ extension MissionControlLabels {
     static func lookResult(
         of jobs: [LookJob], captured: [MissionControlCaptionLook.Captured?], backgrounds: [String: String]
     ) -> (CaptionLooks.Result, [LookReport]) {
+        precondition(captured.count == jobs.count, "A capture brings back one screen for each job")
         var result = CaptionLooks.Result(backgrounds: backgrounds)
         var reports: [LookReport] = []
         for (job, captured) in zip(jobs, captured) {

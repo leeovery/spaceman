@@ -47,7 +47,8 @@ extension MissionControlLabels {
         // Its depth is measured from the bar's top where the overlay puts it, so a bar resting a little short of
         // fully in isn't lifted twice.
         let hovered = CaptionToMatch(
-            key: capture.key, centre: Self.captionCentre(below: thumbnail.frame),
+            key: capture.key,
+            centre: Self.captionCentre(below: thumbnail.frame, labelHeight: environment.textMetrics.labelHeight),
             barTop: CaptionStrips.depthTop(of: bar), barBottom: bar.frame.maxY, maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")
         let motion = barMotionCount

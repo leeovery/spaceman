@@ -248,6 +248,12 @@ struct StripNames {
 
     private var images: [Key: NameImage] = [:]
     private var inks: [InkKey: Ink] = [:]
+    private let metrics: TextMetrics
+
+    /// Names drawn, and ink measured, by `metrics`.
+    init(metrics: TextMetrics) {
+        self.metrics = metrics
+    }
 
     /// A native caption's ink: its width, and how far right of the middle of its advance its middle lies.
     struct Ink {
@@ -258,7 +264,7 @@ struct StripNames {
     mutating func image(for name: String, style: CaptionStrip.TextStyle, scale: CGFloat) -> NameImage? {
         let key = Key(text: name, style: style, scale: scale)
         if let image = images[key] { return image }
-        guard let image = NameImage.render(name, style: style, scale: scale) else { return nil }
+        guard let image = metrics.name(name, style, scale) else { return nil }
         if images.count >= Self.limit { images = [:] }
         images[key] = image
         return image
@@ -267,8 +273,7 @@ struct StripNames {
     mutating func ink(of text: String, style: CaptionStrip.TextStyle) -> Ink {
         let key = InkKey(text: text, fontSize: style.fontSize)
         if let ink = inks[key] { return ink }
-        let ink = Ink(width: MissionControlCaptionLook.inkBounds(of: text, size: style.fontSize).width,
-                      offset: MissionControlCaptionLook.inkOffset(of: text, size: style.fontSize))
+        let ink = metrics.ink(text, style.fontSize)
         if inks.count >= Self.limit { inks = [:] }
         inks[key] = ink
         return ink

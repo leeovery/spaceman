@@ -149,7 +149,7 @@ final class MissionControlLabels {
     var shotStrip: ShotStrip?
     /// The names drawn over strips, rendered ahead of their thumbnails' hover, and the style each strip's names were
     /// last rendered in this session.
-    var stripNames = StripNames()
+    var stripNames: StripNames
     var preparedStyles: [String: CaptionStrip.TextStyle] = [:]
     /// Counts frames that found the bars moving, or off their places, so a strip's capture can tell whether they
     /// moved while it ran; and since when they have been still. Thumbnails resizing don't count.
@@ -241,9 +241,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-
-        // Measure the label font here, on the main thread, before the Dock reader needs it.
-        _ = MissionControlLabelOverlay.labelHeight
+        stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
         swipe.currentRetraction = { [weak self] in
@@ -256,9 +254,10 @@ final class MissionControlLabels {
     }
 
     convenience init() {
+        let environment = TrackerEnvironment.live
         self.init(
-            environment: .live, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(), clock: FrameClock())
+            environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
+            reader: DockReader(labelHeight: environment.textMetrics.labelHeight), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -470,7 +469,7 @@ final class MissionControlLabels {
 
         // Dock (macOS 26 and earlier)
         if environment.spacesBarIsInDock, let dock = appElement("com.apple.dock"),
-           AX.children(of: dock).contains(where: { AX.title(of: $0) == "Mission Control" }) {
+           environment.showsMissionControl(dock) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
@@ -564,8 +563,9 @@ final class MissionControlLabels {
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
         let storedNames = environment.storedNames()
+        let labelHeight = environment.textMetrics.labelHeight
         let rematch = { (layout: BarLayout) in
-            layout.rematched(labelsUnnamed: labelsUnnamed, storedNames: storedNames)
+            layout.rematched(labelsUnnamed: labelsUnnamed, storedNames: storedNames, labelHeight: labelHeight)
         }
         restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows).map(rematch)
     }
@@ -631,7 +631,7 @@ final class MissionControlLabels {
             // Where as many thumbnails went last time: the places, not the spaces, which may since have moved.
             let hovered = bar.buttons.firstIndex { $0.frame.minX <= point.x && point.x <= $0.frame.maxX }
             let dx = hovered.map { point.x - layout.buttons[$0].frame.midX } ?? 0
-            to = layout.offsetBy(dx: dx).placing(bar)
+            to = layout.offsetBy(dx: dx).placing(bar, labelHeight: environment.textMetrics.labelHeight)
         } else {
             return
         }

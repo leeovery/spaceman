@@ -72,6 +72,9 @@ final class FakeSystem {
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
+    /// Whether the Dock shows Mission Control, as a poll finds it.
+    var dockShowsMissionControl = false
+    var textMetrics = TextMetrics.system
     var needsScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
@@ -170,7 +173,9 @@ final class FakeSystem {
             needsScreenRecording: { [unowned self] in self.needsScreenRecording },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
-            stopRecorder: { [unowned self] in self.recorderStops += 1 })
+            stopRecorder: { [unowned self] in self.recorderStops += 1 },
+            showsMissionControl: { [unowned self] _ in self.dockShowsMissionControl },
+            textMetrics: textMetrics)
     }
 }
 
@@ -559,7 +564,8 @@ struct DockBar: CustomStringConvertible {
             frame: CGRect(x: Self.screen.minX, y: Self.screen.minY - lift, width: Self.screen.width, height: height),
             firstButtonX: found.first?.frame.minX, screen: Self.screen, displayID: FakeSystem.screen.displayID,
             captions: MissionControlLabels.dockCaptions(
-                found, spaceIDs: shown, labelsUnnamed: labelsUnnamed, storedNames: storedNames).captions,
+                found, spaceIDs: shown, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+                labelHeight: MissionControlLabelOverlay.labelHeight).captions,
             buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: shown,
             lastButtonX: found.last?.frame.minX, addButton: addButton.offsetBy(dx: 0, dy: -lift))
     }
