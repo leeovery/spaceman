@@ -1,0 +1,427 @@
+//
+//  MissionControlTrackerTests.swift
+//  SpacemanTests
+//
+
+import AppKit
+import XCTest
+@testable import Spaceman
+
+/// The tracker built on fakes, moved only by what the test drives.
+final class MissionControlTrackerTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    private var system: FakeSystem!
+    private let overlay = FakeLabelDrawing()
+    private let swipe = FakeSwipeSource()
+    private let reader = FakeBarReader()
+    private let clock = FakeFrameClock()
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "MissionControlTrackerTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+        system = FakeSystem(defaults: defaults)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    private func makeLabels() -> MissionControlLabels {
+        MissionControlLabels(
+            environment: system.environment(), overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    func testATrackerOnFakesStartsNothingUntilDriven() {
+        let labels = makeLabels()
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(swipe.starts, 0)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(system.trustAsked, 0)
+        XCTAssertEqual(system.appsAsked, [])
+        XCTAssertEqual(reader.begins.count, 0)
+        XCTAssertEqual(overlay.prepared, [])
+        XCTAssertEqual(system.main.pending.count, 0)
+        XCTAssertEqual(system.background.pending.count, 0)
+    }
+
+    func testATrackerOnFakesTracksMissionControlAndTicksOnThemAlone() {
+        let labels = makeLabels()
+
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(reader.begins.map(\.dockPID), [FakeSystem.dockPID])
+        XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
+        XCTAssertTrue(clock.isRunning)
+
+        system.now += clock.frameDuration
+        clock.frame(target: system.now + clock.frameDuration)
+
+        // Beginning ticks once; the Dock has answered neither, so the labels wait hidden.
+        XCTAssertEqual(reader.requests.count, 2)
+        XCTAssertEqual(overlay.hides, 2)
+        XCTAssertEqual(overlay.renders.count, 0)
+        // With the recording off, nothing but the Dock is looked for and nothing is noted.
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+        XCTAssertEqual(system.notes, [])
+    }
+
+    func testTheSwipeSourcesSwipesClicksAndDropsReachTheTracker() {
+        system.isRecording = true
+        let labels = makeLabels()
+
+        swipe.onSwipe?()
+        XCTAssertTrue(labels.isTracking)
+
+        swipe.onClick?(CGPoint(x: 10, y: 20))
+        XCTAssertTrue(system.notes.contains { $0.text == "click at 10,20" })
+
+        swipe.onDrop?(CGPoint(x: 30, y: 40))
+        XCTAssertTrue(system.notes.contains { $0.text == "drop at 30,40" })
+        XCTAssertEqual(reader.remeasuresSoon, 1)
+    }
+
+    // MARK: - Readings
+
+    private func namesRow(_ count: Int) -> BarLayout {
+        DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+    }
+
+    func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() {
+        let bar = namesRow(3)
+        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5, latency: 0.001, measured: true)
+        XCTAssertEqual(reader.reading.session, 1)
+        XCTAssertEqual(reader.reading.time, 5)
+        XCTAssertEqual(reader.reading.requested, 5)
+        XCTAssertEqual(reader.reading.answered, 5.001)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+        XCTAssertEqual(reader.reading.selected, [0])
+
+        // Following the bar as measured is no new measurement.
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5.02, measured: false)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5.04, measured: true)
+        XCTAssertEqual(reader.reading.layoutsVersion, 2)
+
+        // A session counts its measurements afresh.
+        reader.end()
+        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 6, measured: true)
+        XCTAssertEqual(reader.reading.session, 3)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+    }
+
+    func testATrackerDrawsTheBarTheReaderAnswers() {
+        let labels = makeLabels()
+        let bar = namesRow(3)
+        labels.missionControlBegan(at: system.now)
+
+        system.now += clock.frameDuration
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [nil], at: system.now, measured: true)
+        clock.frame(target: system.now + clock.frameDuration)
+
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["1", "2", "3"])
+        XCTAssertEqual(labels.restingLayouts.map(\.buttons.count), [3])
+    }
+
+    // MARK: - Captures
+
+    private let screenKey = CaptionLooks.screenKey(FakeSystem.screen.frame)
+    private let named = [
+        "1": SpaceNameInfo(spaceNum: 1, spaceName: "Mail", spaceLabel: "1"),
+        "2": SpaceNameInfo(spaceNum: 2, spaceName: "Code", spaceLabel: "2"),
+        "6": SpaceNameInfo(spaceNum: 6, spaceName: "Music", spaceLabel: "6"),
+    ]
+
+    /// Frames for `seconds`, the Dock answering `bar` each one, as measured in the first.
+    private func frames(for seconds: TimeInterval, showing bar: BarLayout) {
+        let end = system.now + seconds
+        var measured = reader.reading.layouts.isEmpty
+        while system.now < end {
+            system.now += clock.frameDuration
+            reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: system.now, measured: measured)
+            measured = false
+            clock.frame(target: system.now + clock.frameDuration)
+        }
+    }
+
+    /// A native-look session on a names row with Mail and Code, at rest long enough for its looks to be captured: the
+    /// labels, which the capture holds only weakly, and the capture.
+    private func captureTheNamesRow() throws -> (MissionControlLabels, FakeSystem.LookCapture) {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [screenKey: "hills"]
+        system.storedNames = named
+        let labels = makeLabels()
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.4, showing: namesRow)
+        return (labels, try XCTUnwrap(system.lookCaptures.first))
+    }
+
+    private var namesRow: BarLayout {
+        DockBar.names(2).layout(spaces: ["1", "2"], labelsUnnamed: false, storedNames: named)
+    }
+
+    func testALookCapturesFindsAreKeptWithWhatItsScreenShowed() throws {
+        let (labels, capture) = try captureTheNamesRow()
+        XCTAssertEqual(capture.backgrounds, [screenKey: "hills"])
+        let look = try XCTUnwrap(FakeCaptures.look())
+
+        let found = Dictionary(uniqueKeysWithValues: capture.jobs.flatMap(\.captions).map { ($0.key, look) })
+        capture.finish(with: [(looks: found, report: nil, taken: system.now)])
+
+        XCTAssertEqual(system.savedLooks.map(\.file), ["FAKE-SCREEN-2560x1440"])
+        XCTAssertEqual(system.savedLooks.first?.looks.background, "hills")
+        XCTAssertEqual(system.savedLooks.first?.looks.entries.map(\.name), ["Mail|40", "Code|40"])
+        XCTAssertNotNil(labels.captionLooks.look(for: try XCTUnwrap(namesRow.captions.first), on: namesRow))
+    }
+
+    func testALookCaptureThatFailsKeepsNothingAndIsTakenAgainAfterAnotherRest() throws {
+        let (labels, capture) = try captureTheNamesRow()
+
+        capture.finish(with: [nil])
+        XCTAssertEqual(system.savedLooks.count, 0)
+        frames(for: 0.4, showing: namesRow)
+
+        XCTAssertEqual(system.lookCaptures.count, 2)
+        XCTAssertTrue(labels.isCapturing)
+    }
+
+    func testAStripCapturesShotReachesTheLabelsOnceTheBarIsReadAfterIt() throws {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [screenKey: "hills"]
+        system.storedNames = named
+        let labels = makeLabels()
+        labels.magnification.adopt(["FAKE-SCREEN|2560|16": .magnifies])
+        let hovered = DockBar.thumbnails(16, magnified: 5)
+        system.mouseLocation = NSPoint(x: hovered.middle(of: 5), y: FakeSystem.screen.frame.maxY - 70)
+        let bar = hovered.layout(spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named)
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.3, showing: bar)
+        let capture = try XCTUnwrap(system.stripCaptures.first)
+        XCTAssertEqual(capture.background, "hills")
+        XCTAssertEqual(overlay.renders.last?.labels.count, 0)
+
+        capture.done(MissionControlCaptionLook.StripShot(
+            captured: .strip(try XCTUnwrap(FakeCaptures.strip(background: "hills"))), taken: system.now))
+        frames(for: clock.frameDuration, showing: bar)
+
+        XCTAssertFalse(labels.isCapturingStrip)
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["6"])
+        XCTAssertNotNil(overlay.renders.last?.labels.first?.strip)
+    }
+
+    // MARK: - Pointer, trackpad and display
+
+    func testAPressLetGoWhereItWentDownIsAClickAndOneThatMovedADropThePressHeldMeanwhile() {
+        var seen: [String] = []
+        swipe.onClick = { [unowned self] in seen.append("click \($0.x), pressed \(self.swipe.pressedAt != nil)") }
+        swipe.onDrop = { [unowned self] in seen.append("drop \($0.x), pressed \(self.swipe.pressedAt != nil)") }
+
+        swipe.press(at: CGPoint(x: 10, y: 10))
+        swipe.release(at: CGPoint(x: 10 + MissionControlSwipeTracker.clickSlop, y: 10))
+        swipe.press(at: CGPoint(x: 10, y: 10))
+        swipe.release(at: CGPoint(x: 15, y: 10))
+        swipe.release(at: CGPoint(x: 20, y: 10))
+
+        XCTAssertEqual(seen, ["click 14.0, pressed true", "drop 15.0, pressed true"])
+        XCTAssertNil(swipe.pressedAt)
+    }
+
+    func testAFrameWithNoDurationLastsAsLongAsTheLast() {
+        clock.start()
+        clock.frame(target: 1, duration: 1.0 / 120)
+        clock.frame(target: 2)
+
+        XCTAssertEqual(clock.frameDuration, 1.0 / 120)
+    }
+
+    func testThePointerIsPutInAccessibilitysCoordinatesFromTheFirstScreensTop() {
+        system.screens = [ScreenInfo(
+            frame: CGRect(x: 0, y: 0, width: 1728, height: 1117), displayID: 2, uuid: "BUILT-IN", scale: 2)]
+        system.mouseLocation = NSPoint(x: 100, y: 1000)
+
+        XCTAssertEqual(system.environment().axMouseLocation(), CGPoint(x: 100, y: 117))
+    }
+
+    // MARK: - Caption watcher
+
+    func testTheCaptionWatcherHandsOnlyChangesToTheMainThreadAndOnlyWhileStreaming() {
+        let watcher = FakeCaptionWatcher(now: { [unowned self] in self.system.now }, main: system.main)
+        var changes = 0
+        watcher.onChange = { changes += 1 }
+        let start = { watcher.start(displayID: 1, screen: FakeSystem.screen.frame, band: .zero) }
+
+        watcher.deliver([100])
+        XCTAssertFalse(watcher.isLive)
+        start()
+        start()
+        XCTAssertEqual(watcher.starts.count, 1)
+
+        watcher.deliver([100, 200])
+        XCTAssertEqual(changes, 0)
+        system.main.drain()
+        XCTAssertEqual(changes, 1)
+
+        // The same captions again, and a frame with nothing new, are delivered with no change.
+        system.now += 0.01
+        watcher.deliver([100, 200])
+        system.now += 0.01
+        watcher.deliverIdle()
+        system.main.drain()
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.shown, system.now)
+        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.middles, [100, 200])
+
+        watcher.deliver([110, 200])
+        system.main.drain()
+        XCTAssertEqual(changes, 2)
+
+        // A stream started afresh has seen nothing yet.
+        watcher.stop()
+        XCTAssertFalse(watcher.isLive)
+        start()
+        watcher.deliver([110, 200])
+        system.main.drain()
+        XCTAssertEqual(changes, 3)
+    }
+
+    // MARK: - Running
+
+    func testTurningTheLabelsOnListensPollsAndRecordsAndTurningThemOffUndoesIt() {
+        let labels = makeLabels()
+
+        labels.start()
+        labels.start()
+
+        XCTAssertTrue(labels.isRunning)
+        XCTAssertNotNil(system.windowServerHandler)
+        // The window server's events catch every open: the poll is only a safety net.
+        XCTAssertEqual(system.polls.map(\.interval), [1])
+        XCTAssertEqual(swipe.starts, 1)
+        XCTAssertEqual(system.recorderStarts, 1)
+
+        labels.stop()
+
+        XCTAssertFalse(labels.isRunning)
+        XCTAssertEqual(system.polls.map(\.stopped), [true])
+        XCTAssertEqual(swipe.stops, 1)
+        XCTAssertEqual(swipe.starts, 1)
+        XCTAssertEqual(system.recorderStops, 1)
+        XCTAssertEqual(overlay.closes, 1)
+    }
+
+    func testWithoutTheWindowServersEventsTheLabelsPollEvery50ms() {
+        system.takesWindowServerEvents = false
+        let labels = makeLabels()
+
+        labels.start()
+
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
+    }
+
+    func testTheWindowServersEventsReachRunningLabels() {
+        let labels = makeLabels()
+        labels.start()
+
+        system.post(WindowServerEvents.missionControlBegan)
+
+        XCTAssertTrue(labels.isTracking)
+    }
+
+    func testRunningLabelsAskForScreenRecordingOnceWhenTheNativeLookNeedsIt() {
+        system.needsScreenRecording = true
+        let labels = makeLabels()
+
+        labels.start()
+        labels.stop()
+        labels.start()
+
+        XCTAssertEqual(system.screenRecordingRequests, 1)
+    }
+
+    func testASwitchOfSpaceHasRunningLabelsReadWhatTheScreensShowOnceTheRunLoopTurns() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels()
+        labels.start()
+        XCTAssertEqual(system.backgroundReads, 1)
+
+        system.currentSpaceIDs = ["7"]
+        labels.activeSpaceChanged()
+
+        XCTAssertEqual(labels.currentSpaceIDs, ["7"])
+        XCTAssertEqual(system.backgroundReads, 1)
+        system.main.drain()
+        XCTAssertEqual(system.backgroundReads, 2)
+    }
+
+    func testASwitchOfSpaceHasLabelsThatAreOffReadNothing() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels()
+
+        labels.activeSpaceChanged()
+        system.main.drain()
+
+        XCTAssertEqual(system.backgroundReads, 0)
+    }
+
+    func testAnEndedDockIsLookedForAfresh() {
+        let labels = makeLabels()
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now + 1)
+        labels.endTracking()
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+
+        labels.appTerminated(FakeSystem.dockPID)
+        labels.missionControlBegan(at: system.now + 2)
+
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock", "com.apple.dock"])
+    }
+
+    func testResettingRunningLabelsEndsTrackingClosesTheWindowsAndListensForSwipesAfresh() {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [CaptionLooks.screenKey(FakeSystem.screen.frame): "hills"]
+        let labels = makeLabels()
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        let reads = system.backgroundReads
+
+        labels.reset(reason: "screens changed")
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(reader.ends, 1)
+        XCTAssertEqual(overlay.closes, 1)
+        XCTAssertEqual(swipe.stops, 1)
+        XCTAssertEqual(swipe.starts, 2)
+        XCTAssertEqual(system.backgroundReads, reads)
+        system.main.drain()
+        XCTAssertEqual(system.backgroundReads, reads + 1)
+    }
+
+    func testTheWindowsOverTheBarsAreListedOffTheMainThreadAndNotedOnIt() {
+        system.isRecording = true
+        system.windows = [ListedWindow(
+            layer: 20, owner: "Dock", pid: FakeSystem.dockPID, bounds: CGRect(x: 0, y: 0, width: 2560, height: 146),
+            name: nil)]
+        let labels = makeLabels()
+        let noted = { (prefix: String) in self.system.notes.contains { $0.text.hasPrefix(prefix) } }
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertFalse(noted("windows over the bar"))
+        system.background.drain()
+        XCTAssertFalse(noted("windows over the bar"))
+        system.main.drain()
+
+        XCTAssertTrue(noted("windows over the bar (tracking began): 20 Dock 0,0,2560,146; +0 at layer 0"))
+        XCTAssertTrue(noted("overlay level 21 would be: above the Dock's layer 20, below the menu bar's 24"))
+    }
+}

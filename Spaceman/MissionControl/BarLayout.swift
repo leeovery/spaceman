@@ -276,7 +276,7 @@ enum DesktopChange: CustomStringConvertible {
 /// Labels moving as a desktop comes or goes, from where each space's thumbnail was.
 struct Reflow {
     let screen: CGRect
-    let timing: DockMotion.Timing
+    let timing: MotionTiming
     let reference: TimeInterval
     let from: [String: CGPoint]
     /// The spaces the bar showed before, by its thumbnails; empty when they weren't known.

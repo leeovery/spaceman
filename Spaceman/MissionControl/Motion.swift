@@ -1,0 +1,171 @@
+//
+//  Motion.swift
+//  Spaceman
+//
+//  What a replayed motion is made of: when it starts after the event it is timed from, how long it
+//  takes and the curve it follows, and the moves, shifts and slides that one timing drives.
+//
+
+import Foundation
+
+/// A motion that starts `delay` after the event it is timed from and takes `duration`.
+struct MotionTiming: Equatable {
+    let delay: TimeInterval
+    let duration: TimeInterval
+    let curve: CubicBezier
+
+    /// How far through the motion it is at `time`, eased, from 0 to 1, when timed from `reference`.
+    func progress(at time: TimeInterval, from reference: TimeInterval) -> CGFloat {
+        guard duration > 0 else { return 1 }
+        return CGFloat(curve.value(at: (time - reference - delay) / duration))
+    }
+
+    func end(from reference: TimeInterval) -> TimeInterval {
+        reference + delay + duration
+    }
+
+    /// How long after `reference` the motion first gets `fraction` of the way.
+    func time(toReach fraction: CGFloat) -> TimeInterval {
+        var low = 0.0
+        var high = duration
+        for _ in 0..<30 {
+            let middle = (low + high) / 2
+            if curve.value(at: middle / duration) < Double(fraction) { low = middle } else { high = middle }
+        }
+        return delay + (low + high) / 2
+    }
+}
+
+/// A replayed move of one label, as an offset in points from where it is placed (y down, as in
+/// Accessibility): `from` at the start, nothing at the end.
+struct TimedMove: Equatable {
+    let timing: MotionTiming
+    let reference: TimeInterval
+    let from: CGVector
+
+    func isFinished(at time: TimeInterval) -> Bool {
+        time >= timing.end(from: reference)
+    }
+
+    /// When the move starts (system uptime).
+    var start: TimeInterval { reference + timing.delay }
+
+    /// The offset at `time`.
+    func offset(at time: TimeInterval) -> CGVector {
+        let left = 1 - timing.progress(at: time, from: reference)
+        return CGVector(dx: from.dx * left, dy: from.dy * left)
+    }
+
+    func earlier(by lead: TimeInterval) -> TimedMove {
+        TimedMove(timing: timing, reference: reference - lead, from: from)
+    }
+
+    /// The offset at `steps + 1` evenly spaced moments from the move's start to its end.
+    func keyframes(steps: Int) -> [CGVector] {
+        (0...steps).map { step in
+            let left = 1 - CGFloat(timing.curve.value(at: Double(step) / Double(steps)))
+            return CGVector(dx: from.dx * left, dy: from.dy * left)
+        }
+    }
+}
+
+/// A replayed sideways slide of a bar's thumbnails, as an offset in points from where the Dock now
+/// reports them: `from` at the start, 0 at the end.
+struct TimedShift: Equatable {
+    let timing: MotionTiming
+    let reference: TimeInterval
+    let from: CGFloat
+
+    func offset(at time: TimeInterval) -> CGFloat {
+        from * (1 - timing.progress(at: time, from: reference))
+    }
+
+    func isFinished(at time: TimeInterval) -> Bool {
+        time >= timing.end(from: reference)
+    }
+
+    /// When the slide starts moving (system uptime).
+    var start: TimeInterval { reference + timing.delay }
+
+    func earlier(by lead: TimeInterval) -> TimedShift {
+        TimedShift(timing: timing, reference: reference - lead, from: from)
+    }
+
+    /// The offset at `steps + 1` evenly spaced moments from the slide's start to its end.
+    func keyframes(steps: Int) -> [CGFloat] {
+        (0...steps).map { step in from * (1 - CGFloat(timing.curve.value(at: Double(step) / Double(steps)))) }
+    }
+}
+
+/// A replayed slide of the bar, as a retraction: 0 with the bar in place, 1 with it off the screen.
+struct TimedSlide: Equatable {
+    let timing: MotionTiming
+    let reference: TimeInterval
+    let from: CGFloat
+    let to: CGFloat
+
+    func retraction(at time: TimeInterval) -> CGFloat {
+        from + (to - from) * timing.progress(at: time, from: reference)
+    }
+
+    func isFinished(at time: TimeInterval) -> Bool {
+        time >= timing.end(from: reference)
+    }
+
+    /// The same slide, `lead` seconds sooner.
+    func earlier(by lead: TimeInterval) -> TimedSlide {
+        TimedSlide(timing: timing, reference: reference - lead, from: from, to: to)
+    }
+
+    /// When the slide starts moving (system uptime).
+    var start: TimeInterval { reference + timing.delay }
+
+    /// The slide's retraction at `steps + 1` evenly spaced moments from its start to its end, for a
+    /// keyframe animation.
+    func keyframes(steps: Int) -> [CGFloat] {
+        (0...steps).map { step in
+            from + (to - from) * CGFloat(timing.curve.value(at: Double(step) / Double(steps)))
+        }
+    }
+}
+
+/// An easing curve from (0, 0) to (1, 1) with control points (x1, y1) and (x2, y2), as CSS's
+/// cubic-bezier(). The y values may leave 0...1, for curves that overshoot and settle back.
+struct CubicBezier: Equatable {
+    let x1: Double
+    let y1: Double
+    let x2: Double
+    let y2: Double
+
+    init(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double) {
+        self.x1 = x1
+        self.y1 = y1
+        self.x2 = x2
+        self.y2 = y2
+    }
+
+    /// The curve's height `x` of the way across: 0 before the start and 1 after the end.
+    func value(at x: Double) -> Double {
+        guard x > 0 else { return 0 }
+        guard x < 1 else { return 1 }
+        return Self.coordinate(parameter(forX: x), c1: y1, c2: y2)
+    }
+
+    /// One coordinate at curve parameter `s`, for control-point coordinates `c1` and `c2`.
+    private static func coordinate(_ s: Double, c1: Double, c2: Double) -> Double {
+        let u = 1 - s
+        return 3 * u * u * s * c1 + 3 * u * s * s * c2 + s * s * s
+    }
+
+    /// The parameter where the curve is `x` across, by bisection: with x1 and x2 in 0...1 the curve
+    /// only ever moves right.
+    private func parameter(forX x: Double) -> Double {
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<32 {
+            let mid = (low + high) / 2
+            if Self.coordinate(mid, c1: x1, c2: x2) < x { low = mid } else { high = mid }
+        }
+        return (low + high) / 2
+    }
+}

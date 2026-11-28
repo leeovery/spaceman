@@ -32,7 +32,7 @@ extension MissionControlLabels {
                   var capture = captionStrips.capture(
                     key: key, hovered: place, thumbnail: bar.buttons[place].frame, at: now, steadySince: steadySince),
                   // Read as a look's capture reads it, once it is due: what the screen shows as it is shot.
-                  let background = CaptionLooks.currentBackgrounds()[CaptionLooks.screenKey(bar.screen)]
+                  let background = environment.backgrounds()[CaptionLooks.screenKey(bar.screen)]
             else { continue }
             capture.background = background
             startStripCapture(capture, of: bar)
@@ -51,25 +51,36 @@ extension MissionControlLabels {
             barTop: CaptionStrips.depthTop(of: bar), barBottom: bar.frame.maxY, maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")
         let motion = barMotionCount
-        let displayID = bar.displayID, screen = bar.screen, background = capture.background
+        let screen = bar.screen
         let owner = WeakOwner(self)
+        environment.captureStrip(bar.displayID, screen, hovered, capture.background) { shot in
+            // An earlier session's shot would take the place of this session's own.
+            guard let labels = owner.labels, labels.captionStrips.isCurrent(capture) else { return }
+            if let shot {
+                labels.shotStrip = ShotStrip(capture: capture, shot: shot, motion: motion, screen: screen)
+            } else {
+                labels.finishStripCapture(capture, nil, motion: motion, thumbnailStayed: true)
+            }
+        }
+    }
+
+    /// Captures `screen`'s caption row on `displayID`, at the depth of `hovered`, over `background`, off the main
+    /// thread, then hands the shot to `done` on the main thread.
+    static func captureStrip(
+        displayID: CGDirectDisplayID, screen: CGRect, hovered: CaptionToMatch, background: String,
+        then done: @escaping @Sendable (MissionControlCaptionLook.StripShot?) -> Void
+    ) {
         Task.detached(priority: .userInitiated) {
             let shot = await MissionControlCaptionLook.captureStrip(
                 displayID: displayID, screen: screen, hovered: hovered, background: background)
             DispatchQueue.main.async {
-                // An earlier session's shot would take the place of this session's own.
-                guard let labels = owner.labels, labels.captionStrips.isCurrent(capture) else { return }
-                if let shot {
-                    labels.shotStrip = ShotStrip(capture: capture, shot: shot, motion: motion, screen: screen)
-                } else {
-                    labels.finishStripCapture(capture, nil, motion: motion, thumbnailStayed: true)
-                }
+                done(shot)
             }
         }
     }
 
     /// Takes in `shot` once `reading` was read after it, telling whether its hovered thumbnail moved meanwhile.
-    func finishStripCapture(_ shot: ShotStrip, reading: DockReader.Reading) {
+    func finishStripCapture(_ shot: ShotStrip, reading: BarReading) {
         guard reading.time > shot.shot.taken else { return }
         let place = shot.capture.place
         let bar = reading.layouts.first { $0.screen == shot.screen }
@@ -87,12 +98,12 @@ extension MissionControlLabels {
     ) {
         let outcome = captionStrips.finish(
             capture, result, moved: motion != barMotionCount || !thumbnailStayed,
-            at: ProcessInfo.processInfo.systemUptime)
+            at: environment.now())
         guard outcome != .stale else { return }
         isCapturingStrip = false
         record("strip capture \(capture.key) hovered \(capture.place + 1): \(outcome)")
         guard outcome == .kept, let strip = captionStrips.kept[capture.key] else { return }
-        CaptionStripStore.save(strip, key: capture.key)
+        environment.saveStrip(strip, capture.key)
     }
 
     /// How a magnifying bar's labels are drawn this frame, with `shown` its labels shown. Each caption's name on the

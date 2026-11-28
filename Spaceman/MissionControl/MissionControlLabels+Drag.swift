@@ -15,7 +15,7 @@ extension MissionControlLabels {
     func handleDrop(at point: CGPoint) {
         guard isTracking else { return }
         record(String(format: "drop at %.0f,%.0f", point.x, point.y))
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = environment.now()
         stopWatching()
         drag?.dropped = true
         drag?.droppedAt = now
@@ -35,7 +35,7 @@ extension MissionControlLabels {
         else { return }
         // The Dock reckons the dragged thumbnail from where the pointer is as the drag starts, a few points
         // on from the press.
-        let pointer = Self.axPoint(NSEvent.mouseLocation)
+        let pointer = environment.axMouseLocation()
         let started = ThumbnailDrag(
             bar: bar, origin: origin, grabOffset: (pointer.x - bar.buttons[origin].frame.midX) * Self.dragHold,
             at: time)
@@ -99,7 +99,7 @@ extension MissionControlLabels {
         running.reported = true
         if running.keepsOrder(of: bar), running.gap != running.origin {
             record("drop put back at \(running.origin + 1), not \(running.gap + 1)", at: answered)
-            moveGap(of: &running, to: running.origin, in: bar, at: ProcessInfo.processInfo.systemUptime)
+            moveGap(of: &running, to: running.origin, in: bar, at: environment.now())
         }
         drag = running
     }
@@ -112,11 +112,11 @@ extension MissionControlLabels {
     /// Only for the native look: in the spaces' colours nothing captures the screen.
     private func startWatching(_ bar: BarLayout) {
         guard labelStyle == .nativeLook, let captionY = bar.captions.first?.centre.y else { return }
-        let watcher: MissionControlCaptionWatcher
+        let watcher: CaptionWatching
         if let existing = captionWatcher {
             watcher = existing
         } else {
-            watcher = MissionControlCaptionWatcher()
+            watcher = environment.makeCaptionWatcher()
             watcher.onChange = { [weak self] in self?.captionsChanged() }
             watcher.onNote = { [weak self] note in self?.record(note) }
             captionWatcher = watcher
@@ -151,7 +151,7 @@ extension MissionControlLabels {
     /// were drawn: if it shows the Dock making room, draw them again now, so they move a frame sooner.
     private func captionsChanged() {
         guard isTracking, drag != nil, zoom == nil, slide == nil else { return }
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = environment.now()
         let frameTime = max(clock.targetTime ?? now, now)
         guard watchCaptions(frameTime: frameTime, wait: 0) else { return }
         record(String(format: "redrawn for the captions, %.1fms after the frame was shown",

@@ -8,19 +8,16 @@
 import AppKit
 
 /// Calls back once per display refresh while running, or 60 times a second without a screen.
-final class FrameClock: NSObject {
+final class FrameClock: NSObject, FrameTicking {
 
-    private let onFrame: () -> Void
+    /// Called on the main thread once a frame while running.
+    var onFrame: (() -> Void)?
     private var link: CADisplayLink?
     private var timer: Timer?
     /// When the frame being drawn reaches the screen (system uptime), when the display says.
     private(set) var targetTime: TimeInterval?
     /// How long a display frame lasts.
     private(set) var frameDuration: TimeInterval = 1.0 / 60
-
-    init(onFrame: @escaping () -> Void) {
-        self.onFrame = onFrame
-    }
 
     func start() {
         guard link == nil, timer == nil else { return }
@@ -29,7 +26,7 @@ final class FrameClock: NSObject {
             displayLink.add(to: .main, forMode: .common)
             link = displayLink
         } else {
-            let frameTimer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.onFrame() }
+            let frameTimer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in self?.onFrame?() }
             RunLoop.main.add(frameTimer, forMode: .common)
             timer = frameTimer
         }
@@ -47,6 +44,6 @@ final class FrameClock: NSObject {
         // The display link counts in media time; convert to system uptime, which everything else uses.
         targetTime = ProcessInfo.processInfo.systemUptime + (link.targetTimestamp - CACurrentMediaTime())
         if link.targetTimestamp > link.timestamp { frameDuration = link.targetTimestamp - link.timestamp }
-        onFrame()
+        onFrame?()
     }
 }

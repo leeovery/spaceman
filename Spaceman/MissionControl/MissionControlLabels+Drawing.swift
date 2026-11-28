@@ -144,7 +144,7 @@ extension MissionControlLabels {
         overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil)
         recordDrawn(at: frameTime)
         recordShown(shownByBar, at: frameTime)
-        if MissionControlCaptionLook.isDebugging { trace(bars.first, labels: labels, retraction: retraction) }
+        if environment.isDebuggingLooks() { trace(bars.first, labels: labels, retraction: retraction) }
         traceDrag(bars, labels: labels, at: frameTime)
     }
 
@@ -172,7 +172,7 @@ extension MissionControlLabels {
     /// ride having been fitted against the labels' frames as they reach the screen. Onto any other, as the
     /// thumbnails grow, started half a frame of `frameDuration` early, as for `slide`.
     static func growTiming(magnifies: Bool, frameDuration: TimeInterval)
-        -> (timing: DockMotion.Timing, lead: TimeInterval) {
+        -> (timing: MotionTiming, lead: TimeInterval) {
         magnifies ? (DockMotion.growCaptions, 0) : (DockMotion.expand, frameDuration / 2)
     }
 

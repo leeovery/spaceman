@@ -11,32 +11,13 @@ import ApplicationServices
 /// Reads the Dock's Spaces Bars on a background queue. The main thread asks for a reading each
 /// display frame and draws with the latest one it has, so a slow Dock delays the labels a little
 /// but never stalls the drawing.
-final class DockReader {
-
-    struct Reading {
-        var session = 0
-        /// System uptime when read; 0 before the first reading of a session.
-        var time: TimeInterval = 0
-        /// When the Dock answered, which can be long after `time` while it is busy, as while it
-        /// animates Mission Control open.
-        var answered: TimeInterval = 0
-        /// When the reading was asked for, for the debug recorder.
-        var requested: TimeInterval = 0
-        var layouts: [BarLayout] = []
-        /// Counts the session's measurements, so a new one can be noticed.
-        var layoutsVersion = 0
-        /// The first bar's frame now, or nil when the Dock has no bar.
-        var barFrame: CGRect?
-        var mismatch: String?
-        /// Each bar's selected thumbnail's place: the Dock's current space, which has its pill.
-        var selected: [Int?] = []
-    }
+final class DockReader: BarReader {
 
     private let queue = DispatchQueue(label: "\(Constants.AppInfo.bundleId).dockReader", qos: .userInteractive)
     private let condition = NSCondition()
 
     // Guarded by `condition`.
-    private var reading = Reading()
+    private var reading = BarReading()
     private var session = 0
     private var inFlight = false
     private var screens: [ScreenInfo] = []
@@ -60,7 +41,7 @@ final class DockReader {
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
         condition.lock()
         session += 1
-        reading = Reading(session: session)
+        reading = BarReading(session: session)
         self.dockPID = dockPID
         self.screens = screens
         self.labelsUnnamed = labelsUnnamed
@@ -70,12 +51,12 @@ final class DockReader {
     func end() {
         condition.lock()
         session += 1
-        reading = Reading(session: session)
+        reading = BarReading(session: session)
         condition.unlock()
     }
 
     /// The latest reading, after waiting up to `timeout` for one under way to finish.
-    func latest(waitingUpTo timeout: TimeInterval) -> Reading {
+    func latest(waitingUpTo timeout: TimeInterval) -> BarReading {
         condition.lock()
         defer { condition.unlock() }
         let deadline = Date(timeIntervalSinceNow: timeout)
@@ -129,7 +110,7 @@ final class DockReader {
     private func read(
         session: Int, screens: [ScreenInfo], dockPID: pid_t, labelsUnnamed: Bool, remeasure: Bool,
         force: Bool, magnification: BarMagnification
-    ) -> Reading {
+    ) -> BarReading {
         let now = ProcessInfo.processInfo.systemUptime
         if layoutsSession != session {
             layouts = []
@@ -158,22 +139,22 @@ final class DockReader {
                     layouts[0] = layout.offsetBy(dx: dx)
                     layoutsVersion += 1
                     lastMeasured = now
-                    return Reading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
-                                   barFrame: barFrame, mismatch: mismatch, selected: selected())
+                    return BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
+                                      barFrame: barFrame, mismatch: mismatch, selected: selected())
                 }
             }
             let due = force || remeasure && now - lastMeasured >= MissionControlLabels.measureInterval
             if !reshaped, !shifted, !due, followThumbnails(magnification, firstBarFrame: barFrame) {
-                return Reading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
-                               barFrame: barFrame, mismatch: mismatch, selected: selected())
+                return BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
+                                  barFrame: barFrame, mismatch: mismatch, selected: selected())
             }
         }
 
         // No bar yet, the bar was replaced, or it changed: measure everything.
         mismatch = measure(screens: screens, dockPID: dockPID, labelsUnnamed: labelsUnnamed, now: now)
         layoutsVersion += 1
-        return Reading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
-                       barFrame: layouts.first?.frame, mismatch: mismatch, selected: selected())
+        return BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
+                          barFrame: layouts.first?.frame, mismatch: mismatch, selected: selected())
     }
 
     /// Re-reads the thumbnails of each bar followed as they resize or slide under the pointer: a call for
