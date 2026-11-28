@@ -469,27 +469,42 @@ extension TrackerEnvironment {
 
 // MARK: - Golden traces
 
-/// The golden traces, kept as files in `Traces` beside this one, each named for its test. With
-/// SPACEMAN_RECORD_TRACES=1 in the tests' environment (through xcodebuild, TEST_RUNNER_SPACEMAN_RECORD_TRACES=1), each
-/// test writes its trace over its golden instead, and fails, so a recording never passes for a check: the files'
-/// diff is the review.
-enum GoldenTraces {
+/// One harness's golden traces, kept as files in a folder of `Traces`, beside this one, of the harness's own, each
+/// named for its test. With SPACEMAN_RECORD_TRACES=1 in the tests' environment (through xcodebuild,
+/// TEST_RUNNER_SPACEMAN_RECORD_TRACES=1), each test writes its trace over its golden instead, and fails, so a
+/// recording never passes for a check: the files' diff is the review.
+struct GoldenTraces {
 
     static let recordKey = "SPACEMAN_RECORD_TRACES"
 
-    static let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Traces")
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Traces")
+
+    /// The folder of `root` the harness keeps its goldens in.
+    let folder: URL
+
+    init(folder name: String) {
+        folder = Self.root.appendingPathComponent(name)
+    }
 
     /// Where `test`'s golden trace is kept: `test` is its function, as `#function` names it.
-    static func url(of test: String) -> URL {
+    func url(of test: String) -> URL {
         folder.appendingPathComponent(test.replacingOccurrences(of: "()", with: "") + ".trace")
+    }
+
+    /// The goldens kept here with no test among `tests`, named as `#function` names them, to check them.
+    func orphans(among tests: [String]) -> [String] {
+        let kept = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let checked = Set(tests.map { url(of: $0).lastPathComponent })
+        return kept.filter { $0.hasSuffix(".trace") && !checked.contains($0) }.sorted()
     }
 
     /// Checks `trace` against `test`'s golden, failing with where they first part; or, recording, writes it there and
     /// fails.
-    static func check(_ trace: TraceLog, test: String, file: StaticString, line: UInt) {
+    func check(_ trace: TraceLog, test: String, file: StaticString, line: UInt) {
         let url = url(of: test)
-        if ProcessInfo.processInfo.environment[recordKey] == "1" {
+        if ProcessInfo.processInfo.environment[Self.recordKey] == "1" {
             do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try (trace.text + "\n").write(to: url, atomically: true, encoding: .utf8)
                 XCTFail("Recorded \(url.lastPathComponent): review its diff", file: file, line: line)
             } catch {
@@ -498,11 +513,12 @@ enum GoldenTraces {
             return
         }
         guard let golden = try? String(contentsOf: url, encoding: .utf8) else {
-            XCTFail("No golden trace at \(url.path): record it with \(recordKey)=1", file: file, line: line)
+            XCTFail("No golden trace at \(url.path): record it with \(Self.recordKey)=1", file: file, line: line)
             return
         }
         let expected = golden.hasSuffix("\n") ? String(golden.dropLast()) : golden
-        if let difference = firstDifference(expected: expected.components(separatedBy: "\n"), actual: trace.lines) {
+        if let difference = Self.firstDifference(
+            expected: expected.components(separatedBy: "\n"), actual: trace.lines) {
             XCTFail(difference, file: file, line: line)
         }
     }

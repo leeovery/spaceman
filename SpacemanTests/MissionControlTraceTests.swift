@@ -4,7 +4,7 @@
 //
 //  Golden traces of the Mission Control labels on macOS 26: scripted sessions driven through the tracker on fakes, a
 //  frame at a time, with everything it draws and asks of the world written down and compared with the golden kept
-//  for each script in `Traces`, as `GoldenTraces` keeps them and records them afresh.
+//  for each script in `Traces/Dock`, as `GoldenTraces.dock` keeps them and records them afresh.
 //
 //  The scripts' inputs follow macOS 26's measurements where they exist (see `DockGeometry`, `DockMotion` and
 //  `MissionControlLabelsTests`); where one is invented, its comment says so. Text is measured by `FakeText`'s fixed
@@ -111,7 +111,7 @@ final class MissionControlTraceTests: XCTestCase {
     private func assertTrace(
         _ harness: TraceHarness, test: String = #function, file: StaticString = #filePath, line: UInt = #line
     ) {
-        GoldenTraces.check(harness.log, test: test, file: file, line: line)
+        GoldenTraces.dock.check(harness.log, test: test, file: file, line: line)
     }
 
     func testAnExcerptShowsWhereATraceFirstPartsAndInTheMomentAtWhatTime() {
@@ -125,11 +125,21 @@ final class MissionControlTraceTests: XCTestCase {
                 + "traced:\n  1: 0.0000 labels on\n  2: 0.0167 frame: request\n> 3: (none)\n  4: (none)")
     }
 
-    func testAGoldenTraceIsKeptInAFileNamedForItsTest() {
-        XCTAssertEqual(GoldenTraces.url(of: "testKeyboardOpenThenEscapeClose()").lastPathComponent,
+    func testAGoldenTraceIsKeptInAFileNamedForItsTestInTheDocksOwnFolder() {
+        XCTAssertEqual(GoldenTraces.dock.url(of: "testKeyboardOpenThenEscapeClose()").lastPathComponent,
                        "testKeyboardOpenThenEscapeClose.trace")
-        XCTAssertEqual(GoldenTraces.folder.lastPathComponent, "Traces")
-        XCTAssertEqual(GoldenTraces.folder.deletingLastPathComponent().lastPathComponent, "SpacemanTests")
+        XCTAssertEqual(GoldenTraces.dock.folder.lastPathComponent, "Dock")
+        XCTAssertEqual(GoldenTraces.dock.folder.deletingLastPathComponent(), GoldenTraces.root)
+        XCTAssertEqual(GoldenTraces.root.deletingLastPathComponent().lastPathComponent, "SpacemanTests")
+    }
+
+    /// No golden is left behind by a test renamed or removed.
+    func testEveryGoldenTraceHasItsTest() {
+        let tests = Self.defaultTestSuite.tests.compactMap { test in
+            test.name.split(separator: " ").last.map { String($0.dropLast()) + "()" }
+        }
+        XCTAssertFalse(tests.isEmpty)
+        XCTAssertEqual(GoldenTraces.dock.orphans(among: tests), [])
     }
 
     // MARK: Opening and closing

@@ -463,3 +463,8 @@ final class TraceHarness {
         }
     }
 }
+
+extension GoldenTraces {
+    /// The macOS 26 harness's goldens, apart from any other harness's.
+    static let dock = GoldenTraces(folder: "Dock")
+}
