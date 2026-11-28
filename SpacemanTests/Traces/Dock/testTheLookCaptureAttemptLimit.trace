@@ -53,7 +53,7 @@
 0.6667 frame: request remeasure, render r0.0000, no labels
 0.6833 frame: request remeasure, render r0.0000, no labels
 0.7000 frame: request remeasure, render r0.0000, no labels
-0.7000 look capture fails
+0.7000 look capture 1 fails
 0.7167 frame: request remeasure, render r0.0000, no labels
 0.7333 frame: request remeasure, render r0.0000, no labels
 0.7500 frame: request remeasure, render r0.0000, no labels
@@ -85,7 +85,7 @@
 1.0667 frame: request remeasure, render r0.0000, no labels
 1.0833 frame: request remeasure, render r0.0000, no labels
 1.1000 frame: request remeasure, render r0.0000, no labels
-1.1000 look capture fails
+1.1000 look capture 2 fails
 1.1167 frame: request remeasure, render r0.0000, no labels
 1.1333 frame: request remeasure, render r0.0000, no labels
 1.1500 frame: request remeasure, render r0.0000, no labels
@@ -116,7 +116,7 @@
 1.4667 frame: request remeasure, render r0.0000, no labels
 1.4833 frame: request remeasure, render r0.0000, no labels
 1.5000 frame: request remeasure, dock measures, render r0.0000, no labels
-1.5000 look capture fails
+1.5000 look capture 3 fails
 1.5167 frame: request remeasure, render r0.0000, no labels
 1.5333 frame: request remeasure, render r0.0000, no labels
 1.5500 frame: request remeasure, render r0.0000, no labels
@@ -153,7 +153,7 @@
 1.8667 frame: request remeasure, render r0.0000, same labels
 1.8833 frame: request remeasure, render r0.0000, same labels
 1.9000 frame: request remeasure, render r0.0000, same labels
-1.9000 look capture fails
+1.9000 look capture 4 fails
 1.9167 frame: request remeasure, render r0.0000, same labels
 1.9333 frame: request remeasure, render r0.0000, same labels
 1.9500 frame: request remeasure, render r0.0000, same labels

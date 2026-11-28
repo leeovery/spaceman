@@ -33,7 +33,7 @@ final class TraceHarness {
     /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
     private var frames = 0
     private var nextPolls: [Int: TimeInterval] = [:]
-    private var lookCapturesDone = 0
+    private var answeredLookCaptures: Set<Int> = []
     private var stripCapturesDone = 0
 
     /// Mail, Code and Music named and coloured on the primary, Notes, Photos and Chat on the built-in, the rest never
@@ -420,14 +420,22 @@ final class TraceHarness {
         }
     }
 
-    /// The newest look capture finding `looks`, by caption name, for the captions it was asked about,
-    /// each screen shot `shotAfter` milliseconds after the capture was asked for (invented).
-    func lookCaptureFinds(_ looks: [String: NativeCaptionLook], shotAfter: Double = 50, at ms: Double) {
+    /// A look capture finding `looks`, by caption name, for the captions it was asked about, but on the screens
+    /// `failing`, which it fails to capture, each screen shot `shotAfter` milliseconds after the capture was asked for
+    /// (invented). The newest capture, unless `capture` names an earlier one by its place among those asked for, 0 the
+    /// first, as one from an earlier session finishing late.
+    func lookCaptureFinds(
+        _ looks: [String: NativeCaptionLook], failingOn failing: [ScreenInfo] = [], shotAfter: Double = 50,
+        capture ordinal: Int? = nil, at ms: Double
+    ) {
         wait(until: ms)
-        guard let capture = newestLookCapture(at: ms) else { return }
+        guard let (place, capture) = lookCapture(ordinal, at: ms) else { return }
         let taken = capture.asked + shotAfter / 1000
-        step("look capture finds " + looks.keys.sorted().joined(separator: ", ")) {
+        let failed = failing.isEmpty ? "" : ", failing on " + failing.map { TraceLog.screen($0.frame) }
+            .joined(separator: ", ")
+        step("look capture \(place + 1) finds " + looks.keys.sorted().joined(separator: ", ") + failed) {
             capture.finish(with: capture.jobs.map { job in
+                guard !failing.contains(where: { $0.frame == job.screen }) else { return nil }
                 let found = job.captions.compactMap { caption in looks[caption.name].map { (caption.key, $0) } }
                 return (looks: Dictionary(found) { first, _ in first }, report: nil, taken: taken)
             })
@@ -437,8 +445,8 @@ final class TraceHarness {
     /// The newest look capture failing on every screen, as without Screen Recording.
     func lookCaptureFails(at ms: Double) {
         wait(until: ms)
-        guard let capture = newestLookCapture(at: ms) else { return }
-        step("look capture fails") { capture.finish(with: capture.jobs.map { _ in nil }) }
+        guard let (place, capture) = lookCapture(nil, at: ms) else { return }
+        step("look capture \(place + 1) fails") { capture.finish(with: capture.jobs.map { _ in nil }) }
     }
 
     /// The newest strip capture bringing back `strip`, shot `shotAfter` milliseconds after it was asked
@@ -447,8 +455,20 @@ final class TraceHarness {
         wait(until: ms)
         guard let capture = newestStripCapture(at: ms) else { return }
         let taken = capture.asked + shotAfter / 1000
-        step("strip capture brings a strip \(TraceLog.number(strip.top, 2)) down") {
+        step("strip capture brings a strip over \(strip.background) \(TraceLog.number(strip.top, 2)) down") {
             capture.done(MissionControlCaptionLook.StripShot(captured: .strip(strip), taken: taken))
+        }
+    }
+
+    /// The newest strip capture missing the hovered caption, as when it can't be erased, having seen it as `seen`
+    /// gives, if at all, shot 50 milliseconds after it was asked for (invented).
+    func stripCaptureMisses(seeing seen: CaptionSighting? = nil, at ms: Double) {
+        wait(until: ms)
+        guard let capture = newestStripCapture(at: ms) else { return }
+        let sighting = seen.map { " seeing its baseline \(TraceLog.number($0.baseline, 2)) down" } ?? ""
+        step("strip capture misses" + sighting) {
+            capture.done(MissionControlCaptionLook.StripShot(
+                captured: .missed("text beside it", seen: seen), taken: capture.asked + 0.05))
         }
     }
 
@@ -459,15 +479,15 @@ final class TraceHarness {
         step("strip capture fails") { capture.done(nil) }
     }
 
-    /// The look capture last asked for, if it is still under way; those before it, left unanswered, as from an
-    /// earlier session, never will be.
-    private func newestLookCapture(at ms: Double) -> FakeSystem.LookCapture? {
-        guard lookCapturesDone < system.lookCaptures.count else {
-            XCTFail("No look capture is under way at \(ms)ms")
+    /// The look capture at `ordinal` among those asked for, or the newest, if it hasn't been answered.
+    private func lookCapture(_ ordinal: Int?, at ms: Double) -> (Int, FakeSystem.LookCapture)? {
+        let place = ordinal ?? system.lookCaptures.count - 1
+        guard system.lookCaptures.indices.contains(place), !answeredLookCaptures.contains(place) else {
+            XCTFail("No look capture \(place + 1) is under way at \(ms)ms")
             return nil
         }
-        lookCapturesDone = system.lookCaptures.count
-        return system.lookCaptures.last
+        answeredLookCaptures.insert(place)
+        return (place, system.lookCaptures[place])
     }
 
     /// The strip capture last asked for, if it is still under way; those before it never will be.

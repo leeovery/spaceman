@@ -172,7 +172,7 @@
 2.2667 frame: request remeasure, render r0.0000, same labels
 2.2833 frame: request remeasure, render r0.0000, same labels
 2.3000 frame: request remeasure, render r0.0000, same labels
-2.3000 strip capture brings a strip 112.00 down
+2.3000 strip capture brings a strip over hills 112.00 down
 2.3167 frame: request remeasure
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
@@ -216,7 +216,7 @@
 2.6500 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 255.72,119.50
-2.6500 strip capture brings a strip 112.00 down
+2.6500 strip capture brings a strip over hills 112.00 down
 2.6667 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 256.43,119.50
@@ -285,7 +285,7 @@
 3.1667 frame: request remeasure, render r0.0000, same labels
 3.1833 frame: request remeasure, render r0.0000, same labels
 3.2000 frame: request remeasure, render r0.0000, same labels
-3.2000 strip capture brings a strip 112.00 down
+3.2000 strip capture brings a strip over hills 112.00 down
 3.2167 frame: request remeasure, keep strip FAKE-SCREEN-2560x1440-146 over hills 112.00 down
   render r0.0000, same labels
 3.2333 frame: request remeasure, render r0.0000, same labels

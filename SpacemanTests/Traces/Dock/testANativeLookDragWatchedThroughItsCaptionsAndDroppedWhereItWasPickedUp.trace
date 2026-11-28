@@ -103,7 +103,7 @@
 1.2667 frame: request remeasure, render r0.0000, no labels
 1.2833 frame: request remeasure, render r0.0000, no labels
 1.3000 frame: request remeasure, render r0.0000, no labels
-1.3000 look capture finds Code, Mail, Music: keep 6 looks in FAKE-SCREEN-2560x1440 over hills
+1.3000 look capture 1 finds Code, Mail, Music: keep 6 looks in FAKE-SCREEN-2560x1440 over hills
   kept:
     looks Desktop 1|Mail|146 Desktop 1|Mail|40 Desktop 2|Code|146 Desktop 2|Code|40 Desktop 3|Music|146
       Desktop 3|Music|40
