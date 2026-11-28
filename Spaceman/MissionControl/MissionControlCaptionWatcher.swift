@@ -14,11 +14,7 @@ import AppKit
 import ScreenCaptureKit
 
 /// Where Mission Control's captions are across a strip of a screen, frame by frame.
-final class MissionControlCaptionWatcher: NSObject, SCStreamDelegate {
-
-    /// A frame: the middles of the captions in it, in Accessibility's x, left to right, and when it
-    /// was shown (system uptime).
-    typealias Frame = (middles: [CGFloat], shown: TimeInterval)
+final class MissionControlCaptionWatcher: NSObject, SCStreamDelegate, CaptionWatching {
 
     /// Called on the main thread with what happened to the stream, for the debug recording.
     var onNote: ((String) -> Void)?
@@ -27,7 +23,7 @@ final class MissionControlCaptionWatcher: NSObject, SCStreamDelegate {
 
     /// The newest frame, as it arrives on the stream's queue.
     private let newestLock = NSCondition()
-    private var newest: Frame?
+    private var newest: CaptionFrame?
 
     /// Whether frames are coming.
     var isLive: Bool {
@@ -38,7 +34,9 @@ final class MissionControlCaptionWatcher: NSObject, SCStreamDelegate {
 
     /// The newest frame if shown after `last`, having waited up to `wait` for one shown at `expected` or
     /// later: frames arrive just after they are shown, as the next display frame is being drawn.
-    func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval) -> Frame? {
+    func frame(
+        after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval
+    ) -> CaptionFrame? {
         newestLock.lock()
         defer { newestLock.unlock() }
         let deadline = Date(timeIntervalSinceNow: wait)
@@ -47,7 +45,7 @@ final class MissionControlCaptionWatcher: NSObject, SCStreamDelegate {
         return newest
     }
 
-    fileprivate func deliver(_ frame: Frame?) {
+    fileprivate func deliver(_ frame: CaptionFrame?) {
         newestLock.lock()
         newest = frame
         newestLock.broadcast()

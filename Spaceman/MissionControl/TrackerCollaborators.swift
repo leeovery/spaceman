@@ -3,16 +3,36 @@
 //  Spaceman
 //
 //  What the Mission Control labels' tracker drives: the reader of the Spaces Bars, the labels' windows, the
-//  trackpad's swipes and the display's frames.
+//  trackpad's swipes, the display's frames and the watcher of Mission Control's own captions.
 //
 
 import AppKit
+
+/// What a reader last learned of the Spaces Bars.
+struct BarReading {
+    var session = 0
+    /// System uptime when read; 0 before the first reading of a session.
+    var time: TimeInterval = 0
+    /// When the Dock answered, which can be long after `time` while it is busy, as while it
+    /// animates Mission Control open.
+    var answered: TimeInterval = 0
+    /// When the reading was asked for, for the debug recorder.
+    var requested: TimeInterval = 0
+    var layouts: [BarLayout] = []
+    /// Counts the session's measurements, so a new one can be noticed.
+    var layoutsVersion = 0
+    /// The first bar's frame now, or nil when the Dock has no bar.
+    var barFrame: CGRect?
+    var mismatch: String?
+    /// Each bar's selected thumbnail's place: the Dock's current space, which has its pill.
+    var selected: [Int?] = []
+}
 
 /// Reads the Spaces Bars off the main thread, for the tracker to take the latest reading each frame.
 protocol BarReader: AnyObject {
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool)
     func end()
-    func latest(waitingUpTo timeout: TimeInterval) -> DockReader.Reading
+    func latest(waitingUpTo timeout: TimeInterval) -> BarReading
     func request(remeasure: Bool, magnification: BarMagnification)
     func remeasureSoon()
 }
@@ -30,9 +50,20 @@ protocol LabelDrawing: AnyObject {
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel]
 }
 
+/// Where a trackpad swipe has the Spaces Bar.
+enum SwipeState: Equatable {
+    case idle
+    /// Fingers down, with the Spaces Bar `retraction` of the way off its screen.
+    case swiping(retraction: CGFloat)
+    /// Fingers lifted at `time` (system uptime) with the bar at `retraction`, last moving in
+    /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
+    /// second, positive sliding off.
+    case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
+}
+
 /// Follows the trackpad's swipes that open and close Mission Control, and the clicks and drops in it.
 protocol SwipeSource: AnyObject {
-    var state: MissionControlSwipeTracker.State { get }
+    var state: SwipeState { get }
     var gesture: Int { get }
     var gestureStart: CGFloat { get }
     var isGestureActive: Bool { get }
@@ -50,6 +81,22 @@ protocol SwipeSource: AnyObject {
 protocol FrameTicking: AnyObject {
     var targetTime: TimeInterval? { get }
     var frameDuration: TimeInterval { get }
+    var onFrame: (() -> Void)? { get set }
     func start()
     func stop()
+}
+
+/// A frame of Mission Control's captions: their middles, in Accessibility's x, left to right, and when it was shown
+/// (system uptime).
+typealias CaptionFrame = (middles: [CGFloat], shown: TimeInterval)
+
+/// Watches Mission Control's own captions across a strip of a screen while a thumbnail is dragged.
+protocol CaptionWatching: AnyObject {
+    var onNote: ((String) -> Void)? { get set }
+    var onChange: (() -> Void)? { get set }
+    var isLive: Bool { get }
+    func start(displayID: CGDirectDisplayID, screen: CGRect, band: CGRect)
+    func stop()
+    func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
+        -> CaptionFrame?
 }

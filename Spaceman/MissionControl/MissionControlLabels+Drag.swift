@@ -112,11 +112,11 @@ extension MissionControlLabels {
     /// Only for the native look: in the spaces' colours nothing captures the screen.
     private func startWatching(_ bar: BarLayout) {
         guard labelStyle == .nativeLook, let captionY = bar.captions.first?.centre.y else { return }
-        let watcher: MissionControlCaptionWatcher
+        let watcher: CaptionWatching
         if let existing = captionWatcher {
             watcher = existing
         } else {
-            watcher = MissionControlCaptionWatcher()
+            watcher = environment.makeCaptionWatcher()
             watcher.onChange = { [weak self] in self?.captionsChanged() }
             watcher.onNote = { [weak self] note in self?.record(note) }
             captionWatcher = watcher

@@ -94,7 +94,7 @@ extension MissionControlLabels {
         let capture = captionLooks.capture(of: bars, attempt: attempts + 1)
         let captured = Set(bars.map { CaptionLooks.screenKey($0.screen) })
         let backgrounds = environment.backgrounds().filter { captured.contains($0.key) }
-        let jobs = bars.map { bar in
+        let jobs: [LookJob] = bars.map { bar in
             let rest = bar.atRest()
             return (displayID: rest.displayID, screen: rest.screen, captions: rest.captions.map { caption in
                 CaptionToMatch(
@@ -104,13 +104,30 @@ extension MissionControlLabels {
             })
         }
         let owner = WeakOwner(self)
-        let captureLooks = environment.captureLooks
+        environment.captureLooks(jobs, backgrounds) { result, reports in
+            owner.labels?.finishCapture(capture, result, reports: reports)
+        }
+    }
+
+    /// A screen whose captions a capture matches: its display, its frame and the captions on it.
+    typealias LookJob = (displayID: CGDirectDisplayID, screen: CGRect, captions: [CaptionToMatch])
+    /// What a capture reports of a screen, by `CaptionLooks.Keys.screen`, for the debug recording.
+    typealias LookReport = (screen: String, report: CaptureReport)
+
+    /// Captures each of `jobs`' screens off the main thread and matches its captions, then hands what was found,
+    /// over `backgrounds`, to `done` on the main thread.
+    static func captureLooks(
+        _ jobs: [LookJob], backgrounds: [String: String],
+        then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
+    ) {
         Task.detached(priority: .userInitiated) {
             var result = CaptionLooks.Result(backgrounds: backgrounds)
-            var reports: [(screen: String, report: CaptureReport)] = []
+            var reports: [LookReport] = []
             for job in jobs {
                 let screen = CaptionLooks.screenKey(job.screen)
-                guard let captured = await captureLooks(job.displayID, job.screen, job.captions) else {
+                guard let captured = await MissionControlCaptionLook.capture(
+                    displayID: job.displayID, screen: job.screen, captions: job.captions)
+                else {
                     result.failed.insert(screen)
                     continue
                 }
@@ -119,7 +136,7 @@ extension MissionControlLabels {
                 if let report = captured.report { reports.append((screen, report)) }
             }
             DispatchQueue.main.async {
-                owner.labels?.finishCapture(capture, result, reports: reports)
+                done(result, reports)
             }
         }
     }
@@ -171,7 +188,7 @@ extension MissionControlLabels {
         guard outcome != .kept else { return }
         capturedSignature = nil
         restingSince = environment.now()
-        if MissionControlCaptionLook.isDebugging {
+        if environment.isDebuggingLooks() {
             let why = outcome == .moved ? "the bars moved while it ran" : "a screen failed or a caption moved"
             let next = capture.attempt < CaptionLooks.attemptLimit ? "capturing again after another rest"
                 : "no attempts left for these bars"

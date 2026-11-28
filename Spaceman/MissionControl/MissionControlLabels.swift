@@ -38,8 +38,7 @@ final class MissionControlLabels {
     let overlay: LabelDrawing
     let swipe: SwipeSource
     let reader: BarReader
-    private let makeClock: (@escaping () -> Void) -> FrameTicking
-    lazy var clock = makeClock { [weak self] in self?.tick() }
+    let clock: FrameTicking
 
     /// macOS 27 moved the Spaces Bar to WindowManager and left the Dock an empty stub.
     static let spacesBarIsInDock =
@@ -101,7 +100,7 @@ final class MissionControlLabels {
     /// A thumbnail being dragged to another place.
     var drag: ThumbnailDrag?
     /// Mission Control's own captions, watched while a thumbnail is dragged.
-    var captionWatcher: MissionControlCaptionWatcher?
+    var captionWatcher: CaptionWatching?
     /// When the last frame of them taken in was shown.
     var lastWatchedFrame: TimeInterval = 0
     /// For the debug recording: the space whose thumbnail was last dropped, and when it settled.
@@ -229,20 +228,23 @@ final class MissionControlLabels {
     static let labelGap: CGFloat = 4
 
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
-    /// readings, once a frame of the clock `makeClock` makes. Starts nothing, listens for nothing: `init()` does.
+    /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
+    /// does all three, so a test drives the events and frames itself, and seeds what was kept through
+    /// `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
     init(
         environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
-        clock makeClock: @escaping (@escaping () -> Void) -> FrameTicking
+        clock: FrameTicking
     ) {
         self.environment = environment
         self.overlay = overlay
         self.swipe = swipe
         self.reader = reader
-        self.makeClock = makeClock
+        self.clock = clock
 
         // Measure the label font here, on the main thread, before the Dock reader needs it.
         _ = MissionControlLabelOverlay.labelHeight
 
+        clock.onFrame = { [weak self] in self?.tick() }
         swipe.currentRetraction = { [weak self] in
             guard let self, self.isTracking else { return 1 }
             return self.retraction
@@ -255,7 +257,7 @@ final class MissionControlLabels {
     convenience init() {
         self.init(
             environment: .live, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(), clock: { FrameClock(onFrame: $0) })
+            reader: DockReader(), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -267,7 +269,7 @@ final class MissionControlLabels {
                 NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else {
                 return
             }
-            self?.apps = self?.apps.filter { $0.value.pid != app.processIdentifier } ?? [:]
+            self?.appTerminated(app.processIdentifier)
         }
 
         // Listen for preference changes (only .standard, not other suites). Not on queue .main: that makes
@@ -313,14 +315,7 @@ final class MissionControlLabels {
         workspaceCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            guard let self else { return }
-            self.currentSpaceIDs = self.environment.currentSpaceIDs()
-            self.closedBackgroundsReadAt = nil
-            self.readBackgroundsSoon()
-            if self.isTracking, self.keptToThisDesktop, self.zoom == nil {
-                self.overlay.showOnEveryDesktop(true)
-                self.keptToThisDesktop = false
-            }
+            self?.activeSpaceChanged()
         }
 
         if environment.spacesBarIsInDock {
@@ -332,6 +327,22 @@ final class MissionControlLabels {
         // Start if already enabled
         if isEnabled {
             start()
+        }
+    }
+
+    /// Forgets the cached Accessibility element of the app whose process `pid` has ended.
+    func appTerminated(_ pid: pid_t) {
+        apps = apps.filter { $0.value.pid != pid }
+    }
+
+    /// Takes in a switch of space: the current spaces, and with them where the pill goes and what the screens show.
+    func activeSpaceChanged() {
+        currentSpaceIDs = environment.currentSpaceIDs()
+        closedBackgroundsReadAt = nil
+        readBackgroundsSoon()
+        if isTracking, keptToThisDesktop, zoom == nil {
+            overlay.showOnEveryDesktop(true)
+            keptToThisDesktop = false
         }
     }
 
@@ -369,7 +380,7 @@ final class MissionControlLabels {
 
     /// Drops cached AX elements, measurements and label windows, so the next poll starts as fresh
     /// as an app restart.
-    private func reset(reason: String) {
+    func reset(reason: String) {
         Self.log.log("Reset (\(reason, privacy: .public))")
         endTracking()
         overlay.close()
@@ -476,7 +487,7 @@ final class MissionControlLabels {
     /// Reads what the screens show once this turn of the run loop is done, if it is due then and the labels are on: a
     /// turn that ends tracking can begin it again straight away, as a fresh open does.
     private func readBackgroundsSoon() {
-        DispatchQueue.main.async { [weak self] in
+        environment.onMain { [weak self] in
             guard let self, self.timer != nil else { return }
             self.readBackgroundsIfDue()
         }
@@ -521,15 +532,16 @@ final class MissionControlLabels {
     /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
     /// window server.
     func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard MissionControlMotionRecorder.isEnabled, let pid = dockPID ?? apps["com.apple.dock"]?.pid else { return }
+        guard environment.isRecording(), let pid = dockPID ?? apps["com.apple.dock"]?.pid else { return }
         let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(
                 width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
         }
-        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-            let windows = ListedWindow.onScreen()
+        let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
+        environment.offMain { [weak self] in
+            let windows = windowsOnScreen()
             let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, dockPID: pid)
-            DispatchQueue.main.async {
+            onMain {
                 guard let self else { return }
                 self.record("windows over the bar (\(moment)): "
                             + (windows.map { MissionControlLabelOverlay.describe($0, over: areas) } ?? "no list"))
@@ -590,7 +602,7 @@ final class MissionControlLabels {
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
     /// Dock reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
     /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
-    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout), reading: DockReader.Reading,
+    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout), reading: BarReading,
                                 frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
@@ -668,7 +680,7 @@ final class MissionControlLabels {
     /// A replayed growth is over once it has run and the Dock reports the thumbnails, or once the
     /// Dock has taken too long to.
     private func growIsOver(_ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout),
-                            reading: DockReader.Reading, frameTime: TimeInterval) -> Bool {
+                            reading: BarReading, frameTime: TimeInterval) -> Bool {
         let reported = reading.layouts.contains {
             $0.screen == running.screen && $0.frame.height > Self.expandedBarHeight
         }
@@ -820,7 +832,7 @@ final class MissionControlLabels {
         }
     }
 
-    func place(at current: CGFloat, slide: TimedSlide?, reading: DockReader.Reading, frameTime: TimeInterval) {
+    func place(at current: CGFloat, slide: TimedSlide?, reading: BarReading, frameTime: TimeInterval) {
         retraction = current
         if reading.layouts.isEmpty {
             draw(restingLayouts, retraction: current, selected: [], slide: slide, at: frameTime)
@@ -831,7 +843,7 @@ final class MissionControlLabels {
     }
 
     /// Takes in what the Dock reader last learned: a new measurement of the bars, and when it read.
-    private func take(_ reading: DockReader.Reading) {
+    private func take(_ reading: BarReading) {
         if reading.layoutsVersion != layoutsVersion {
             layoutsVersion = reading.layoutsVersion
             logMismatch(reading.mismatch)
@@ -907,7 +919,7 @@ final class MissionControlLabels {
     /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
     /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
     /// press, as for a window dragged onto the bar, or bar off its place.
-    private func learnMagnification(from reading: DockReader.Reading, at time: TimeInterval) {
+    private func learnMagnification(from reading: BarReading, at time: TimeInterval) {
         guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
               pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
         else {
@@ -976,7 +988,7 @@ final class MissionControlLabels {
     }
 
     private func placement(
-        reading: DockReader.Reading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
+        reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
         let confirmed = swipe.gesture == confirmedGesture
         switch swipe.state {
@@ -1010,7 +1022,7 @@ final class MissionControlLabels {
     /// Once the fingers lift, the Dock finishes the swipe and reports the bar as it goes, within about
     /// a frame of the bar on screen: follow its reports.
     private func releasedPlacement(
-        _ release: SwipeRelease, reading: DockReader.Reading, dock: CGFloat?, now: TimeInterval,
+        _ release: SwipeRelease, reading: BarReading, dock: CGFloat?, now: TimeInterval,
         frameTime: TimeInterval
     ) -> Placement {
         if now - release.time < Self.handOffWindow {
@@ -1030,7 +1042,7 @@ final class MissionControlLabels {
 
     /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock.
     private func restingPlacement(
-        reading: DockReader.Reading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
+        reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
         if let timed = slide,
            let placement = timedPlacement(timed, reading: reading, dock: dock, frameTime: frameTime) {
@@ -1055,7 +1067,7 @@ final class MissionControlLabels {
 
     /// Where a replayed slide puts the labels, or nil once it is over and the Dock has the bar.
     private func timedPlacement(
-        _ timed: TimedSlide, reading: DockReader.Reading, dock: CGFloat?, frameTime: TimeInterval
+        _ timed: TimedSlide, reading: BarReading, dock: CGFloat?, frameTime: TimeInterval
     ) -> Placement? {
         let closing = timed.to > timed.from
         // The Dock answers an open only once the bar is in, so an answer with no bar means it wasn't

@@ -3,7 +3,8 @@
 //  Spaceman
 //
 //  The world outside the Mission Control labels' tracker: what it reads of the system, the screen captures it
-//  takes and the files it keeps. `live` is the system's; a test hands in its own.
+//  takes, the files it keeps, the debug recording it writes and the queues it hands work to. `live` is the
+//  system's; a test hands in its own.
 //
 
 import AppKit
@@ -13,21 +14,25 @@ struct TrackerEnvironment {
 
     /// System uptime.
     var now: () -> TimeInterval
-    /// The pointer as AppKit has it, and a point of AppKit's screen coordinates in Accessibility's.
+    /// The pointer, in AppKit's screen coordinates.
     var mouseLocation: () -> NSPoint
+    /// A point in AppKit's screen coordinates, in Accessibility's.
     var axPoint: (NSPoint) -> CGPoint
     /// Whether Spaceman may use Accessibility.
     var isTrusted: () -> Bool
     /// A running app's process and Accessibility element, by bundle ID.
     var runningApp: (String) -> (pid: pid_t, element: AXUIElement)?
+    /// The screens, in Accessibility's coordinates.
     var screens: () -> [ScreenInfo]
     /// Each display's current space, as ManagedSpaceIDs.
     var currentSpaceIDs: () -> Set<String>
     /// A display's spaces, by its UUID, in the order Mission Control shows them.
     var spaceOrder: (String?) -> [String]
+    /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
     /// Whether the Spaces Bar is the Dock's, as it is up to macOS 26.
     var spacesBarIsInDock: Bool
+    /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style labels are drawn in now.
     var labelStyle: () -> MissionControlLabelStyle
@@ -35,18 +40,42 @@ struct TrackerEnvironment {
     var storedNames: () -> [String: SpaceNameInfo]
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
     var backgrounds: () -> [String: String]
-    /// Screen captures matching captions, and a magnifying bar's caption row, as `MissionControlCaptionLook` takes
-    /// them.
-    var captureLooks: @Sendable (CGDirectDisplayID, CGRect, [CaptionToMatch]) async
-        -> MissionControlCaptionLook.Captured?
-    var captureStrip: @Sendable (CGDirectDisplayID, CGRect, CaptionToMatch, String) async
-        -> MissionControlCaptionLook.StripShot?
-    /// Keeps what was learned of bars magnifying, a caption strip by its key, and a screen's looks in their file.
+    /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over
+    /// the backgrounds given, to the completion on the main thread.
+    var captureLooks: (
+        [MissionControlLabels.LookJob], [String: String],
+        @escaping @Sendable (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
+    ) -> Void
+    /// Captures a magnifying bar's caption row on a display and screen, at the depth of its hovered caption, over a
+    /// background, off the main thread, then hands the shot to the completion on the main thread.
+    var captureStrip: (
+        CGDirectDisplayID, CGRect, CaptionToMatch, String,
+        @escaping @Sendable (MissionControlCaptionLook.StripShot?) -> Void
+    ) -> Void
+    /// A watcher of Mission Control's own captions, for a dragged thumbnail.
+    var makeCaptionWatcher: () -> CaptionWatching
+    /// Keeps what was learned of bars magnifying.
     var saveMagnification: ([String: BarMagnification.Learned]) -> Void
+    /// Keeps a caption strip, by its key.
     var saveStrip: (CaptionStrip, String) -> Void
+    /// Keeps a screen's looks, in the file named.
     var saveLooks: (CaptionLooks.ScreenLooks, String) -> Void
     /// Has the space names keep the places a dragged thumbnail left them in.
     var spacesReordered: () -> Void
+    /// Whether the debug motion recording is on.
+    var isRecording: () -> Bool
+    /// Notes a line in the debug motion recording, at a moment (system uptime).
+    var note: (String, TimeInterval) -> Void
+    /// Notes in the debug motion recording where the labels drawn are at a moment (system uptime).
+    var noteDrawn: ([DrawnLabel], TimeInterval) -> Void
+    /// The windows on screen, as the window server lists them, or nil when it won't. Any thread.
+    var windowsOnScreen: @Sendable () -> [ListedWindow]?
+    /// Whether the native look's captures are being debugged.
+    var isDebuggingLooks: () -> Bool
+    /// Runs work on the main thread, after what is running there now.
+    var onMain: @Sendable (@escaping () -> Void) -> Void
+    /// Runs work off the main thread.
+    var offMain: (@escaping @Sendable () -> Void) -> Void
 
     /// The pointer in Accessibility's coordinates.
     func axMouseLocation() -> CGPoint {
@@ -61,7 +90,7 @@ extension TrackerEnvironment {
         mouseLocation: { NSEvent.mouseLocation },
         axPoint: MissionControlLabels.axPoint,
         isTrusted: { AXIsProcessTrusted() },
-        runningApp: runningApp,
+        runningApp: findRunningApp,
         screens: ScreenInfo.current,
         currentSpaceIDs: MissionControlLabels.currentSpaceIDs,
         spaceOrder: MissionControlLabels.orderedSpaceIDs,
@@ -71,17 +100,23 @@ extension TrackerEnvironment {
         labelStyle: { MissionControlLabelStyle.current() },
         storedNames: { SpaceNameStore.shared.loadAll() },
         backgrounds: CaptionLooks.currentBackgrounds,
-        captureLooks: { await MissionControlCaptionLook.capture(displayID: $0, screen: $1, captions: $2) },
-        captureStrip: {
-            await MissionControlCaptionLook.captureStrip(displayID: $0, screen: $1, hovered: $2, background: $3)
-        },
+        captureLooks: MissionControlLabels.captureLooks,
+        captureStrip: MissionControlLabels.captureStrip,
+        makeCaptionWatcher: { MissionControlCaptionWatcher() },
         saveMagnification: BarMagnificationStore.save,
         saveStrip: { CaptionStripStore.save($0, key: $1) },
         saveLooks: { CaptionLookStore.save($0, file: $1) },
-        spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) })
+        spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
+        isRecording: { MissionControlMotionRecorder.isEnabled },
+        note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
+        noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },
+        windowsOnScreen: { ListedWindow.onScreen() },
+        isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
+        onMain: { DispatchQueue.main.async(execute: $0) },
+        offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) })
 
     /// The running app's process, and its element, answering within `MissionControlLabels.axMessagingTimeout`.
-    private static func runningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {
+    private static func findRunningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {
         guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else {
             return nil
         }

@@ -10,24 +10,28 @@ import os
 
 extension MissionControlLabels {
 
-    /// Notes `text` in the debug motion recording, when it is on.
-    func record(_ text: @autoclosure () -> String, at time: TimeInterval? = nil) {
-        let time = time ?? environment.now()
-        guard MissionControlMotionRecorder.isEnabled else { return }
-        MissionControlMotionRecorder.shared.note(text(), at: time)
+    /// Notes `text` in the debug motion recording, when it is on, at `time`.
+    func record(_ text: @autoclosure () -> String, at time: TimeInterval) {
+        guard environment.isRecording() else { return }
+        environment.note(text(), time)
+    }
+
+    /// Notes `text` in the debug motion recording, when it is on, now.
+    func record(_ text: @autoclosure () -> String) {
+        record(text(), at: environment.now())
     }
 
     /// Notes in the debug motion recording, when it is on, where each label is placed for the frame
     /// reaching the screen at `frameTime`; none, once they are hidden.
     func recordDrawn(at frameTime: TimeInterval) {
-        guard MissionControlMotionRecorder.isEnabled else { return }
-        MissionControlMotionRecorder.shared.noteDrawn(overlay.drawnLabels(at: frameTime), at: frameTime)
+        guard environment.isRecording() else { return }
+        environment.noteDrawn(overlay.drawnLabels(at: frameTime), frameTime)
     }
 
     /// Notes in the debug motion recording, when it is on and it changes, which labels each bar shows: all,
     /// or on a magnifying bar those shown about the hovered thumbnail, by their spaces left to right, or none.
     func recordShown(_ shownByBar: [(bar: BarLayout, shown: ShownLabels)], at frameTime: TimeInterval) {
-        guard MissionControlMotionRecorder.isEnabled else { return }
+        guard environment.isRecording() else { return }
         let line = "labels shown: "
             + shownByBar.map { Self.shownRecord(bar: $0.bar, shown: $0.shown) }.joined(separator: ", ")
         guard line != lastShownRecord else { return }
@@ -61,7 +65,7 @@ extension MissionControlLabels {
     /// with `missionControlMotionDockButtons` too: each probe reads off the main thread, as often as its app
     /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
     func recordBars() {
-        guard MissionControlMotionRecorder.isEnabled else { return }
+        guard environment.isRecording() else { return }
         if let pid = pid(of: "com.apple.WindowManager") { windowManagerProbe.request(pid: pid) }
         if environment.defaults.bool(forKey: "missionControlMotionDockButtons"), let pid = pid(of: "com.apple.dock") {
             dockProbe.request(pid: pid)
@@ -81,7 +85,7 @@ extension MissionControlLabels {
     }
 
     func recordPointer() {
-        guard MissionControlMotionRecorder.isEnabled else { return }
+        guard environment.isRecording() else { return }
         let point = environment.mouseLocation()
         guard point != lastPointerRecord else { return }
         lastPointerRecord = point

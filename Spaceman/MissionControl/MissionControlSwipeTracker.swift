@@ -19,17 +19,7 @@ import os
 
 final class MissionControlSwipeTracker: SwipeSource {
 
-    enum State: Equatable {
-        case idle
-        /// Fingers down, with the Spaces Bar `retraction` of the way off its screen.
-        case swiping(retraction: CGFloat)
-        /// Fingers lifted at `time` (system uptime) with the bar at `retraction`, last moving in
-        /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
-        /// second, positive sliding off.
-        case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
-    }
-
-    private(set) var state: State = .idle
+    private(set) var state: SwipeState = .idle
     /// Counts swipes, so a swipe the Dock has been seen to act on can be told from the next.
     private(set) var gesture = 0
     /// The bar's retraction as the current swipe started.

@@ -33,8 +33,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
     private func makeLabels() -> MissionControlLabels {
         MissionControlLabels(
-            environment: system.environment(), overlay: overlay, swipe: swipe, reader: reader,
-            clock: { [clock] _ in clock })
+            environment: system.environment(), overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }
 
     func testATrackerOnFakesStartsNothingUntilDriven() {
@@ -45,9 +44,10 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertFalse(clock.isRunning)
         XCTAssertEqual(system.trustAsked, 0)
         XCTAssertEqual(system.appsAsked, [])
-        XCTAssertEqual(reader.begun, [])
+        XCTAssertEqual(reader.begins.count, 0)
         XCTAssertEqual(overlay.prepared, [])
-        XCTAssertNotNil(swipe.onSwipe)
+        XCTAssertEqual(system.main.pending.count, 0)
+        XCTAssertEqual(system.background.pending.count, 0)
     }
 
     func testATrackerOnFakesTracksMissionControlAndTicksOnThemAlone() {
@@ -56,154 +56,34 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.missionControlBegan(at: system.now)
 
         XCTAssertTrue(labels.isTracking)
-        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
-        XCTAssertEqual(reader.begun, [FakeSystem.dockPID])
+        XCTAssertEqual(reader.begins.map(\.dockPID), [FakeSystem.dockPID])
         XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
         XCTAssertTrue(clock.isRunning)
 
         system.now += clock.frameDuration
-        labels.tick()
+        clock.frame(target: system.now + clock.frameDuration)
 
         // Beginning ticks once; the Dock has answered neither, so the labels wait hidden.
-        XCTAssertEqual(reader.requests, 2)
+        XCTAssertEqual(reader.requests.count, 2)
         XCTAssertEqual(overlay.hides, 2)
-        XCTAssertEqual(overlay.rendered.count, 0)
-    }
-}
-
-/// The system as a tracker test has it: one screen, the Dock running, Accessibility granted, nothing named or kept.
-final class FakeSystem {
-    static let dockPID: pid_t = 4242
-    static let screen = ScreenInfo(
-        frame: CGRect(x: 0, y: 0, width: 2560, height: 1440), displayID: 1, uuid: "FAKE-SCREEN", scale: 2)
-
-    var now: TimeInterval = 1000
-    var mouseLocation = NSPoint(x: 1280, y: 720)
-    private(set) var trustAsked = 0
-    private(set) var appsAsked: [String] = []
-    private let defaults: UserDefaults
-
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
+        XCTAssertEqual(overlay.renders.count, 0)
+        // With the recording off, nothing but the Dock is looked for and nothing is noted.
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+        XCTAssertEqual(system.notes, [])
     }
 
-    func environment() -> TrackerEnvironment {
-        TrackerEnvironment(
-            now: { [unowned self] in self.now },
-            mouseLocation: { [unowned self] in self.mouseLocation },
-            axPoint: { CGPoint(x: $0.x, y: Self.screen.frame.maxY - $0.y) },
-            isTrusted: { [unowned self] in
-                self.trustAsked += 1
-                return true
-            },
-            runningApp: { [unowned self] bundleID in
-                self.appsAsked.append(bundleID)
-                guard bundleID == "com.apple.dock" else { return nil }
-                return (Self.dockPID, AXUIElementCreateApplication(Self.dockPID))
-            },
-            screens: { [Self.screen] },
-            currentSpaceIDs: { [] },
-            spaceOrder: { _ in [] },
-            displaysShareSpaces: { false },
-            spacesBarIsInDock: true,
-            defaults: self.defaults,
-            labelStyle: { .spaceColors },
-            storedNames: { [:] },
-            backgrounds: { [:] },
-            captureLooks: { _, _, _ in nil },
-            captureStrip: { _, _, _, _ in nil },
-            saveMagnification: { _ in },
-            saveStrip: { _, _ in },
-            saveLooks: { _, _ in },
-            spacesReordered: {})
-    }
-}
+    func testTheSwipeSourcesSwipesClicksAndDropsReachTheTracker() {
+        system.isRecording = true
+        let labels = makeLabels()
 
-final class FakeBarReader: BarReader {
-    var reading = DockReader.Reading()
-    private(set) var begun: [pid_t] = []
-    private(set) var requests = 0
+        swipe.onSwipe?()
+        XCTAssertTrue(labels.isTracking)
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        begun.append(dockPID)
-    }
+        swipe.onClick?(CGPoint(x: 10, y: 20))
+        XCTAssertTrue(system.notes.contains { $0.text == "click at 10,20" })
 
-    func end() {}
-
-    func latest(waitingUpTo timeout: TimeInterval) -> DockReader.Reading {
-        reading
-    }
-
-    func request(remeasure: Bool, magnification: BarMagnification) {
-        requests += 1
-    }
-
-    func remeasureSoon() {}
-}
-
-final class FakeLabelDrawing: LabelDrawing {
-    private(set) var prepared: [[CGRect]] = []
-    private(set) var rendered: [[MissionControlLabel]] = []
-    private(set) var hides = 0
-
-    var isShowing: Bool { false }
-    var debugState: String { "" }
-
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool) {
-        rendered.append(labels)
-    }
-
-    func prepare(screens: [CGRect]) {
-        prepared.append(screens)
-    }
-
-    func hide() {
-        hides += 1
-    }
-
-    func close() {}
-
-    func showOnEveryDesktop(_ every: Bool) {}
-
-    func layerState(for screen: CGRect) -> String { "" }
-
-    func drawnLabels(at time: TimeInterval) -> [DrawnLabel] { [] }
-}
-
-final class FakeSwipeSource: SwipeSource {
-    var state = MissionControlSwipeTracker.State.idle
-    var gesture = 0
-    var gestureStart: CGFloat = 1
-    var isGestureActive = false
-    var pressedAt: CGPoint?
-    var onSwipe: (() -> Void)?
-    var onClick: ((CGPoint) -> Void)?
-    var onDrop: ((CGPoint) -> Void)?
-    var currentRetraction: () -> CGFloat = { 1 }
-    private(set) var starts = 0
-
-    func start() {
-        starts += 1
-    }
-
-    func stop() {}
-
-    func settle() {
-        state = .idle
-        isGestureActive = false
-    }
-}
-
-final class FakeFrameClock: FrameTicking {
-    var targetTime: TimeInterval?
-    var frameDuration: TimeInterval = 1.0 / 60
-    private(set) var isRunning = false
-
-    func start() {
-        isRunning = true
-    }
-
-    func stop() {
-        isRunning = false
+        swipe.onDrop?(CGPoint(x: 30, y: 40))
+        XCTAssertTrue(system.notes.contains { $0.text == "drop at 30,40" })
+        XCTAssertEqual(reader.remeasuresSoon, 1)
     }
 }
