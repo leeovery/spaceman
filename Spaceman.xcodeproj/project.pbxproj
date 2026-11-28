@@ -96,6 +96,7 @@
 		6cf42129f3e1653582fc0c24 /* MissionControlLabelsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5d801bdaa45e11f474c5eb8a /* MissionControlLabelsTests.swift */; };
 		742764a3db225f7b01c3b383 /* MissionControlTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69d90c7a8374abe07d1b14ad /* MissionControlTrackerTests.swift */; };
 		d93d06bd2b459da72f9e4575 /* TrackerFakes.swift in Sources */ = {isa = PBXBuildFile; fileRef = f2c1b1389e657c2437ae08c4 /* TrackerFakes.swift */; };
+		a1b7c3d9e2f40618b5c7d2e9 /* MissionControlTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */; };
 		ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */; };
 		3374DD948BCCB55BD5FFC846 /* MissionControlLabels+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */; };
 		B28DC59C92BA38005333D9CB /* MissionControlLabels+Drag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */; };
@@ -137,6 +138,7 @@
 		5d801bdaa45e11f474c5eb8a /* MissionControlLabelsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlLabelsTests.swift; path = SpacemanTests/MissionControlLabelsTests.swift; sourceTree = "<group>"; };
 		69d90c7a8374abe07d1b14ad /* MissionControlTrackerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlTrackerTests.swift; path = SpacemanTests/MissionControlTrackerTests.swift; sourceTree = "<group>"; };
 		f2c1b1389e657c2437ae08c4 /* TrackerFakes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TrackerFakes.swift; path = SpacemanTests/TrackerFakes.swift; sourceTree = "<group>"; };
+		3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlTraceTests.swift; path = SpacemanTests/MissionControlTraceTests.swift; sourceTree = "<group>"; };
 		23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlLabelStyleTests.swift; path = SpacemanTests/MissionControlLabelStyleTests.swift; sourceTree = "<group>"; };
 		8DCE20A6B4C0E9E494935DB8 /* SpaceFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpaceFilter.swift; sourceTree = "<group>"; };
 		8F4A6E10892D4C67AD5F9BE3 /* VisibleSpacesMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibleSpacesMode.swift; sourceTree = "<group>"; };
@@ -277,6 +279,7 @@
 				5d801bdaa45e11f474c5eb8a /* MissionControlLabelsTests.swift */,
 				69d90c7a8374abe07d1b14ad /* MissionControlTrackerTests.swift */,
 				f2c1b1389e657c2437ae08c4 /* TrackerFakes.swift */,
+				3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */,
 				23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A5 /* EnumBehaviorTests.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A4 /* EnumRawValueTests.swift */,
@@ -621,6 +624,7 @@
 				6cf42129f3e1653582fc0c24 /* MissionControlLabelsTests.swift in Sources */,
 				742764a3db225f7b01c3b383 /* MissionControlTrackerTests.swift in Sources */,
 				d93d06bd2b459da72f9e4575 /* TrackerFakes.swift in Sources */,
+				a1b7c3d9e2f40618b5c7d2e9 /* MissionControlTraceTests.swift in Sources */,
 				ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */,
 				E732CE942FA7A99E00B2C067 /* AutoShrinkTests.swift in Sources */,
 				F605F4B85B7ADD5424BDDFAE /* SpaceNameResolutionTests.swift in Sources */,
