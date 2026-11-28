@@ -97,7 +97,7 @@ struct CaptionLooks {
 
     static func keys(bar: BarLayout, caption: Caption) -> Keys {
         let screen = screenKey(bar.screen)
-        let height = Int(bar.frame.height.rounded())
+        let height = BarKey.points(bar.frame.height)
         return Keys(
             screen: screen, exact: "\(screen)|\(caption.covers)|\(caption.name)|\(height)",
             name: "\(screen)|\(caption.name)|\(height)")
@@ -121,7 +121,7 @@ struct CaptionLooks {
     /// one, else from looks at any height, as the names row's.
     func measuredColors(onScreen screen: String, height: CGFloat) -> Colors {
         let onScreen = exact.filter { Self.screen(ofKey: $0.key) == screen }.sorted { $0.key < $1.key }
-        let atHeight = onScreen.filter { Self.height(ofKey: $0.key) == height.rounded() }.map(\.value)
+        let atHeight = onScreen.filter { Self.height(ofKey: $0.key) == CGFloat(BarKey.points(height)) }.map(\.value)
         let anyHeight = onScreen.map(\.value)
         func first(_ color: (NativeCaptionLook) -> CGColor?) -> CGColor? {
             atHeight.lazy.compactMap(color).first ?? anyHeight.lazy.compactMap(color).first

@@ -212,7 +212,8 @@ enum BarKey {
         "\(looks(display: display, screen: screen))-\(points(barHeight))"
     }
 
-    private static func points(_ length: CGFloat) -> Int {
+    /// A length as every key holds it, caption keys included: to the nearest whole point, a half away from zero.
+    static func points(_ length: CGFloat) -> Int {
         Int(length.rounded())
     }
 }
