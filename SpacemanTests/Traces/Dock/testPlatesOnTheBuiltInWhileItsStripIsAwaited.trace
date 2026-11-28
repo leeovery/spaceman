@@ -43,10 +43,11 @@
 0.5667 frame: request remeasure, render r0.0000, no labels
 0.5833 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 0.6000 frame: request remeasure, render r0.0000, no labels
 0.6167 frame: request remeasure, render r0.0000, no labels
 0.6333 frame: request remeasure, render r0.0000, no labels
@@ -67,7 +68,7 @@
 0.8500 frame: request remeasure, render r0.0000, no labels, reads backgrounds
   capture strip under Desktop 3 over sea
   asked:
-    screen 2560,904 on display 2
+    screen 2560,904 1728x1117 on display 2
       FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
 0.8667 frame: request remeasure, render r0.0000, no labels
 0.8833 frame: request remeasure, render r0.0000, no labels
@@ -121,7 +122,7 @@
 1.6667 frame: request remeasure, render r0.0000, no labels
 1.6833 frame: request remeasure, dock measures
   render r0.0000:
-    203 "Photos" over "Desktop 3" on 2560,904 at 2874.00,1057.01 max 96.00 bar 164.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
       plate 88.00x26.00 base 18.00 fill 0.110,0.080,0.570,1.000 text 0.960,0.960,0.990,1.000 from 2830.25,1044.01
     drawn 203 2830.25,1044.01
   on this desktop only
@@ -133,10 +134,10 @@
 1.7833 frame: request remeasure, render r0.0000, same labels
 1.8000 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
-    203 "Photos" over "Desktop 3" on 2560,904 at 2874.00,1057.01 max 96.00 bar 164.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
       plate 88.00x26.00 base 18.00 fill 0.110,0.080,0.570,1.000 text 0.960,0.960,0.990,1.000 from 2830.25,1044.01
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2830.25,1044.01
 1.8167 frame: request remeasure, render r0.0000, same labels
@@ -170,7 +171,7 @@
 2.2500 frame: request remeasure, render r0.0000, same labels, reads backgrounds
   capture strip under Desktop 3 over sea
   asked:
-    screen 2560,904 on display 2
+    screen 2560,904 1728x1117 on display 2
       FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
 2.2667 frame: request remeasure, render r0.0000, same labels
 2.2833 frame: request remeasure, render r0.0000, same labels
@@ -226,4 +227,4 @@
     drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 203 2830.25,879.87
 2.6000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.6300 window server 1328, Mission Control ended
-2.6300 dock shows no Mission Control
+2.6300 dock shows no Mission Control: an earlier session's read lands, discarded

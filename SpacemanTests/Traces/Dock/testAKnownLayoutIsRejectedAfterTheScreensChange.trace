@@ -22,25 +22,25 @@
 0.2800 dock shows names row of 15, names row of 4 on display 2
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 912.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 at 1004.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 at 1096.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 at 1188.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 at 1280.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 at 1372.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 at 1464.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 at 1556.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 at 1648.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 at 1740.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 at 1832.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 at 1924.00,20.00 max 88.00 bar 40.00 colour none
-    201 "Notes" over "Desktop 1" on 2560,904 at 3286.00,956.00 max 88.00 bar 72.00 colour 8E4EC6
-    202 "Desktop 2" on 2560,904 at 3378.00,956.00 max 88.00 bar 72.00 colour none
-    203 "Photos" over "Desktop 3" on 2560,904 at 3470.00,956.00 max 88.00 bar 72.00 colour F76B15
-    204 "Desktop 4" on 2560,904 at 3562.00,956.00 max 88.00 bar 72.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 912.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 1004.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1096.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1188.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1280.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1372.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1464.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1556.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1648.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1740.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1832.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1924.00,20.00 max 88.00 bar 40.00 colour none
+    201 "Notes" over "Desktop 1" on 2560,904 1728x1117 at 3286.00,956.00 max 88.00 bar 72.00 colour 8E4EC6
+    202 "Desktop 2" on 2560,904 1728x1117 at 3378.00,956.00 max 88.00 bar 72.00 colour none
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 3470.00,956.00 max 88.00 bar 72.00 colour F76B15
+    204 "Desktop 4" on 2560,904 1728x1117 at 3562.00,956.00 max 88.00 bar 72.00 colour none
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
       107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
       113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00 201 3286.00,956.00 202 3378.00,956.00
@@ -72,25 +72,25 @@
 0.6500 dock shows 15 thumbnails, names row of 4 on display 2
 0.6667 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 308.00,128.97 max 158.00 bar 146.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 632.00,128.97 max 158.00 bar 146.00 colour none
-    105 "Desktop 5" on 0,0 at 794.00,128.97 max 158.00 bar 146.00 colour none
-    106 "Desktop 6" on 0,0 at 956.00,128.97 max 158.00 bar 146.00 colour none
-    107 "Desktop 7" on 0,0 at 1118.00,128.97 max 158.00 bar 146.00 colour none
-    108 "Desktop 8" on 0,0 at 1280.00,128.97 max 158.00 bar 146.00 colour none
-    109 "Desktop 9" on 0,0 at 1442.00,128.97 max 158.00 bar 146.00 colour none
-    110 "Desktop 10" on 0,0 at 1604.00,128.97 max 158.00 bar 146.00 colour none
-    111 "Desktop 11" on 0,0 at 1766.00,128.97 max 158.00 bar 146.00 colour none
-    112 "Desktop 12" on 0,0 at 1928.00,128.97 max 158.00 bar 146.00 colour none
-    113 "Desktop 13" on 0,0 at 2090.00,128.97 max 158.00 bar 146.00 colour none
-    114 "Desktop 14" on 0,0 at 2252.00,128.97 max 158.00 bar 146.00 colour none
-    115 "Desktop 15" on 0,0 at 2414.00,128.97 max 158.00 bar 146.00 colour none
-    201 "Notes" over "Desktop 1" on 2560,904 at 3286.00,956.00 max 88.00 bar 72.00 colour 8E4EC6
-    202 "Desktop 2" on 2560,904 at 3378.00,956.00 max 88.00 bar 72.00 colour none
-    203 "Photos" over "Desktop 3" on 2560,904 at 3470.00,956.00 max 88.00 bar 72.00 colour F76B15
-    204 "Desktop 4" on 2560,904 at 3562.00,956.00 max 88.00 bar 72.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 632.00,128.97 max 158.00 bar 146.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 794.00,128.97 max 158.00 bar 146.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 956.00,128.97 max 158.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1118.00,128.97 max 158.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1280.00,128.97 max 158.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1442.00,128.97 max 158.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1604.00,128.97 max 158.00 bar 146.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1766.00,128.97 max 158.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1928.00,128.97 max 158.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 2090.00,128.97 max 158.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2252.00,128.97 max 158.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2414.00,128.97 max 158.00 bar 146.00 colour none
+    201 "Notes" over "Desktop 1" on 2560,904 1728x1117 at 3286.00,956.00 max 88.00 bar 72.00 colour 8E4EC6
+    202 "Desktop 2" on 2560,904 1728x1117 at 3378.00,956.00 max 88.00 bar 72.00 colour none
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 3470.00,956.00 max 88.00 bar 72.00 colour F76B15
+    204 "Desktop 4" on 2560,904 1728x1117 at 3562.00,956.00 max 88.00 bar 72.00 colour none
     drawn 101 146.00,128.97 102 308.00,128.97 103 470.00,128.97 104 632.00,128.97 105 794.00,128.97
       106 956.00,128.97 107 1118.00,128.97 108 1280.00,128.97 109 1442.00,128.97 110 1604.00,128.97
       111 1766.00,128.97 112 1928.00,128.97 113 2090.00,128.97 114 2252.00,128.97 115 2414.00,128.97
@@ -207,7 +207,7 @@
       201 3286.00,884.00 202 3378.00,884.00 203 3470.00,884.00 204 3562.00,884.00
 1.2000 frame: request, on every desktop, reader ends, hide, swipes settle
 1.2300 window server 1328, Mission Control ended
-1.2300 dock shows no Mission Control
+1.2300 dock shows no Mission Control: an earlier session's read lands, discarded
 1.3000 screens changed: close, swipes stop, swipes start
 1.3500 pointer to 800,600
 1.5000 dock busy until 1.7800
@@ -233,25 +233,25 @@
 1.7800 dock shows names row of 15, names row of 4 on display 2
 1.7833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on -2560,-323 at -1924.00,-303.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on -2560,-323 at -1832.00,-303.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on -2560,-323 at -1740.00,-303.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on -2560,-323 at -1648.00,-303.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on -2560,-323 at -1556.00,-303.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on -2560,-323 at -1464.00,-303.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on -2560,-323 at -1372.00,-303.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on -2560,-323 at -1280.00,-303.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on -2560,-323 at -1188.00,-303.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on -2560,-323 at -1096.00,-303.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on -2560,-323 at -1004.00,-303.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on -2560,-323 at -912.00,-303.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on -2560,-323 at -820.00,-303.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on -2560,-323 at -728.00,-303.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on -2560,-323 at -636.00,-303.00 max 88.00 bar 40.00 colour none
-    201 "Notes" over "Desktop 1" on 0,0 at 726.00,52.00 max 88.00 bar 72.00 colour 8E4EC6
-    202 "Desktop 2" on 0,0 at 818.00,52.00 max 88.00 bar 72.00 colour none
-    203 "Photos" over "Desktop 3" on 0,0 at 910.00,52.00 max 88.00 bar 72.00 colour F76B15
-    204 "Desktop 4" on 0,0 at 1002.00,52.00 max 88.00 bar 72.00 colour none
+    101 "Mail" over "Desktop 1" on -2560,-323 2560x1440 at -1924.00,-303.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on -2560,-323 2560x1440 at -1832.00,-303.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on -2560,-323 2560x1440 at -1740.00,-303.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on -2560,-323 2560x1440 at -1648.00,-303.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on -2560,-323 2560x1440 at -1556.00,-303.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on -2560,-323 2560x1440 at -1464.00,-303.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on -2560,-323 2560x1440 at -1372.00,-303.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on -2560,-323 2560x1440 at -1280.00,-303.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on -2560,-323 2560x1440 at -1188.00,-303.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on -2560,-323 2560x1440 at -1096.00,-303.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on -2560,-323 2560x1440 at -1004.00,-303.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on -2560,-323 2560x1440 at -912.00,-303.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on -2560,-323 2560x1440 at -820.00,-303.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on -2560,-323 2560x1440 at -728.00,-303.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on -2560,-323 2560x1440 at -636.00,-303.00 max 88.00 bar 40.00 colour none
+    201 "Notes" over "Desktop 1" on 0,0 1728x1117 at 726.00,52.00 max 88.00 bar 72.00 colour 8E4EC6
+    202 "Desktop 2" on 0,0 1728x1117 at 818.00,52.00 max 88.00 bar 72.00 colour none
+    203 "Photos" over "Desktop 3" on 0,0 1728x1117 at 910.00,52.00 max 88.00 bar 72.00 colour F76B15
+    204 "Desktop 4" on 0,0 1728x1117 at 1002.00,52.00 max 88.00 bar 72.00 colour none
     drawn 101 -1924.00,-303.00 102 -1832.00,-303.00 103 -1740.00,-303.00 104 -1648.00,-303.00 105 -1556.00,-303.00
       106 -1464.00,-303.00 107 -1372.00,-303.00 108 -1280.00,-303.00 109 -1188.00,-303.00 110 -1096.00,-303.00
       111 -1004.00,-303.00 112 -912.00,-303.00 113 -820.00,-303.00 114 -728.00,-303.00 115 -636.00,-303.00
@@ -284,25 +284,25 @@
 2.1500 dock shows 15 thumbnails, names row of 4 on display 2
 2.1667 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on -2560,-323 at -2414.00,-194.03 max 158.00 bar 146.00 colour E5484D
-    102 "Code" over "Desktop 2" on -2560,-323 at -2252.00,-194.03 max 158.00 bar 146.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on -2560,-323 at -2090.00,-194.03 max 158.00 bar 146.00 colour 30A46C
-    104 "Desktop 4" on -2560,-323 at -1928.00,-194.03 max 158.00 bar 146.00 colour none
-    105 "Desktop 5" on -2560,-323 at -1766.00,-194.03 max 158.00 bar 146.00 colour none
-    106 "Desktop 6" on -2560,-323 at -1604.00,-194.03 max 158.00 bar 146.00 colour none
-    107 "Desktop 7" on -2560,-323 at -1442.00,-194.03 max 158.00 bar 146.00 colour none
-    108 "Desktop 8" on -2560,-323 at -1280.00,-194.03 max 158.00 bar 146.00 colour none
-    109 "Desktop 9" on -2560,-323 at -1118.00,-194.03 max 158.00 bar 146.00 colour none
-    110 "Desktop 10" on -2560,-323 at -956.00,-194.03 max 158.00 bar 146.00 colour none
-    111 "Desktop 11" on -2560,-323 at -794.00,-194.03 max 158.00 bar 146.00 colour none
-    112 "Desktop 12" on -2560,-323 at -632.00,-194.03 max 158.00 bar 146.00 colour none
-    113 "Desktop 13" on -2560,-323 at -470.00,-194.03 max 158.00 bar 146.00 colour none
-    114 "Desktop 14" on -2560,-323 at -308.00,-194.03 max 158.00 bar 146.00 colour none
-    115 "Desktop 15" on -2560,-323 at -146.00,-194.03 max 158.00 bar 146.00 colour none
-    201 "Notes" over "Desktop 1" on 0,0 at 726.00,52.00 max 88.00 bar 72.00 colour 8E4EC6
-    202 "Desktop 2" on 0,0 at 818.00,52.00 max 88.00 bar 72.00 colour none
-    203 "Photos" over "Desktop 3" on 0,0 at 910.00,52.00 max 88.00 bar 72.00 colour F76B15
-    204 "Desktop 4" on 0,0 at 1002.00,52.00 max 88.00 bar 72.00 colour none
+    101 "Mail" over "Desktop 1" on -2560,-323 2560x1440 at -2414.00,-194.03 max 158.00 bar 146.00 colour E5484D
+    102 "Code" over "Desktop 2" on -2560,-323 2560x1440 at -2252.00,-194.03 max 158.00 bar 146.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on -2560,-323 2560x1440 at -2090.00,-194.03 max 158.00 bar 146.00 colour 30A46C
+    104 "Desktop 4" on -2560,-323 2560x1440 at -1928.00,-194.03 max 158.00 bar 146.00 colour none
+    105 "Desktop 5" on -2560,-323 2560x1440 at -1766.00,-194.03 max 158.00 bar 146.00 colour none
+    106 "Desktop 6" on -2560,-323 2560x1440 at -1604.00,-194.03 max 158.00 bar 146.00 colour none
+    107 "Desktop 7" on -2560,-323 2560x1440 at -1442.00,-194.03 max 158.00 bar 146.00 colour none
+    108 "Desktop 8" on -2560,-323 2560x1440 at -1280.00,-194.03 max 158.00 bar 146.00 colour none
+    109 "Desktop 9" on -2560,-323 2560x1440 at -1118.00,-194.03 max 158.00 bar 146.00 colour none
+    110 "Desktop 10" on -2560,-323 2560x1440 at -956.00,-194.03 max 158.00 bar 146.00 colour none
+    111 "Desktop 11" on -2560,-323 2560x1440 at -794.00,-194.03 max 158.00 bar 146.00 colour none
+    112 "Desktop 12" on -2560,-323 2560x1440 at -632.00,-194.03 max 158.00 bar 146.00 colour none
+    113 "Desktop 13" on -2560,-323 2560x1440 at -470.00,-194.03 max 158.00 bar 146.00 colour none
+    114 "Desktop 14" on -2560,-323 2560x1440 at -308.00,-194.03 max 158.00 bar 146.00 colour none
+    115 "Desktop 15" on -2560,-323 2560x1440 at -146.00,-194.03 max 158.00 bar 146.00 colour none
+    201 "Notes" over "Desktop 1" on 0,0 1728x1117 at 726.00,52.00 max 88.00 bar 72.00 colour 8E4EC6
+    202 "Desktop 2" on 0,0 1728x1117 at 818.00,52.00 max 88.00 bar 72.00 colour none
+    203 "Photos" over "Desktop 3" on 0,0 1728x1117 at 910.00,52.00 max 88.00 bar 72.00 colour F76B15
+    204 "Desktop 4" on 0,0 1728x1117 at 1002.00,52.00 max 88.00 bar 72.00 colour none
     drawn 101 -2414.00,-194.03 102 -2252.00,-194.03 103 -2090.00,-194.03 104 -1928.00,-194.03 105 -1766.00,-194.03
       106 -1604.00,-194.03 107 -1442.00,-194.03 108 -1280.00,-194.03 109 -1118.00,-194.03 110 -956.00,-194.03
       111 -794.00,-194.03 112 -632.00,-194.03 113 -470.00,-194.03 114 -308.00,-194.03 115 -146.00,-194.03
@@ -424,4 +424,4 @@
       201 726.00,-20.00 202 818.00,-20.00 203 910.00,-20.00 204 1002.00,-20.00
 2.8000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.8300 window server 1328, Mission Control ended
-2.8300 dock shows no Mission Control
+2.8300 dock shows no Mission Control: an earlier session's read lands, discarded

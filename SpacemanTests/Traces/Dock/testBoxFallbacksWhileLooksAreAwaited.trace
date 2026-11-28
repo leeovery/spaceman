@@ -41,10 +41,11 @@
 0.5667 frame: request remeasure, render r0.0000, no labels
 0.5833 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 0.6000 frame: request remeasure, render r0.0000, no labels
 0.6167 frame: request remeasure, render r0.0000, no labels
 0.6333 frame: request remeasure, render r0.0000, no labels
@@ -120,9 +121,9 @@
 1.7833 frame: request remeasure, render r0.0000, no labels
 1.8000 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00
   on this desktop only
 1.8167 frame: request remeasure, render r0.0000, same labels
@@ -150,14 +151,16 @@
 2.1667 frame: request remeasure, render r0.0000, same labels
 2.1833 frame: request remeasure, render r0.0000, same labels
 2.2000 frame: request remeasure, render r0.0000, same labels
-2.2000 look capture finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440
+2.2000 look capture finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
+  kept:
+    looks Desktop 1|Mail|40 Desktop 2|Code|40 Desktop 3|Music|40
 2.2167 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 696.00,7.50
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,7.50 102 696.00,7.50 103 774.00,7.50
 2.2333 frame: request remeasure, render r0.0000, same labels
@@ -228,4 +231,4 @@
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
 2.8000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.8300 window server 1328, Mission Control ended
-2.8300 dock shows no Mission Control
+2.8300 dock shows no Mission Control: an earlier session's read lands, discarded

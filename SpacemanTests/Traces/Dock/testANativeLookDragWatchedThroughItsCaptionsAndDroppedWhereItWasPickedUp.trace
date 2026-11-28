@@ -24,11 +24,11 @@
 0.2800 dock shows names row of 15
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 696.00,7.50
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,7.50 102 696.00,7.50 103 774.00,7.50
   on this desktop only
@@ -77,10 +77,11 @@
 0.9500 frame: request remeasure, render r0.0000, no labels
 0.9667 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|146 at 146.00,128.97 bar 0.00-146.00 max 158.00
       0.0,0.0|Desktop 2|Code|146 at 308.00,128.97 bar 0.00-146.00 max 158.00
       0.0,0.0|Desktop 3|Music|146 at 470.00,128.97 bar 0.00-146.00 max 158.00
+    over 0.0,0.0 hills
 0.9833 frame: request remeasure, render r0.0000, no labels
 1.0000 frame: request remeasure, render r0.0000, no labels
 1.0000 poll
@@ -102,14 +103,17 @@
 1.2667 frame: request remeasure, render r0.0000, no labels
 1.2833 frame: request remeasure, render r0.0000, no labels
 1.3000 frame: request remeasure, render r0.0000, no labels
-1.3000 look capture finds Code, Mail, Music: keep 6 looks in FAKE-SCREEN-2560x1440
+1.3000 look capture finds Code, Mail, Music: keep 6 looks in FAKE-SCREEN-2560x1440 over hills
+  kept:
+    looks Desktop 1|Mail|146 Desktop 1|Mail|40 Desktop 2|Code|146 Desktop 2|Code|40 Desktop 3|Music|146
+      Desktop 3|Music|40
 1.3167 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    102 "Code" over "Desktop 2" on 0,0 at 308.00,128.97 max 158.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
       look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
     drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
 1.3333 frame: request remeasure, render r0.0000, same labels
@@ -132,9 +136,9 @@
 1.5800 window server 1327, Mission Control began: makes a caption watcher
 1.5833 frame: request remeasure
   render r0.0000, redrawing:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
     drawn 101 111.00,116.00 103 419.00,116.00
 1.6000 frame: request remeasure, render r0.0000, redrawing, same labels
@@ -173,9 +177,9 @@
 1.9667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9670 captions at 146 454 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 308.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 257.00,116.00
       move 162.00,0.00 at 1.9588 [0.000+0.215 c0.244,0.674,0.621,1.000]
     drawn 101 111.00,116.00 103 375.04,116.00
@@ -237,9 +241,9 @@
 2.3000 frame: request remeasure, render r0.0000, redrawing, same labels
 2.3000 captions at 146 373 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
       move -162.00,0.00 at 2.2609 [0.000+0.215 c0.244,0.674,0.621,1.000]
     drawn 101 111.00,116.00 103 341.97,116.00
@@ -289,11 +293,11 @@
 2.6667 frame: request remeasure, render r0.0000, redrawing, same labels
 2.6833 frame: request remeasure
   render r0.0000, redrawing:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    102 "Code" over "Desktop 2" on 0,0 at 308.00,128.97 max 158.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
       look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
       move -162.00,0.00 at 2.2609 [0.000+0.215 c0.244,0.674,0.621,1.000]
     drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
@@ -302,11 +306,11 @@
 2.7200 window server 1328, Mission Control ended: remeasure soon, names keep the spaces' new places
 2.7333 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 146.00,128.97 max 158.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
-    102 "Code" over "Desktop 2" on 0,0 at 308.00,128.97 max 158.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
       look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
-    103 "Music" over "Desktop 3" on 0,0 at 470.00,128.97 max 158.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
     drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
 2.7500 frame: request remeasure, render r0.0000, same labels
@@ -371,4 +375,4 @@
     drawn 101 111.00,-30.00 102 271.00,-30.00 103 419.00,-30.00
 3.2000 frame: request, on every desktop, reader ends, hide, swipes settle
 3.2300 window server 1328, Mission Control ended
-3.2300 dock shows no Mission Control
+3.2300 dock shows no Mission Control: an earlier session's read lands, discarded

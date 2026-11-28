@@ -453,8 +453,16 @@ final class FakeCaptionWatcher: CaptionWatching {
     }
 }
 
-/// What a capture finds, made up: looks and strips of plain images, measured as given.
+/// What a capture finds, made up: looks and strips of plain images, measured as given, each strip remembered, so a
+/// trace can tell which it is drawn from.
 enum FakeCaptures {
+
+    private(set) static var strips: [CaptionStrip] = []
+
+    /// The strip made here whose image is `image`.
+    static func strip(of image: CGImage) -> CaptionStrip? {
+        strips.first { $0.image === image }
+    }
 
     /// A plain image `width` by `height` pixels.
     static func image(width: Int = 1, height: Int = 1) -> CGImage? {
@@ -486,9 +494,11 @@ enum FakeCaptures {
     ) -> CaptionStrip? {
         guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
         else { return nil }
-        return CaptionStrip(
+        let strip = CaptionStrip(
             image: image, scale: screen.scale, top: top, baseline: 19, lineOffset: 0.5,
             text: CaptionStrip.TextStyle(fontSize: 12, color: color), background: background)
+        strips.append(strip)
+        return strip
     }
 }
 
@@ -499,7 +509,7 @@ enum FakeCaptures {
 final class FakeText {
     static let labelHeight: CGFloat = 20
 
-    private var drawn: [(image: CGImage, style: CaptionStrip.TextStyle)] = []
+    private var drawn: [(image: CGImage, text: String, style: CaptionStrip.TextStyle)] = []
 
     var metrics: TextMetrics {
         TextMetrics(labelHeight: Self.labelHeight, ink: Self.ink(of:size:)) { [unowned self] in
@@ -507,9 +517,9 @@ final class FakeText {
         }
     }
 
-    /// The style a name drawn here was drawn in.
-    func style(of image: CGImage) -> CaptionStrip.TextStyle? {
-        drawn.first { $0.image === image }?.style
+    /// The text a name drawn here was drawn from, and in what style.
+    func name(of image: CGImage) -> (text: String, style: CaptionStrip.TextStyle)? {
+        drawn.first { $0.image === image }.map { ($0.text, $0.style) }
     }
 
     static func ink(of text: String, size: CGFloat) -> StripNames.Ink {
@@ -522,7 +532,7 @@ final class FakeText {
                           height: ((style.fontSize * 1.25 + 2) * scale).rounded(.up) / scale)
         guard let image = FakeCaptures.image(width: Int(size.width * scale), height: Int(size.height * scale))
         else { return nil }
-        drawn.append((image, style))
+        drawn.append((image, text, style))
         return NameImage(image: image, size: size, inkWidth: inkWidth, inkMidX: 1 + inkWidth / 2,
                          baseline: size.height - 1 - style.fontSize / 4)
     }

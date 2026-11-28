@@ -22,22 +22,22 @@
 0.2800 dock shows names row of 16
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 866.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 at 958.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 at 1050.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 at 1142.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 at 1234.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 at 1326.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 at 1418.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 at 1510.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 at 1602.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 at 1694.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 at 1786.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 at 1878.00,20.00 max 88.00 bar 40.00 colour none
-    116 "Desktop 16" on 0,0 at 1970.00,20.00 max 88.00 bar 40.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 866.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 958.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1050.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1142.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1234.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1326.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1418.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1510.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1602.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1694.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1786.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1878.00,20.00 max 88.00 bar 40.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 1970.00,20.00 max 88.00 bar 40.00 colour none
     drawn 101 590.00,20.00 102 682.00,20.00 103 774.00,20.00 104 866.00,20.00 105 958.00,20.00 106 1050.00,20.00
       107 1142.00,20.00 108 1234.00,20.00 109 1326.00,20.00 110 1418.00,20.00 111 1510.00,20.00 112 1602.00,20.00
       113 1694.00,20.00 114 1786.00,20.00 115 1878.00,20.00 116 1970.00,20.00
@@ -68,7 +68,7 @@
 0.6500 dock shows 16 thumbnails, 9 magnified
 0.6667 frame: request remeasure, dock measures, keep FAKE-SCREEN|2560|16 magnifies
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
     drawn 109 1356.00,137.13
 0.6833 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
 0.7000 frame: request remeasure, render r0.0000, same labels
@@ -133,28 +133,28 @@
 1.5833 frame: request, render r1.0015, same slide, no labels
 1.6000 frame: request, on every desktop, reader ends, hide, swipes settle
 1.6300 window server 1328, Mission Control ended
-1.6300 dock shows no Mission Control
+1.6300 dock shows no Mission Control: an earlier session's read lands, discarded
 2.0000 poll: swipes start
 2.0000 dock busy until 2.2800
 2.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 1.9917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 866.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 at 958.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 at 1050.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 at 1142.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 at 1234.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 at 1326.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 at 1418.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 at 1510.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 at 1602.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 at 1694.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 at 1786.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 at 1878.00,20.00 max 88.00 bar 40.00 colour none
-    116 "Desktop 16" on 0,0 at 1970.00,20.00 max 88.00 bar 40.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 866.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 958.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1050.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1142.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1234.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1326.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1418.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1510.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1602.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1694.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1786.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1878.00,20.00 max 88.00 bar 40.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 1970.00,20.00 max 88.00 bar 40.00 colour none
     drawn 101 590.00,-20.00 102 682.00,-20.00 103 774.00,-20.00 104 866.00,-20.00 105 958.00,-20.00
       106 1050.00,-20.00 107 1142.00,-20.00 108 1234.00,-20.00 109 1326.00,-20.00 110 1418.00,-20.00
       111 1510.00,-20.00 112 1602.00,-20.00 113 1694.00,-20.00 114 1786.00,-20.00 115 1878.00,-20.00
@@ -259,37 +259,37 @@
 2.5167 frame: request remeasure, render r0.0000, same labels
 2.5333 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 110.00,126.72 max 148.00 bar 146.00 colour E5484D
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 110.00,126.72 max 148.00 bar 146.00 colour E5484D
       move 480.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 262.00,126.72 max 148.00 bar 146.00 colour 3E63DD
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 262.00,126.72 max 148.00 bar 146.00 colour 3E63DD
       move 420.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 414.00,126.72 max 148.00 bar 146.00 colour 30A46C
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 414.00,126.72 max 148.00 bar 146.00 colour 30A46C
       move 360.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    104 "Desktop 4" on 0,0 at 566.00,126.72 max 148.00 bar 146.00 colour none
+    104 "Desktop 4" on 0,0 2560x1440 at 566.00,126.72 max 148.00 bar 146.00 colour none
       move 300.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    105 "Desktop 5" on 0,0 at 718.00,126.72 max 148.00 bar 146.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 718.00,126.72 max 148.00 bar 146.00 colour none
       move 240.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    106 "Desktop 6" on 0,0 at 870.00,126.72 max 148.00 bar 146.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 870.00,126.72 max 148.00 bar 146.00 colour none
       move 180.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    107 "Desktop 7" on 0,0 at 1022.00,126.72 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1022.00,126.72 max 148.00 bar 146.00 colour none
       move 120.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    108 "Desktop 8" on 0,0 at 1174.00,126.72 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1174.00,126.72 max 148.00 bar 146.00 colour none
       move 60.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    109 "Desktop 9" on 0,0 at 1326.00,126.72 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1326.00,126.72 max 148.00 bar 146.00 colour none
       move 0.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    110 "Desktop 10" on 0,0 at 1478.00,126.72 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1478.00,126.72 max 148.00 bar 146.00 colour none
       move -60.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    111 "Desktop 11" on 0,0 at 1630.00,126.72 max 148.00 bar 146.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1630.00,126.72 max 148.00 bar 146.00 colour none
       move -120.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    112 "Desktop 12" on 0,0 at 1782.00,126.72 max 148.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1782.00,126.72 max 148.00 bar 146.00 colour none
       move -180.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    113 "Desktop 13" on 0,0 at 1934.00,126.72 max 148.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1934.00,126.72 max 148.00 bar 146.00 colour none
       move -240.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    114 "Desktop 14" on 0,0 at 2086.00,126.72 max 148.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2086.00,126.72 max 148.00 bar 146.00 colour none
       move -300.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    115 "Desktop 15" on 0,0 at 2238.00,126.72 max 148.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2238.00,126.72 max 148.00 bar 146.00 colour none
       move -360.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    116 "Desktop 16" on 0,0 at 2390.00,126.72 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2390.00,126.72 max 148.00 bar 146.00 colour none
       move -420.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 101 590.00,20.00 102 682.00,20.00 103 774.00,20.00 104 866.00,20.00 105 958.00,20.00 106 1050.00,20.00
       107 1142.00,20.00 108 1234.00,20.00 109 1326.00,20.00 110 1418.00,20.00 111 1510.00,20.00 112 1602.00,20.00
@@ -332,37 +332,37 @@
 2.6500 dock shows 16 thumbnails, 9 magnified
 2.6667 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 140.00,126.72 max 148.00 bar 146.00 colour E5484D
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 140.00,126.72 max 148.00 bar 146.00 colour E5484D
       move 450.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,126.72 max 148.00 bar 146.00 colour 3E63DD
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,126.72 max 148.00 bar 146.00 colour 3E63DD
       move 390.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 444.00,126.72 max 148.00 bar 146.00 colour 30A46C
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 444.00,126.72 max 148.00 bar 146.00 colour 30A46C
       move 330.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    104 "Desktop 4" on 0,0 at 596.00,126.72 max 148.00 bar 146.00 colour none
+    104 "Desktop 4" on 0,0 2560x1440 at 596.00,126.72 max 148.00 bar 146.00 colour none
       move 270.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    105 "Desktop 5" on 0,0 at 748.00,126.72 max 148.00 bar 146.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 748.00,126.72 max 148.00 bar 146.00 colour none
       move 210.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    106 "Desktop 6" on 0,0 at 900.00,126.72 max 148.00 bar 146.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 900.00,126.72 max 148.00 bar 146.00 colour none
       move 150.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    107 "Desktop 7" on 0,0 at 1052.00,126.72 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1052.00,126.72 max 148.00 bar 146.00 colour none
       move 90.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    108 "Desktop 8" on 0,0 at 1204.00,120.25 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,120.25 max 148.00 bar 146.00 colour none
       move 30.00,-100.25 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
       move -30.00,-117.13 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    110 "Desktop 10" on 0,0 at 1508.00,120.25 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,120.25 max 148.00 bar 146.00 colour none
       move -90.00,-100.25 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    111 "Desktop 11" on 0,0 at 1660.00,126.72 max 148.00 bar 146.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1660.00,126.72 max 148.00 bar 146.00 colour none
       move -150.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    112 "Desktop 12" on 0,0 at 1812.00,126.72 max 148.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1812.00,126.72 max 148.00 bar 146.00 colour none
       move -210.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    113 "Desktop 13" on 0,0 at 1964.00,126.72 max 148.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1964.00,126.72 max 148.00 bar 146.00 colour none
       move -270.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    114 "Desktop 14" on 0,0 at 2116.00,126.72 max 148.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2116.00,126.72 max 148.00 bar 146.00 colour none
       move -330.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    115 "Desktop 15" on 0,0 at 2268.00,126.72 max 148.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2268.00,126.72 max 148.00 bar 146.00 colour none
       move -390.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    116 "Desktop 16" on 0,0 at 2420.00,126.72 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2420.00,126.72 max 148.00 bar 146.00 colour none
       move -450.00,-106.72 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 101 246.54,101.45 102 384.34,101.45 103 522.13,101.45 104 659.93,101.45 105 797.72,101.45
       106 935.51,101.45 107 1073.31,101.45 108 1211.10,96.51 109 1348.90,109.39 110 1486.69,96.51
@@ -394,14 +394,14 @@
       116 2415.50,125.65
 2.7500 frame: request remeasure
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
       move -30.00,-117.13 at 2.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 109 1356.00,137.13
 2.7667 frame: request remeasure, render r0.0000, same labels
 2.7833 frame: request remeasure, render r0.0000, same labels
 2.8000 frame: request remeasure
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
     drawn 109 1356.00,137.13
 2.8167 frame: request remeasure, render r0.0000, same labels
 2.8333 frame: request remeasure, render r0.0000, same labels
@@ -461,28 +461,28 @@
     drawn 109 1356.00,-8.88
 3.2000 frame: request, on every desktop, reader ends, hide, swipes settle
 3.2300 window server 1328, Mission Control ended
-3.2300 dock shows no Mission Control
+3.2300 dock shows no Mission Control: an earlier session's read lands, discarded
 3.3000 pointer to 1280,720
 3.6000 dock busy until 3.8800
 3.6000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 3.5917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 866.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 at 958.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 at 1050.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 at 1142.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 at 1234.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 at 1326.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 at 1418.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 at 1510.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 at 1602.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 at 1694.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 at 1786.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 at 1878.00,20.00 max 88.00 bar 40.00 colour none
-    116 "Desktop 16" on 0,0 at 1970.00,20.00 max 88.00 bar 40.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 866.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 958.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1050.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1142.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1234.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1326.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1418.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1510.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1602.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1694.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1786.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1878.00,20.00 max 88.00 bar 40.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 1970.00,20.00 max 88.00 bar 40.00 colour none
     drawn 101 590.00,-20.00 102 682.00,-20.00 103 774.00,-20.00 104 866.00,-20.00 105 958.00,-20.00
       106 1050.00,-20.00 107 1142.00,-20.00 108 1234.00,-20.00 109 1326.00,-20.00 110 1418.00,-20.00
       111 1510.00,-20.00 112 1602.00,-20.00 113 1694.00,-20.00 114 1786.00,-20.00 115 1878.00,-20.00
@@ -588,37 +588,37 @@
 4.1150 dock shows 16 thumbnails, 9 magnified
 4.1167 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 140.00,126.72 max 148.00 bar 146.00 colour E5484D
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 140.00,126.72 max 148.00 bar 146.00 colour E5484D
       move 450.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,126.72 max 148.00 bar 146.00 colour 3E63DD
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,126.72 max 148.00 bar 146.00 colour 3E63DD
       move 390.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 444.00,126.72 max 148.00 bar 146.00 colour 30A46C
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 444.00,126.72 max 148.00 bar 146.00 colour 30A46C
       move 330.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    104 "Desktop 4" on 0,0 at 596.00,126.72 max 148.00 bar 146.00 colour none
+    104 "Desktop 4" on 0,0 2560x1440 at 596.00,126.72 max 148.00 bar 146.00 colour none
       move 270.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    105 "Desktop 5" on 0,0 at 748.00,126.72 max 148.00 bar 146.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 748.00,126.72 max 148.00 bar 146.00 colour none
       move 210.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    106 "Desktop 6" on 0,0 at 900.00,126.72 max 148.00 bar 146.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 900.00,126.72 max 148.00 bar 146.00 colour none
       move 150.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    107 "Desktop 7" on 0,0 at 1052.00,126.72 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1052.00,126.72 max 148.00 bar 146.00 colour none
       move 90.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    108 "Desktop 8" on 0,0 at 1204.00,120.25 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,120.25 max 148.00 bar 146.00 colour none
       move 30.00,-100.25 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
       move -30.00,-117.13 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    110 "Desktop 10" on 0,0 at 1508.00,120.25 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,120.25 max 148.00 bar 146.00 colour none
       move -90.00,-100.25 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    111 "Desktop 11" on 0,0 at 1660.00,126.72 max 148.00 bar 146.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1660.00,126.72 max 148.00 bar 146.00 colour none
       move -150.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    112 "Desktop 12" on 0,0 at 1812.00,126.72 max 148.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1812.00,126.72 max 148.00 bar 146.00 colour none
       move -210.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    113 "Desktop 13" on 0,0 at 1964.00,126.72 max 148.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1964.00,126.72 max 148.00 bar 146.00 colour none
       move -270.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    114 "Desktop 14" on 0,0 at 2116.00,126.72 max 148.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2116.00,126.72 max 148.00 bar 146.00 colour none
       move -330.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    115 "Desktop 15" on 0,0 at 2268.00,126.72 max 148.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2268.00,126.72 max 148.00 bar 146.00 colour none
       move -390.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    116 "Desktop 16" on 0,0 at 2420.00,126.72 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2420.00,126.72 max 148.00 bar 146.00 colour none
       move -450.00,-106.72 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 101 590.00,20.00 102 682.00,20.00 103 774.00,20.00 104 866.00,20.00 105 958.00,20.00 106 1050.00,20.00
       107 1142.00,20.00 108 1234.00,20.00 109 1326.00,20.00 110 1418.00,20.00 111 1510.00,20.00 112 1602.00,20.00
@@ -691,14 +691,14 @@
       116 2415.50,125.65
 4.3500 frame: request remeasure
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
       move -30.00,-117.13 at 4.1167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 109 1356.00,137.13
 4.3667 frame: request remeasure, render r0.0000, same labels
 4.3833 frame: request remeasure, render r0.0000, same labels
 4.4000 frame: request remeasure
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
     drawn 109 1356.00,137.13
 4.4167 frame: request remeasure, render r0.0000, same labels
 4.4333 frame: request remeasure, render r0.0000, same labels
@@ -757,4 +757,4 @@
     drawn 109 1356.00,-8.88
 4.8000 frame: request, on every desktop, reader ends, hide, swipes settle
 4.8300 window server 1328, Mission Control ended
-4.8300 dock shows no Mission Control
+4.8300 dock shows no Mission Control: an earlier session's read lands, discarded

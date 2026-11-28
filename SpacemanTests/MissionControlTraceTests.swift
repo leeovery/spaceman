@@ -32,7 +32,11 @@ final class MissionControlTraceTests: XCTestCase {
         super.setUp()
         suiteName = "MissionControlTraceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        // Each key the tracker reads, set here, so no value in the argument or global domains reaches it.
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+        defaults.set(50, forKey: "missionControlPollMs")
+        defaults.set(false, forKey: "missionControlMotionDockButtons")
+        defaults.set(53.0, forKey: "missionControlCaptionOffset")
     }
 
     override func tearDown() {

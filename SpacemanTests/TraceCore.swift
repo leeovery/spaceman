@@ -82,9 +82,14 @@ final class TraceLog {
         "\(point(rect.origin)) \(size(rect.size))"
     }
 
-    /// A screen by its top-left corner.
+    /// A screen by its top-left corner and its size.
     static func screen(_ screen: CGRect) -> String {
-        "\(number(screen.minX, 0)),\(number(screen.minY, 0))"
+        "\(number(screen.minX, 0)),\(number(screen.minY, 0)) \(number(screen.width, 0))x\(number(screen.height, 0))"
+    }
+
+    /// What each screen shows behind its bar, by screen.
+    static func backgrounds(_ backgrounds: [String: String]) -> String {
+        "over " + backgrounds.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
     }
 
     static func color(_ color: CGColor) -> String {
@@ -111,8 +116,10 @@ struct TraceFormat {
     let log: TraceLog
     /// The style the labels are drawn in, which tells a box in its space's colour from the native look's fallback.
     let style: () -> MissionControlLabelStyle
-    /// The text style a strip face's name was drawn in.
-    let nameStyle: (CGImage) -> CaptionStrip.TextStyle?
+    /// The text a strip face's name was drawn from, and in what style.
+    let name: (CGImage) -> (text: String, style: CaptionStrip.TextStyle)?
+    /// What a strip face was cut from: the strip whose image it is.
+    let strip: (CGImage) -> CaptionStrip?
 
     func timing(_ timing: MotionTiming) -> String {
         let curve = timing.curve
@@ -162,11 +169,15 @@ struct TraceFormat {
         if let strip = label.strip {
             let crop = [strip.crop.minX, strip.crop.minY, strip.crop.width, strip.crop.height]
                 .map { TraceLog.number($0, 4) }.joined(separator: ",")
-            let text = nameStyle(strip.name).map {
-                " in \(TraceLog.number($0.fontSize, 2))pt \(TraceLog.color($0.color))"
-            } ?? " in a style not drawn here"
+            let text = name(strip.name).map {
+                " \"\($0.text)\" in \(TraceLog.number($0.style.fontSize, 2))pt \(TraceLog.color($0.style.color))"
+            } ?? " drawn elsewhere"
+            let source = self.strip(strip.strip).map {
+                " of the strip over \($0.background) \(TraceLog.number($0.top, 2)) down"
+            } ?? " of a strip made elsewhere"
             return ["strip \(TraceLog.size(strip.layout.size)) cut \(TraceLog.number(strip.layout.cut, 2))" + origin,
-                    "  crop \(crop), name at \(TraceLog.rect(strip.layout.nameFrame))" + text]
+                    "  crop \(crop)" + source,
+                    "  name at \(TraceLog.rect(strip.layout.nameFrame))" + text]
         }
         if let plate = label.plate {
             return ["plate \(TraceLog.size(plate.size)) base \(TraceLog.number(plate.baseline, 2))"
@@ -405,7 +416,7 @@ extension TrackerEnvironment {
         var traced = self
         traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
             log.call("capture looks of " + jobs.flatMap(\.captions).map(\.name).joined(separator: ", "))
-            log.block("asked:", format.lookJobs(jobs))
+            log.block("asked:", format.lookJobs(jobs) + [TraceLog.backgrounds(backgrounds)])
             captureLooks(jobs, backgrounds, done)
         }
         traced.captureStrip = { [captureStrip] displayID, screen, hovered, background, done in
@@ -419,11 +430,12 @@ extension TrackerEnvironment {
             saveMagnification(kept)
         }
         traced.saveStrip = { [saveStrip] strip, key in
-            log.call("keep strip \(key)")
+            log.call("keep strip \(key) over \(strip.background) \(TraceLog.number(strip.top, 2)) down")
             saveStrip(strip, key)
         }
         traced.saveLooks = { [saveLooks] looks, file in
-            log.call("keep \(looks.entries.count) looks in \(file)")
+            log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
+            log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
             saveLooks(looks, file)
         }
         traced.spacesReordered = { [spacesReordered] in

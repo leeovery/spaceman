@@ -41,10 +41,11 @@
 0.5667 frame: request remeasure, render r0.0000, no labels
 0.5833 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 0.6000 frame: request remeasure, render r0.0000, no labels
 0.6167 frame: request remeasure, render r0.0000, no labels
 0.6333 frame: request remeasure, render r0.0000, no labels
@@ -74,10 +75,11 @@
 1.0000 poll
 1.0167 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 1.0333 frame: request remeasure, render r0.0000, no labels
 1.0500 frame: request remeasure, render r0.0000, no labels
 1.0667 frame: request remeasure, render r0.0000, no labels
@@ -104,10 +106,11 @@
 1.4000 frame: request remeasure, render r0.0000, no labels
 1.4167 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 1.4333 frame: request remeasure, render r0.0000, no labels
 1.4500 frame: request remeasure, render r0.0000, no labels
 1.4667 frame: request remeasure, render r0.0000, no labels
@@ -133,17 +136,18 @@
 1.7833 frame: request remeasure, render r0.0000, no labels
 1.8000 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00
   on this desktop only
 1.8167 frame: request remeasure, render r0.0000, same labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 1.8333 frame: request remeasure, render r0.0000, same labels
 1.8500 frame: request remeasure, render r0.0000, same labels
 1.8667 frame: request remeasure, render r0.0000, same labels
@@ -244,4 +248,4 @@
     drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03
 2.9000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.9300 window server 1328, Mission Control ended
-2.9300 dock shows no Mission Control
+2.9300 dock shows no Mission Control: an earlier session's read lands, discarded

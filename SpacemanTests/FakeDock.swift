@@ -298,10 +298,15 @@ final class FakeDockReader: BarReader {
     private func land(before time: TimeInterval, including: Bool = false) {
         guard let read = inFlight, read.answers < time || including && read.answers <= time else { return }
         inFlight = nil
-        var fresh = self.read(read)
+        var notes: [String] = []
+        var fresh = self.read(read) { notes.append($0) }
         fresh.answered = read.answers
         fresh.requested = read.asked
-        guard fresh.session == session else { return }
+        guard fresh.session == session else {
+            onRead?("an earlier session's read lands, discarded")
+            return
+        }
+        notes.forEach { onRead?($0) }
         reading = fresh
         let lag = read.answers - read.asked
         if lastLag.map({ abs($0 - lag) > 0.0005 }) ?? true {
@@ -311,7 +316,7 @@ final class FakeDockReader: BarReader {
     }
 
     /// What the Dock shows now, as `DockReader` reads it for `read`.
-    private func read(_ read: Read) -> BarReading {
+    private func read(_ read: Read, note: (String) -> Void) -> BarReading {
         let time = read.asked
         if layoutsSession != read.session {
             layouts = []
@@ -338,24 +343,26 @@ final class FakeDockReader: BarReader {
                     layouts[0] = layout.offsetBy(dx: dx)
                     layoutsVersion += 1
                     lastMeasured = time
-                    onRead?("dock moves the layout \(TraceLog.number(dx, 1))")
+                    note("dock moves the layout \(TraceLog.number(dx, 1))")
                     return reading(now.frame)
                 }
             }
             let due = read.force || read.remeasure && time - lastMeasured >= MissionControlLabels.measureInterval
-            if !reshaped, !shifted, !due, followThumbnails(read.magnification, in: truth) {
+            if !reshaped, !shifted, !due, followThumbnails(read.magnification, in: truth, note: note) {
                 return reading(now.frame)
             }
         }
         lastMeasured = time
         layouts = truth
         layoutsVersion += 1
-        onRead?(truth.isEmpty ? "dock measures no bar" : "dock measures")
+        note(truth.isEmpty ? "dock measures no bar" : "dock measures")
         return reading(layouts.first?.frame)
     }
 
     /// `DockReader.followThumbnails`, over the bars the Dock shows, `truth`.
-    private func followThumbnails(_ magnification: BarMagnification, in truth: [BarLayout]) -> Bool {
+    private func followThumbnails(
+        _ magnification: BarMagnification, in truth: [BarLayout], note: (String) -> Void
+    ) -> Bool {
         var changed = false
         for (index, layout) in layouts.enumerated() where magnification.follows(layout) {
             guard let now = Self.bar(on: layout, in: truth) else { continue }
@@ -374,7 +381,7 @@ final class FakeDockReader: BarReader {
         }
         if changed {
             layoutsVersion += 1
-            onRead?("dock follows the thumbnails")
+            note("dock follows the thumbnails")
         }
         return true
     }

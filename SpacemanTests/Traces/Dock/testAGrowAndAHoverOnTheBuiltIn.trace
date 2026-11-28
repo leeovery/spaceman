@@ -43,10 +43,11 @@
 0.5667 frame: request remeasure, render r0.0000, no labels
 0.5833 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 636.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 0.6000 frame: request remeasure, render r0.0000, no labels
 0.6167 frame: request remeasure, render r0.0000, no labels
 0.6333 frame: request remeasure, render r0.0000, no labels
@@ -67,7 +68,7 @@
 0.8500 frame: request remeasure, render r0.0000, no labels, reads backgrounds
   capture strip under Desktop 2 over sea
   asked:
-    screen 2560,904 on display 2
+    screen 2560,904 1728x1117 on display 2
       FAKE-BUILT-IN-1728x1117-164 at 2774.00,1057.01 bar 904.00-1068.00 max 328.00
 0.8667 frame: request remeasure, render r0.0000, no labels
 0.8833 frame: request remeasure, render r0.0000, no labels
@@ -86,9 +87,10 @@
 1.0257 pointer to 2824,986
 1.0333 frame: request remeasure
   render r0.0000:
-    203 "Photos" over "Desktop 3" on 2560,904 at 2874.00,1037.61 max 96.00 bar 164.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1037.61 max 96.00 bar 164.00
       strip 79.50x26.00 cut 4.00 from 2835.00,1020.00
-        crop 0.1591,0.1333,0.0460,0.8667, name at 21.00,2.00 38.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.1591,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
+        name at 21.00,2.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 203 2835.00,1020.00
   on this desktop only
 1.0413 dock shows names row of 15, 16 thumbnails on display 2, 2 magnified
@@ -98,9 +100,10 @@
 1.0590 pointer to 2874,986
 1.0667 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    203 "Photos" over "Desktop 3" on 2560,904 at 2874.00,1057.01 max 96.00 bar 164.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
       strip 79.50x11.00 cut 19.00 from 2835.00,1035.00
-        crop 0.1591,0.6333,0.0460,0.3667, name at 21.00,-13.00 38.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.1591,0.6333,0.0460,0.3667 of the strip over sea 112.00 down
+        name at 21.00,-13.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 203 2835.00,1035.00
 1.0747 dock shows names row of 15, 16 thumbnails on display 2, 3 magnified
 1.0757 pointer to 2899,986
@@ -115,9 +118,10 @@
 1.1257 pointer to 2974,986
 1.1333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    203 "Photos" over "Desktop 3" on 2560,904 at 2874.00,1037.61 max 96.00 bar 164.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1037.61 max 96.00 bar 164.00
       strip 79.50x26.00 cut 4.00 from 2835.00,1020.00
-        crop 0.1591,0.1333,0.0460,0.8667, name at 21.00,2.00 38.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.1591,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
+        name at 21.00,2.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 203 2835.00,1020.00
 1.1413 dock shows names row of 15, 16 thumbnails on display 2, 4 magnified
 1.1423 pointer to 2999,986
@@ -135,9 +139,10 @@
 1.2090 pointer to 3099,986
 1.2167 frame: request remeasure
   render r0.0000:
-    206 "Chat" over "Desktop 6" on 2560,904 at 3174.00,1037.61 max 96.00 bar 164.00
+    206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1037.61 max 96.00 bar 164.00
       strip 79.50x26.00 cut 4.00 from 3135.00,1020.00
-        crop 0.3328,0.1333,0.0460,0.8667, name at 27.00,2.00 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.3328,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
+        name at 27.00,2.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 206 3135.00,1020.00
 1.2247 dock shows names row of 15, 16 thumbnails on display 2, 5 magnified
 1.2257 pointer to 3124,986
@@ -149,9 +154,10 @@
 1.2590 pointer to 3174,986
 1.2667 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    206 "Chat" over "Desktop 6" on 2560,904 at 3174.00,1057.01 max 96.00 bar 164.00
+    206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1057.01 max 96.00 bar 164.00
       strip 79.50x11.00 cut 19.00 from 3135.00,1035.00
-        crop 0.3328,0.6333,0.0460,0.3667, name at 27.00,-13.00 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.3328,0.6333,0.0460,0.3667 of the strip over sea 112.00 down
+        name at 27.00,-13.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 206 3135.00,1035.00
 1.2747 dock shows names row of 15, 16 thumbnails on display 2, 6 magnified
 1.2757 pointer to 3199,986
@@ -166,9 +172,10 @@
 1.3257 pointer to 3274,986
 1.3333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    206 "Chat" over "Desktop 6" on 2560,904 at 3174.00,1037.61 max 96.00 bar 164.00
+    206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1037.61 max 96.00 bar 164.00
       strip 79.50x26.00 cut 4.00 from 3135.00,1020.00
-        crop 0.3328,0.1333,0.0460,0.8667, name at 27.00,2.00 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.3328,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
+        name at 27.00,2.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 206 3135.00,1020.00
 1.3413 dock shows names row of 15, 16 thumbnails on display 2, 7 magnified
 1.3423 pointer to 3299,986
@@ -216,4 +223,4 @@
 1.8833 frame: request, render r1.0070, same slide, no labels
 1.9000 frame: request, on every desktop, reader ends, hide, swipes settle
 1.9300 window server 1328, Mission Control ended
-1.9300 dock shows no Mission Control
+1.9300 dock shows no Mission Control: an earlier session's read lands, discarded

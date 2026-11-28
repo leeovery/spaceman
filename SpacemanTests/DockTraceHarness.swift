@@ -82,7 +82,8 @@ final class TraceHarness {
         dock.onRead = { [log] in log.call($0) }
         reader = TracingReader(dock, log: log)
         let format = TraceFormat(
-            log: log, style: { [unowned self] in self.labels.labelStyle }, nameStyle: system.text.style(of:))
+            log: log, style: { [unowned self] in self.labels.labelStyle }, name: system.text.name(of:),
+            strip: FakeCaptures.strip(of:))
         overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
         environment = system.environment().tracing(to: log, format: format)
         environment.spacesBarIsInDock = true
@@ -97,7 +98,9 @@ final class TraceHarness {
     /// Runs the display's frames and the polls due until `ms` into the trace, in turn, and moves the time there.
     func wait(until ms: Double) {
         let target = start + ms / 1000
-        precondition(target >= system.now - 1e-9, "A script runs forwards in time")
+        guard target >= system.now - 1e-9 else {
+            return XCTFail("A script runs forwards in time: \(ms)ms is before \(log.seconds(system.now))s")
+        }
         while true {
             let frameAt = start + Double(frames + 1) * frameDuration
             let poll = nextPoll()

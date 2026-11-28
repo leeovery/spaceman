@@ -23,22 +23,22 @@
 0.2800 dock shows names row of 16
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 at 866.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 at 958.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 at 1050.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 at 1142.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 at 1234.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 at 1326.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 at 1418.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 at 1510.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 at 1602.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 at 1694.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 at 1786.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 at 1878.00,20.00 max 88.00 bar 40.00 colour none
-    116 "Desktop 16" on 0,0 at 1970.00,20.00 max 88.00 bar 40.00 colour none
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 866.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 958.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1050.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1142.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1234.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1326.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1418.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1510.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1602.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1694.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1786.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1878.00,20.00 max 88.00 bar 40.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 1970.00,20.00 max 88.00 bar 40.00 colour none
     drawn 101 590.00,20.00 102 682.00,20.00 103 774.00,20.00 104 866.00,20.00 105 958.00,20.00 106 1050.00,20.00
       107 1142.00,20.00 108 1234.00,20.00 109 1326.00,20.00 110 1418.00,20.00 111 1510.00,20.00 112 1602.00,20.00
       113 1694.00,20.00 114 1786.00,20.00 115 1878.00,20.00 116 1970.00,20.00
@@ -69,7 +69,7 @@
 0.6500 dock shows 16 thumbnails, 7 magnified
 0.6667 frame: request remeasure, dock measures
   render r0.0000:
-    107 "Desktop 7" on 0,0 at 1052.00,137.13 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1052.00,137.13 max 148.00 bar 146.00 colour none
     drawn 107 1052.00,137.13
 0.6833 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
 0.7000 frame: request remeasure, render r0.0000, same labels
@@ -100,8 +100,8 @@
 1.0257 pointer to 1112,73
 1.0333 frame: request remeasure
   render r0.0000:
-    107 "Desktop 7" on 0,0 at 1052.00,137.13 max 148.00 bar 146.00 colour none
-    108 "Desktop 8" on 0,0 at 1204.00,120.25 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1052.00,137.13 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,120.25 max 148.00 bar 146.00 colour none
     drawn 107 1052.00,137.13 108 1204.00,120.25
 1.0413 dock shows 16 thumbnails, 7 magnified
 1.0423 pointer to 1142,73
@@ -110,8 +110,8 @@
 1.0590 pointer to 1172,73
 1.0667 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    107 "Desktop 7" on 0,0 at 1052.00,120.25 max 148.00 bar 146.00 colour none
-    108 "Desktop 8" on 0,0 at 1204.00,137.13 max 148.00 bar 146.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1052.00,120.25 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,137.13 max 148.00 bar 146.00 colour none
     drawn 107 1052.00,120.25 108 1204.00,137.13
 1.0747 dock shows 16 thumbnails, 8 magnified
 1.0757 pointer to 1202,73
@@ -123,8 +123,8 @@
 1.1090 pointer to 1262,73
 1.1167 frame: request remeasure
   render r0.0000:
-    108 "Desktop 8" on 0,0 at 1204.00,137.13 max 148.00 bar 146.00 colour none
-    109 "Desktop 9" on 0,0 at 1356.00,120.25 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,120.25 max 148.00 bar 146.00 colour none
     drawn 108 1204.00,137.13 109 1356.00,120.25
 1.1247 dock shows 16 thumbnails, 8 magnified
 1.1257 pointer to 1292,73
@@ -133,8 +133,8 @@
 1.1423 pointer to 1322,73
 1.1500 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    108 "Desktop 8" on 0,0 at 1204.00,120.25 max 148.00 bar 146.00 colour none
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1204.00,120.25 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
     drawn 108 1204.00,120.25 109 1356.00,137.13
 1.1580 dock shows 16 thumbnails, 9 magnified
 1.1590 pointer to 1352,73
@@ -146,8 +146,8 @@
 1.1923 pointer to 1412,73
 1.2000 frame: request remeasure
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,137.13 max 148.00 bar 146.00 colour none
-    110 "Desktop 10" on 0,0 at 1508.00,120.25 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,137.13 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,120.25 max 148.00 bar 146.00 colour none
     drawn 109 1356.00,137.13 110 1508.00,120.25
 1.2080 dock shows 16 thumbnails, 9 magnified
 1.2090 pointer to 1442,73
@@ -156,8 +156,8 @@
 1.2257 pointer to 1472,73
 1.2333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    109 "Desktop 9" on 0,0 at 1356.00,120.25 max 148.00 bar 146.00 colour none
-    110 "Desktop 10" on 0,0 at 1508.00,137.13 max 148.00 bar 146.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1356.00,120.25 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,137.13 max 148.00 bar 146.00 colour none
     drawn 109 1356.00,120.25 110 1508.00,137.13
 1.2413 dock shows 16 thumbnails, 10 magnified
 1.2423 pointer to 1502,73
@@ -167,7 +167,7 @@
 1.2667 frame: request remeasure, render r0.0000, same labels
 1.2833 frame: request remeasure
   render r0.0000:
-    110 "Desktop 10" on 0,0 at 1508.00,137.13 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,137.13 max 148.00 bar 146.00 colour none
     drawn 110 1508.00,137.13
 1.2947 dock shows 16 thumbnails, 10 magnified
 1.3000 frame: request remeasure, render r0.0000, same labels
@@ -186,36 +186,36 @@
 1.5000 pointer to 2420,73
 1.5167 frame: request remeasure
   render r0.0000:
-    110 "Desktop 10" on 0,0 at 1508.00,137.13 max 148.00 bar 146.00 colour none
-    112 "Desktop 12" on 0,0 at 1812.00,126.72 max 148.00 bar 146.00 colour none
-    113 "Desktop 13" on 0,0 at 1964.00,126.72 max 148.00 bar 146.00 colour none
-    114 "Desktop 14" on 0,0 at 2116.00,126.72 max 148.00 bar 146.00 colour none
-    115 "Desktop 15" on 0,0 at 2268.00,126.72 max 148.00 bar 146.00 colour none
-    116 "Desktop 16" on 0,0 at 2420.00,126.72 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,137.13 max 148.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1812.00,126.72 max 148.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1964.00,126.72 max 148.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2116.00,126.72 max 148.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2268.00,126.72 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2420.00,126.72 max 148.00 bar 146.00 colour none
     drawn 110 1508.00,137.13 112 1812.00,126.72 113 1964.00,126.72 114 2116.00,126.72 115 2268.00,126.72
       116 2420.00,126.72
 1.5200 dock shows 16 thumbnails, 16 magnified
 1.5333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    110 "Desktop 10" on 0,0 at 1508.00,126.72 max 148.00 bar 146.00 colour none
-    112 "Desktop 12" on 0,0 at 1812.00,126.72 max 148.00 bar 146.00 colour none
-    113 "Desktop 13" on 0,0 at 1964.00,126.72 max 148.00 bar 146.00 colour none
-    114 "Desktop 14" on 0,0 at 2116.00,126.72 max 148.00 bar 146.00 colour none
-    115 "Desktop 15" on 0,0 at 2268.00,120.25 max 148.00 bar 146.00 colour none
-    116 "Desktop 16" on 0,0 at 2420.00,137.13 max 148.00 bar 146.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1508.00,126.72 max 148.00 bar 146.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1812.00,126.72 max 148.00 bar 146.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1964.00,126.72 max 148.00 bar 146.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 2116.00,126.72 max 148.00 bar 146.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 2268.00,120.25 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2420.00,137.13 max 148.00 bar 146.00 colour none
     drawn 110 1508.00,126.72 112 1812.00,126.72 113 1964.00,126.72 114 2116.00,126.72 115 2268.00,120.25
       116 2420.00,137.13
 1.5500 frame: request remeasure, render r0.0000, same labels
 1.5667 frame: request remeasure
   render r0.0000:
-    116 "Desktop 16" on 0,0 at 2420.00,137.13 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2420.00,137.13 max 148.00 bar 146.00 colour none
     drawn 116 2420.00,137.13
 1.5833 frame: request remeasure, render r0.0000, same labels
 1.6000 frame: request remeasure, render r0.0000, same labels
 1.6000 dock shows 16 thumbnails -20 off the middle, 16 magnified
 1.6167 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
-    116 "Desktop 16" on 0,0 at 2400.00,137.13 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2400.00,137.13 max 148.00 bar 146.00 colour none
       shift 20.00 at 1.6005 [0.040+0.220 c0.000,0.600,0.600,1.050]
     drawn 116 2420.00,137.13
 1.6333 frame: request remeasure
@@ -262,7 +262,7 @@
     drawn 116 2400.00,137.13
 1.8667 frame: request remeasure
   render r0.0000:
-    116 "Desktop 16" on 0,0 at 2400.00,137.13 max 148.00 bar 146.00 colour none
+    116 "Desktop 16" on 0,0 2560x1440 at 2400.00,137.13 max 148.00 bar 146.00 colour none
     drawn 116 2400.00,137.13
 1.8833 frame: request remeasure, render r0.0000, same labels
 1.9000 frame: request remeasure, render r0.0000, same labels
@@ -321,4 +321,4 @@
 2.6833 frame: request, render r1.0015, same slide, no labels
 2.7000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.7300 window server 1328, Mission Control ended
-2.7300 dock shows no Mission Control
+2.7300 dock shows no Mission Control: an earlier session's read lands, discarded

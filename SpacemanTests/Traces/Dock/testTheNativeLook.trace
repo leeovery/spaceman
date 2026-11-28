@@ -25,9 +25,9 @@
 0.2800 dock shows names row of 16
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 560.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 650.00,7.50
     drawn 101 560.00,7.50 102 650.00,7.50
   on this desktop only
@@ -50,10 +50,11 @@
 0.5667 frame: request remeasure, render r0.0000, same labels
 0.5833 frame: request remeasure, render r0.0000, same labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|40 at 590.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 2|Code|40 at 682.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 774.00,20.00 bar 0.00-40.00 max 88.00
+    over 0.0,0.0 hills
 0.6000 frame: request remeasure, render r0.0000, same labels
 0.6167 frame: request remeasure, render r0.0000, same labels
 0.6333 frame: request remeasure, render r0.0000, same labels
@@ -73,14 +74,16 @@
 0.8667 frame: request remeasure, render r0.0000, same labels
 0.8833 frame: request remeasure, render r0.0000, same labels
 0.9000 frame: request remeasure, render r0.0000, same labels
-0.9000 look capture finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440
+0.9000 look capture finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
+  kept:
+    looks Desktop 1|Mail|40 Desktop 2|Code|40 Desktop 3|Music|40
 0.9167 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 560.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 650.00,7.50
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 728.00,7.50
     drawn 101 560.00,7.50 102 650.00,7.50 103 728.00,7.50
 0.9333 frame: request remeasure, render r0.0000, same labels
@@ -114,9 +117,10 @@
 1.3500 dock shows 16 thumbnails, 2 magnified
 1.3667 frame: request remeasure, dock measures
   render r0.0000:
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
       strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500, name at 27.00,-1.50 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
+        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 102 253.00,119.50
 1.3833 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
 1.4000 frame: request remeasure, render r0.0000, same labels
@@ -132,7 +136,7 @@
 1.5500 frame: request remeasure, render r0.0000, same labels, reads backgrounds
   capture strip under Desktop 2 over hills
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       FAKE-SCREEN-2560x1440-146 at 292.00,137.13 bar 0.00-146.00 max 328.00
 1.5667 frame: request remeasure, render r0.0000, same labels
 1.5833 frame: request remeasure, render r0.0000, same labels
@@ -172,16 +176,16 @@
 2.0833 frame: request, render r1.0015, same slide, no labels
 2.1000 frame: request, on every desktop, reader ends, hide, swipes settle
 2.1300 window server 1328, Mission Control ended
-2.1300 dock shows no Mission Control
+2.1300 dock shows no Mission Control: an earlier session's read lands, discarded
 2.5000 dock busy until 2.7800
 2.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
   following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 2.4917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
-    101 "Mail" over "Desktop 1" on 0,0 at 590.00,20.00 max 88.00 bar 40.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 590.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 560.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 at 682.00,20.00 max 88.00 bar 40.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 682.00,20.00 max 88.00 bar 40.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 650.00,7.50
-    103 "Music" over "Desktop 3" on 0,0 at 774.00,20.00 max 88.00 bar 40.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 774.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 728.00,7.50
     drawn 101 560.00,-32.50 102 650.00,-32.50 103 728.00,-32.50
 2.5050 window server 1327, Mission Control began
@@ -251,15 +255,15 @@
 3.0167 frame: request remeasure, render r0.0000, same labels
 3.0333 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 134.25,120.25 max 148.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 134.25,120.25 max 148.00 bar 146.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,113.50
       padded 10.00 in 0.110,0.080,0.570,1.000
       move 455.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 286.25,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 286.25,137.13 max 148.00 bar 146.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,113.50
       padded 8.00 in 0.110,0.080,0.570,1.000
       move 395.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 438.25,120.25 max 148.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 438.25,120.25 max 148.00 bar 146.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 392.96,113.50
       padded 7.00 in 0.110,0.080,0.570,1.000
       move 335.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
@@ -281,15 +285,15 @@
     drawn 101 354.28,53.09 102 472.09,53.09 103 576.89,53.09
 3.1333 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 134.25,120.25 max 148.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 134.25,120.25 max 148.00 bar 146.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,113.50
       padded 10.00 in 0.110,0.080,0.570,1.000
       move 455.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 286.25,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 286.25,137.13 max 148.00 bar 146.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,113.50
       padded 8.00 in 0.110,0.080,0.570,1.000
       move 395.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 438.25,120.25 max 148.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 438.25,120.25 max 148.00 bar 146.00
       look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 404.96,113.50
       padded 7.00 in 0.110,0.080,0.570,1.000
       move 335.04,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
@@ -300,15 +304,15 @@
 3.1500 dock shows 16 thumbnails, 2 magnified
 3.1667 frame: request remeasure, dock measures
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 at 140.00,120.25 max 148.00 bar 146.00
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 140.00,120.25 max 148.00 bar 146.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 110.71,113.50
       padded 9.00 in 0.110,0.080,0.570,1.000
       move 449.29,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
       look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 260.71,113.50
       padded 8.00 in 0.110,0.080,0.570,1.000
       move 389.29,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    103 "Music" over "Desktop 3" on 0,0 at 444.00,120.25 max 148.00 bar 146.00
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 444.00,120.25 max 148.00 bar 146.00
       look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 410.71,113.50
       padded 7.00 in 0.110,0.080,0.570,1.000
       move 329.29,-106.00 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
@@ -327,18 +331,20 @@
     drawn 101 106.20,112.44 102 256.60,112.44 103 407.00,112.44
 3.2500 frame: request remeasure
   render r0.0000:
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
       strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500, name at 27.00,-1.50 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
+        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
       move 390.00,-117.13 at 3.0167 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 102 253.00,119.50
 3.2667 frame: request remeasure, render r0.0000, same labels
 3.2833 frame: request remeasure, render r0.0000, same labels
 3.3000 frame: request remeasure
   render r0.0000:
-    102 "Code" over "Desktop 2" on 0,0 at 292.00,137.13 max 148.00 bar 146.00
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
       strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500, name at 27.00,-1.50 26.00x17.00 in 12.00pt 1.000,1.000,1.000,1.000
+        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
+        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
     drawn 102 253.00,119.50
 3.3000 pointer to 292,73
 3.3167 frame: request remeasure, render r0.0000, same labels
@@ -352,7 +358,7 @@
 3.4500 frame: request remeasure, render r0.0000, same labels, reads backgrounds
   capture strip under Desktop 2 over hills
   asked:
-    screen 0,0 on display 1
+    screen 0,0 2560x1440 on display 1
       FAKE-SCREEN-2560x1440-146 at 292.00,137.13 bar 0.00-146.00 max 328.00
 3.4667 frame: request remeasure, render r0.0000, same labels
 3.4833 frame: request remeasure, render r0.0000, same labels
@@ -404,4 +410,4 @@
 4.1833 frame: request, render r1.0015, same slide, no labels
 4.2000 frame: request, on every desktop, reader ends, hide, swipes settle
 4.2300 window server 1328, Mission Control ended
-4.2300 dock shows no Mission Control
+4.2300 dock shows no Mission Control: an earlier session's read lands, discarded
