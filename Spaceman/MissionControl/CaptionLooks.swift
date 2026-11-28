@@ -303,14 +303,18 @@ extension CaptionLooks {
             + "|\(workspace.accessibilityDisplayShouldIncreaseContrast)"
         return Dictionary(NSScreen.screens.map { screen in
             let display = MissionControlLabels.displayUUID(of: screen) ?? "unknown"
-            let size = screen.frame.size
             let options = (workspace.desktopImageOptions(for: screen) ?? [:])
                 .map { "\($0.key.rawValue)=\(describe($0.value))" }.sorted().joined(separator: ",")
             let image = workspace.desktopImageURL(for: screen)?.absoluteString ?? "none"
-            return (screenKey(ScreenInfo.axFrame(of: screen)),
-                    "\(display)|\(size.width)x\(size.height)@\(screen.backingScaleFactor)|\(appearance)"
-                    + "|\(image)|\(options)")
+            let described = describeScreen(display: display, size: screen.frame.size, scale: screen.backingScaleFactor)
+            return (screenKey(ScreenInfo.axFrame(of: screen)), "\(described)|\(appearance)|\(image)|\(options)")
         }) { first, _ in first }
+    }
+
+    /// A screen as its background names it: its display, and its size and scale as read, unrounded, unlike the keys
+    /// `BarKey` makes: both caches' files hold backgrounds so.
+    static func describeScreen(display: String, size: CGSize, scale: CGFloat) -> String {
+        "\(display)|\(size.width)x\(size.height)@\(scale)"
     }
 
     /// An option's value, the same each time it is read: a colour's description can include its address.

@@ -2921,6 +2921,15 @@ final class MissionControlLabelsTests: XCTestCase {
                        "0.0,0.0|Desktop 1|Mail|72")
     }
 
+    /// A screen's background, which every strip and screen's looks are kept with, names its size and scale as read,
+    /// letter for letter, not rounded as keys are: one changed makes every strip and look kept as if over another.
+    func testABackgroundNamesItsScreensSizeAndScaleUnrounded() {
+        XCTAssertEqual(CaptionLooks.describeScreen(display: "BUILTIN", size: fractionalInfo.frame.size, scale: 2),
+                       "BUILTIN|1511.4x982.5@2.0")
+        XCTAssertEqual(CaptionLooks.describeScreen(display: "PRIMARY", size: primary.size, scale: 2),
+                       "PRIMARY|2560.0x1440.0@2.0")
+    }
+
     /// Each magnifying bar's hover is kept for the run by display, screen width to the nearest whole point and number
     /// of thumbnails, whatever the thumbnails' widths.
     func testAMagnifyingBarsHoverIsKeptForTheRunByDisplayScreenWidthAndNumberOfThumbnails() {
