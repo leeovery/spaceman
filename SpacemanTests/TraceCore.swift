@@ -62,7 +62,8 @@ final class TraceLog {
     static func number(_ value: CGFloat, _ digits: Int) -> String {
         let scale = pow(10, CGFloat(digits))
         let rounded = (value * scale).rounded() / scale
-        return String(format: "%.\(digits)f", rounded == 0 ? 0 : rounded)
+        let unsigned: CGFloat = rounded == 0 ? 0 : rounded
+        return String(format: "%.\(digits)f", unsigned)
     }
 
     static func number(_ value: Double, _ digits: Int) -> String {

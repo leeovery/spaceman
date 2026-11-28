@@ -114,7 +114,7 @@ final class FakeSystem {
     private(set) var screenRecordingRequests = 0
     private(set) var recorderStarts = 0
     private(set) var recorderStops = 0
-    private let defaults: UserDefaults
+    let defaults: UserDefaults
 
     init(defaults: UserDefaults, screens: [ScreenInfo] = [screen]) {
         self.defaults = defaults

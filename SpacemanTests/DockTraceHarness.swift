@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import XCTest
 @testable import Spaceman
 
 /// The tracker on fakes, turned on as on macOS 26, driven over fake time with display frames `frameRate` times a
@@ -141,14 +142,23 @@ final class TraceHarness {
 
     // MARK: The labels
 
+    // The preference's own observer answers on the real main queue, which a script never runs: each turn of it is
+    // done here as the observer would do it.
+
     func labelsOn(at ms: Double) {
         wait(until: ms)
-        step("labels on") { labels.start() }
+        step("labels on") {
+            system.defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+            labels.start()
+        }
     }
 
     func labelsOff(at ms: Double) {
         wait(until: ms)
-        step("labels off") { labels.stop() }
+        step("labels off") {
+            system.defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
+            labels.stop()
+        }
     }
 
     func styleChanged(to style: MissionControlLabelStyle, at ms: Double) {
@@ -383,12 +393,11 @@ final class TraceHarness {
         }
     }
 
-    /// The oldest look capture not yet done finding `looks`, by caption name, for the captions it was asked about,
+    /// The newest look capture finding `looks`, by caption name, for the captions it was asked about,
     /// each screen shot `shotAfter` milliseconds after the capture was asked for (invented).
     func lookCaptureFinds(_ looks: [String: NativeCaptionLook], shotAfter: Double = 50, at ms: Double) {
         wait(until: ms)
-        let capture = system.lookCaptures[lookCapturesDone]
-        lookCapturesDone += 1
+        guard let capture = newestLookCapture(at: ms) else { return }
         let taken = capture.asked + shotAfter / 1000
         step("look capture finds " + looks.keys.sorted().joined(separator: ", ")) {
             capture.finish(with: capture.jobs.map { job in
@@ -398,32 +407,50 @@ final class TraceHarness {
         }
     }
 
-    /// The oldest look capture not yet done failing on every screen, as without Screen Recording.
+    /// The newest look capture failing on every screen, as without Screen Recording.
     func lookCaptureFails(at ms: Double) {
         wait(until: ms)
-        let capture = system.lookCaptures[lookCapturesDone]
-        lookCapturesDone += 1
+        guard let capture = newestLookCapture(at: ms) else { return }
         step("look capture fails") { capture.finish(with: capture.jobs.map { _ in nil }) }
     }
 
-    /// The oldest strip capture not yet done bringing back `strip`, shot `shotAfter` milliseconds after it was asked
+    /// The newest strip capture bringing back `strip`, shot `shotAfter` milliseconds after it was asked
     /// for (invented).
     func stripCaptureBrings(_ strip: CaptionStrip, shotAfter: Double = 50, at ms: Double) {
         wait(until: ms)
-        let capture = system.stripCaptures[stripCapturesDone]
-        stripCapturesDone += 1
+        guard let capture = newestStripCapture(at: ms) else { return }
         let taken = capture.asked + shotAfter / 1000
         step("strip capture brings a strip \(TraceLog.number(strip.top, 2)) down") {
             capture.done(MissionControlCaptionLook.StripShot(captured: .strip(strip), taken: taken))
         }
     }
 
-    /// The oldest strip capture not yet done failing, as without Screen Recording.
+    /// The newest strip capture failing, as without Screen Recording.
     func stripCaptureFails(at ms: Double) {
         wait(until: ms)
-        let capture = system.stripCaptures[stripCapturesDone]
-        stripCapturesDone += 1
+        guard let capture = newestStripCapture(at: ms) else { return }
         step("strip capture fails") { capture.done(nil) }
+    }
+
+    /// The look capture last asked for, if it is still under way; those before it, left unanswered, as from an
+    /// earlier session, never will be.
+    private func newestLookCapture(at ms: Double) -> FakeSystem.LookCapture? {
+        guard lookCapturesDone < system.lookCaptures.count else {
+            XCTFail("No look capture is under way at \(ms)ms")
+            return nil
+        }
+        lookCapturesDone = system.lookCaptures.count
+        return system.lookCaptures.last
+    }
+
+    /// The strip capture last asked for, if it is still under way; those before it never will be.
+    private func newestStripCapture(at ms: Double) -> FakeSystem.StripCapture? {
+        guard stripCapturesDone < system.stripCaptures.count else {
+            XCTFail("No strip capture is under way at \(ms)ms")
+            return nil
+        }
+        stripCapturesDone = system.stripCaptures.count
+        return system.stripCaptures.last
     }
 
     /// Mission Control's own captions on screen at `middles`, as the newest caption watcher sees them.
