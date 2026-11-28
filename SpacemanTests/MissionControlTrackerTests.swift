@@ -218,6 +218,48 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertNotNil(overlay.renders.last?.labels.first?.strip)
     }
 
+    // MARK: - Caption watcher
+
+    func testTheCaptionWatcherHandsOnlyChangesToTheMainThreadAndOnlyWhileStreaming() {
+        let watcher = FakeCaptionWatcher(now: { [unowned self] in self.system.now }, main: system.main)
+        var changes = 0
+        watcher.onChange = { changes += 1 }
+        let start = { watcher.start(displayID: 1, screen: FakeSystem.screen.frame, band: .zero) }
+
+        watcher.deliver([100])
+        XCTAssertFalse(watcher.isLive)
+        start()
+        start()
+        XCTAssertEqual(watcher.starts.count, 1)
+
+        watcher.deliver([100, 200])
+        XCTAssertEqual(changes, 0)
+        system.main.drain()
+        XCTAssertEqual(changes, 1)
+
+        // The same captions again, and a frame with nothing new, are delivered with no change.
+        system.now += 0.01
+        watcher.deliver([100, 200])
+        system.now += 0.01
+        watcher.deliverIdle()
+        system.main.drain()
+        XCTAssertEqual(changes, 1)
+        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.shown, system.now)
+        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.middles, [100, 200])
+
+        watcher.deliver([110, 200])
+        system.main.drain()
+        XCTAssertEqual(changes, 2)
+
+        // A stream started afresh has seen nothing yet.
+        watcher.stop()
+        XCTAssertFalse(watcher.isLive)
+        start()
+        watcher.deliver([110, 200])
+        system.main.drain()
+        XCTAssertEqual(changes, 3)
+    }
+
     // MARK: - Running
 
     func testTurningTheLabelsOnListensPollsAndRecordsAndTurningThemOffUndoesIt() {

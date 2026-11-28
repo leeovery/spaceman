@@ -143,7 +143,7 @@ final class FakeSystem {
                     displayID: displayID, screen: screen, hovered: hovered, background: background, done: done))
             },
             makeCaptionWatcher: { [unowned self] in
-                let watcher = FakeCaptionWatcher { [unowned self] in self.now }
+                let watcher = FakeCaptionWatcher(now: { [unowned self] in self.now }, main: self.main)
                 self.watchers.append(watcher)
                 return watcher
             },
@@ -345,7 +345,8 @@ final class FakeFrameClock: FrameTicking {
     }
 }
 
-/// Mission Control's captions as the test shows them, each frame stamped with the fake system's time.
+/// Mission Control's captions as the test delivers them, each frame stamped with the fake system's time, while
+/// streaming: from `start` until `stop`, as `MissionControlCaptionWatcher` streams them.
 final class FakeCaptionWatcher: CaptionWatching {
     struct Start {
         let displayID: CGDirectDisplayID
@@ -357,27 +358,48 @@ final class FakeCaptionWatcher: CaptionWatching {
     var onChange: (() -> Void)?
     private(set) var starts: [Start] = []
     private(set) var stops = 0
+    private(set) var isStreaming = false
     private var newest: CaptionFrame?
+    /// The last frame's middles this stream, for frames that show no change.
+    private var lastMiddles: [CGFloat]?
     private let now: () -> TimeInterval
+    private let main: FakeQueue
 
-    init(now: @escaping () -> TimeInterval) {
+    /// A watcher stamping frames with `now`, which hands its changes to the main thread through `main`.
+    init(now: @escaping () -> TimeInterval, main: FakeQueue) {
         self.now = now
+        self.main = main
     }
 
     var isLive: Bool { newest != nil }
 
-    /// A frame showing captions at `middles`, shown now: handed on as a change, as the watcher's stream does.
-    func show(_ middles: [CGFloat]) {
+    /// A frame showing captions at `middles`, shown now: delivered, and, when they moved, a change handed to the main
+    /// thread, as the watcher's stream does.
+    func deliver(_ middles: [CGFloat]) {
+        guard isStreaming else { return }
+        let changed = middles != lastMiddles
+        lastMiddles = middles
         newest = (middles, now())
-        onChange?()
+        if changed { main.run { [weak self] in self?.onChange?() } }
     }
 
+    /// A frame in which nothing changed on screen, shown now: the last middles delivered again, with no change.
+    func deliverIdle() {
+        guard isStreaming, let lastMiddles else { return }
+        newest = (lastMiddles, now())
+    }
+
+    /// Starts streaming, unless streaming already.
     func start(displayID: CGDirectDisplayID, screen: CGRect, band: CGRect) {
+        guard !isStreaming else { return }
+        isStreaming = true
+        lastMiddles = nil
         starts.append(Start(displayID: displayID, screen: screen, band: band))
     }
 
     func stop() {
         stops += 1
+        isStreaming = false
         newest = nil
     }
 
