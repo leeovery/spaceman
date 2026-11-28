@@ -2828,6 +2828,65 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(magnification.kept.isEmpty)
     }
 
+    // MARK: - Keys bars are kept by
+
+    /// A screen 1511.6 by 981.5 points, beside the primary, on a display known as "BUILTIN": its size rounds to whole
+    /// points in every key.
+    private let fractionalInfo = ScreenInfo(frame: CGRect(x: 2560, y: 0, width: 1511.6, height: 981.5), displayID: 2,
+                                            uuid: "BUILTIN", scale: 2)
+
+    /// What is learned of bars is kept on disk by these keys, letter for letter: one changed loses all that was kept.
+    func testWhatIsLearnedOfABarIsKeptByDisplayUUIDScreenWidthAndNumberOfThumbnails() {
+        var magnification = BarMagnification()
+        magnification.know([primaryInfo, fractionalInfo])
+        let fractionalBar = thumbnailBar(count: 9, widths: [4: 160], on: fractionalInfo.frame)
+        let overFifth = CGPoint(x: middle(of: 4, on: fractionalBar), y: 60)
+        _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
+        _ = magnification.learn(from: fractionalBar, read: 10, pointer: overFifth, at: 10)
+        XCTAssertEqual(magnification.kept, ["PRIMARY|2560|16": .magnifies, "BUILTIN|1512|9": .magnifies])
+    }
+
+    /// What is learned of bars on a display whose UUID isn't known is kept by its ID, marked to keep it off disk.
+    func testWhatIsLearnedOfABarOnADisplayWithNoKnownUUIDIsKeptByItsMarkedID() {
+        var magnification = BarMagnification()
+        magnification.adopt(["1|2560|16": .magnifies])
+        XCTAssertFalse(magnification.magnifies(magnifiedBar))
+        magnification.adopt(["#1|2560|16": .magnifies])
+        XCTAssertTrue(magnification.magnifies(magnifiedBar))
+    }
+
+    /// A strip's file is named by these keys, letter for letter: one changed loses every strip kept.
+    func testAStripsFileIsNamedByDisplayUUIDScreenSizeAndBarHeight() {
+        var strips = CaptionStrips()
+        strips.beginSession(backgrounds: [:], screens: [primaryInfo, fractionalInfo])
+        XCTAssertEqual(strips.key(for: thumbnailBar(height: 146.4)), "PRIMARY-2560x1440-146")
+        XCTAssertEqual(strips.key(for: thumbnailBar(count: 9, height: 145.5, on: fractionalInfo.frame)),
+                       "BUILTIN-1512x982-146")
+    }
+
+    /// A screen's looks are read from the file named by these keys, letter for letter, as they are written to it: one
+    /// changed loses every look kept.
+    func testAScreensLooksFileIsNamedByDisplayUUIDAndScreenSize() throws {
+        let kept = try XCTUnwrap(try namesRowLooks().screenLooks(primaryKey))
+        var looks = CaptionLooks()
+        let taken = looks.adopt(
+            ["PRIMARY-2560x1440": kept, "BUILTIN-1512x982": kept], screens: [primaryInfo, fractionalInfo],
+            current: [primaryKey: "hills", CaptionLooks.screenKey(fractionalInfo.frame): "hills"])
+        XCTAssertEqual(taken, 2 * kept.entries.count)
+    }
+
+    /// Each magnifying bar's hover is kept for the run by display, screen width and number of thumbnails.
+    func testAMagnifyingBarsHoverIsKeptForTheRunByDisplayScreenWidthAndNumberOfThumbnails() {
+        XCTAssertEqual(BarMagnification.key(of: magnifiedBar), "1|2560|16")
+        XCTAssertEqual(BarMagnification.key(of: thumbnailBar(count: 9, on: fractionalInfo.frame)), "2|1512|9")
+    }
+
+    /// Where thumbnails were laid out is kept for the run by display and number of thumbnails.
+    func testWhereThumbnailsWereLaidOutIsKeptForTheRunByDisplayAndNumberOfThumbnails() {
+        let layouts = ["1|16": thumbnailBar().atRest().centred()]
+        XCTAssertNotNil(MissionControlLabels.knownLayout(of: 16, on: thumbnailBar(height: 40), in: layouts))
+    }
+
     private var primaryLooksFile: String { CaptionLookStore.file(display: "PRIMARY", screen: primary.size) }
 
     /// The names row's looks a run captured on the primary screen over `background`, `top` below the bar's top.
