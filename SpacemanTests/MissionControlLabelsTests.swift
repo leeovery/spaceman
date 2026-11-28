@@ -2756,6 +2756,21 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// A colour is kept as its components in the space its file keeps colours in, its alpha last, and read back only
+    /// from as many as that space's components and an alpha.
+    func testACacheFileKeepsAColourAsItsComponentsInItsSpaceAlphaLast() throws {
+        let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let grey = try XCTUnwrap(CGColorSpace(name: CGColorSpace.genericGrayGamma2_2))
+        let color = CGColor(srgbRed: 0.25, green: 0.5, blue: 0.75, alpha: 0.5)
+        XCTAssertEqual(CacheFiles.components(of: color, in: sRGB), [0.25, 0.5, 0.75, 0.5])
+        XCTAssertEqual(CacheFiles.components(of: color, in: grey)?.count, 2)
+        let read = try XCTUnwrap(CacheFiles.color([0.25, 0.5, 0.75, 0.5], in: sRGB))
+        XCTAssertEqual(read.colorSpace?.name, CGColorSpace.sRGB)
+        XCTAssertEqual(read.components, [0.25, 0.5, 0.75, 0.5])
+        XCTAssertNil(CacheFiles.color([0.25, 0.5, 0.75], in: sRGB))
+        XCTAssertNil(CacheFiles.color([0.25, 0.5, 0.75, 0.5], in: grey))
+    }
+
     /// Each kept file noted, read or written, so it is written again only once what it would hold changes, and again
     /// after a write that failed.
     func testACacheFileIsWrittenOnlyOnceWhatItWouldHoldChangesOrItsLastWriteFailed() {

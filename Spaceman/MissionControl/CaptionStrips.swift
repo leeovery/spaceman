@@ -365,7 +365,7 @@ enum CaptionStripStore {
     static func encode(_ strip: CaptionStrip) -> Data? {
         let space = strip.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
         guard let space, let png = CacheFiles.png(of: strip.image),
-              let textColor = components(of: strip.text.color, in: space)
+              let textColor = CacheFiles.components(of: strip.text.color, in: space)
         else { return nil }
         let stored = Stored(
             version: version, png: png, scale: strip.scale, top: strip.top, baseline: strip.baseline,
@@ -378,20 +378,11 @@ enum CaptionStripStore {
         guard let stored = try? PropertyListDecoder().decode(Stored.self, from: data), stored.version == version,
               let image = CacheFiles.image(png: stored.png),
               let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
-              let textColor = color(stored.textColor, in: space)
+              let textColor = CacheFiles.color(stored.textColor, in: space)
         else { return nil }
         return CaptionStrip(
             image: image, scale: stored.scale, top: stored.top, baseline: stored.baseline,
             lineOffset: stored.lineOffset, text: CaptionStrip.TextStyle(fontSize: stored.fontSize, color: textColor),
             background: stored.background)
-    }
-
-    private static func components(of color: CGColor, in space: CGColorSpace) -> [CGFloat]? {
-        color.converted(to: space, intent: .defaultIntent, options: nil)?.components
-    }
-
-    private static func color(_ components: [CGFloat], in space: CGColorSpace) -> CGColor? {
-        guard components.count == space.numberOfComponents + 1 else { return nil }
-        return CGColor(colorSpace: space, components: components)
     }
 }
