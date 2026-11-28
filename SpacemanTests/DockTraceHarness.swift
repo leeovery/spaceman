@@ -80,6 +80,7 @@ final class TraceHarness {
             now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
             storedNames: { system.storedNames })
         dock.onRead = { [log] in log.call($0) }
+        dock.seconds = { [log] in log.seconds($0) }
         reader = TracingReader(dock, log: log)
         let format = TraceFormat(
             log: log, style: { [unowned self] in self.labels.labelStyle }, name: system.text.name(of:),
@@ -107,11 +108,13 @@ final class TraceHarness {
         while true {
             let frameAt = start + Double(frames + 1) * frameDuration
             let poll = nextPoll()
-            if let poll, poll.time < frameAt - 1e-9, poll.time <= target + 1e-9 {
+            // What a script does at a frame's or a poll's instant comes first, as an event handled before the
+            // display link fires.
+            if let poll, poll.time < frameAt - 1e-9, poll.time < target - 1e-9 {
                 system.now = poll.time
                 nextPolls[poll.index] = poll.time + system.polls[poll.index].interval
                 step("poll") { system.polls[poll.index].poll() }
-            } else if frameAt <= target + 1e-9 {
+            } else if frameAt < target - 1e-9 {
                 system.now = frameAt
                 frames += 1
                 frame()
@@ -280,6 +283,7 @@ final class TraceHarness {
                 shown.bars = bars
                 shown.retraction = retraction
                 shown.missionControl = true
+                shown.lists = spaces
             }
         }
     }
@@ -327,12 +331,18 @@ final class TraceHarness {
 
     func addSpace(_ id: String, on display: CGDirectDisplayID = FakeSystem.screen.displayID, at ms: Double) {
         wait(until: ms)
-        step("space \(id) added") { spaces[display, default: []].append(id) }
+        step("space \(id) added") {
+            dock.changing("the spaces")
+            spaces[display, default: []].append(id)
+        }
     }
 
     func removeSpace(at place: Int, on display: CGDirectDisplayID = FakeSystem.screen.displayID, at ms: Double) {
         wait(until: ms)
-        step("space \(spaces[display]?[place] ?? "?") removed") { spaces[display]?.remove(at: place) }
+        step("space \(spaces[display]?[place] ?? "?") removed") {
+            dock.changing("the spaces")
+            spaces[display]?.remove(at: place)
+        }
     }
 
     func moveSpace(
@@ -342,6 +352,8 @@ final class TraceHarness {
         step("space \(spaces[display]?[place] ?? "?") moved to place \(newPlace + 1)") {
             guard var shown = spaces[display] else { return }
             shown.insert(shown.remove(at: place), at: newPlace)
+            // The Dock reorders its own thumbnails as it drops one.
+            dock.show { $0.lists[display] = shown }
             spaces[display] = shown
         }
     }

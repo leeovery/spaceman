@@ -35,8 +35,8 @@
 0.4500 frame: request remeasure, render r0.0000, no labels
 0.4667 frame: request remeasure, render r0.0000, no labels
 0.4833 frame: request remeasure, render r0.0000, no labels
-0.5000 frame: request remeasure, dock measures, render r0.0000, no labels
 0.5000 pointer to 2826,956
+0.5000 frame: request remeasure, dock measures, render r0.0000, no labels
 0.5167 frame: request remeasure, render r0.0000, no labels
 0.5333 frame: request remeasure, render r0.0000, no labels
 0.5500 frame: request remeasure, render r0.0000, no labels
@@ -51,25 +51,25 @@
 0.6000 frame: request remeasure, render r0.0000, no labels
 0.6167 frame: request remeasure, render r0.0000, no labels
 0.6333 frame: request remeasure, render r0.0000, no labels
-0.6500 frame: request remeasure, render r0.0000, no labels
 0.6500 dock shows names row of 15, 16 thumbnails on display 2, 2 magnified
-0.6667 frame: request remeasure, render r0.0000, no labels
-0.6833 frame: request remeasure, dock measures, render r0.0000, no labels
+0.6500 frame: request remeasure, render r0.0000, no labels
+0.6667 frame: request remeasure, dock measures, render r0.0000, no labels
+0.6833 frame: request remeasure, render r0.0000, no labels
 0.7000 frame: request remeasure, render r0.0000, no labels
 0.7167 frame: request remeasure, render r0.0000, no labels
 0.7333 frame: request remeasure, render r0.0000, no labels
 0.7500 frame: request remeasure, render r0.0000, no labels
 0.7667 frame: request remeasure, render r0.0000, no labels
 0.7833 frame: request remeasure, render r0.0000, no labels
-0.8000 frame: request remeasure, render r0.0000, no labels
 0.8000 pointer to 2774,986
+0.8000 frame: request remeasure, render r0.0000, no labels
 0.8167 frame: request remeasure, render r0.0000, no labels
-0.8333 frame: request remeasure, render r0.0000, no labels
-0.8500 frame: request remeasure, render r0.0000, no labels, reads backgrounds
+0.8333 frame: request remeasure, render r0.0000, no labels, reads backgrounds
   capture strip under Desktop 2 over sea
   asked:
     screen 2560,904 1728x1117 on display 2
       FAKE-BUILT-IN-1728x1117-164 at 2774.00,1057.01 bar 904.00-1068.00 max 328.00
+0.8500 frame: request remeasure, render r0.0000, no labels
 0.8667 frame: request remeasure, render r0.0000, no labels
 0.8833 frame: request remeasure, render r0.0000, no labels
 0.9000 frame: request remeasure, render r0.0000, no labels
@@ -88,10 +88,10 @@
 1.0333 frame: request remeasure
   render r0.0000:
     203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1037.61 max 96.00 bar 164.00
-      strip 79.50x26.00 cut 4.00 from 2835.00,1020.00
-        crop 0.1591,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
-        name at 21.00,2.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 203 2835.00,1020.00
+      strip 79.50x30.00 cut 0.00 from 2835.00,1042.00
+        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 21.00,6.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 203 2835.00,1042.00
   on this desktop only
 1.0413 dock shows names row of 15, 16 thumbnails on display 2, 2 magnified
 1.0423 pointer to 2849,986
@@ -101,10 +101,10 @@
 1.0667 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
     203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
-      strip 79.50x11.00 cut 19.00 from 2835.00,1035.00
-        crop 0.1591,0.6333,0.0460,0.3667 of the strip over sea 112.00 down
-        name at 21.00,-13.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 203 2835.00,1035.00
+      strip 79.50x30.00 cut 0.00 from 2835.00,1042.00
+        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 21.00,6.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 203 2835.00,1042.00
 1.0747 dock shows names row of 15, 16 thumbnails on display 2, 3 magnified
 1.0757 pointer to 2899,986
 1.0833 frame: request remeasure, render r0.0000, same labels
@@ -119,19 +119,19 @@
 1.1333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
     203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1037.61 max 96.00 bar 164.00
-      strip 79.50x26.00 cut 4.00 from 2835.00,1020.00
-        crop 0.1591,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
-        name at 21.00,2.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 203 2835.00,1020.00
+      strip 79.50x30.00 cut 0.00 from 2835.00,1042.00
+        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 21.00,6.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 203 2835.00,1042.00
 1.1413 dock shows names row of 15, 16 thumbnails on display 2, 4 magnified
 1.1423 pointer to 2999,986
 1.1500 frame: request remeasure, render r0.0000, same labels
 1.1580 dock shows names row of 15, 16 thumbnails on display 2, 4 magnified
 1.1590 pointer to 3024,986
-1.1667 frame: request remeasure, render r0.0000, no labels
+1.1667 frame: request remeasure, dock measures, render r0.0000, no labels
 1.1747 dock shows names row of 15, 16 thumbnails on display 2, 4 magnified
 1.1757 pointer to 3049,986
-1.1833 frame: request remeasure, dock measures, render r0.0000, no labels
+1.1833 frame: request remeasure, render r0.0000, no labels
 1.1913 dock shows names row of 15, 16 thumbnails on display 2, 5 magnified
 1.1923 pointer to 3074,986
 1.2000 frame: request remeasure, dock follows the thumbnails, render r0.0000, no labels
@@ -140,10 +140,10 @@
 1.2167 frame: request remeasure
   render r0.0000:
     206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1037.61 max 96.00 bar 164.00
-      strip 79.50x26.00 cut 4.00 from 3135.00,1020.00
-        crop 0.3328,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
-        name at 27.00,2.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 206 3135.00,1020.00
+      strip 79.50x30.00 cut 0.00 from 3135.00,1042.00
+        crop 0.3328,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 27.00,6.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 206 3135.00,1042.00
 1.2247 dock shows names row of 15, 16 thumbnails on display 2, 5 magnified
 1.2257 pointer to 3124,986
 1.2333 frame: request remeasure, render r0.0000, same labels
@@ -155,10 +155,10 @@
 1.2667 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
     206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1057.01 max 96.00 bar 164.00
-      strip 79.50x11.00 cut 19.00 from 3135.00,1035.00
-        crop 0.3328,0.6333,0.0460,0.3667 of the strip over sea 112.00 down
-        name at 27.00,-13.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 206 3135.00,1035.00
+      strip 79.50x30.00 cut 0.00 from 3135.00,1042.00
+        crop 0.3328,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 27.00,6.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 206 3135.00,1042.00
 1.2747 dock shows names row of 15, 16 thumbnails on display 2, 6 magnified
 1.2757 pointer to 3199,986
 1.2833 frame: request remeasure, render r0.0000, same labels
@@ -173,10 +173,10 @@
 1.3333 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
     206 "Chat" over "Desktop 6" on 2560,904 1728x1117 at 3174.00,1037.61 max 96.00 bar 164.00
-      strip 79.50x26.00 cut 4.00 from 3135.00,1020.00
-        crop 0.3328,0.1333,0.0460,0.8667 of the strip over sea 112.00 down
-        name at 27.00,2.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 206 3135.00,1020.00
+      strip 79.50x30.00 cut 0.00 from 3135.00,1042.00
+        crop 0.3328,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+        name at 27.00,6.00 26.00x17.00 "Chat" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 206 3135.00,1042.00
 1.3413 dock shows names row of 15, 16 thumbnails on display 2, 7 magnified
 1.3423 pointer to 3299,986
 1.3500 frame: request remeasure, render r0.0000, same labels
@@ -201,26 +201,25 @@
 1.5500 frame: request remeasure, render r0.0000, no labels
 1.5667 frame: request remeasure, render r0.0000, no labels
 1.5833 frame: request remeasure, render r0.0000, no labels
-1.6000 frame: request remeasure, render r0.0000, no labels
 1.6000 dock has the bars at r1.00
-1.6167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 1.6010 [0.060+0.240 c0.411,0.457,0.337,1.132], no labels
-1.6333 frame: request, latest waits 0, render r0.0000, same slide, no labels
-1.6500 frame: dock measures, request, render r0.0000, same slide, no labels
-1.6667 frame: request, render r0.0703, same slide, no labels
-1.6833 frame: request, render r0.1700, same slide, no labels
-1.7000 frame: request, render r0.2904, same slide, no labels
-1.7167 frame: request, render r0.4311, same slide, no labels
-1.7333 frame: request, render r0.5821, same slide, no labels
-1.7500 frame: request, render r0.7210, same slide, no labels
-1.7667 frame: request, render r0.8301, same slide, no labels
-1.7833 frame: request, render r0.9075, same slide, no labels
-1.8000 frame: request, render r0.9591, same slide, no labels
-1.8167 frame: request, render r0.9914, same slide, no labels
-1.8333 frame: request, render r1.0094, same slide, no labels
-1.8500 frame: request, render r1.0164, same slide, no labels
-1.8667 frame: request, render r1.0150, same slide, no labels
-1.8833 frame: request, render r1.0070, same slide, no labels
-1.9000 frame: request, on every desktop, reader ends, hide, swipes settle
-1.9000 dock shows no Mission Control
+1.6000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 1.5843 [0.060+0.240 c0.411,0.457,0.337,1.132], no labels
+1.6167 frame: request, latest waits 0, render r0.0000, same slide, no labels
+1.6333 frame: dock measures, request, render r0.0000, same slide, no labels
+1.6500 frame: request, render r0.0703, same slide, no labels
+1.6667 frame: request, render r0.1700, same slide, no labels
+1.6833 frame: request, render r0.2904, same slide, no labels
+1.7000 frame: request, render r0.4311, same slide, no labels
+1.7167 frame: request, render r0.5821, same slide, no labels
+1.7333 frame: request, render r0.7210, same slide, no labels
+1.7500 frame: request, render r0.8301, same slide, no labels
+1.7667 frame: request, render r0.9075, same slide, no labels
+1.7833 frame: request, render r0.9591, same slide, no labels
+1.8000 frame: request, render r0.9914, same slide, no labels
+1.8167 frame: request, render r1.0094, same slide, no labels
+1.8333 frame: request, render r1.0164, same slide, no labels
+1.8500 frame: request, render r1.0150, same slide, no labels
+1.8667 frame: request, render r1.0070, same slide, no labels
+1.8833 frame: request, on every desktop, reader ends, hide, swipes settle
+1.9000 dock shows no Mission Control: an earlier session's read, answered at 1.8843, discarded
 1.9300 window server 1328, Mission Control ended

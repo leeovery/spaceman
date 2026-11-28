@@ -62,63 +62,63 @@
 0.6500 frame: request remeasure, render r0.0000, same labels
 0.6667 frame: request remeasure, render r0.0000, same labels
 0.6833 frame: request remeasure, render r0.0000, same labels
-0.7000 frame: request remeasure, render r0.0000, same labels
 0.7000 dock has the bars at r1.00
-0.7167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 0.7010 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
-0.7333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-0.7500 frame: request
+0.7000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 0.6843 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
+0.7167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+0.7333 frame: request
   render r0.0000, same slide, same labels:
     drawn 101 606.00,6.42 102 696.00,6.42 103 774.00,6.42
-0.7667 frame: request
+0.7500 frame: request
   render r0.0703, same slide, same labels:
     drawn 101 606.00,2.79 102 696.00,2.79 103 774.00,2.79
-0.7833 frame: request
+0.7667 frame: request
   render r0.1700, same slide, same labels:
     drawn 101 606.00,-1.60 102 696.00,-1.60 103 774.00,-1.60
-0.8000 frame: request
+0.7833 frame: request
   render r0.2904, same slide, same labels:
     drawn 101 606.00,-6.84 102 696.00,-6.84 103 774.00,-6.84
-0.8167 frame: request
+0.8000 frame: request
   render r0.4311, same slide, same labels:
     drawn 101 606.00,-12.76 102 696.00,-12.76 103 774.00,-12.76
-0.8333 frame: request
+0.8167 frame: request
   render r0.5821, same slide, same labels:
     drawn 101 606.00,-18.68 102 696.00,-18.68 103 774.00,-18.68
-0.8500 frame: request
+0.8333 frame: request
   render r0.7210, same slide, same labels:
     drawn 101 606.00,-23.69 102 696.00,-23.69 103 774.00,-23.69
-0.8667 frame: request
+0.8500 frame: request
   render r0.8301, same slide, same labels:
     drawn 101 606.00,-27.40 102 696.00,-27.40 103 774.00,-27.40
-0.8833 frame: request
+0.8667 frame: request
   render r0.9075, same slide, same labels:
     drawn 101 606.00,-29.94 102 696.00,-29.94 103 774.00,-29.94
-0.9000 frame: request
+0.8833 frame: request
   render r0.9591, same slide, same labels:
     drawn 101 606.00,-31.59 102 696.00,-31.59 103 774.00,-31.59
-0.9167 frame: request
+0.9000 frame: request
   render r0.9914, same slide, same labels:
     drawn 101 606.00,-32.58 102 696.00,-32.58 103 774.00,-32.58
-0.9333 frame: request
+0.9167 frame: request
   render r1.0094, same slide, same labels:
     drawn 101 606.00,-33.06 102 696.00,-33.06 103 774.00,-33.06
-0.9500 frame: request
+0.9333 frame: request
   render r1.0164, same slide, same labels:
     drawn 101 606.00,-33.17 102 696.00,-33.17 103 774.00,-33.17
-0.9667 frame: request
+0.9500 frame: request
   render r1.0150, same slide, same labels:
     drawn 101 606.00,-32.97 102 696.00,-32.97 103 774.00,-32.97
-0.9833 frame: request
+0.9667 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
-1.0000 frame: request, on every desktop, reader ends, hide, swipes settle
-1.0000 dock shows no Mission Control
+0.9833 frame: request, on every desktop, reader ends, hide, swipes settle
+1.0000 dock shows no Mission Control: an earlier session's read, answered at 0.9843, discarded
 1.0030 poll: swipes start, reads backgrounds
 1.0300 window server 1328, Mission Control ended
-2.0000 dock busy until 2.2800: an earlier session's read lands, discarded
+2.0000 dock busy until 2.2800
 2.0000 screens changed, Mission Control began: close, swipes stop, swipes start, prepare 0.00,0.00 2560.00x1440.00
   reads backgrounds, reader begins, request, latest waits 4ms, hide
+2.0000 frame: request, hide
 2.0030 poll
 2.0050 window server 1327, Mission Control began
 2.0167 frame: request, hide
@@ -172,56 +172,55 @@
       0.0,0.0|Desktop 2|Code|40 at 728.00,20.00 bar 0.00-40.00 max 88.00
       0.0,0.0|Desktop 3|Music|40 at 820.00,20.00 bar 0.00-40.00 max 88.00
     over 0.0,0.0 hills
-2.6000 frame: request remeasure, render r0.0000, same labels
 2.6000 dock has the bars at r1.00
-2.6167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 2.6010 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
-2.6333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-2.6500 frame: request
+2.6000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 2.5843 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
+2.6167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+2.6333 frame: request
   render r0.0000, same slide, same labels:
     drawn 101 606.00,6.42 102 696.00,6.42 103 774.00,6.42
-2.6667 frame: request
+2.6500 frame: request
   render r0.0703, same slide, same labels:
     drawn 101 606.00,2.79 102 696.00,2.79 103 774.00,2.79
-2.6833 frame: request
+2.6667 frame: request
   render r0.1700, same slide, same labels:
     drawn 101 606.00,-1.60 102 696.00,-1.60 103 774.00,-1.60
-2.7000 frame: request
+2.6833 frame: request
   render r0.2904, same slide, same labels:
     drawn 101 606.00,-6.84 102 696.00,-6.84 103 774.00,-6.84
-2.7167 frame: request
+2.7000 frame: request
   render r0.4311, same slide, same labels:
     drawn 101 606.00,-12.76 102 696.00,-12.76 103 774.00,-12.76
-2.7333 frame: request
+2.7167 frame: request
   render r0.5821, same slide, same labels:
     drawn 101 606.00,-18.68 102 696.00,-18.68 103 774.00,-18.68
-2.7500 frame: request
+2.7333 frame: request
   render r0.7210, same slide, same labels:
     drawn 101 606.00,-23.69 102 696.00,-23.69 103 774.00,-23.69
-2.7667 frame: request
+2.7500 frame: request
   render r0.8301, same slide, same labels:
     drawn 101 606.00,-27.40 102 696.00,-27.40 103 774.00,-27.40
-2.7833 frame: request
+2.7667 frame: request
   render r0.9075, same slide, same labels:
     drawn 101 606.00,-29.94 102 696.00,-29.94 103 774.00,-29.94
-2.8000 frame: request
+2.7833 frame: request
   render r0.9591, same slide, same labels:
     drawn 101 606.00,-31.59 102 696.00,-31.59 103 774.00,-31.59
-2.8167 frame: request
+2.8000 frame: request
   render r0.9914, same slide, same labels:
     drawn 101 606.00,-32.58 102 696.00,-32.58 103 774.00,-32.58
-2.8333 frame: request
+2.8167 frame: request
   render r1.0094, same slide, same labels:
     drawn 101 606.00,-33.06 102 696.00,-33.06 103 774.00,-33.06
-2.8500 frame: request
+2.8333 frame: request
   render r1.0164, same slide, same labels:
     drawn 101 606.00,-33.17 102 696.00,-33.17 103 774.00,-33.17
-2.8667 frame: request
+2.8500 frame: request
   render r1.0150, same slide, same labels:
     drawn 101 606.00,-32.97 102 696.00,-32.97 103 774.00,-32.97
-2.8833 frame: request
+2.8667 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
-2.9000 frame: request, on every desktop, reader ends, hide, swipes settle, reads backgrounds
-2.9000 dock shows no Mission Control
+2.8833 frame: request, on every desktop, reader ends, hide, swipes settle, reads backgrounds
+2.9000 dock shows no Mission Control: an earlier session's read, answered at 2.8843, discarded
 2.9300 window server 1328, Mission Control ended

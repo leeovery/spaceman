@@ -59,7 +59,6 @@
 0.5500 frame: request remeasure, render r0.0000, same labels
 0.5667 frame: request remeasure, render r0.0000, same labels
 0.5833 frame: request remeasure, render r0.0000, same labels
-0.6000 frame: request remeasure, render r0.0000, same labels
 0.6000 screens changed: on every desktop, reader ends, hide, swipes settle, close, swipes stop, swipes start
 0.9000 window server 1328, Mission Control ended
 0.9000 dock shows no Mission Control
@@ -67,6 +66,7 @@
 1.5000 dock busy until 1.7800
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, hide
+1.5000 frame: request, hide
 1.5050 window server 1327, Mission Control began
 1.5167 frame: request, hide
 1.5333 frame: request, hide
@@ -112,4 +112,3 @@
 1.8500 frame: request remeasure, render r0.0000, same labels
 1.8667 frame: request remeasure, render r0.0000, same labels
 1.8833 frame: request remeasure, render r0.0000, same labels
-1.9000 frame: request remeasure, render r0.0000, same labels

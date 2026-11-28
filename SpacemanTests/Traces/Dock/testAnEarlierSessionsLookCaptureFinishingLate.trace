@@ -52,33 +52,33 @@
 0.6500 frame: request remeasure, render r0.0000, no labels
 0.6667 frame: request remeasure, render r0.0000, no labels
 0.6833 frame: request remeasure, render r0.0000, no labels
-0.7000 frame: request remeasure, render r0.0000, no labels
 0.7000 dock has the bars at r1.00
-0.7167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 0.7010 [0.060+0.240 c0.411,0.457,0.337,1.132], no labels
-0.7333 frame: request, latest waits 0, render r0.0000, same slide, no labels
-0.7500 frame: request, render r0.0000, same slide, no labels
-0.7667 frame: request, render r0.0703, same slide, no labels
-0.7833 frame: request, render r0.1700, same slide, no labels
-0.8000 frame: request, render r0.2904, same slide, no labels
-0.8167 frame: request, render r0.4311, same slide, no labels
-0.8333 frame: request, render r0.5821, same slide, no labels
-0.8500 frame: request, render r0.7210, same slide, no labels
-0.8667 frame: request, render r0.8301, same slide, no labels
-0.8833 frame: request, render r0.9075, same slide, no labels
-0.9000 frame: request, render r0.9591, same slide, no labels
-0.9167 frame: request, render r0.9914, same slide, no labels
-0.9333 frame: request, render r1.0094, same slide, no labels
-0.9500 frame: request, render r1.0164, same slide, no labels
-0.9667 frame: request, render r1.0150, same slide, no labels
-0.9833 frame: request, render r1.0070, same slide, no labels
-1.0000 frame: request, reader ends, hide, swipes settle
-1.0000 dock shows no Mission Control
+0.7000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 0.6843 [0.060+0.240 c0.411,0.457,0.337,1.132], no labels
+0.7167 frame: request, latest waits 0, render r0.0000, same slide, no labels
+0.7333 frame: request, render r0.0000, same slide, no labels
+0.7500 frame: request, render r0.0703, same slide, no labels
+0.7667 frame: request, render r0.1700, same slide, no labels
+0.7833 frame: request, render r0.2904, same slide, no labels
+0.8000 frame: request, render r0.4311, same slide, no labels
+0.8167 frame: request, render r0.5821, same slide, no labels
+0.8333 frame: request, render r0.7210, same slide, no labels
+0.8500 frame: request, render r0.8301, same slide, no labels
+0.8667 frame: request, render r0.9075, same slide, no labels
+0.8833 frame: request, render r0.9591, same slide, no labels
+0.9000 frame: request, render r0.9914, same slide, no labels
+0.9167 frame: request, render r1.0094, same slide, no labels
+0.9333 frame: request, render r1.0164, same slide, no labels
+0.9500 frame: request, render r1.0150, same slide, no labels
+0.9667 frame: request, render r1.0070, same slide, no labels
+0.9833 frame: request, reader ends, hide, swipes settle
+1.0000 dock shows no Mission Control: an earlier session's read, answered at 0.9843, discarded
 1.0030 poll: swipes start, reads backgrounds
 1.0300 window server 1328, Mission Control ended
-1.5000 dock busy until 1.7800: an earlier session's read lands, discarded
+1.5000 dock busy until 1.7800
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
   render r1.0000, slide 1.0000>0.0000 at 1.4917 [0.008+0.265 c0.488,0.040,0.587,1.003], no labels
+1.5000 frame: request, render r0.9959, same slide, no labels
 1.5050 window server 1327, Mission Control began
 1.5167 frame: request, render r0.9792, same slide, no labels
 1.5333 frame: request, render r0.9499, same slide, no labels
@@ -129,18 +129,17 @@
 2.1500 frame: request remeasure, render r0.0000, no labels
 2.1667 frame: request remeasure, render r0.0000, no labels
 2.1833 frame: request remeasure, render r0.0000, no labels
-2.2000 frame: request remeasure, render r0.0000, no labels
 2.2000 look capture 1 finds Code, Mail, Music
+2.2000 frame: request remeasure, render r0.0000, no labels
 2.2167 frame: request remeasure, render r0.0000, no labels
 2.2333 frame: request remeasure, render r0.0000, no labels
 2.2500 frame: request remeasure, render r0.0000, no labels
 2.2667 frame: request remeasure, render r0.0000, no labels
 2.2833 frame: request remeasure, render r0.0000, no labels
-2.3000 frame: request remeasure, render r0.0000, no labels
 2.3000 look capture 2 finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
   kept:
     looks Desktop 1|Mail|40 Desktop 2|Code|40 Desktop 3|Music|40
-2.3167 frame: request remeasure
+2.3000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
@@ -149,6 +148,7 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,7.50 102 696.00,7.50 103 774.00,7.50
+2.3167 frame: request remeasure, render r0.0000, same labels
 2.3333 frame: request remeasure, render r0.0000, same labels
 2.3500 frame: request remeasure, render r0.0000, same labels
 2.3667 frame: request remeasure, render r0.0000, same labels
@@ -159,56 +159,55 @@
 2.4500 frame: request remeasure, render r0.0000, same labels
 2.4667 frame: request remeasure, render r0.0000, same labels
 2.4833 frame: request remeasure, render r0.0000, same labels
-2.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 2.5000 dock has the bars at r1.00
-2.5167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 2.5010 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
-2.5333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-2.5500 frame: request
+2.5000 frame: request remeasure, dock measures
+  render r0.0000, slide 0.0000>1.0000 at 2.4843 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
+2.5167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+2.5333 frame: request
   render r0.0000, same slide, same labels:
     drawn 101 606.00,6.42 102 696.00,6.42 103 774.00,6.42
-2.5667 frame: request
+2.5500 frame: request
   render r0.0703, same slide, same labels:
     drawn 101 606.00,2.79 102 696.00,2.79 103 774.00,2.79
-2.5833 frame: request
+2.5667 frame: request
   render r0.1700, same slide, same labels:
     drawn 101 606.00,-1.60 102 696.00,-1.60 103 774.00,-1.60
-2.6000 frame: request
+2.5833 frame: request
   render r0.2904, same slide, same labels:
     drawn 101 606.00,-6.84 102 696.00,-6.84 103 774.00,-6.84
-2.6167 frame: request
+2.6000 frame: request
   render r0.4311, same slide, same labels:
     drawn 101 606.00,-12.76 102 696.00,-12.76 103 774.00,-12.76
-2.6333 frame: request
+2.6167 frame: request
   render r0.5821, same slide, same labels:
     drawn 101 606.00,-18.68 102 696.00,-18.68 103 774.00,-18.68
-2.6500 frame: request
+2.6333 frame: request
   render r0.7210, same slide, same labels:
     drawn 101 606.00,-23.69 102 696.00,-23.69 103 774.00,-23.69
-2.6667 frame: request
+2.6500 frame: request
   render r0.8301, same slide, same labels:
     drawn 101 606.00,-27.40 102 696.00,-27.40 103 774.00,-27.40
-2.6833 frame: request
+2.6667 frame: request
   render r0.9075, same slide, same labels:
     drawn 101 606.00,-29.94 102 696.00,-29.94 103 774.00,-29.94
-2.7000 frame: request
+2.6833 frame: request
   render r0.9591, same slide, same labels:
     drawn 101 606.00,-31.59 102 696.00,-31.59 103 774.00,-31.59
-2.7167 frame: request
+2.7000 frame: request
   render r0.9914, same slide, same labels:
     drawn 101 606.00,-32.58 102 696.00,-32.58 103 774.00,-32.58
-2.7333 frame: request
+2.7167 frame: request
   render r1.0094, same slide, same labels:
     drawn 101 606.00,-33.06 102 696.00,-33.06 103 774.00,-33.06
-2.7500 frame: request
+2.7333 frame: request
   render r1.0164, same slide, same labels:
     drawn 101 606.00,-33.17 102 696.00,-33.17 103 774.00,-33.17
-2.7667 frame: request
+2.7500 frame: request
   render r1.0150, same slide, same labels:
     drawn 101 606.00,-32.97 102 696.00,-32.97 103 774.00,-32.97
-2.7833 frame: request
+2.7667 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
-2.8000 frame: request, on every desktop, reader ends, hide, swipes settle
-2.8000 dock shows no Mission Control
+2.7833 frame: request, on every desktop, reader ends, hide, swipes settle
+2.8000 dock shows no Mission Control: an earlier session's read, answered at 2.7843, discarded
 2.8300 window server 1328, Mission Control ended

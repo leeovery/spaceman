@@ -506,6 +506,7 @@ struct GoldenTraces {
     /// The goldens kept here with no test among `tests`, named as `#function` names them, to check them.
     func orphans(among tests: [String]) -> [String] {
         let kept = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        XCTAssertFalse(kept.isEmpty, "No goldens in \(folder.path)")
         let checked = Set(tests.map { url(of: $0).lastPathComponent })
         return kept.filter { $0.hasSuffix(".trace") && !checked.contains($0) }.sorted()
     }

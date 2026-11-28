@@ -486,12 +486,13 @@ enum FakeCaptures {
         return look
     }
 
-    /// A magnifying bar's caption strip across `screen`, `top` below its top, captured over `background`, its text
-    /// `color`.
+    /// A magnifying bar's caption strip across `screen`, `top` below its top, else where `DockGeometry` puts the
+    /// screen's strips, captured over `background`, its text `color`.
     static func strip(
-        top: CGFloat = 112, background: String, on screen: ScreenInfo = FakeSystem.screen,
+        top: CGFloat? = nil, background: String, on screen: ScreenInfo = FakeSystem.screen,
         color: CGColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     ) -> CaptionStrip? {
+        let top = top ?? DockGeometry.of(screen).stripTop
         guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
         else { return nil }
         let strip = CaptionStrip(

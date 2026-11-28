@@ -32,7 +32,7 @@ final class MissionControlTraceTests: XCTestCase {
         super.setUp()
         suiteName = "MissionControlTraceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
-        // Each key the tracker reads, set here, so no value in the argument or global domains reaches it.
+        // Each key the tracker reads, set here, so no value in the app's or the global domain reaches it.
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         defaults.set(50, forKey: "missionControlPollMs")
         defaults.set(false, forKey: "missionControlMotionDockButtons")
@@ -190,17 +190,17 @@ final class MissionControlTraceTests: XCTestCase {
         1 - 0.69 * CGFloat(ms / 248)
     }
 
-    /// The fingers move the bar, and the Dock, busy for the first 200ms, then reports it, measured mid-slide, a few
+    /// The fingers move the bar, and the Dock, busy for the first 206ms, then reports it, measured mid-slide, a few
     /// milliseconds behind them. Once they lift, the labels hold where they were let go until the Dock's reports
     /// pass them, then follow the Dock as it lands the bar, measuring it again at rest.
     func testASwipeOpensAndHandsOffToTheDock() {
         let trace = harness(desktops: 15)
-        trace.dockBusy(until: 204, at: 0)
+        trace.dockBusy(until: 206, at: 0)
         trace.fingersDown(at: 0)
         for ms in stride(from: 8.0, through: 248, by: 16) {
             trace.swipe(to: swipingIn(at: ms), at: ms)
             if ms == 8 { trace.windowServer(began, at: 14) }
-            if ms == 200 { trace.dockShows([.names(15)], retraction: swipingIn(at: 188), at: 204) }
+            if ms == 200 { trace.dockShows([.names(15)], retraction: swipingIn(at: 190), at: 206) }
             if ms > 200 { trace.dockSlides(to: swipingIn(at: ms - 12), at: ms + 4) }
         }
         trace.lift(at: swipingIn(at: 248), direction: -1, velocity: -2.8, at: 256)
@@ -415,7 +415,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// A desktop added by the add button, the window server's event confirming the click: the labels move to where
     /// the Dock will put the thumbnails, on its timing, until it reports them. One removed by its thumbnail's close
     /// button, the same way. One added with no click seen: timed from the window server's event once the Dock
-    /// reports the thumbnails.
+    /// reports the thumbnails, no periodic measure landing between macOS listing it and the Dock showing it.
     func testDesktopsAddedAndRemoved() {
         let trace = harness(desktops: 14)
         openOnThumbnails(trace, desktops: 14, at: 0)
@@ -431,11 +431,42 @@ final class MissionControlTraceTests: XCTestCase {
         trace.windowServer(began, at: 2415)
         trace.removeSpace(at: 3, at: 2415)
         trace.dockShows([.thumbnails(14)], at: 2550)
-        trace.windowServer(began, at: 3000)
-        trace.addSpace("116", at: 3000)
-        trace.dockShows([.thumbnails(15)], at: 3300)
+        trace.windowServer(began, at: 3100)
+        trace.addSpace("116", at: 3100)
+        trace.dockShows([.thumbnails(15)], at: 3400)
         trace.wait(until: 4200)
         escape(trace, at: 4200)
+        assertTrace(trace)
+    }
+
+    /// A desktop added with no click seen, macOS listing it 300ms before the Dock shows its thumbnail (invented), and
+    /// the periodic measure landing between: the Dock's 14 thumbnails match none of the 15 spaces, so every label goes
+    /// until the Dock shows the 15th.
+    ///
+    /// Known macOS 26 behaviour, pinned as it is: every label goes when a periodic measure lands between macOS
+    /// listing a space and the Dock showing it, `dockCaptions(_:screen:)` matching none on a count that differs.
+    func testEveryLabelGoesWhenAMeasureLandsBeforeTheDockShowsANewDesktop() {
+        let trace = harness(desktops: 14)
+        openOnThumbnails(trace, desktops: 14, at: 0)
+        trace.windowServer(began, at: 1100)
+        trace.addSpace("115", at: 1100)
+        trace.dockShows([.thumbnails(15)], at: 1400)
+        trace.wait(until: 2300)
+        escape(trace, at: 2300)
+        assertTrace(trace)
+    }
+
+    /// The first desktop removed with neither a click nor the window server's event, as from another app, on a bar
+    /// known not to magnify: the reader looks for the first thumbnail it measured by its element, which has gone, so
+    /// it sees no shift, and the labels stay where the thumbnails were until the periodic measure, then move.
+    func testTheFirstDesktopRemovedUnseenWaitsForTheMeasure() {
+        let trace = harness(desktops: 15)
+        trace.readKept(magnifying: [(.thumbnails(15), .doesNotMagnify), (.thumbnails(14), .doesNotMagnify)], at: 0)
+        openOnThumbnails(trace, desktops: 15, at: 0)
+        trace.removeSpace(at: 0, at: 1180)
+        trace.dockShows([.thumbnails(14)], at: 1200)
+        trace.wait(until: 2000)
+        escape(trace, at: 2000)
         assertTrace(trace)
     }
 
@@ -469,12 +500,14 @@ final class MissionControlTraceTests: XCTestCase {
 
     // MARK: The native look
 
-    /// Each name's look, told apart by width.
-    private func lookedUp(_ names: [String]) throws -> [String: NativeCaptionLook] {
+    /// Each name's look on `screen`'s names row, told apart by width, its top where the row's captions sit.
+    private func lookedUp(_ names: [String], on screen: ScreenInfo = FakeSystem.screen) throws
+        -> [String: NativeCaptionLook] {
         var looks: [String: NativeCaptionLook] = [:]
         for (index, name) in names.enumerated() {
             let width = 60 + 4 * CGFloat(index)
-            looks[name] = try XCTUnwrap(FakeCaptures.look(width: width, pillWidth: width + 24))
+            looks[name] = try XCTUnwrap(
+                FakeCaptures.look(width: width, pillWidth: width + 24, top: DockGeometry.of(screen).lookTop))
         }
         return looks
     }
@@ -516,6 +549,7 @@ final class MissionControlTraceTests: XCTestCase {
         let trace = harness(desktops: 15, style: .nativeLook)
         trace.readKept(looks: try lookedUp(["Mail", "Code", "Music"]), at: 0)
         open(trace, desktops: 15, at: 0)
+        // The Dock's lead on macOS, 200ms, invented.
         trace.dockSelects("101", at: 500)
         trace.switchSpace(to: "101", at: 700)
         trace.wait(until: 900)
@@ -550,7 +584,9 @@ extension MissionControlTraceTests {
     ///
     /// Known macOS 26 behaviour, pinned as it is: no grow is replayed on the built-in, in either session. Its names
     /// row, taller than `expandedBarHeight` (60pt), counts as a bar of thumbnails already, so the labels jump to the
-    /// thumbnails when the Dock reports them.
+    /// thumbnails when the Dock reports them. The built-in's is the second bar, known not to magnify, so its grow
+    /// goes unseen until the periodic measure; and a row taller than 60pt is never kept in `namesRows`, so the second
+    /// session's open slides the built-in's labels in at the last session's thumbnail places.
     func testTheBuiltInGrowsAndClosesWhileThePrimaryRests() {
         let trace = harness(desktops: 15, screens: bothScreens)
         let rest: [DockBar] = [.names(15), .names(4, on: builtIn)]
@@ -615,10 +651,15 @@ extension MissionControlTraceTests {
 
     /// The built-in's 16 thumbnails, known to magnify (invented), in the native look with looks kept for its names
     /// row but no strip for its thumbnails: hovered, the labels wait `hoverWait` for a strip, then fall back to plates
-    /// in the colours measured on the built-in, placed under its top, and the strip capture, failing, leaves them so.
+    /// in the colours of the looks measured on the built-in, placed under its top, and the strip capture, failing,
+    /// leaves them so.
+    ///
+    /// Known macOS 26 behaviour, pinned as it is: the built-in's 72pt names row shares its magnification key with its
+    /// thumbnails, so `magnifies(bar)` holds for the names row too, which then waits for a strip, and the looks kept
+    /// for it never show on it.
     func testPlatesOnTheBuiltInWhileItsStripIsAwaited() throws {
         let trace = harness(desktops: 15, style: .nativeLook, screens: bothScreens, otherDesktops: 16)
-        trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"]), looksOn: builtIn,
+        trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"], on: builtIn), looksOn: builtIn,
                        magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
         open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
         trace.movePointer(to: name(2, of: 16, on: builtIn), at: 500)
@@ -855,7 +896,7 @@ extension MissionControlTraceTests {
     /// The pointer entering the names row while the open's slide still runs: no grow is replayed, the labels going to
     /// the thumbnails only as the Dock reports them.
     ///
-    /// Known macOS 26 behaviour, pinned as it is, doubtful: the pending grow is dropped while the slide runs, so the
+    /// Known macOS 26 behaviour, pinned as it is, doubtful: no pending grow is made while the slide runs, so the
     /// labels jump to the thumbnails rather than ride down with them.
     func testThePointerEnteringDuringTheOpenSlide() {
         let trace = harness(desktops: 15)
@@ -1131,9 +1172,10 @@ extension MissionControlTraceTests {
         assertTrace(trace)
     }
 
-    /// An open replayed while the Dock hangs past the AX timeout: the read made as it starts times out and lands empty
-    /// 100ms on, a reading with no bar, which an open never has, so it was not Mission Control and the session ends.
-    /// The polls find nothing while the Dock hangs, and Mission Control once it answers again.
+    /// An open replayed while the Dock hangs past the AX timeout (invented): the read made as the session starts, its
+    /// first, makes one call, which times out, and lands empty 100ms on, a reading with no bar, which an open never
+    /// has, so it was not Mission Control and the session ends. The polls find nothing while the Dock hangs, and
+    /// Mission Control once it answers again. A read later in a session, following bars, would make two such calls.
     func testAnOpenTheDockHangsOnIsTakenForNotMissionControl() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -1170,8 +1212,9 @@ extension MissionControlTraceTests {
     /// under the click, so it replays nothing, and the close is taken from the Dock's reports, Mission Control gone
     /// once it answers (invented: when the Dock answers after such a click).
     ///
-    /// Known macOS 26 behaviour, pinned as it is: a click on a name hits no button, `captionCentre` putting the
-    /// caption 18pt below its button, which puts the names row's buttons above the screen.
+    /// Known macOS 26 behaviour, pinned as it is: a click on a name hits no button. That is inferred, not observed:
+    /// `captionCentre` puts the caption 18pt below its button, which puts the invented names-row frames above the
+    /// screen.
     func testAClickOnANameInTheNamesRow() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -1315,9 +1358,9 @@ extension MissionControlTraceTests {
         assertTrace(trace)
     }
 
-    /// The first thumbnail, at place 0, dragged two places right: the Dock moves the thumbnails it passes aside, and
-    /// once it is let go reorders the desktops; the reader follows the thumbnails it measured by their elements, each
-    /// its space, to where the Dock puts them.
+    /// The first thumbnail, at place 0, dragged two places right and let go: the labels make room as the pointer
+    /// crosses the others, the Dock reorders the desktops at the drop, and, measured again at once, reports them so.
+    /// The fake Dock doesn't move the thumbnails aside while dragged; its reorder is only seen by measuring.
     func testADragOfTheFirstThumbnail() {
         let trace = harness(desktops: 15)
         openOnThumbnails(trace, desktops: 15, at: 0)
@@ -1333,8 +1376,10 @@ extension MissionControlTraceTests {
         assertTrace(trace)
     }
 
-    /// A thumbnail dragged along a bar known to magnify, the Dock magnifying the one under the pointer as it goes: the
-    /// reader follows the thumbnails by their elements while they resize, and the drag's reorder once let go.
+    /// A thumbnail dragged along a bar known to magnify, the Dock magnifying the one under the pointer as it goes
+    /// (invented: what the Dock magnifies under a drag wasn't filmed): the reader follows the thumbnails as they
+    /// resize, and the reorder, measured again at once, once let go. The fake Dock doesn't move the thumbnails aside
+    /// while dragged.
     func testADragOnAMagnifyingBar() {
         let trace = harness(desktops: 16)
         trace.readKept(magnifying: [(.thumbnails(16), .magnifies)], at: 0)
@@ -1360,15 +1405,15 @@ extension MissionControlTraceTests {
     }
 
     /// A poll landing between the labels' close ending and the Dock letting Mission Control go, the Dock keeping it
-    /// 50ms past the slide's end (invented): the poll finds it still up and starts a session, hidden, over a bar fully
-    /// up, which the next reading ends.
+    /// 50ms past the slide's end (invented): the poll finds it still up and starts a session over a bar fully up;
+    /// the next reading, with no bar, hides it, and once `appearGrace` has passed with none the session ends.
     func testAPollBetweenTheClosesEndAndTheDockLettingGo() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
         trace.dockSlides(to: 1, at: 700)
         trace.dockShowsNoMissionControl(at: 1050)
         trace.windowServer(ended, at: 1060)
-        trace.wait(until: 1300)
+        trace.wait(until: 1400)
         assertTrace(trace)
     }
 }
@@ -1398,8 +1443,8 @@ extension MissionControlTraceTests {
     }
 
     /// Swiped down from open, the Dock following, and lifted halfway, Mission Control gone from the Dock 30ms after
-    /// the lift (invented), before any reading after it has a bar: past `handOffWindow` the labels hide, waiting
-    /// `releaseGrace` for the Dock to report the bar, then, with none, rest, and the bar gone, end.
+    /// the lift (invented): past `handOffWindow`, with no bar reported, the labels hide, waiting `releaseGrace` for
+    /// the Dock to report the bar, then, with none, rest, and the bar gone, end.
     func testMissionControlGoneJustAfterAConfirmedLift() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -1420,12 +1465,12 @@ extension MissionControlTraceTests {
     func testASwipeOnBothScreensAt120Hz() {
         let trace = harness(desktops: 15, screens: [primary, builtIn], frameRate: 120)
         let bars: [DockBar] = [.names(15), .names(4, on: builtIn)]
-        trace.dockBusy(until: 204, at: 0)
+        trace.dockBusy(until: 206, at: 0)
         trace.fingersDown(at: 0)
         for ms in stride(from: 8.0, through: 248, by: 8) {
             trace.swipe(to: swipingIn(at: ms), at: ms)
             if ms == 8 { trace.windowServer(began, at: 14) }
-            if ms == 200 { trace.dockShows(bars, retraction: swipingIn(at: 188), at: 204) }
+            if ms == 200 { trace.dockShows(bars, retraction: swipingIn(at: 190), at: 206) }
             if ms > 200 { trace.dockSlides(to: swipingIn(at: ms - 12), at: ms + 4) }
         }
         trace.lift(at: swipingIn(at: 248), direction: -1, velocity: -2.8, at: 256)
@@ -1475,7 +1520,8 @@ extension MissionControlTraceTests {
     func testALookCaptureFailingOnOneOfTwoScreens() throws {
         let trace = harness(desktops: 15, style: .nativeLook, screens: [primary, builtIn])
         open(trace, onto: [.names(15), .names(4, on: builtIn)], at: 0)
-        let looks = try lookedUp(["Mail", "Code", "Music", "Notes", "Photos"])
+        let looks = try lookedUp(["Mail", "Code", "Music"])
+            .merging(try lookedUp(["Notes", "Photos"], on: builtIn)) { first, _ in first }
         trace.lookCaptureFinds(looks, failingOn: [builtIn], at: 800)
         trace.lookCaptureFinds(looks, at: 1400)
         trace.wait(until: 1600)
@@ -1485,11 +1531,15 @@ extension MissionControlTraceTests {
 
     /// The built-in's magnifying bar in the native look, its names row's looks kept: a strip capture there misses
     /// the hovered caption, having seen where its baseline sits (invented), so the labels fall back to plates set by
-    /// that baseline below the built-in's top; the next brings a strip, drawn, and the one after a strip whose text
-    /// is another colour, which disagrees, so it is held and the strip never kept.
+    /// that baseline below the built-in's top once `hoverWait` has passed with no strip; the next brings a strip,
+    /// drawn, and the one after a strip whose text is another colour, which disagrees, so it is held and the strip
+    /// never kept.
+    ///
+    /// Known macOS 26 behaviour, pinned as it is: the 72pt names row shares the thumbnails' magnification key, so
+    /// `magnifies(bar)` holds for it, and the looks kept for it never show on it.
     func testAStripOnTheBuiltInThatNoCaptureConfirms() throws {
         let trace = harness(desktops: 15, style: .nativeLook, screens: [primary, builtIn], otherDesktops: 16)
-        trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"]), looksOn: builtIn,
+        trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"], on: builtIn), looksOn: builtIn,
                        magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
         open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
         trace.movePointer(to: name(2, of: 16, on: builtIn), at: 500)
@@ -1517,6 +1567,9 @@ extension MissionControlTraceTests {
 
     /// The Dock listing the built-in's bar first, the primary's second: the grow learned on the primary's names row
     /// in one session is replayed there in the next, on the second bar, its labels alone moving.
+    ///
+    /// Known macOS 26 behaviour, pinned as it is: `DockReader` watches only the first bar, and the bars it follows,
+    /// so the second bar's grow goes unseen until the periodic measure, in both sessions.
     func testAReplayedGrowOnTheSecondBar() {
         let trace = harness(desktops: 15, screens: [primary, builtIn])
         open(trace, onto: [.names(4, on: builtIn), .names(15)], at: 0)
@@ -1534,8 +1587,8 @@ extension MissionControlTraceTests {
 
     /// A desktop added to a bar of 16 known to magnify, the pointer on the add button, so nothing magnified, and one
     /// removed by its close button, the thumbnail under the pointer magnified (invented: the 17's widths, none being
-    /// measured): with nothing hovered no label shows through the add, the Dock's 16 thumbnails matching none of the
-    /// 17 spaces; on the removal the label shown moves with the reflow, the bar going back to 16.
+    /// measured), the pointer taken there below the bar: with nothing hovered on the magnifying bar no label shows
+    /// through the add; on the removal the hovered label moves with the reflow, the bar going back to 16.
     func testADesktopAddedAndRemovedOnAMagnifyingBar() {
         let trace = harness(desktops: 16)
         trace.readKept(magnifying: [(.thumbnails(16), .magnifies), (.thumbnails(17), .magnifies)], at: 0)
@@ -1549,14 +1602,26 @@ extension MissionControlTraceTests {
         trace.windowServer(began, at: 1120)
         trace.addSpace("117", at: 1120)
         trace.dockShows([.thumbnails(17)], at: 1400)
-        let closing = DockBar.thumbnails(17, magnified: 3)
-        let closeButton = closing.frames[3].origin
-        trace.movePointer(to: CGPoint(x: closeButton.x + 4, y: closeButton.y + 4), at: 2300)
-        trace.dockShows([closing], at: 2310)
+        // Near the fourth thumbnail's top-left corner, where its close button is, taken there below the bar, off the
+        // thumbnails, so the Dock magnifies none on the way.
+        let fourth = DockBar.thumbnails(17).frames[3]
+        let target = CGPoint(x: fourth.minX + 20, y: fourth.minY + 8)
+        let below = DockBar.thumbnails(17).frame.minY + 300
+        for frame in 0...20 {
+            let along = CGFloat(frame) / 20
+            trace.movePointer(to: CGPoint(x: add.midX + (target.x - add.midX) * along, y: below),
+                              at: 1900 + Double(frame) * 1000 / 60)
+        }
+        for frame in 1...4 {
+            let up = CGFloat(frame) / 4
+            trace.movePointer(to: CGPoint(x: target.x, y: below + (target.y - below) * up),
+                              at: 2250 + Double(frame) * 1000 / 60)
+        }
+        trace.dockShows([.thumbnails(17, magnified: DockBar.thumbnails(17).hovered(at: target.x))], at: 2330)
         trace.click(at: 2400)
         trace.windowServer(began, at: 2415)
         trace.removeSpace(at: 3, at: 2415)
-        trace.dockShows([.thumbnails(16, magnified: 3)], at: 2550)
+        trace.dockShows([.thumbnails(16, magnified: DockBar.thumbnails(16).hovered(at: target.x))], at: 2550)
         trace.wait(until: 3300)
         escape(trace, at: 3300)
         assertTrace(trace)

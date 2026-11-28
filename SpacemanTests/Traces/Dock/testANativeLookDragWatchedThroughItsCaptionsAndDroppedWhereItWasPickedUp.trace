@@ -44,8 +44,8 @@
 0.4500 frame: request remeasure, render r0.0000, same labels
 0.4667 frame: request remeasure, render r0.0000, same labels
 0.4833 frame: request remeasure, render r0.0000, same labels
-0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5000 pointer to 1280,20
+0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5167 frame: request remeasure, render r0.0000, same labels
 0.5333 frame: request remeasure, render r0.0000, same labels
 0.5500 frame: request remeasure, render r0.0000, same labels
@@ -54,18 +54,18 @@
 0.6000 frame: request remeasure, render r0.0000, same labels
 0.6167 frame: request remeasure, render r0.0000, same labels
 0.6333 frame: request remeasure, render r0.0000, same labels
-0.6500 frame: request remeasure, render r0.0000, same labels
 0.6500 dock shows 15 thumbnails
-0.6667 frame: request remeasure, dock measures, render r0.0000, no labels
-0.6833 frame: request remeasure, following the thumbnails of display 1's 15, render r0.0000, no labels
+0.6500 frame: request remeasure, dock measures, render r0.0000, no labels
+0.6667 frame: request remeasure, following the thumbnails of display 1's 15, render r0.0000, no labels
+0.6833 frame: request remeasure, render r0.0000, no labels
 0.7000 frame: request remeasure, render r0.0000, no labels
 0.7167 frame: request remeasure, render r0.0000, no labels
 0.7333 frame: request remeasure, render r0.0000, no labels
 0.7500 frame: request remeasure, render r0.0000, no labels
 0.7667 frame: request remeasure, render r0.0000, no labels
 0.7833 frame: request remeasure, render r0.0000, no labels
-0.8000 frame: request remeasure, render r0.0000, no labels
 0.8000 pointer to 1280,73
+0.8000 frame: request remeasure, render r0.0000, no labels
 0.8167 frame: request remeasure, render r0.0000, no labels
 0.8333 frame: request remeasure, render r0.0000, no labels
 0.8500 frame: request remeasure, render r0.0000, no labels
@@ -74,14 +74,14 @@
 0.9000 frame: request remeasure, render r0.0000, no labels
 0.9167 frame: request remeasure, render r0.0000, no labels
 0.9333 frame: request remeasure, render r0.0000, no labels
-0.9500 frame: request remeasure, render r0.0000, no labels
-0.9667 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
+0.9500 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
     screen 0,0 2560x1440 on display 1
       0.0,0.0|Desktop 1|Mail|146 at 146.00,128.97 bar 0.00-146.00 max 158.00
       0.0,0.0|Desktop 2|Code|146 at 308.00,128.97 bar 0.00-146.00 max 158.00
       0.0,0.0|Desktop 3|Music|146 at 470.00,128.97 bar 0.00-146.00 max 158.00
     over 0.0,0.0 hills
+0.9667 frame: request remeasure, render r0.0000, no labels
 0.9833 frame: request remeasure, render r0.0000, no labels
 1.0000 frame: request remeasure, render r0.0000, no labels
 1.0030 poll
@@ -90,11 +90,11 @@
 1.0500 frame: request remeasure, render r0.0000, no labels
 1.0667 frame: request remeasure, render r0.0000, no labels
 1.0833 frame: request remeasure, render r0.0000, no labels
-1.1000 frame: request remeasure, render r0.0000, no labels
-1.1167 frame: request remeasure, keep FAKE-SCREEN|2560|15 doesNotMagnify, render r0.0000, no labels
-1.1333 frame: request remeasure, following no thumbnails, render r0.0000, no labels
-1.1500 frame: request remeasure, render r0.0000, no labels
-1.1667 frame: request remeasure, dock measures, render r0.0000, no labels
+1.1000 frame: request remeasure, keep FAKE-SCREEN|2560|15 doesNotMagnify, render r0.0000, no labels
+1.1167 frame: request remeasure, following no thumbnails, render r0.0000, no labels
+1.1333 frame: request remeasure, render r0.0000, no labels
+1.1500 frame: request remeasure, dock measures, render r0.0000, no labels
+1.1667 frame: request remeasure, render r0.0000, no labels
 1.1833 frame: request remeasure, render r0.0000, no labels
 1.2000 frame: request remeasure, render r0.0000, no labels
 1.2167 frame: request remeasure, render r0.0000, no labels
@@ -102,12 +102,11 @@
 1.2500 frame: request remeasure, render r0.0000, no labels
 1.2667 frame: request remeasure, render r0.0000, no labels
 1.2833 frame: request remeasure, render r0.0000, no labels
-1.3000 frame: request remeasure, render r0.0000, no labels
 1.3000 look capture 1 finds Code, Mail, Music: keep 6 looks in FAKE-SCREEN-2560x1440 over hills
   kept:
     looks Desktop 1|Mail|146 Desktop 1|Mail|40 Desktop 2|Code|146 Desktop 2|Code|40 Desktop 3|Music|146
       Desktop 3|Music|40
-1.3167 frame: request remeasure
+1.3000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
       look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
@@ -116,19 +115,20 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
     drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
+1.3167 frame: request remeasure, render r0.0000, same labels
 1.3333 frame: request remeasure, render r0.0000, same labels
 1.3500 frame: request remeasure, render r0.0000, same labels
 1.3667 frame: request remeasure, render r0.0000, same labels
 1.3833 frame: request remeasure, render r0.0000, same labels
-1.4000 frame: request remeasure, render r0.0000, same labels
 1.4000 pointer to 308,73
+1.4000 frame: request remeasure, render r0.0000, same labels
 1.4167 frame: request remeasure, render r0.0000, same labels
 1.4333 frame: request remeasure, render r0.0000, same labels
 1.4500 frame: request remeasure, render r0.0000, same labels
 1.4667 frame: request remeasure, render r0.0000, same labels
 1.4833 frame: request remeasure, render r0.0000, same labels
-1.5000 frame: request remeasure, render r0.0000, same labels
 1.5000 press
+1.5000 frame: request remeasure, render r0.0000, same labels
 1.5167 frame: request remeasure, render r0.0000, same labels
 1.5333 frame: request remeasure, render r0.0000, same labels
 1.5500 frame: request remeasure, render r0.0000, same labels
@@ -141,39 +141,39 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
     drawn 101 111.00,116.00 103 419.00,116.00
-1.6000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.6000 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
+1.6000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.6167 frame: request remeasure, render r0.0000, redrawing, same labels
 1.6333 frame: request remeasure, render r0.0000, redrawing, same labels
-1.6500 frame: request remeasure, render r0.0000, redrawing, same labels
-1.6667 frame: request remeasure, dock measures, render r0.0000, redrawing, same labels
+1.6500 frame: request remeasure, dock measures, render r0.0000, redrawing, same labels
+1.6667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.6833 frame: request remeasure, render r0.0000, redrawing, same labels
-1.7000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7000 pointer to 326,73
-1.7167 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7167 pointer to 344,73
-1.7333 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7167 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7333 pointer to 362,73
-1.7500 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7333 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7500 pointer to 380,73
-1.7667 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7500 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7667 pointer to 398,73
-1.7833 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.7833 pointer to 416,73
-1.8000 frame: request remeasure, render r0.0000, redrawing, same labels
+1.7833 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8000 pointer to 434,73
-1.8167 frame: request remeasure, render r0.0000, redrawing, same labels
+1.8000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8167 pointer to 452,73
-1.8333 frame: request remeasure, render r0.0000, redrawing, same labels
+1.8167 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8333 pointer to 470,73
+1.8333 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8500 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.8833 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9167 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9333 frame: request remeasure, render r0.0000, redrawing, same labels
-1.9500 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9500 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
+1.9500 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9670 captions at 146 454 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
@@ -186,10 +186,10 @@
 1.9833 frame: request remeasure, latest waits 4ms
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 351.50,116.00
+2.0000 captions at 146 389 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0000 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 331.76,116.00
-2.0000 captions at 146 389 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0030 poll
 2.0167 frame: request remeasure
   render r0.0000, redrawing, same labels:
@@ -197,48 +197,47 @@
 2.0333 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 301.09,116.00
+2.0500 captions at 146 308 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0500 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 289.37,116.00
-2.0500 captions at 146 308 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0667 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 279.70,116.00
 2.0833 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 271.90,116.00
+2.1000 pointer to 453,73
 2.1000 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 265.83,116.00
-2.1000 pointer to 453,73
+2.1167 pointer to 436,73
 2.1167 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 261.39,116.00
-2.1167 pointer to 436,73
+2.1333 pointer to 419,73
 2.1333 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 258.51,116.00
-2.1333 pointer to 419,73
-2.1500 frame: request remeasure
+2.1500 pointer to 402,73
+2.1500 frame: request remeasure, dock measures
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 257.13,116.00
-2.1500 pointer to 402,73
-2.1667 frame: request remeasure, dock measures
+2.1667 pointer to 385,73
+2.1667 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 257.00,116.00
-2.1667 pointer to 385,73
-2.1833 frame: request remeasure, render r0.0000, redrawing, same labels
 2.1833 pointer to 368,73
-2.2000 frame: request remeasure, render r0.0000, redrawing, same labels
+2.1833 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2000 pointer to 351,73
-2.2167 frame: request remeasure, render r0.0000, redrawing, same labels
+2.2000 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2167 pointer to 334,73
-2.2333 frame: request remeasure, render r0.0000, redrawing, same labels
+2.2167 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2333 pointer to 317,73
+2.2333 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2500 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2667 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2833 frame: request remeasure, render r0.0000, redrawing, same labels
-2.3000 frame: request remeasure, render r0.0000, redrawing, same labels
 2.3000 captions at 146 373 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
@@ -246,8 +245,11 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
       look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
       move -162.00,0.00 at 2.2609 [0.000+0.215 c0.244,0.674,0.621,1.000]
+    drawn 101 111.00,116.00 103 321.80,116.00
+2.3000 frame: request remeasure, latest waits 4ms
+  render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 341.97,116.00
-2.3167 frame: request remeasure, latest waits 4ms
+2.3167 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 358.98,116.00
 2.3333 frame: request remeasure
@@ -262,20 +264,20 @@
 2.3833 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 403.23,116.00
+2.4000 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.4000 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 409.51,116.00
-2.4000 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.4167 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 414.14,116.00
 2.4333 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 417.22,116.00
-2.4500 frame: request remeasure
+2.4500 release: remeasure soon
+2.4500 frame: request remeasure, dock measures, remeasure soon
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 418.78,116.00
-2.4500 release: remeasure soon
 2.4667 frame: request remeasure, dock measures, remeasure soon
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 419.00,116.00
@@ -322,57 +324,56 @@
 2.8500 frame: request remeasure, render r0.0000, same labels
 2.8667 frame: request remeasure, render r0.0000, same labels
 2.8833 frame: request remeasure, render r0.0000, same labels
-2.9000 frame: request remeasure, render r0.0000, same labels
 2.9000 dock has the bars at r1.00
-2.9167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 2.9010 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
-2.9333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-2.9500 frame: request
+2.9000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 2.8843 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
+2.9167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+2.9333 frame: request
   render r0.0000, same slide, same labels:
     drawn 101 111.00,113.95 102 271.00,113.95 103 419.00,113.95
-2.9667 frame: request
+2.9500 frame: request
   render r0.0377, same slide, same labels:
     drawn 101 111.00,106.51 102 271.00,106.51 103 419.00,106.51
-2.9833 frame: request
+2.9667 frame: request
   render r0.0963, same slide, same labels:
     drawn 101 111.00,96.78 102 271.00,96.78 103 419.00,96.78
-3.0000 frame: request
+2.9833 frame: request
   render r0.1713, same slide, same labels:
     drawn 101 111.00,84.57 102 271.00,84.57 103 419.00,84.57
-3.0030 poll
-3.0167 frame: request
+3.0000 frame: request
   render r0.2635, same slide, same labels:
     drawn 101 111.00,69.92 102 271.00,69.92 103 419.00,69.92
-3.0333 frame: request
+3.0030 poll
+3.0167 frame: request
   render r0.3713, same slide, same labels:
     drawn 101 111.00,53.25 102 271.00,53.25 103 419.00,53.25
-3.0500 frame: request
+3.0333 frame: request
   render r0.4900, same slide, same labels:
     drawn 101 111.00,35.59 102 271.00,35.59 103 419.00,35.59
-3.0667 frame: request
+3.0500 frame: request
   render r0.6106, same slide, same labels:
     drawn 101 111.00,18.42 102 271.00,18.42 103 419.00,18.42
-3.0833 frame: request
+3.0667 frame: request
   render r0.7227, same slide, same labels:
     drawn 101 111.00,3.17 102 271.00,3.17 103 419.00,3.17
-3.1000 frame: request
+3.0833 frame: request
   render r0.8180, same slide, same labels:
     drawn 101 111.00,-9.25 102 271.00,-9.25 103 419.00,-9.25
-3.1167 frame: request
+3.1000 frame: request
   render r0.8925, same slide, same labels:
     drawn 101 111.00,-18.58 102 271.00,-18.58 103 419.00,-18.58
-3.1333 frame: request
+3.1167 frame: request
   render r0.9460, same slide, same labels:
     drawn 101 111.00,-24.96 102 271.00,-24.96 103 419.00,-24.96
-3.1500 frame: request
+3.1333 frame: request
   render r0.9804, same slide, same labels:
     drawn 101 111.00,-28.71 102 271.00,-28.71 103 419.00,-28.71
-3.1667 frame: request
+3.1500 frame: request
   render r0.9981, same slide, same labels:
     drawn 101 111.00,-30.21 102 271.00,-30.21 103 419.00,-30.21
-3.1833 frame: request
+3.1667 frame: request
   render r1.0015, same slide, same labels:
     drawn 101 111.00,-30.00 102 271.00,-30.00 103 419.00,-30.00
-3.2000 frame: request, on every desktop, reader ends, hide, swipes settle
-3.2000 dock shows no Mission Control
+3.1833 frame: request, on every desktop, reader ends, hide, swipes settle
+3.2000 dock shows no Mission Control: an earlier session's read, answered at 3.1843, discarded
 3.2300 window server 1328, Mission Control ended

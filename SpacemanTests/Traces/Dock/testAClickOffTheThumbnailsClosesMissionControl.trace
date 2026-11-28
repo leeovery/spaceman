@@ -53,8 +53,8 @@
 0.4500 frame: request remeasure, render r0.0000, same labels
 0.4667 frame: request remeasure, render r0.0000, same labels
 0.4833 frame: request remeasure, render r0.0000, same labels
-0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5000 pointer to 1280,20
+0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5167 frame: request remeasure, render r0.0000, same labels
 0.5333 frame: request remeasure, render r0.0000, same labels
 0.5500 frame: request remeasure, render r0.0000, same labels
@@ -63,9 +63,8 @@
 0.6000 frame: request remeasure, render r0.0000, same labels
 0.6167 frame: request remeasure, render r0.0000, same labels
 0.6333 frame: request remeasure, render r0.0000, same labels
-0.6500 frame: request remeasure, render r0.0000, same labels
 0.6500 dock shows 15 thumbnails
-0.6667 frame: request remeasure, dock measures
+0.6500 frame: request remeasure, dock measures
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00 colour 3E63DD
@@ -85,15 +84,16 @@
     drawn 101 146.00,128.97 102 308.00,128.97 103 470.00,128.97 104 632.00,128.97 105 794.00,128.97
       106 956.00,128.97 107 1118.00,128.97 108 1280.00,128.97 109 1442.00,128.97 110 1604.00,128.97
       111 1766.00,128.97 112 1928.00,128.97 113 2090.00,128.97 114 2252.00,128.97 115 2414.00,128.97
-0.6833 frame: request remeasure, following the thumbnails of display 1's 15, render r0.0000, same labels
+0.6667 frame: request remeasure, following the thumbnails of display 1's 15, render r0.0000, same labels
+0.6833 frame: request remeasure, render r0.0000, same labels
 0.7000 frame: request remeasure, render r0.0000, same labels
 0.7167 frame: request remeasure, render r0.0000, same labels
 0.7333 frame: request remeasure, render r0.0000, same labels
 0.7500 frame: request remeasure, render r0.0000, same labels
 0.7667 frame: request remeasure, render r0.0000, same labels
 0.7833 frame: request remeasure, render r0.0000, same labels
-0.8000 frame: request remeasure, render r0.0000, same labels
 0.8000 pointer to 1280,73
+0.8000 frame: request remeasure, render r0.0000, same labels
 0.8167 frame: request remeasure, render r0.0000, same labels
 0.8333 frame: request remeasure, render r0.0000, same labels
 0.8500 frame: request remeasure, render r0.0000, same labels
@@ -105,19 +105,19 @@
 0.9500 frame: request remeasure, render r0.0000, same labels
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
-1.0000 frame: request remeasure, render r0.0000, same labels
 1.0000 pointer to 1280,720
+1.0000 frame: request remeasure, render r0.0000, same labels
 1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
 1.0667 frame: request remeasure, render r0.0000, same labels
 1.0833 frame: request remeasure, render r0.0000, same labels
-1.1000 frame: request remeasure, render r0.0000, same labels
 1.1000 click
 1.1000 dock busy until 1.2100
-1.1167 frame: request, latest waits 0
+1.1000 frame: request, latest waits 0
   render r0.0000, slide 0.0000>1.0000 at 1.0917 [0.064+0.236 c0.814,0.835,0.185,0.884], same labels
+1.1167 frame: request, render r0.0000, same slide, same labels
 1.1333 frame: request, render r0.0000, same slide, same labels
 1.1500 frame: request
   render r0.0116, same slide, same labels:
@@ -139,7 +139,7 @@
     drawn 101 146.00,85.45 102 308.00,85.45 103 470.00,85.45 104 632.00,85.45 105 794.00,85.45 106 956.00,85.45
       107 1118.00,85.45 108 1280.00,85.45 109 1442.00,85.45 110 1604.00,85.45 111 1766.00,85.45 112 1928.00,85.45
       113 2090.00,85.45 114 2252.00,85.45 115 2414.00,85.45
-1.2167 frame: dock answers in 93ms, request
+1.2167 frame: dock answers in 110ms, request
   render r0.3469, same slide, same labels:
     drawn 101 146.00,70.70 102 308.00,70.70 103 470.00,70.70 104 632.00,70.70 105 794.00,70.70 106 956.00,70.70
       107 1118.00,70.70 108 1280.00,70.70 109 1442.00,70.70 110 1604.00,70.70 111 1766.00,70.70 112 1928.00,70.70
@@ -164,12 +164,12 @@
     drawn 101 146.00,-4.01 102 308.00,-4.01 103 470.00,-4.01 104 632.00,-4.01 105 794.00,-4.01 106 956.00,-4.01
       107 1118.00,-4.01 108 1280.00,-4.01 109 1442.00,-4.01 110 1604.00,-4.01 111 1766.00,-4.01 112 1928.00,-4.01
       113 2090.00,-4.01 114 2252.00,-4.01 115 2414.00,-4.01
+1.3000 dock has the bars at r0.60
 1.3000 frame: request
   render r0.9264, same slide, same labels:
     drawn 101 146.00,-8.06 102 308.00,-8.06 103 470.00,-8.06 104 632.00,-8.06 105 794.00,-8.06 106 956.00,-8.06
       107 1118.00,-8.06 108 1280.00,-8.06 109 1442.00,-8.06 110 1604.00,-8.06 111 1766.00,-8.06 112 1928.00,-8.06
       113 2090.00,-8.06 114 2252.00,-8.06 115 2414.00,-8.06
-1.3000 dock has the bars at r0.60
 1.3167 frame: request
   render r0.9485, same slide, same labels:
     drawn 101 146.00,-10.78 102 308.00,-10.78 103 470.00,-10.78 104 632.00,-10.78 105 794.00,-10.78

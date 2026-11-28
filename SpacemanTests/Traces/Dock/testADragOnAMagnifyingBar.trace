@@ -55,8 +55,8 @@
 0.4500 frame: request remeasure, render r0.0000, same labels
 0.4667 frame: request remeasure, render r0.0000, same labels
 0.4833 frame: request remeasure, render r0.0000, same labels
-0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5000 pointer to 748,20
+0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
 0.5167 frame: request remeasure, render r0.0000, same labels
 0.5333 frame: request remeasure, render r0.0000, same labels
 0.5500 frame: request remeasure, render r0.0000, same labels
@@ -65,21 +65,21 @@
 0.6000 frame: request remeasure, render r0.0000, same labels
 0.6167 frame: request remeasure, render r0.0000, same labels
 0.6333 frame: request remeasure, render r0.0000, same labels
-0.6500 frame: request remeasure, render r0.0000, same labels
 0.6500 dock shows 16 thumbnails, 5 magnified
-0.6667 frame: request remeasure, dock measures
+0.6500 frame: request remeasure, dock measures
   render r0.0000:
     105 "Desktop 5" on 0,0 2560x1440 at 748.00,137.13 max 148.00 bar 146.00 colour none
     drawn 105 748.00,137.13
-0.6833 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
+0.6667 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
+0.6833 frame: request remeasure, render r0.0000, same labels
 0.7000 frame: request remeasure, render r0.0000, same labels
 0.7167 frame: request remeasure, render r0.0000, same labels
 0.7333 frame: request remeasure, render r0.0000, same labels
 0.7500 frame: request remeasure, render r0.0000, same labels
 0.7667 frame: request remeasure, render r0.0000, same labels
 0.7833 frame: request remeasure, render r0.0000, same labels
-0.8000 frame: request remeasure, render r0.0000, same labels
 0.8000 pointer to 748,73
+0.8000 frame: request remeasure, render r0.0000, same labels
 0.8167 frame: request remeasure, render r0.0000, same labels
 0.8333 frame: request remeasure, render r0.0000, same labels
 0.8500 frame: request remeasure, render r0.0000, same labels
@@ -91,8 +91,8 @@
 0.9500 frame: request remeasure, render r0.0000, same labels
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
-1.0000 frame: request remeasure, render r0.0000, same labels
 1.0000 press
+1.0000 frame: request remeasure, render r0.0000, same labels
 1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
@@ -100,62 +100,67 @@
 1.0667 frame: request remeasure, render r0.0000, same labels
 1.0800 window server 1327, Mission Control began
 1.0833 frame: request remeasure, render r0.0000, redrawing, no labels
-1.1000 frame: request remeasure, render r0.0000, redrawing, no labels
 1.1000 pointer to 774,73
+1.1000 frame: request remeasure, render r0.0000, redrawing, no labels
 1.1080 dock shows 16 thumbnails, 5 magnified
-1.1167 frame: request remeasure, render r0.0000, redrawing, no labels
 1.1167 pointer to 800,73
+1.1167 frame: request remeasure, render r0.0000, redrawing, no labels
 1.1247 dock shows 16 thumbnails, 5 magnified
-1.1333 frame: request remeasure, render r0.0000, redrawing, no labels
 1.1333 pointer to 826,73
+1.1333 frame: request remeasure
+  render r0.0000, redrawing:
+    106 "Desktop 6" on 0,0 2560x1440 at 900.00,120.25 max 148.00 bar 146.00 colour none
+    drawn 106 900.00,120.25
 1.1413 dock shows 16 thumbnails, 6 magnified
-1.1500 frame: request remeasure, dock follows the thumbnails
+1.1500 pointer to 852,73
+1.1500 frame: request remeasure, dock measures
   render r0.0000, redrawing:
     106 "Desktop 6" on 0,0 2560x1440 at 900.00,137.13 max 148.00 bar 146.00 colour none
     drawn 106 900.00,137.13
-1.1500 pointer to 852,73
 1.1580 dock shows 16 thumbnails, 6 magnified
-1.1667 frame: request remeasure, dock measures, render r0.0000, redrawing, same labels
 1.1667 pointer to 878,73
+1.1667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.1747 dock shows 16 thumbnails, 6 magnified
-1.1833 frame: request remeasure, render r0.0000, redrawing, same labels
 1.1833 pointer to 904,73
+1.1833 frame: request remeasure, render r0.0000, redrawing, same labels
 1.1913 dock shows 16 thumbnails, 6 magnified
-1.2000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.2000 pointer to 930,73
+1.2000 frame: request remeasure
+  render r0.0000, redrawing:
+    106 "Desktop 6" on 0,0 2560x1440 at 748.00,137.13 max 148.00 bar 146.00 colour none
+      move 152.00,0.00 at 1.1917 [0.000+0.215 c0.244,0.674,0.621,1.000]
+    drawn 106 858.09,137.13
 1.2080 dock shows 16 thumbnails, 6 magnified
+1.2167 pointer to 956,73
 1.2167 frame: request remeasure
   render r0.0000, redrawing:
     106 "Desktop 6" on 0,0 2560x1440 at 748.00,137.13 max 148.00 bar 146.00 colour none
-      move 152.00,0.00 at 1.2083 [0.000+0.215 c0.244,0.674,0.621,1.000]
-    drawn 106 858.09,137.13
-1.2167 pointer to 956,73
-1.2247 dock shows 16 thumbnails, 6 magnified
-1.2333 frame: request remeasure
-  render r0.0000, redrawing:
-    106 "Desktop 6" on 0,0 2560x1440 at 748.00,137.13 max 148.00 bar 146.00 colour none
-      move 152.00,0.00 at 1.2083 [0.000+0.215 c0.244,0.674,0.621,1.000]
+      move 152.00,0.00 at 1.1917 [0.000+0.215 c0.244,0.674,0.621,1.000]
     107 "Desktop 7" on 0,0 2560x1440 at 1052.00,120.25 max 148.00 bar 146.00 colour none
     drawn 106 836.12,137.13 107 1052.00,120.25
+1.2247 dock shows 16 thumbnails, 6 magnified
 1.2333 pointer to 982,73
+1.2333 frame: request remeasure
+  render r0.0000, redrawing, same labels:
+    drawn 106 817.68,137.13 107 1052.00,120.25
 1.2413 dock shows 16 thumbnails, 7 magnified
+1.2500 pointer to 1008,73
 1.2500 frame: request remeasure, dock follows the thumbnails
   render r0.0000, redrawing:
     106 "Desktop 6" on 0,0 2560x1440 at 748.00,120.25 max 148.00 bar 146.00 colour none
-      move 152.00,0.00 at 1.2083 [0.000+0.215 c0.244,0.674,0.621,1.000]
+      move 152.00,0.00 at 1.1917 [0.000+0.215 c0.244,0.674,0.621,1.000]
     107 "Desktop 7" on 0,0 2560x1440 at 1052.00,137.13 max 148.00 bar 146.00 colour none
-    drawn 106 817.68,120.25 107 1052.00,137.13
-1.2500 pointer to 1008,73
+    drawn 106 802.13,120.25 107 1052.00,137.13
 1.2580 dock shows 16 thumbnails, 7 magnified
+1.2667 pointer to 1034,73
 1.2667 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 106 802.13,120.25 107 1052.00,137.13
-1.2667 pointer to 1034,73
+    drawn 106 789.04,120.25 107 1052.00,137.13
 1.2747 dock shows 16 thumbnails, 7 magnified
+1.2833 pointer to 1060,73
 1.2833 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 106 789.04,120.25 107 1052.00,137.13
-1.2833 pointer to 1060,73
+    drawn 106 778.10,120.25 107 1052.00,137.13
 1.2913 dock shows 16 thumbnails, 7 magnified
 1.3000 frame: request remeasure
   render r0.0000, redrawing:
@@ -196,57 +201,56 @@
 1.7500 frame: request remeasure, render r0.0000, same labels
 1.7667 frame: request remeasure, render r0.0000, same labels
 1.7833 frame: request remeasure, render r0.0000, same labels
-1.8000 frame: request remeasure, render r0.0000, same labels
 1.8000 dock has the bars at r1.00
-1.8167 frame: request remeasure
-  render r0.0000, slide 0.0000>1.0000 at 1.8010 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
-1.8333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-1.8500 frame: dock measures, request
+1.8000 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 1.7843 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
+1.8167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+1.8333 frame: dock measures, request
   render r0.0000, same slide, same labels:
     drawn 105 1052.00,135.07
-1.8667 frame: request
+1.8500 frame: request
   render r0.0377, same slide, same labels:
     drawn 105 1052.00,127.63
-1.8833 frame: request
+1.8667 frame: request
   render r0.0963, same slide, same labels:
     drawn 105 1052.00,117.90
-1.9000 frame: request
+1.8833 frame: request
   render r0.1713, same slide, same labels:
     drawn 105 1052.00,105.70
-1.9167 frame: request
+1.9000 frame: request
   render r0.2635, same slide, same labels:
     drawn 105 1052.00,91.04
-1.9333 frame: request
+1.9167 frame: request
   render r0.3713, same slide, same labels:
     drawn 105 1052.00,74.37
-1.9500 frame: request
+1.9333 frame: request
   render r0.4900, same slide, same labels:
     drawn 105 1052.00,56.72
-1.9667 frame: request
+1.9500 frame: request
   render r0.6106, same slide, same labels:
     drawn 105 1052.00,39.55
-1.9833 frame: request
+1.9667 frame: request
   render r0.7227, same slide, same labels:
     drawn 105 1052.00,24.30
-2.0000 frame: request
+1.9833 frame: request
   render r0.8180, same slide, same labels:
     drawn 105 1052.00,11.87
-2.0030 poll
-2.0167 frame: request
+2.0000 frame: request
   render r0.8925, same slide, same labels:
     drawn 105 1052.00,2.54
-2.0333 frame: request
+2.0030 poll
+2.0167 frame: request
   render r0.9460, same slide, same labels:
     drawn 105 1052.00,-3.83
-2.0500 frame: request
+2.0333 frame: request
   render r0.9804, same slide, same labels:
     drawn 105 1052.00,-7.59
-2.0667 frame: request
+2.0500 frame: request
   render r0.9981, same slide, same labels:
     drawn 105 1052.00,-9.09
-2.0833 frame: request
+2.0667 frame: request
   render r1.0015, same slide, same labels:
     drawn 105 1052.00,-8.88
-2.1000 frame: request, on every desktop, reader ends, hide, swipes settle
-2.1000 dock shows no Mission Control
+2.0833 frame: request, on every desktop, reader ends, hide, swipes settle
+2.1000 dock shows no Mission Control: an earlier session's read, answered at 2.0843, discarded
 2.1300 window server 1328, Mission Control ended
