@@ -197,3 +197,7 @@ The resolution logic lives in static methods so tests can call them without inst
 7. **The merge preserves entries with user data even on connected displays.** This is a safety net for when position matching fails to recover a name after an ID reassignment. The entry sticks around under the old key until its display+position slot is claimed by a new entry. Do not simplify the merge to only check `connectedDisplayIDs` without also considering `hasUserData`.
 8. **`findSpaceByPosition` with disconnected fallback is intentionally loose.** It matches any disconnected display at the same position. This is acceptable because it only triggers for display UUIDs with no stored entries, which means macOS gave the display a new identity.
 
+## Measuring tools
+
+`tools/measure/` holds standalone tools that measure macOS 27's Mission Control; see `tools/measure/README.md`. Agents
+never run `film27` or `look27` without the owner's go for that run: they take over the pointer and Mission Control.

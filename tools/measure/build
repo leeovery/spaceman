@@ -1,0 +1,13 @@
+#!/bin/zsh
+# Compiles each tool in this folder into bin/<name>.
+set -eu
+dir=${0:A:h}
+mkdir -p $dir/bin
+for src in $dir/*.swift; do
+    name=${src:t:r}
+    frameworks=()
+    [[ $name == film27 ]] && frameworks=(-framework ScreenCaptureKit -framework AVFoundation -framework CoreMedia)
+    [[ $name == displays ]] && frameworks=(-framework ScreenCaptureKit)
+    echo "building $name"
+    swiftc -O $frameworks $src -o $dir/bin/$name
+done

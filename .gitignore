@@ -14,3 +14,9 @@ xcuserdata/
 # Swift Package Manager
 .build/
 .swiftpm/
+
+# Measuring tools
+tools/measure/bin/
+tools/measure/runs/
+__pycache__/
+*.pyc
