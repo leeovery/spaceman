@@ -1484,6 +1484,26 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(thumbnailBar(count: 15).thumbnailsMoved(since: bar))
     }
 
+    /// A frame is another to within a tolerance when its least x and y, its width and its height each are, the bound
+    /// included, either way.
+    func testAFrameIsAnotherWithinATolerance() {
+        let frame = CGRect(x: 10, y: 20, width: 30, height: 40)
+        func nudged(_ field: WritableKeyPath<CGRect, CGFloat>, by distance: CGFloat) -> CGRect {
+            var nudged = frame
+            nudged[keyPath: field] += distance
+            return nudged
+        }
+        XCTAssertTrue(frame.isWithin(0, of: frame))
+        for field in [\CGRect.origin.x, \.origin.y, \.size.width, \.size.height] {
+            for distance in [0.5, -0.5] as [CGFloat] {
+                XCTAssertTrue(nudged(field, by: distance).isWithin(0.5, of: frame))
+                XCTAssertTrue(frame.isWithin(0.5, of: nudged(field, by: distance)))
+                XCTAssertFalse(nudged(field, by: distance * 1.5).isWithin(0.5, of: frame))
+                XCTAssertFalse(frame.isWithin(0.5, of: nudged(field, by: distance * 1.5)))
+            }
+        }
+    }
+
     func testAMagnifyingBarsReadingLogsEachThumbnailsLeftEdgeAndWidth() {
         let bar = thumbnailBar(count: 2, widths: [1: 163])
         XCTAssertEqual(MissionControlLabels.thumbnailFrames(of: bar), "display 1 thumbnails 36.5,127.0 170.5,163.0")

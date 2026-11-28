@@ -76,9 +76,7 @@ struct NativeCaptionLook {
 extension NativeCaptionLook.Variant {
     func agrees(with other: Self) -> Bool {
         let limit = NativeCaptionLook.agreement
-        return abs(top - other.top) <= limit
-            && abs(frame.minX - other.frame.minX) <= limit && abs(frame.minY - other.frame.minY) <= limit
-            && abs(frame.width - other.frame.width) <= limit && abs(frame.height - other.frame.height) <= limit
+        return abs(top - other.top) <= limit && frame.isWithin(limit, of: other.frame)
     }
 }
 

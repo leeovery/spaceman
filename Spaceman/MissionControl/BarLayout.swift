@@ -113,16 +113,14 @@ struct BarLayout {
 
     /// Whether the bar, now at `barFrame`, is where it was measured, within half a point.
     func isWhereMeasured(now barFrame: CGRect) -> Bool {
-        abs(barFrame.minX - frame.minX) <= 0.5 && abs(barFrame.minY - frame.minY) <= 0.5
-            && abs(barFrame.width - frame.width) <= 0.5 && abs(barFrame.height - frame.height) <= 0.5
+        barFrame.isWithin(0.5, of: frame)
     }
 
     /// Whether the bar, now at `barFrame` and at `previous` a reading before, has come to rest away from where
     /// it was measured, as when measured still landing: then it is measured again.
     func restsOffItsPlace(now barFrame: CGRect, before previous: CGRect?) -> Bool {
         guard let previous, !isWhereMeasured(now: barFrame) else { return false }
-        return abs(barFrame.minX - previous.minX) <= 0.5 && abs(barFrame.minY - previous.minY) <= 0.5
-            && abs(barFrame.width - previous.width) <= 0.5 && abs(barFrame.height - previous.height) <= 0.5
+        return barFrame.isWithin(0.5, of: previous)
     }
 
     /// How far every thumbnail slid sideways together since `old`, the same bar measured before, or nil when
@@ -141,11 +139,7 @@ struct BarLayout {
     /// Whether any thumbnail moved or resized by more than half a point since `old`, the same bar before.
     func thumbnailsMoved(since old: BarLayout) -> Bool {
         guard buttons.count == old.buttons.count else { return true }
-        return zip(old.buttons, buttons).contains { before, now in
-            abs(now.frame.minX - before.frame.minX) > 0.5 || abs(now.frame.minY - before.frame.minY) > 0.5
-                || abs(now.frame.width - before.frame.width) > 0.5
-                || abs(now.frame.height - before.frame.height) > 0.5
-        }
+        return zip(old.buttons, buttons).contains { before, now in !now.frame.isWithin(0.5, of: before.frame) }
     }
 
     /// This layout with its captions matched afresh from its thumbnails, with the names stored now and
@@ -157,6 +151,15 @@ struct BarLayout {
             storedNames: storedNames
         ).captions
         return layout
+    }
+}
+
+extension CGRect {
+    /// Whether this is `other` to within `tolerance` points: its least x and y, its width and its height each, the
+    /// bound included.
+    func isWithin(_ tolerance: CGFloat, of other: CGRect) -> Bool {
+        abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance
+            && abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
     }
 }
 

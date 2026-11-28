@@ -162,9 +162,7 @@ struct CaptionStrips {
     /// Whether a hovered thumbnail first at `start` is still there `now`, as read after a capture's shot.
     static func thumbnailStayed(at start: CGRect, now: CGRect?) -> Bool {
         guard let now else { return false }
-        let limit = thumbnailTolerance
-        return abs(now.minX - start.minX) <= limit && abs(now.minY - start.minY) <= limit
-            && abs(now.width - start.width) <= limit && abs(now.height - start.height) <= limit
+        return now.isWithin(thumbnailTolerance, of: start)
     }
 
     /// How `bar`'s labels are drawn, with the thumbnail at `place` hovered, if any, at `time`: from its strip, or
