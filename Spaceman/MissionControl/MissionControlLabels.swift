@@ -88,7 +88,7 @@ final class MissionControlLabels {
     var pendingGrow: (time: TimeInterval, bar: BarLayout)?
     /// Each display's thumbnails as the Dock last laid them out, moved to the middle of the screen, by
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
-    var expandedLayoutsByCount: [String: BarLayout] = [:]
+    var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
     var magnification = BarMagnification()
     /// When the window server last said Mission Control was starting while it was already open, as it
@@ -121,8 +121,8 @@ final class MissionControlLabels {
     private(set) var pointer: (time: TimeInterval, point: CGPoint)?
     /// How fast the pointer moves across the bars, noted each frame.
     private(set) var pointerPace = PointerPace()
-    /// Each magnifying bar's hover as last drawn, by `BarMagnification.key(of:)`, for the label the hover just left.
-    var hoverTrails: [String: HoverTrail] = [:]
+    /// Each magnifying bar's hover as last drawn, for the label the hover just left.
+    var hoverTrails: [BarKey.Hover: HoverTrail] = [:]
     /// When the window server last said Mission Control had finished closing (system uptime).
     var missionControlEndedAt: TimeInterval?
 
@@ -617,8 +617,8 @@ final class MissionControlLabels {
 
     /// Where `count` thumbnails went when the Dock last laid them out on `bar`'s display, of `layouts`
     /// (`expandedLayoutsByCount`): only while its screen is where it was then, their frames being on it.
-    static func knownLayout(of count: Int, on bar: BarLayout, in layouts: [String: BarLayout]) -> BarLayout? {
-        layouts["\(bar.displayID)|\(count)"].flatMap { $0.screen == bar.screen ? $0 : nil }
+    static func knownLayout(of count: Int, on bar: BarLayout, in layouts: [BarKey.Layout: BarLayout]) -> BarLayout? {
+        layouts[BarKey.Layout(display: bar.displayID, count: count)].flatMap { $0.screen == bar.screen ? $0 : nil }
     }
 
     enum GrowStart { case wait, start, giveUp }
@@ -829,7 +829,8 @@ final class MissionControlLabels {
                 for layout in reading.layouts {
                     if layout.frame.height > Self.expandedBarHeight {
                         let centred = layout.atRest().centred()
-                        expandedLayoutsByCount["\(layout.displayID)|\(layout.buttons.count)"] = centred
+                        let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
+                        expandedLayoutsByCount[key] = centred
                     } else {
                         namesRows[layout.displayID] = layout.atRest()
                     }

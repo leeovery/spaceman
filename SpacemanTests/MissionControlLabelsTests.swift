@@ -1220,7 +1220,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// display's resolution changes, it would replay a grow, or a desktop coming or going, off the thumbnails.
     func testThumbnailsPlacesSeenBeforeAreTakenOnlyWhileTheirScreenIsWhereItWas() {
         let seen = thumbnailBar(on: builtIn)
-        let layouts = ["\(seen.displayID)|16": seen.atRest().centred()]
+        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): seen.atRest().centred()]
         func known(_ count: Int, on screen: CGRect) -> BarLayout? {
             MissionControlLabels.knownLayout(of: count, on: thumbnailBar(height: 40, on: screen), in: layouts)
         }
@@ -1482,6 +1482,26 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(bar.offsetBy(dx: 0.6).thumbnailsMoved(since: bar))
         XCTAssertTrue(magnifiedBar.thumbnailsMoved(since: bar))
         XCTAssertTrue(thumbnailBar(count: 15).thumbnailsMoved(since: bar))
+    }
+
+    /// A frame is another to within a tolerance when its least x and y, its width and its height each are, the bound
+    /// included, either way.
+    func testAFrameIsAnotherWithinATolerance() {
+        let frame = CGRect(x: 10, y: 20, width: 30, height: 40)
+        func nudged(_ field: WritableKeyPath<CGRect, CGFloat>, by distance: CGFloat) -> CGRect {
+            var nudged = frame
+            nudged[keyPath: field] += distance
+            return nudged
+        }
+        XCTAssertTrue(frame.isWithin(0, of: frame))
+        for field in [\CGRect.origin.x, \.origin.y, \.size.width, \.size.height] {
+            for distance in [0.5, -0.5] as [CGFloat] {
+                XCTAssertTrue(nudged(field, by: distance).isWithin(0.5, of: frame))
+                XCTAssertTrue(frame.isWithin(0.5, of: nudged(field, by: distance)))
+                XCTAssertFalse(nudged(field, by: distance * 1.5).isWithin(0.5, of: frame))
+                XCTAssertFalse(frame.isWithin(0.5, of: nudged(field, by: distance * 1.5)))
+            }
+        }
     }
 
     func testAMagnifyingBarsReadingLogsEachThumbnailsLeftEdgeAndWidth() {
@@ -2032,7 +2052,7 @@ final class MissionControlLabelsTests: XCTestCase {
         return strips
     }
 
-    private var magnifiedKey: String { CaptionStrip.key(display: "PRIMARY", screen: primary.size, barHeight: 146) }
+    private var magnifiedKey: String { BarKey.strip(display: "PRIMARY", screen: primary.size, barHeight: 146) }
 
     /// The magnified bar drawn at `time` with the thumbnail at `place` hovered, measured to have `colors`.
     @discardableResult
@@ -2063,7 +2083,7 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testAStripIsKeptByDisplayScreenSizeAndBarHeightWhateverTheNumberOfThumbnails() {
-        XCTAssertEqual(CaptionStrip.key(display: "PRIMARY", screen: primary.size, barHeight: 146.4),
+        XCTAssertEqual(BarKey.strip(display: "PRIMARY", screen: primary.size, barHeight: 146.4),
                        "PRIMARY-2560x1440-146")
         var strips = strips()
         XCTAssertEqual(strips.key(for: magnifiedBar), magnifiedKey)
@@ -2736,6 +2756,21 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// A colour is kept as its components in the space its file keeps colours in, its alpha last, and read back only
+    /// from as many as that space's components and an alpha.
+    func testACacheFileKeepsAColourAsItsComponentsInItsSpaceAlphaLast() throws {
+        let sRGB = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let grey = try XCTUnwrap(CGColorSpace(name: CGColorSpace.genericGrayGamma2_2))
+        let color = CGColor(srgbRed: 0.25, green: 0.5, blue: 0.75, alpha: 0.5)
+        XCTAssertEqual(CacheFiles.components(of: color, in: sRGB), [0.25, 0.5, 0.75, 0.5])
+        XCTAssertEqual(CacheFiles.components(of: color, in: grey)?.count, 2)
+        let read = try XCTUnwrap(CacheFiles.color([0.25, 0.5, 0.75, 0.5], in: sRGB))
+        XCTAssertEqual(read.colorSpace?.name, CGColorSpace.sRGB)
+        XCTAssertEqual(read.components, [0.25, 0.5, 0.75, 0.5])
+        XCTAssertNil(CacheFiles.color([0.25, 0.5, 0.75], in: sRGB))
+        XCTAssertNil(CacheFiles.color([0.25, 0.5, 0.75, 0.5], in: grey))
+    }
+
     /// Each kept file noted, read or written, so it is written again only once what it would hold changes, and again
     /// after a write that failed.
     func testACacheFileIsWrittenOnlyOnceWhatItWouldHoldChangesOrItsLastWriteFailed() {
@@ -2828,7 +2863,208 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(magnification.kept.isEmpty)
     }
 
-    private var primaryLooksFile: String { CaptionLookStore.file(display: "PRIMARY", screen: primary.size) }
+    // MARK: - Keys bars are kept by
+
+    /// A screen 1511.4 by 982.5 points, beside the primary, on a display known as "BUILTIN": its size rounds to the
+    /// nearest whole point in every key, a half away from zero, as v2.1.0 rounded it.
+    private let fractionalInfo = ScreenInfo(frame: CGRect(x: 2560, y: 0, width: 1511.4, height: 982.5), displayID: 2,
+                                            uuid: "BUILTIN", scale: 2)
+
+    /// What is learned of bars is kept on disk by these keys, letter for letter: one changed loses all that was kept.
+    func testWhatIsLearnedOfABarIsKeptByDisplayUUIDScreenWidthAndNumberOfThumbnails() {
+        var magnification = BarMagnification()
+        magnification.know([primaryInfo, fractionalInfo])
+        let fractionalBar = thumbnailBar(count: 9, widths: [4: 160], on: fractionalInfo.frame)
+        let overFifth = CGPoint(x: middle(of: 4, on: fractionalBar), y: 60)
+        _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
+        _ = magnification.learn(from: fractionalBar, read: 10, pointer: overFifth, at: 10)
+        XCTAssertEqual(magnification.kept, ["PRIMARY|2560|16": .magnifies, "BUILTIN|1511|9": .magnifies])
+    }
+
+    /// What is learned of bars on a display whose UUID isn't known is kept by its ID, marked to keep it off disk.
+    func testWhatIsLearnedOfABarOnADisplayWithNoKnownUUIDIsKeptByItsMarkedID() {
+        var magnification = BarMagnification()
+        magnification.adopt(["1|2560|16": .magnifies])
+        XCTAssertFalse(magnification.magnifies(magnifiedBar))
+        magnification.adopt(["#1|2560|16": .magnifies])
+        XCTAssertTrue(magnification.magnifies(magnifiedBar))
+    }
+
+    /// A strip's file is named by these keys, letter for letter: one changed loses every strip kept.
+    func testAStripsFileIsNamedByDisplayUUIDScreenSizeAndBarHeight() {
+        var strips = CaptionStrips()
+        strips.beginSession(backgrounds: [:], screens: [primaryInfo, fractionalInfo])
+        XCTAssertEqual(strips.key(for: thumbnailBar(height: 146.4)), "PRIMARY-2560x1440-146")
+        XCTAssertEqual(strips.key(for: thumbnailBar(count: 9, height: 146.5, on: fractionalInfo.frame)),
+                       "BUILTIN-1511x983-147")
+    }
+
+    /// A screen's looks are read from the file named by these keys, letter for letter, the name they are written under
+    /// too: one changed loses every look kept.
+    func testAScreensLooksFileIsNamedByDisplayUUIDAndScreenSize() throws {
+        let kept = try XCTUnwrap(try namesRowLooks().screenLooks(primaryKey))
+        var looks = CaptionLooks()
+        let taken = looks.adopt(
+            ["PRIMARY-2560x1440": kept, "BUILTIN-1511x983": kept], screens: [primaryInfo, fractionalInfo],
+            current: [primaryKey: "hills", CaptionLooks.screenKey(fractionalInfo.frame): "hills"])
+        XCTAssertEqual(taken, 2 * kept.entries.count)
+    }
+
+    /// A caption's looks are kept in its screen's file by these keys, letter for letter, the bar's height rounded to
+    /// the nearest whole point, a half away from zero: one changed loses every look kept.
+    func testACaptionsLookIsKeptByItsScreenTextNameAndBarHeight() {
+        let keys = CaptionLooks.keys(bar: bar(primary, height: 72.5, [mail]), caption: mail)
+        XCTAssertEqual(keys.screen, "0.0,0.0")
+        XCTAssertEqual(keys.exact, "0.0,0.0|Desktop 1|Mail|73")
+        XCTAssertEqual(keys.name, "0.0,0.0|Mail|73")
+        XCTAssertEqual(CaptionLooks.keys(bar: bar(primary, height: 72.4, [mail]), caption: mail).exact,
+                       "0.0,0.0|Desktop 1|Mail|72")
+    }
+
+    /// A screen's background, which every strip and screen's looks are kept with, names its size and scale as read,
+    /// letter for letter, not rounded as keys are: one changed makes every strip and look kept as if over another.
+    func testABackgroundNamesItsScreensSizeAndScaleUnrounded() {
+        XCTAssertEqual(CaptionLooks.describeScreen(display: "BUILTIN", size: fractionalInfo.frame.size, scale: 2),
+                       "BUILTIN|1511.4x982.5@2.0")
+        XCTAssertEqual(CaptionLooks.describeScreen(display: "PRIMARY", size: primary.size, scale: 2),
+                       "PRIMARY|2560.0x1440.0@2.0")
+    }
+
+    /// Each magnifying bar's hover is kept for the run by display, screen width to the nearest whole point and number
+    /// of thumbnails, whatever the thumbnails' widths.
+    func testAMagnifyingBarsHoverIsKeptForTheRunByDisplayScreenWidthAndNumberOfThumbnails() {
+        func hover(count: Int = 9, width: CGFloat) -> BarKey.Hover {
+            BarKey.Hover(thumbnailBar(count: count, on: CGRect(x: 2560, y: 0, width: width, height: 982.5)))
+        }
+        XCTAssertEqual(hover(width: 1511.4), hover(width: 1511))
+        XCTAssertEqual(hover(width: 1510.5), hover(width: 1511))
+        XCTAssertNotEqual(hover(width: 1511.4), hover(width: 1511.6))
+        XCTAssertNotEqual(hover(width: 1511), hover(count: 8, width: 1511))
+        XCTAssertEqual(BarKey.Hover(magnifiedBar), BarKey.Hover(thumbnailBar()))
+    }
+
+    // MARK: - Files written by v2.1.0
+
+    /// A strip as small as a file holds one, 2 by 1 points at 2x, as v2.1.0 wrote it to `shippedStripFile`.
+    private func shippedStrip() throws -> CaptionStrip {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 4, height: 2, bitsPerComponent: 8, bytesPerRow: 16,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(cgColor(barColor))
+        context.fill(CGRect(x: 0, y: 0, width: 4, height: 2))
+        return CaptionStrip(
+            image: try XCTUnwrap(context.makeImage()), scale: 2, top: 116, baseline: 18, lineOffset: 0.5,
+            text: CaptionStrip.TextStyle(fontSize: 14, color: cgColor(textColor)), background: "hills")
+    }
+
+    /// A screen's looks, a caption with both variants and its colours and one with a plain variant only, as v2.1.0
+    /// wrote them to `shippedLooksFile`.
+    private func shippedLooks() throws -> CaptionLooks.ScreenLooks {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
+            space: try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB)),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(cgColor(pillColor))
+        context.fill(CGRect(x: 0, y: 0, width: 2, height: 1))
+        let image = try XCTUnwrap(context.makeImage())
+        let plain = NativeCaptionLook.Variant(
+            frame: CGRect(x: -43, y: -12.5, width: 86, height: 25), top: 7.5, image: image, baseline: 17.5)
+        let current = NativeCaptionLook.Variant(
+            frame: CGRect(x: -45, y: -13, width: 90, height: 26), top: 7, image: image, baseline: 18)
+        var mail = NativeCaptionLook(plain: plain, current: current, wasCurrent: true, summary: "mail")
+        mail.textColor = cgColor(textColor)
+        mail.barColor = cgColor(barColor)
+        let code = NativeCaptionLook(plain: plain, current: nil, wasCurrent: false, summary: "code")
+        return CaptionLooks.ScreenLooks(background: "hills", entries: [
+            CaptionLooks.ScreenLooks.Entry(exact: "Desktop 1|Mail|40", name: "Mail|40", look: mail),
+            CaptionLooks.ScreenLooks.Entry(exact: "Desktop 2|Code|40", name: "Code|40", look: code)
+        ])
+    }
+
+    /// The files v2.1.0's own code wrote for `shippedStrip()`, `shippedLooks()` and two bars learned.
+    private let shippedStripFile = Data(base64Encoded:
+        """
+        YnBsaXN0MDDZAQIDBAUGBwgJCgsMDQ4PEBEVV3ZlcnNpb25TcG5nVXNjYWxlU3RvcFhiYXNlbGluZVpsaW5lT2Zmc2V0WGZvbnRT
+        aXplWXRleHRDb2xvclpiYWNrZ3JvdW5kEAJPEKqJUE5HDQoaCgAAAA1JSERSAAAABAAAAAIIBgAAAH+ofWMAAAABc1JHQgCuzhzp
+        AAAARGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAADoAEAAwAAAAEAAQAAoAIABAAAAAEAAAAEoAMABAAAAAEAAAACAAAA
+        AEosC6IAAAAUSURBVAgdY5QVmfSfAQkwIbHBTAA2MwHG5xuK5QAAAABJRU5ErkJggiNAAAAAAAAAACNAXQAAAAAAACNAMgAAAAAA
+        ACM/4AAAAAAAACNALAAAAAAAAKQSEhMUIz/uvr6+vr6/Iz/vn5+fn5+gIz/wAAAAAAAAVWhpbGxzAAgAGwAjACcALQAxADoARQBO
+        AFgAYwBlARIBGwEkAS0BNgE/AUQBTQFWAV8AAAAAAAACAQAAAAAAAAAWAAAAAAAAAAAAAAAAAAABZQ==
+        """, options: .ignoreUnknownCharacters)
+    private let shippedLooksFile = Data(base64Encoded:
+        """
+        YnBsaXN0MDDTAQIDBAUGV3ZlcnNpb25aYmFja2dyb3VuZFVsb29rcxACVWhpbGxzogc12AgJCgsMDQ4PEBESISssLTFVZXhhY3RU
+        bmFtZVVwbGFpbldjdXJyZW50Wndhc0N1cnJlbnRXc3VtbWFyeVl0ZXh0Q29sb3JYYmFyQ29sb3JfEBFEZXNrdG9wIDF8TWFpbHw0
+        MFdNYWlsfDQw1BMUFRYXHh8gVWZyYW1lU3RvcFhiYXNlbGluZVNwbmeiGBuiGRojwEWAAAAAAAAjwCkAAAAAAACiHB0jQFWAAAAA
+        AAAjQDkAAAAAAAAjQB4AAAAAAAAjQDGAAAAAAABPEKWJUE5HDQoaCgAAAA1JSERSAAAAAgAAAAEIBgAAAPQif4oAAAABc1JHQgCu
+        zhzpAAAARGVYSWZNTQAqAAAACAABh2kABAAAAAEAAAAaAAAAAAADoAEAAwAAAAEAAQAAoAIABAAAAAEAAAACoAMABAAAAAEAAAAB
+        AAAAAKq4xnoAAAAPSURBVAgdY7S32PGfAQgADN0CMDjpdgYAAAAASUVORK5CYILUExQVFiIpKiCiIyaiJCUjwEaAAAAAAAAjwCoA
+        AAAAAACiJygjQFaAAAAAAAAjQDoAAAAAAAAjQBwAAAAAAAAjQDIAAAAAAAAJVG1haWykLi4vMCM/7r6+vr6+vyM/75+fn5+foCM/
+        8AAAAAAAAKQyMzQwIz+9HR0dHR0dIz+0FBQUFBQUIz/iUlJSUlJS1QgJCgwNNjc4PD1fEBFEZXNrdG9wIDJ8Q29kZXw0MFdDb2Rl
+        fDQw1BMUFRY5Hh8gojo7ohkaohwdCFRjb2RlAAgADwAXACIAKAAqADAAMwBEAEoATwBVAF0AaABwAHoAgwCXAJ8AqACuALIAuwC/
+        AMIAxQDOANcA2gDjAOwA9QD+AaYBrwGyAbUBvgHHAcoB0wHcAeUB7gHvAfQB+QICAgsCFAIZAiICKwI0Aj8CUwJbAmQCZwJqAm0C
+        bgAAAAAAAAIBAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAJz
+        """, options: .ignoreUnknownCharacters)
+    private let shippedMagnificationFile = Data(base64Encoded:
+        """
+        YnBsaXN0MDDSAQIDBFd2ZXJzaW9uWW1hZ25pZmllcxAB0gUGBwheQlVJTFRJTnwxNTExfDlfEA9QUklNQVJZfDI1NjB8MTYICQgN
+        FR8hJjVHSAAAAAAAAAEBAAAAAAAAAAkAAAAAAAAAAAAAAAAAAABJ
+        """, options: .ignoreUnknownCharacters)
+
+    /// A strip's file written by v2.1.0 reads as it was written, and the same strip is written to the same bytes.
+    func testAStripsFileWrittenByV210ReadsAsWrittenAndIsWrittenAlike() throws {
+        let file = try XCTUnwrap(shippedStripFile)
+        let read = try XCTUnwrap(CaptionStripStore.decode(file))
+        XCTAssertEqual(read.image.width, 4)
+        XCTAssertEqual(read.image.height, 2)
+        XCTAssertEqual(read.scale, 2)
+        XCTAssertEqual(read.top, 116)
+        XCTAssertEqual(read.baseline, 18)
+        XCTAssertEqual(read.lineOffset, 0.5)
+        XCTAssertEqual(read.text.fontSize, 14)
+        assertColor(try components(read.text.color), textColor)
+        XCTAssertEqual(read.background, "hills")
+        XCTAssertEqual(CaptionStripStore.encode(try shippedStrip()), file)
+    }
+
+    /// A screen's looks' file written by v2.1.0 reads as it was written, and the same looks are written to the same
+    /// bytes.
+    func testAScreensLooksFileWrittenByV210ReadsAsWrittenAndIsWrittenAlike() throws {
+        let file = try XCTUnwrap(shippedLooksFile)
+        let read = try XCTUnwrap(CaptionLookStore.decode(file))
+        XCTAssertEqual(read.background, "hills")
+        XCTAssertEqual(read.entries.map(\.exact), ["Desktop 1|Mail|40", "Desktop 2|Code|40"])
+        XCTAssertEqual(read.entries.map(\.name), ["Mail|40", "Code|40"])
+        let mail = try XCTUnwrap(read.entries.first?.look), code = try XCTUnwrap(read.entries.last?.look)
+        XCTAssertEqual(mail.plain?.frame, CGRect(x: -43, y: -12.5, width: 86, height: 25))
+        XCTAssertEqual(mail.plain?.top, 7.5)
+        XCTAssertEqual(mail.plain?.baseline, 17.5)
+        XCTAssertEqual(mail.plain?.image.width, 2)
+        XCTAssertEqual(mail.current?.frame, CGRect(x: -45, y: -13, width: 90, height: 26))
+        XCTAssertEqual(mail.current?.top, 7)
+        XCTAssertEqual(mail.current?.baseline, 18)
+        XCTAssertTrue(mail.wasCurrent)
+        XCTAssertEqual(mail.summary, "mail")
+        assertColor(try components(try XCTUnwrap(mail.textColor)), textColor)
+        assertColor(try components(try XCTUnwrap(mail.barColor)), barColor)
+        XCTAssertEqual(code.plain?.frame, CGRect(x: -43, y: -12.5, width: 86, height: 25))
+        XCTAssertNil(code.current)
+        XCTAssertFalse(code.wasCurrent)
+        XCTAssertEqual(code.summary, "code")
+        XCTAssertNil(code.textColor)
+        XCTAssertNil(code.barColor)
+        XCTAssertEqual(CaptionLookStore.encode(try shippedLooks()), file)
+    }
+
+    /// The file of bars learned that v2.1.0 wrote reads as it was written. Written again it may differ in order: a
+    /// dictionary's order changes from one run to the next.
+    func testTheBarsFileWrittenByV210ReadsAsWritten() throws {
+        XCTAssertEqual(BarMagnificationStore.decode(try XCTUnwrap(shippedMagnificationFile)),
+                       ["PRIMARY|2560|16": .magnifies, "BUILTIN|1511|9": .doesNotMagnify])
+    }
+
+    private var primaryLooksFile: String { BarKey.looks(display: "PRIMARY", screen: primary.size) }
 
     /// The names row's looks a run captured on the primary screen over `background`, `top` below the bar's top.
     private func namesRowLooks(over background: String = "hills", top: CGFloat = 7.5) throws -> CaptionLooks {

@@ -38,13 +38,6 @@ struct CaptionStrip {
     /// The text colour where none was measured: about the native captions' on a dark bar.
     static let unmeasuredText = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
 
-    /// Where a strip is kept: by display, the screen's size in points and the bar's height. Those decide how deep in
-    /// the bar the captions sit and what lies behind them; the number of thumbnails doesn't, so 16 desktops and 17
-    /// share a strip. Safe as a file name.
-    static func key(display: String, screen: CGSize, barHeight: CGFloat) -> String {
-        "\(display)-\(Int(screen.width.rounded()))x\(Int(screen.height.rounded()))-\(Int(barHeight.rounded()))"
-    }
-
     /// How far apart, 0-255 in sRGB, two captures' colours may be and still agree, their text sizes in points, and
     /// where they have macOS centre a caption, in points.
     static let colorAgreement: CGFloat = 10

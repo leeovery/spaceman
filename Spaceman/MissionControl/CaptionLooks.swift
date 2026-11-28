@@ -97,7 +97,7 @@ struct CaptionLooks {
 
     static func keys(bar: BarLayout, caption: Caption) -> Keys {
         let screen = screenKey(bar.screen)
-        let height = Int(bar.frame.height.rounded())
+        let height = BarKey.points(bar.frame.height)
         return Keys(
             screen: screen, exact: "\(screen)|\(caption.covers)|\(caption.name)|\(height)",
             name: "\(screen)|\(caption.name)|\(height)")
@@ -121,7 +121,7 @@ struct CaptionLooks {
     /// one, else from looks at any height, as the names row's.
     func measuredColors(onScreen screen: String, height: CGFloat) -> Colors {
         let onScreen = exact.filter { Self.screen(ofKey: $0.key) == screen }.sorted { $0.key < $1.key }
-        let atHeight = onScreen.filter { Self.height(ofKey: $0.key) == height.rounded() }.map(\.value)
+        let atHeight = onScreen.filter { Self.height(ofKey: $0.key) == CGFloat(BarKey.points(height)) }.map(\.value)
         let anyHeight = onScreen.map(\.value)
         func first(_ color: (NativeCaptionLook) -> CGColor?) -> CGColor? {
             atHeight.lazy.compactMap(color).first ?? anyHeight.lazy.compactMap(color).first
@@ -225,7 +225,7 @@ struct CaptionLooks {
         return ScreenLooks(background: background, entries: entries)
     }
 
-    /// Takes looks kept on disk, by `CaptionLookStore.file`, for `screens`: only those captured over what each
+    /// Takes looks kept on disk, by `BarKey.looks`, for `screens`: only those captured over what each
     /// screen shows now, its `current` background, by `Keys.screen`, and only for captions this run has no look
     /// for, on screens it hasn't captured over another background. Returns how many it took.
     mutating func adopt(
@@ -234,7 +234,7 @@ struct CaptionLooks {
         var taken = 0
         for info in screens {
             guard let uuid = info.uuid,
-                  let kept = stored[CaptionLookStore.file(display: uuid, screen: info.frame.size)]
+                  let kept = stored[BarKey.looks(display: uuid, screen: info.frame.size)]
             else { continue }
             let screen = Self.screenKey(info.frame)
             guard current[screen] == kept.background, (backgrounds[screen] ?? kept.background) == kept.background
@@ -303,14 +303,18 @@ extension CaptionLooks {
             + "|\(workspace.accessibilityDisplayShouldIncreaseContrast)"
         return Dictionary(NSScreen.screens.map { screen in
             let display = MissionControlLabels.displayUUID(of: screen) ?? "unknown"
-            let size = screen.frame.size
             let options = (workspace.desktopImageOptions(for: screen) ?? [:])
                 .map { "\($0.key.rawValue)=\(describe($0.value))" }.sorted().joined(separator: ",")
             let image = workspace.desktopImageURL(for: screen)?.absoluteString ?? "none"
-            return (screenKey(ScreenInfo.axFrame(of: screen)),
-                    "\(display)|\(size.width)x\(size.height)@\(screen.backingScaleFactor)|\(appearance)"
-                    + "|\(image)|\(options)")
+            let described = describeScreen(display: display, size: screen.frame.size, scale: screen.backingScaleFactor)
+            return (screenKey(ScreenInfo.axFrame(of: screen)), "\(described)|\(appearance)|\(image)|\(options)")
         }) { first, _ in first }
+    }
+
+    /// A screen as its background names it: its display, and its size and scale as read, unrounded, unlike the keys
+    /// `BarKey` makes: both caches' files hold backgrounds so.
+    static func describeScreen(display: String, size: CGSize, scale: CGFloat) -> String {
+        "\(display)|\(size.width)x\(size.height)@\(scale)"
     }
 
     /// An option's value, the same each time it is read: a colour's description can include its address.

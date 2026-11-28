@@ -58,21 +58,6 @@ struct CaptionStrips {
     /// How far a hovered thumbnail may have moved by the first reading after the shot, in points.
     static let thumbnailTolerance: CGFloat = 0.5
 
-    /// A bar as its strip is kept: by display, screen size and bar height.
-    private struct BarID: Hashable {
-        let display: CGDirectDisplayID
-        let width: Int
-        let height: Int
-        let barHeight: Int
-
-        init(_ bar: BarLayout) {
-            display = bar.displayID
-            width = Int(bar.screen.width.rounded())
-            height = Int(bar.screen.height.rounded())
-            barHeight = Int(bar.frame.height.rounded())
-        }
-    }
-
     /// One strip's hover this session: the thumbnail hovered and since when, how often that changed, when it was
     /// last seen hovered, and how long it has been hovered with no strip to draw.
     private struct Hover {
@@ -98,7 +83,7 @@ struct CaptionStrips {
     private var screens: [CGDirectDisplayID: ScreenInfo] = [:]
     /// This session's keys by bar, the background behind each key's bar, and the strips drawn: those kept that
     /// were captured over it.
-    private var keys: [BarID: String] = [:]
+    private var keys: [BarKey.Strip: String] = [:]
     private var backgroundOf: [String: String] = [:]
     private var drawable: [String: CaptionStrip] = [:]
     /// Captures that disagreed with the strip drawn, each waiting for another to agree.
@@ -130,10 +115,10 @@ struct CaptionStrips {
 
     /// Where `bar`'s strip is kept; nil for a display not known this session. Worked out once a session per bar.
     mutating func key(for bar: BarLayout) -> String? {
-        let id = BarID(bar)
+        let id = BarKey.Strip(bar)
         if let key = keys[id] { return key }
         guard let uuid = screens[bar.displayID]?.uuid else { return nil }
-        let key = CaptionStrip.key(display: uuid, screen: bar.screen.size, barHeight: bar.frame.height)
+        let key = BarKey.strip(display: uuid, screen: bar.screen.size, barHeight: bar.frame.height)
         keys[id] = key
         if let background = backgrounds[CaptionLooks.screenKey(bar.screen)] {
             backgroundOf[key] = background
@@ -162,9 +147,7 @@ struct CaptionStrips {
     /// Whether a hovered thumbnail first at `start` is still there `now`, as read after a capture's shot.
     static func thumbnailStayed(at start: CGRect, now: CGRect?) -> Bool {
         guard let now else { return false }
-        let limit = thumbnailTolerance
-        return abs(now.minX - start.minX) <= limit && abs(now.minY - start.minY) <= limit
-            && abs(now.width - start.width) <= limit && abs(now.height - start.height) <= limit
+        return now.isWithin(thumbnailTolerance, of: start)
     }
 
     /// How `bar`'s labels are drawn, with the thumbnail at `place` hovered, if any, at `time`: from its strip, or
@@ -367,7 +350,7 @@ enum CaptionStripStore {
     static func encode(_ strip: CaptionStrip) -> Data? {
         let space = strip.image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
         guard let space, let png = CacheFiles.png(of: strip.image),
-              let textColor = components(of: strip.text.color, in: space)
+              let textColor = CacheFiles.components(of: strip.text.color, in: space)
         else { return nil }
         let stored = Stored(
             version: version, png: png, scale: strip.scale, top: strip.top, baseline: strip.baseline,
@@ -380,20 +363,11 @@ enum CaptionStripStore {
         guard let stored = try? PropertyListDecoder().decode(Stored.self, from: data), stored.version == version,
               let image = CacheFiles.image(png: stored.png),
               let space = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
-              let textColor = color(stored.textColor, in: space)
+              let textColor = CacheFiles.color(stored.textColor, in: space)
         else { return nil }
         return CaptionStrip(
             image: image, scale: stored.scale, top: stored.top, baseline: stored.baseline,
             lineOffset: stored.lineOffset, text: CaptionStrip.TextStyle(fontSize: stored.fontSize, color: textColor),
             background: stored.background)
-    }
-
-    private static func components(of color: CGColor, in space: CGColorSpace) -> [CGFloat]? {
-        color.converted(to: space, intent: .defaultIntent, options: nil)?.components
-    }
-
-    private static func color(_ components: [CGFloat], in space: CGColorSpace) -> CGColor? {
-        guard components.count == space.numberOfComponents + 1 else { return nil }
-        return CGColor(colorSpace: space, components: components)
     }
 }

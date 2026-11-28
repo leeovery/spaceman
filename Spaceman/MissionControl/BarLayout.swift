@@ -113,16 +113,14 @@ struct BarLayout {
 
     /// Whether the bar, now at `barFrame`, is where it was measured, within half a point.
     func isWhereMeasured(now barFrame: CGRect) -> Bool {
-        abs(barFrame.minX - frame.minX) <= 0.5 && abs(barFrame.minY - frame.minY) <= 0.5
-            && abs(barFrame.width - frame.width) <= 0.5 && abs(barFrame.height - frame.height) <= 0.5
+        barFrame.isWithin(0.5, of: frame)
     }
 
     /// Whether the bar, now at `barFrame` and at `previous` a reading before, has come to rest away from where
     /// it was measured, as when measured still landing: then it is measured again.
     func restsOffItsPlace(now barFrame: CGRect, before previous: CGRect?) -> Bool {
         guard let previous, !isWhereMeasured(now: barFrame) else { return false }
-        return abs(barFrame.minX - previous.minX) <= 0.5 && abs(barFrame.minY - previous.minY) <= 0.5
-            && abs(barFrame.width - previous.width) <= 0.5 && abs(barFrame.height - previous.height) <= 0.5
+        return barFrame.isWithin(0.5, of: previous)
     }
 
     /// How far every thumbnail slid sideways together since `old`, the same bar measured before, or nil when
@@ -141,11 +139,7 @@ struct BarLayout {
     /// Whether any thumbnail moved or resized by more than half a point since `old`, the same bar before.
     func thumbnailsMoved(since old: BarLayout) -> Bool {
         guard buttons.count == old.buttons.count else { return true }
-        return zip(old.buttons, buttons).contains { before, now in
-            abs(now.frame.minX - before.frame.minX) > 0.5 || abs(now.frame.minY - before.frame.minY) > 0.5
-                || abs(now.frame.width - before.frame.width) > 0.5
-                || abs(now.frame.height - before.frame.height) > 0.5
-        }
+        return zip(old.buttons, buttons).contains { before, now in !now.frame.isWithin(0.5, of: before.frame) }
     }
 
     /// This layout with its captions matched afresh from its thumbnails, with the names stored now and
@@ -157,6 +151,70 @@ struct BarLayout {
             storedNames: storedNames
         ).captions
         return layout
+    }
+}
+
+/// The keys a bar is kept by, each made of those of its parts that decide what is kept: its display, its screen's size
+/// in whole points, its height and its number of thumbnails. On disk a display goes by its UUID, which, unlike its ID,
+/// stays the same from one launch to the next. The looks key is the screen's part, which the strip key builds on. The
+/// string forms name what is on disk letter for letter: one changed loses all that was kept by it.
+enum BarKey {
+
+    /// A magnifying bar's hover, kept for the run by display, screen width and number of thumbnails.
+    struct Hover: Hashable {
+        let display: CGDirectDisplayID
+        let width: Int
+        let count: Int
+
+        init(_ bar: BarLayout) {
+            display = bar.displayID
+            width = points(bar.screen.width)
+            count = bar.buttons.count
+        }
+    }
+
+    /// Thumbnails laid out on a display, by their number, for the run.
+    struct Layout: Hashable {
+        let display: CGDirectDisplayID
+        let count: Int
+    }
+
+    /// A bar as its strip is found for a session: by display, screen size and bar height.
+    struct Strip: Hashable {
+        let display: CGDirectDisplayID
+        let width: Int
+        let height: Int
+        let barHeight: Int
+
+        init(_ bar: BarLayout) {
+            display = bar.displayID
+            width = points(bar.screen.width)
+            height = points(bar.screen.height)
+            barHeight = points(bar.frame.height)
+        }
+    }
+
+    /// What is learned of whether `bar` magnifies, kept on disk: by its display's `uuid`, or where that isn't known by
+    /// `#` and its ID, for the run only; its screen's width; and its number of thumbnails. "UUID|2560|16".
+    static func magnification(of bar: BarLayout, display uuid: String?) -> String {
+        "\(uuid ?? "#\(bar.displayID)")|\(points(bar.screen.width))|\(bar.buttons.count)"
+    }
+
+    /// The file a screen's looks are kept in: by its display's UUID and its size. "UUID-2560x1440".
+    static func looks(display: String, screen: CGSize) -> String {
+        "\(display)-\(points(screen.width))x\(points(screen.height))"
+    }
+
+    /// The file a bar's strip is kept in: by its screen, as its looks are, and the bar's height. Those decide how deep
+    /// in the bar the captions sit and what lies behind them; the number of thumbnails doesn't, so 16 desktops and 17
+    /// share a strip. "UUID-2560x1440-146".
+    static func strip(display: String, screen: CGSize, barHeight: CGFloat) -> String {
+        "\(looks(display: display, screen: screen))-\(points(barHeight))"
+    }
+
+    /// A length as every key holds it, caption keys included: to the nearest whole point, a half away from zero.
+    static func points(_ length: CGFloat) -> Int {
+        Int(length.rounded())
     }
 }
 

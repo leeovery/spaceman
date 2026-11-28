@@ -91,6 +91,18 @@ enum CacheFiles {
         else { return false }
         return one as Data == two as Data
     }
+
+    /// `color`'s components in `space`, its alpha last, as a file keeps them.
+    static func components(of color: CGColor, in space: CGColorSpace) -> [CGFloat]? {
+        color.converted(to: space, intent: .defaultIntent, options: nil)?.components
+    }
+
+    /// The colour `components` read from a file give in `space`: none unless they are as many as its components and
+    /// an alpha.
+    static func color(_ components: [CGFloat], in space: CGColorSpace) -> CGColor? {
+        guard components.count == space.numberOfComponents + 1 else { return nil }
+        return CGColor(colorSpace: space, components: components)
+    }
 }
 
 /// What each file of a folder last held, read or written, so a file is written only once what it would hold changes,
@@ -178,11 +190,6 @@ enum CaptionLookStore {
         let looks: [Look]
     }
 
-    /// The file a screen's looks are kept in: its display's UUID and its size in points.
-    static func file(display: String, screen: CGSize) -> String {
-        "\(display)-\(Int(screen.width.rounded()))x\(Int(screen.height.rounded()))"
-    }
-
     /// What each file holds, as read or written: on the caches' queue only.
     private static var written = WrittenFiles<CaptionLooks.ScreenLooks> { $0.holdsSame(as: $1) }
 
@@ -241,12 +248,11 @@ enum CaptionLookStore {
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)
 
     private static func components(_ color: CGColor) -> [CGFloat]? {
-        sRGB.flatMap { color.converted(to: $0, intent: .defaultIntent, options: nil)?.components }
+        sRGB.flatMap { CacheFiles.components(of: color, in: $0) }
     }
 
     private static func color(_ components: [CGFloat]) -> CGColor? {
-        guard let sRGB, components.count == sRGB.numberOfComponents + 1 else { return nil }
-        return CGColor(colorSpace: sRGB, components: components)
+        sRGB.flatMap { CacheFiles.color(components, in: $0) }
     }
 }
 
@@ -261,7 +267,7 @@ enum BarMagnificationStore {
 
     private struct Stored: Codable {
         let version: Int
-        /// Whether each bar magnifies, by `BarMagnification`'s keys.
+        /// Whether each bar magnifies, by `BarKey.magnification`.
         let magnifies: [String: Bool]
     }
 

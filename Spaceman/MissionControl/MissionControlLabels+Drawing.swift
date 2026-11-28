@@ -292,7 +292,7 @@ extension MissionControlLabels {
     /// Which of `bar`'s labels are drawn in the frame reaching the screen at `time`: on a bar of thumbnails that
     /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left.
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
-        let kept = hoverTrails[BarMagnification.key(of: bar)]?.kept(at: time, frameDuration: clock.frameDuration)
+        let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
         return ShownLabels.on(
             bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
             reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
@@ -301,7 +301,7 @@ extension MissionControlLabels {
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
         let hovered = ShownLabels.on(bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point).hovered
-        hoverTrails[BarMagnification.key(of: bar), default: HoverTrail()].note(hovered, at: time)
+        hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(hovered, at: time)
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the
