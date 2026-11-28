@@ -87,6 +87,51 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(reader.remeasuresSoon, 1)
     }
 
+    // MARK: - Readings
+
+    private func namesRow(_ count: Int) -> BarLayout {
+        DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+    }
+
+    func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() {
+        let bar = namesRow(3)
+        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5, latency: 0.001, measured: true)
+        XCTAssertEqual(reader.reading.session, 1)
+        XCTAssertEqual(reader.reading.time, 5)
+        XCTAssertEqual(reader.reading.requested, 5)
+        XCTAssertEqual(reader.reading.answered, 5.001)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+        XCTAssertEqual(reader.reading.selected, [0])
+
+        // Following the bar as measured is no new measurement.
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5.02, measured: false)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5.04, measured: true)
+        XCTAssertEqual(reader.reading.layoutsVersion, 2)
+
+        // A session counts its measurements afresh.
+        reader.end()
+        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 6, measured: true)
+        XCTAssertEqual(reader.reading.session, 3)
+        XCTAssertEqual(reader.reading.layoutsVersion, 1)
+    }
+
+    func testATrackerDrawsTheBarTheReaderAnswers() {
+        let labels = makeLabels()
+        let bar = namesRow(3)
+        labels.missionControlBegan(at: system.now)
+
+        system.now += clock.frameDuration
+        reader.answer(layouts: [bar], barFrame: bar.frame, selected: [nil], at: system.now, measured: true)
+        clock.frame(target: system.now + clock.frameDuration)
+
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["1", "2", "3"])
+        XCTAssertEqual(labels.restingLayouts.map(\.buttons.count), [3])
+    }
+
     // MARK: - Running
 
     func testTurningTheLabelsOnListensPollsAndRecordsAndTurningThemOffUndoesIt() {

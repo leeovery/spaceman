@@ -166,7 +166,8 @@ final class FakeSystem {
     }
 }
 
-/// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session, as `DockReader` does.
+/// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
+/// as `DockReader` does.
 final class FakeBarReader: BarReader {
     struct Begin {
         let dockPID: pid_t
@@ -179,8 +180,10 @@ final class FakeBarReader: BarReader {
         let magnification: BarMagnification
     }
 
-    var reading = BarReading()
+    private(set) var reading = BarReading()
     private var session = 0
+    /// This session's measurements so far.
+    private var version = 0
     private(set) var begins: [Begin] = []
     private(set) var ends = 0
     private(set) var requests: [Request] = []
@@ -189,15 +192,32 @@ final class FakeBarReader: BarReader {
     private(set) var waits: [TimeInterval] = []
 
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        session += 1
-        reading = BarReading(session: session)
+        startSession()
         begins.append(Begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed))
     }
 
     func end() {
-        session += 1
-        reading = BarReading(session: session)
+        startSession()
         ends += 1
+    }
+
+    private func startSession() {
+        session += 1
+        version = 0
+        reading = BarReading(session: session)
+    }
+
+    /// The Dock answering a reading asked for and taken at `time`, `latency` later, as `DockReader` stamps it: in this
+    /// session, the first bar's frame `barFrame` now, the bars `layouts` as last measured, a new version of them when
+    /// `measured` now, and each bar's selected thumbnail.
+    func answer(
+        layouts: [BarLayout], barFrame: CGRect?, selected: [Int?], at time: TimeInterval, latency: TimeInterval = 0,
+        measured: Bool, mismatch: String? = nil
+    ) {
+        if measured { version += 1 }
+        reading = BarReading(
+            session: session, time: time, answered: time + latency, requested: time, layouts: layouts,
+            layoutsVersion: version, barFrame: barFrame, mismatch: mismatch, selected: selected)
     }
 
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading {
@@ -357,5 +377,104 @@ final class FakeCaptionWatcher: CaptionWatching {
         -> CaptionFrame? {
         guard let newest, newest.shown > last else { return nil }
         return newest
+    }
+}
+
+/// A Spaces Bar on the fake system's 2560x1440pt screen as the Dock lays it out on macOS 26: a 40pt row of names
+/// 92pt apart in the middle, or 146pt of thumbnails across the screen with the margins measured, magnified about the
+/// hovered one where there are 16, as measured.
+struct DockBar: CustomStringConvertible {
+    let count: Int
+    let expanded: Bool
+    /// How far right of the middle the thumbnails sit, as when the bar grew under a pointer off it.
+    var dx: CGFloat = 0
+    /// The thumbnail magnified under the pointer, by place, its neighbours shrunk.
+    var magnified: Int?
+
+    static let screen = FakeSystem.screen.frame
+    static let namesHeight: CGFloat = 40
+    static let thumbnailsHeight: CGFloat = 146
+    static let namesPitch: CGFloat = 92
+    static let nameSize = CGSize(width: 80, height: 24)
+    static let nameTop: CGFloat = 8
+    /// The thumbnails' gap for their width, and the margin at each end of a strip filling the screen.
+    static let gapRatio: CGFloat = 25 / 127
+    static let fullMargin: CGFloat = 77.5
+    static let widestThumbnail: CGFloat = 135
+    static let thumbnailTop: CGFloat = 34
+    static let thumbnailHeight: CGFloat = 77
+    static let magnifiedWidth: CGFloat = 164
+    static let besideMagnifiedWidth: CGFloat = 104
+
+    static func names(_ count: Int) -> DockBar {
+        DockBar(count: count, expanded: false)
+    }
+
+    static func thumbnails(_ count: Int, dx: CGFloat = 0, magnified: Int? = nil) -> DockBar {
+        DockBar(count: count, expanded: true, dx: dx, magnified: magnified)
+    }
+
+    var description: String {
+        guard expanded else { return "names row of \(count)" }
+        return "\(count) thumbnails" + (dx == 0 ? "" : String(format: " %.0f off the middle", dx))
+            + (magnified.map { ", \($0 + 1) magnified" } ?? "")
+    }
+
+    var height: CGFloat { expanded ? Self.thumbnailsHeight : Self.namesHeight }
+
+    /// The thumbnails' width, filling the screen, but no wider than they grow.
+    var thumbnailWidth: CGFloat {
+        let filling = (Self.screen.width - 2 * Self.fullMargin) / (CGFloat(count) + CGFloat(count - 1) * Self.gapRatio)
+        return min(Self.widestThumbnail, filling.rounded())
+    }
+
+    var pitch: CGFloat { expanded ? (thumbnailWidth * (1 + Self.gapRatio)).rounded() : Self.namesPitch }
+
+    /// The middle of the thumbnail or name at `place`.
+    func middle(of place: Int) -> CGFloat {
+        Self.screen.midX + dx + (CGFloat(place) - CGFloat(count - 1) / 2) * pitch
+    }
+
+    /// Each thumbnail's or name's frame, with the bar at rest.
+    var frames: [CGRect] {
+        (0..<count).map { place in
+            guard expanded else {
+                return CGRect(origin: CGPoint(x: middle(of: place) - Self.nameSize.width / 2, y: Self.nameTop),
+                              size: Self.nameSize)
+            }
+            var width = thumbnailWidth
+            if let magnified {
+                if place == magnified { width = Self.magnifiedWidth }
+                if abs(place - magnified) == 1 { width = Self.besideMagnifiedWidth }
+            }
+            return CGRect(x: middle(of: place) - width / 2, y: Self.thumbnailTop, width: width,
+                          height: Self.thumbnailHeight)
+        }
+    }
+
+    /// The button that adds a desktop, in the bar's top right corner.
+    var addButton: CGRect {
+        expanded ? CGRect(x: 2500, y: 50, width: 44, height: 44) : CGRect(x: 2520, y: 8, width: 24, height: 24)
+    }
+
+    /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, showing the
+    /// first of `spaces`, its captions matched as a session labelling unnamed spaces or not matches them.
+    func layout(
+        spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo]
+    ) -> BarLayout {
+        let lift = retraction * height
+        let element = AXUIElementCreateApplication(getpid())
+        let found: [AX.Button] = frames.enumerated().map { place, frame in
+            (element, frame.offsetBy(dx: 0, dy: -lift), "Desktop \(place + 1)")
+        }
+        let shown = Array(spaces.prefix(count))
+        return BarLayout(
+            bar: nil, firstButton: nil,
+            frame: CGRect(x: Self.screen.minX, y: Self.screen.minY - lift, width: Self.screen.width, height: height),
+            firstButtonX: found.first?.frame.minX, screen: Self.screen, displayID: FakeSystem.screen.displayID,
+            captions: MissionControlLabels.dockCaptions(
+                found, spaceIDs: shown, labelsUnnamed: labelsUnnamed, storedNames: storedNames).captions,
+            buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: shown,
+            lastButtonX: found.last?.frame.minX, addButton: addButton.offsetBy(dx: 0, dy: -lift))
     }
 }
