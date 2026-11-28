@@ -151,8 +151,8 @@
 0.9833 frame: request remeasure, render r0.0000, same labels
 0.9917 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
 1.0000 dock has the bars at r1.00
+1.0030 poll
 1.0083 frame: request remeasure
   render r0.0000, slide 0.0000>1.0000 at 1.0010 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
 1.0167 frame: request, latest waits 0, render r0.0000, same slide, same labels
@@ -248,9 +248,9 @@
   render r1.0004, same slide, same labels:
     drawn 109 1356.00,-8.88
 1.3000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.3000 dock shows no Mission Control
 1.3300 window server 1328, Mission Control ended
-1.3300 dock shows no Mission Control: an earlier session's read lands, discarded
-1.6000 dock busy until 1.8800
+1.6000 dock busy until 1.8800: an earlier session's read lands, discarded
 1.6000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 1.5958 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -459,7 +459,7 @@
 1.9833 frame: request remeasure, render r0.0000, same labels
 1.9917 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, render r0.0000, same labels
-2.0000 poll
+2.0030 poll
 2.0083 frame: request remeasure, render r0.0000, same labels
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0250 frame: request remeasure, render r0.0000, same labels
@@ -793,5 +793,5 @@
   render r1.0004, same slide, same labels:
     drawn 109 1356.00,-8.88
 2.7500 frame: request, on every desktop, reader ends, hide, swipes settle
+2.7500 dock shows no Mission Control
 2.7800 window server 1328, Mission Control ended
-2.7800 dock shows no Mission Control: an earlier session's read lands, discarded

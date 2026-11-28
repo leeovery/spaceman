@@ -89,8 +89,8 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
 1.0000 pointer to 1280,720
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
@@ -259,5 +259,5 @@
     drawn 101 671.00,-14.22 102 845.00,-14.22 103 1019.00,-14.22 104 1193.00,-14.22 105 1367.00,-14.22
       106 1541.00,-14.22 107 1715.00,-14.22 108 1889.00,-14.22
 1.8000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.8000 dock shows no Mission Control
 1.8300 window server 1328, Mission Control ended
-1.8300 dock shows no Mission Control: an earlier session's read lands, discarded

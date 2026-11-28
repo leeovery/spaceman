@@ -84,7 +84,7 @@
 0.9667 frame: request remeasure, render r0.0000, no labels
 0.9833 frame: request remeasure, render r0.0000, no labels
 1.0000 frame: request remeasure, render r0.0000, no labels
-1.0000 poll
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, no labels
 1.0333 frame: request remeasure, render r0.0000, no labels
 1.0500 frame: request remeasure, render r0.0000, no labels, reads backgrounds
@@ -153,7 +153,7 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, render r0.0000, same labels
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -268,7 +268,7 @@
 2.9667 frame: request remeasure, render r0.0000, same labels
 2.9833 frame: request remeasure, render r0.0000, same labels
 3.0000 frame: request remeasure, render r0.0000, same labels
-3.0000 poll
+3.0030 poll
 3.0167 frame: request remeasure, render r0.0000, same labels
 3.0333 frame: request remeasure, render r0.0000, same labels, reads backgrounds
   capture strip under Desktop 2 over hills
@@ -361,5 +361,5 @@
   render r1.0015, same slide, same labels:
     drawn 102 259.00,-26.50
 3.9000 frame: request, on every desktop, reader ends, hide, swipes settle
+3.9000 dock shows no Mission Control
 3.9300 window server 1328, Mission Control ended
-3.9300 dock shows no Mission Control: an earlier session's read lands, discarded

@@ -92,7 +92,7 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
+1.0030 poll
 1.0080 dock shows 16 thumbnails, 7 magnified
 1.0090 pointer to 1082,73
 1.0167 frame: request remeasure, render r0.0000, same labels
@@ -272,8 +272,8 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, render r0.0000, same labels
-2.0000 poll
 2.0000 pointer to 1280,720
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, no labels
 2.0333 frame: request remeasure, render r0.0000, no labels
 2.0500 frame: request remeasure, render r0.0000, no labels
@@ -320,5 +320,5 @@
 2.6667 frame: request, render r0.9981, same slide, no labels
 2.6833 frame: request, render r1.0015, same slide, no labels
 2.7000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.7000 dock shows no Mission Control
 2.7300 window server 1328, Mission Control ended
-2.7300 dock shows no Mission Control: an earlier session's read lands, discarded

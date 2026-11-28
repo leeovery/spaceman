@@ -106,8 +106,8 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
 1.0000 dock has the bars at r1.00
+1.0030 poll
 1.0167 frame: request remeasure
   render r0.0000, slide 0.0000>1.0000 at 1.0010 [0.060+0.236 c0.436,0.241,0.514,1.046], same labels
 1.0333 frame: request, latest waits 0, render r0.0000, same slide, same labels
@@ -187,9 +187,9 @@
       106 956.00,-17.03 107 1118.00,-17.03 108 1280.00,-17.03 109 1442.00,-17.03 110 1604.00,-17.03
       111 1766.00,-17.03 112 1928.00,-17.03 113 2090.00,-17.03 114 2252.00,-17.03 115 2414.00,-17.03
 1.3000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.3000 dock shows no Mission Control
 1.3300 window server 1328, Mission Control ended
-1.3300 dock shows no Mission Control: an earlier session's read lands, discarded
-1.6000 dock busy until 1.8800
+1.6000 dock busy until 1.8800: an earlier session's read lands, discarded
 1.6000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 1.5917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -299,7 +299,7 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, render r0.0000, same labels
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -386,5 +386,5 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 2.4000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.4000 dock shows no Mission Control
 2.4300 window server 1328, Mission Control ended
-2.4300 dock shows no Mission Control: an earlier session's read lands, discarded

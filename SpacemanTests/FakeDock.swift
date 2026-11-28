@@ -155,43 +155,66 @@ struct DockBar: CustomStringConvertible {
             : CGRect(x: frame.maxX - 40, y: frame.minY + 8, width: 24, height: 24)
     }
 
-    /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, showing
-    /// `spaces`, its captions matched as a session labelling unnamed spaces or not matches them.
+    /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, macOS listing
+    /// `spaces` on its display, its captions matched as a session labelling unnamed spaces or not matches them, and
+    /// why they match none, as `dockCaptions(_:screen:)` matches them: against every space of the display, none when
+    /// the Dock shows more or fewer. Each thumbnail is the element `element` gives its space, one past the spaces
+    /// listed the element of its place, so a reader can follow it as the Dock moves it.
+    func measured(
+        spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo],
+        element: (String) -> AXUIElement
+    ) -> (layout: BarLayout, mismatch: String?) {
+        let lift = retraction * height
+        let found: [AX.Button] = frames.enumerated().map { place, frame in
+            let key = spaces.indices.contains(place) ? spaces[place] : "\(screen.displayID) place \(place)"
+            return (element(key), frame.offsetBy(dx: 0, dy: -lift),
+                    untitled.contains(place) ? "" : "Desktop \(place + 1)")
+        }
+        let matched = MissionControlLabels.dockCaptions(
+            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+            labelHeight: FakeText.labelHeight)
+        let layout = BarLayout(
+            bar: nil, firstButton: found.first?.element,
+            frame: CGRect(x: frame.minX, y: frame.minY - lift, width: frame.width, height: height),
+            firstButtonX: found.first?.frame.minX, screen: frame, displayID: screen.displayID,
+            captions: matched.captions, buttons: found.map { ($0.element, $0.title, $0.frame) },
+            spaceIDs: spaces.count == found.count ? spaces : [], lastButton: found.last?.element,
+            lastButtonX: found.last?.frame.minX, addButton: addButton.offsetBy(dx: 0, dy: -lift))
+        return (layout, matched.mismatch)
+    }
+
+    /// The bar's layout as `measured` has it, every thumbnail one element, for a test that follows none.
     func layout(
         spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo]
     ) -> BarLayout {
-        let lift = retraction * height
-        let element = AXUIElementCreateApplication(getpid())
-        let found: [AX.Button] = frames.enumerated().map { place, frame in
-            (element, frame.offsetBy(dx: 0, dy: -lift), untitled.contains(place) ? "" : "Desktop \(place + 1)")
-        }
-        let shown = Array(spaces.prefix(count))
-        return BarLayout(
-            bar: nil, firstButton: nil,
-            frame: CGRect(x: frame.minX, y: frame.minY - lift, width: frame.width, height: height),
-            firstButtonX: found.first?.frame.minX, screen: frame, displayID: screen.displayID,
-            captions: MissionControlLabels.dockCaptions(
-                found, spaceIDs: shown, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
-                labelHeight: FakeText.labelHeight).captions,
-            buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: shown,
-            lastButtonX: found.last?.frame.minX, addButton: addButton.offsetBy(dx: 0, dy: -lift))
+        measured(spaces: spaces, retraction: retraction, labelsUnnamed: labelsUnnamed, storedNames: storedNames) { _ in
+            Self.anyElement
+        }.layout
     }
+
+    private static let anyElement = AXUIElementCreateApplication(getpid())
 }
 
 /// The Dock's Spaces Bars as `DockReader` reads them, from a Dock the test moves. A request starts one read, unless
-/// one is under way, stamped as asked for and answered `latency` later, or once the Dock is no longer busy; the
-/// latest reading is a read that lands within the wait, or else the one before. A read follows the bars measured
-/// already, and the thumbnails of those `magnification` follows; it measures everything afresh as `DockReader`
+/// one is under way, stamped just after it is asked for, as `DockReader` stamps it once on its queue, and answered
+/// `latency` later, or once the Dock is no longer busy; a Dock hung for longer than `axMessagingTimeout` answers
+/// nothing, the read landing empty when the call times out. The latest reading is a read that lands within the
+/// wait, or else the one before. A read follows the bars measured already, and the thumbnails of those
+/// `magnification` follows, each by its element, the space it shows; it measures everything afresh as `DockReader`
 /// does: for a session's first, a bar gone, reshaped or slid sideways other than together, the thumbnails followed
 /// changed in number or come to rest off their place, every `measureInterval` while allowed, and after
-/// `remeasureSoon`. Each read answers with what the Dock shows as it answers.
+/// `remeasureSoon`. Each read answers with what the Dock shows as it answers, and the thumbnail the Dock has
+/// selected on each bar measured, by its element.
 final class FakeDockReader: BarReader {
 
-    /// What the Dock shows: its bars, how far off their screens, and whether Mission Control is up at all.
+    /// What the Dock shows: its bars, how far off their screens, whether Mission Control is up at all, and the space
+    /// whose thumbnail it has selected on each display, which it moves the moment it changes, before macOS
+    /// announces the space.
     struct Shown {
         var bars: [DockBar] = []
         var retraction: CGFloat = 0
         var missionControl = false
+        var selected: [CGDirectDisplayID: String] = [:]
     }
 
     /// A read under way.
@@ -202,20 +225,24 @@ final class FakeDockReader: BarReader {
         let remeasure: Bool
         let force: Bool
         let magnification: BarMagnification
+        /// Whether the Dock is hung past the AX timeout, so the read times out and finds nothing.
+        let timesOut: Bool
     }
 
     private(set) var shown = Shown()
     /// How long the Dock takes to answer a read once it isn't busy.
     var latency: TimeInterval = 0.001
-    /// Until when the Dock answers nothing, as while it animates Mission Control open.
+    /// Until when the Dock answers nothing, as while it animates Mission Control open: each call slow, but within
+    /// the AX timeout.
     private(set) var busyUntil: TimeInterval = 0
+    /// Until when the Dock answers no call within the AX timeout, as when hung.
+    private(set) var hungUntil: TimeInterval = 0
     /// Told what each read that lands did, when it did more than follow the bars.
     var onRead: ((String) -> Void)?
 
     private let now: () -> TimeInterval
     private let spaces: (CGDirectDisplayID) -> [String]
     private let storedNames: () -> [String: SpaceNameInfo]
-    private let currentSpaceIDs: () -> Set<String>
 
     private var reading = BarReading()
     private var session = 0
@@ -225,21 +252,27 @@ final class FakeDockReader: BarReader {
     private var measureRequested = false
     private var layouts: [BarLayout] = []
     private var layoutsVersion = 0
+    private var mismatch: String?
     private var layoutsSession = -1
     private var lastMeasured: TimeInterval = 0
     private var followedBarFrames: [Int: CGRect] = [:]
     private var lastLag: TimeInterval?
+    /// Each thumbnail's element, by the space it shows.
+    private var elements: [String: AXUIElement] = [:]
 
-    /// A reader of a Dock at `now`, showing each display's `spaces`, named as `storedNames`, its current ones
-    /// `currentSpaceIDs`.
+    /// A reader of a Dock at `now`, showing each display's `spaces`, named as `storedNames`.
     init(
         now: @escaping () -> TimeInterval, spaces: @escaping (CGDirectDisplayID) -> [String],
-        storedNames: @escaping () -> [String: SpaceNameInfo], currentSpaceIDs: @escaping () -> Set<String>
+        storedNames: @escaping () -> [String: SpaceNameInfo]
     ) {
         self.now = now
         self.spaces = spaces
         self.storedNames = storedNames
-        self.currentSpaceIDs = currentSpaceIDs
+    }
+
+    /// Whether the Dock answers a look for Mission Control within the AX timeout, and shows it.
+    var answersMissionControl: Bool {
+        shown.missionControl && now() >= hungUntil
     }
 
     /// The Dock showing something else from now on: a read due to land before now answers with what it showed.
@@ -248,10 +281,22 @@ final class FakeDockReader: BarReader {
         change(&shown)
     }
 
+    /// The Dock selecting the thumbnail of `space` on `display`, as it does the moment the space is chosen.
+    func select(_ space: String, on display: CGDirectDisplayID) {
+        land(before: now())
+        shown.selected[display] = space
+    }
+
     /// The Dock busy until `time`: no read lands before then.
     func busy(until time: TimeInterval) {
         land(before: now())
         busyUntil = time
+    }
+
+    /// The Dock hung until `time`: a call made before then times out, unless the Dock answers within the timeout.
+    func hang(until time: TimeInterval) {
+        land(before: now())
+        hungUntil = time
     }
 
     /// The Dock answering `latency` after each read is asked for, from now.
@@ -283,8 +328,11 @@ final class FakeDockReader: BarReader {
         let asked = now()
         land(before: asked, including: true)
         guard inFlight == nil else { return }
-        inFlight = Read(session: session, asked: asked, answers: max(asked + latency, busyUntil), remeasure: remeasure,
-                        force: measureRequested, magnification: magnification)
+        let timeout = TimeInterval(MissionControlLabels.axMessagingTimeout)
+        let timesOut = hungUntil - asked > timeout
+        let answers = timesOut ? asked + timeout : max(asked + latency, busyUntil, min(hungUntil, asked + timeout))
+        inFlight = Read(session: session, asked: asked, answers: answers, remeasure: remeasure,
+                        force: measureRequested, magnification: magnification, timesOut: timesOut)
         measureRequested = false
     }
 
@@ -317,29 +365,31 @@ final class FakeDockReader: BarReader {
 
     /// What the Dock shows now, as `DockReader` reads it for `read`.
     private func read(_ read: Read, note: (String) -> Void) -> BarReading {
-        let time = read.asked
+        let time = read.asked + Self.queueDelay
         if layoutsSession != read.session {
             layouts = []
             layoutsVersion = 0
+            mismatch = nil
             layoutsSession = read.session
             lastMeasured = 0
             followedBarFrames = [:]
         }
-        let truth = shownLayouts()
+        let measured = read.timesOut ? [] : shownLayouts()
+        let truth = measured.map(\.layout)
         let reading = { (barFrame: CGRect?) in
             BarReading(session: read.session, time: time, layouts: self.layouts, layoutsVersion: self.layoutsVersion,
-                       barFrame: barFrame, selected: self.selected(on: truth))
+                       barFrame: barFrame, mismatch: self.mismatch, selected: self.selected(on: truth))
         }
         if let layout = layouts.first, let now = Self.bar(on: layout, in: truth) {
             let reshaped = abs(now.frame.width - layout.frame.width) > 0.5
                 || abs(now.frame.height - layout.frame.height) > 0.5
             var shifted = false
             if !read.magnification.follows(layout), let measuredX = layout.firstButtonX,
-               let buttonX = now.buttons.first?.frame.minX {
+               let buttonX = Self.frame(of: layout.firstButton, in: now)?.minX {
                 shifted = abs(buttonX - measuredX) > 0.5
                 let dx = buttonX - measuredX
-                if shifted, !reshaped, let lastX = layout.lastButtonX, let lastNow = now.buttons.last?.frame.minX,
-                   abs((lastNow - lastX) - dx) <= 0.5 {
+                if shifted, !reshaped, let lastX = layout.lastButtonX,
+                   let lastNow = Self.frame(of: layout.lastButton, in: now)?.minX, abs((lastNow - lastX) - dx) <= 0.5 {
                     layouts[0] = layout.offsetBy(dx: dx)
                     layoutsVersion += 1
                     lastMeasured = time
@@ -354,8 +404,10 @@ final class FakeDockReader: BarReader {
         }
         lastMeasured = time
         layouts = truth
+        mismatch = measured.reduce(nil) { $1.mismatch ?? $0 }
         layoutsVersion += 1
-        note(truth.isEmpty ? "dock measures no bar" : "dock measures")
+        note(read.timesOut ? "dock times out" : truth.isEmpty ? "dock measures no bar"
+             : "dock measures" + (mismatch.map { ", " + $0 } ?? ""))
         return reading(layouts.first?.frame)
     }
 
@@ -372,8 +424,10 @@ final class FakeDockReader: BarReader {
                 if layout.restsOffItsPlace(now: now.frame, before: before) { return false }
                 continue
             }
+            let frames = layout.buttons.map { Self.frame(of: $0.element, in: now) }
             guard let followed = layout.following(
-                count: now.buttons.count, frames: now.buttons.map(\.frame), labelHeight: FakeText.labelHeight)
+                count: now.buttons.count, frames: frames.contains(nil) ? nil : frames.compactMap { $0 },
+                labelHeight: FakeText.labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -386,16 +440,36 @@ final class FakeDockReader: BarReader {
         return true
     }
 
-    /// The bars the Dock shows now, as a measurement finds them: those on the screens of the session.
-    private func shownLayouts() -> [BarLayout] {
+    /// The bars the Dock shows now, as a measurement finds them: those on the screens of the session, each with why
+    /// its captions match no space, if they don't.
+    private func shownLayouts() -> [(layout: BarLayout, mismatch: String?)] {
         guard shown.missionControl else { return [] }
         return shown.bars.compactMap { bar in
             guard let screen = screens.first(where: { $0.displayID == bar.screen.displayID }),
                   screen.frame == bar.screen.frame
             else { return nil }
-            return bar.layout(spaces: spaces(screen.displayID), retraction: shown.retraction,
-                              labelsUnnamed: labelsUnnamed, storedNames: storedNames())
+            return bar.measured(spaces: spaces(screen.displayID), retraction: shown.retraction,
+                                labelsUnnamed: labelsUnnamed, storedNames: storedNames(), element: element(for:))
         }
+    }
+
+    /// How long after it is asked for a read starts on `DockReader`'s queue, stamping its reading then: never in the
+    /// same instant, invented.
+    private static let queueDelay: TimeInterval = 0.000_001
+
+    /// The element of the thumbnail showing `key`, the same each time it is shown: an application element of a
+    /// process no test runs, which no AX call is ever made to.
+    private func element(for key: String) -> AXUIElement {
+        if let known = elements[key] { return known }
+        let made = AXUIElementCreateApplication(pid_t(90_000 + elements.count))
+        elements[key] = made
+        return made
+    }
+
+    /// Where `element` is now on `bar`, if the bar still shows it.
+    private static func frame(of element: AXUIElement?, in bar: BarLayout) -> CGRect? {
+        guard let element else { return nil }
+        return bar.buttons.first { CFEqual($0.element, element) }?.frame
     }
 
     /// The bar the Dock shows now where `layout` was measured, if it still shows one there.
@@ -403,12 +477,14 @@ final class FakeDockReader: BarReader {
         truth.first { $0.displayID == layout.displayID }
     }
 
-    /// Each bar's selected thumbnail: the current space's, which has its pill, where the Dock shows it now.
+    /// Each measured bar's selected thumbnail, as `DockReader` finds it: the place on the bar as measured of the
+    /// element the Dock has selected, while it still shows the bar.
     private func selected(on truth: [BarLayout]) -> [Int?] {
-        let current = currentSpaceIDs()
-        return layouts.map { layout in
-            Self.bar(on: layout, in: truth)?.spaceIDs.firstIndex(where: current.contains)
-                .flatMap { layout.buttons.indices.contains($0) ? $0 : nil }
+        layouts.map { layout in
+            guard Self.bar(on: layout, in: truth) != nil, let space = shown.selected[layout.displayID],
+                  let chosen = elements[space]
+            else { return nil }
+            return layout.buttons.firstIndex { CFEqual($0.element, chosen) }
         }
     }
 }

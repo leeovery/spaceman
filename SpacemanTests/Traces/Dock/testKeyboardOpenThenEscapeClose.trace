@@ -140,10 +140,10 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 0.9000 frame: request, on every desktop, reader ends, hide, swipes settle
+0.9000 dock shows no Mission Control
 0.9300 window server 1328, Mission Control ended
-0.9300 dock shows no Mission Control: an earlier session's read lands, discarded
-1.0000 poll: swipes start
-1.5000 dock busy until 1.7800
+1.0030 poll: swipes start
+1.5000 dock busy until 1.7800: an earlier session's read lands, discarded
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request
   render r1.0000, slide 1.0000>0.0000 at 1.4917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -257,4 +257,3 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, dock measures, render r0.0000, same labels
-2.0000 poll

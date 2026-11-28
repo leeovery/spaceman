@@ -113,42 +113,14 @@
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
 1.0000 frame: request, on every desktop, reader ends, hide, swipes settle
-1.0000 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins, request, latest waits 4ms
-  an earlier session's read lands, discarded, hide
-1.0167 frame: request, dock measures
-  render r1.0000:
-    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
-      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
-    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00
-      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 696.00,7.50
-    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
-      look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
-    drawn 101 606.00,-32.50 102 696.00,-32.50 103 774.00,-32.50
+1.0000 dock shows no Mission Control
+1.0030 poll: swipes start, reads backgrounds
 1.0300 window server 1328, Mission Control ended
-1.0300 dock shows no Mission Control
-1.0333 frame: request, dock measures no bar, hide
-1.0500 frame: request, dock measures no bar, hide
-1.0667 frame: request, dock measures no bar, hide
-1.0833 frame: request, dock measures no bar, hide
-1.1000 frame: request, dock measures no bar, hide
-1.1167 frame: request, dock measures no bar, hide
-1.1333 frame: request, dock measures no bar, hide
-1.1500 frame: request, dock measures no bar, hide
-1.1667 frame: request, dock measures no bar, hide
-1.1833 frame: request, dock measures no bar, hide
-1.2000 frame: request, dock measures no bar, hide
-1.2167 frame: request, dock measures no bar, hide
-1.2333 frame: request, dock measures no bar, hide
-1.2500 frame: request, dock measures no bar, hide
-1.2667 frame: request, dock measures no bar, hide
-1.2833 frame: request, dock measures no bar, hide
-1.3000 frame: request, dock measures no bar, hide
-1.3167 frame: request, dock measures no bar, reader ends, hide, swipes settle
 1.5000 background now desert
-2.0000 poll: swipes start, reads backgrounds
-2.5000 dock busy until 2.7800
+2.0030 poll: swipes start, reads backgrounds
+2.5000 dock busy until 2.7800: an earlier session's read lands, discarded
 2.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
-  latest waits 0, render r1.0000, slide 1.0000>0.0000 at 2.4917 [0.008+0.265 c0.488,0.040,0.587,1.003], no labels
+  render r1.0000, slide 1.0000>0.0000 at 2.4917 [0.008+0.265 c0.488,0.040,0.587,1.003], no labels
 2.5050 window server 1327, Mission Control began
 2.5167 frame: request, render r0.9792, same slide, no labels
 2.5333 frame: request, render r0.9499, same slide, no labels
@@ -181,7 +153,7 @@
 2.9667 frame: request remeasure, render r0.0000, no labels
 2.9833 frame: request remeasure, render r0.0000, no labels
 3.0000 frame: request remeasure, dock measures, render r0.0000, no labels
-3.0000 poll
+3.0030 poll
 3.0167 frame: request remeasure, render r0.0000, no labels
 3.0333 frame: request remeasure, render r0.0000, no labels
 3.0500 frame: request remeasure, render r0.0000, no labels
@@ -279,5 +251,5 @@
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
 3.8000 frame: request, on every desktop, reader ends, hide, swipes settle
+3.8000 dock shows no Mission Control
 3.8300 window server 1328, Mission Control ended
-3.8300 dock shows no Mission Control: an earlier session's read lands, discarded

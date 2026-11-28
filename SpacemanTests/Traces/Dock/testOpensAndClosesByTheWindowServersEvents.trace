@@ -198,7 +198,7 @@
     drawn 101 636.00,-2.80 102 728.00,-2.80 103 820.00,-2.80 104 912.00,-2.80 105 1004.00,-2.80 106 1096.00,-2.80
       107 1188.00,-2.80 108 1280.00,-2.80 109 1372.00,-2.80 110 1464.00,-2.80 111 1556.00,-2.80 112 1648.00,-2.80
       113 1740.00,-2.80 114 1832.00,-2.80 115 1924.00,-2.80
-1.0000 poll
+1.0030 poll
 1.0167 frame: request
   render r0.5149, same slide, same labels:
     drawn 101 636.00,1.65 102 728.00,1.65 103 820.00,1.65 104 912.00,1.65 105 1004.00,1.65 106 1096.00,1.65
@@ -406,7 +406,7 @@
       113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00
 1.9833 frame: request remeasure, latest waits 4ms, dock measures, render r0.0000, same labels
 2.0000 frame: request remeasure, render r0.0000, same labels
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -500,7 +500,6 @@
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 2.5000 frame: dock measures no bar, request, on every desktop, reader ends, hide, swipes settle
 2.5000 window server 1328, Mission Control ended
-3.0000 poll: swipes start
 3.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, an earlier session's read lands, discarded, request
   render r1.0000, slide 1.0000>0.0000 at 2.9917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -522,9 +521,5 @@
     drawn 101 636.00,-20.00 102 728.00,-20.00 103 820.00,-20.00 104 912.00,-20.00 105 1004.00,-20.00
       106 1096.00,-20.00 107 1188.00,-20.00 108 1280.00,-20.00 109 1372.00,-20.00 110 1464.00,-20.00
       111 1556.00,-20.00 112 1648.00,-20.00 113 1740.00,-20.00 114 1832.00,-20.00 115 1924.00,-20.00
-3.0167 frame: dock measures no bar, request
-  render r0.9792, same slide, same labels:
-    drawn 101 636.00,-18.65 102 728.00,-18.65 103 820.00,-18.65 104 912.00,-18.65 105 1004.00,-18.65
-      106 1096.00,-18.65 107 1188.00,-18.65 108 1280.00,-18.65 109 1372.00,-18.65 110 1464.00,-18.65
-      111 1556.00,-18.65 112 1648.00,-18.65 113 1740.00,-18.65 114 1832.00,-18.65 115 1924.00,-18.65
-3.0333 frame: dock measures no bar, request, reader ends, hide, swipes settle
+3.0030 poll
+3.0167 frame: dock measures no bar, request, reader ends, hide, swipes settle

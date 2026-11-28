@@ -106,8 +106,8 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
 1.0000 pointer to 956,73
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
@@ -121,6 +121,7 @@
 1.1667 frame: request remeasure, dock measures, render r0.0000, same labels
 1.1833 frame: request remeasure, render r0.0000, same labels
 1.1900 release: latest waits 0
+1.1900 dock selects 106
 1.1900 dock busy until 1.5500
 1.2000 frame: request remeasure, latest waits 4ms, render r0.0000, same labels
 1.2167 frame: request remeasure, render r0.0000, same labels

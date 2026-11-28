@@ -138,7 +138,7 @@
       107 1118.00,97.54 108 1280.00,97.54 109 1442.00,97.54 110 1604.00,97.54 111 1766.00,97.54 112 1928.00,97.54
       113 2090.00,97.54 114 2252.00,97.54 115 2414.00,97.54 201 3286.00,940.50 202 3378.00,940.50
       203 3470.00,940.50 204 3562.00,940.50
-1.0000 poll
+1.0030 poll
 1.0167 frame: request
   render r0.2635, same slide, same labels:
     drawn 101 146.00,82.88 102 308.00,82.88 103 470.00,82.88 104 632.00,82.88 105 794.00,82.88 106 956.00,82.88
@@ -206,11 +206,11 @@
       111 1766.00,-17.03 112 1928.00,-17.03 113 2090.00,-17.03 114 2252.00,-17.03 115 2414.00,-17.03
       201 3286.00,884.00 202 3378.00,884.00 203 3470.00,884.00 204 3562.00,884.00
 1.2000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.2000 dock shows no Mission Control
 1.2300 window server 1328, Mission Control ended
-1.2300 dock shows no Mission Control: an earlier session's read lands, discarded
 1.3000 screens changed: close, swipes stop, swipes start
 1.3500 pointer to 800,600
-1.5000 dock busy until 1.7800
+1.5000 dock busy until 1.7800: an earlier session's read lands, discarded
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 1728.00x1117.00 -2560.00,-323.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 4ms, hide
 1.5050 window server 1327, Mission Control began
@@ -270,8 +270,8 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, dock measures, render r0.0000, same labels
-2.0000 poll
 2.0000 pointer to -1280,-303
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -423,5 +423,5 @@
       111 -794.00,-340.03 112 -632.00,-340.03 113 -470.00,-340.03 114 -308.00,-340.03 115 -146.00,-340.03
       201 726.00,-20.00 202 818.00,-20.00 203 910.00,-20.00 204 1002.00,-20.00
 2.8000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.8000 dock shows no Mission Control
 2.8300 window server 1328, Mission Control ended
-2.8300 dock shows no Mission Control: an earlier session's read lands, discarded

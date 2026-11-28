@@ -63,8 +63,8 @@
 0.6000 labels off: poll stops, swipes stop, recorder stops, on every desktop, reader ends, hide, swipes settle
   close
 0.7000 dock has the bars at r1.00
+1.0000 dock shows no Mission Control
 1.0300 window server 1328, Mission Control ended
-1.0300 dock shows no Mission Control
 1.5000 dock busy until 1.7800
 1.5000 window server 1327, Mission Control began
 1.5050 window server 1327, Mission Control began

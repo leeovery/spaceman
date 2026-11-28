@@ -78,7 +78,7 @@ final class TraceHarness {
         let system = system
         dock = FakeDockReader(
             now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
-            storedNames: { system.storedNames }, currentSpaceIDs: { system.currentSpaceIDs })
+            storedNames: { system.storedNames })
         dock.onRead = { [log] in log.call($0) }
         reader = TracingReader(dock, log: log)
         let format = TraceFormat(
@@ -87,7 +87,10 @@ final class TraceHarness {
         overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
         environment = system.environment().tracing(to: log, format: format)
         environment.spacesBarIsInDock = true
-        environment.showsMissionControl = { [dock] _ in dock.shown.missionControl }
+        environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
+        for (display, shown) in spaces {
+            if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
+        }
         labels = MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
         if on { labelsOn(at: 0) }
@@ -122,9 +125,12 @@ final class TraceHarness {
     /// The poll due soonest, and when, of those scheduled and not stopped.
     private func nextPoll() -> (index: Int, time: TimeInterval)? {
         system.polls.indices.filter { !system.polls[$0].stopped }.map { index in
-            (index, nextPolls[index] ?? system.polls[index].since + system.polls[index].interval)
+            (index, nextPolls[index] ?? system.polls[index].since + system.polls[index].interval + Self.pollLate)
         }.min { $0.time < $1.time }
     }
+
+    /// How late each poll runs, within its timer's tolerance, so none falls on a display frame (invented).
+    private static let pollLate: TimeInterval = 0.003
 
     /// One display frame, if the tracker's clock is running, reaching the screen a frame from now.
     private func frame() {
@@ -292,7 +298,20 @@ final class TraceHarness {
         step("dock shows no Mission Control") { dock.show { $0.missionControl = false } }
     }
 
-    /// The Dock busy until `until` ms in: it answers no read before then.
+    /// The Dock moving its selection, and the pill, to `id`'s thumbnail on `display`, before macOS announces it.
+    func dockSelects(_ id: String, on display: CGDirectDisplayID = FakeSystem.screen.displayID, at ms: Double) {
+        wait(until: ms)
+        step("dock selects \(id)") { dock.select(id, on: display) }
+    }
+
+    /// The Dock hung until `until` ms in: a call made before then times out, as `axMessagingTimeout` has it, unless
+    /// the hang ends first.
+    func dockHangs(until: Double, at ms: Double) {
+        wait(until: ms)
+        step("dock hangs until \(log.seconds(start + until / 1000))") { dock.hang(until: start + until / 1000) }
+    }
+
+    /// The Dock busy until `until` ms in: it answers no read before then, each call slow but within the timeout.
     func dockBusy(until: Double, at ms: Double) {
         wait(until: ms)
         step("dock busy until \(log.seconds(start + until / 1000))") { dock.busy(until: start + until / 1000) }
@@ -327,12 +346,15 @@ final class TraceHarness {
         }
     }
 
-    /// The first screen's current space now `id`, the others' as they were.
+    /// The first screen's current space now `id`, the others' as they were, as macOS announces it: the Dock has
+    /// selected it by then, if it hadn't already.
     func switchSpace(to id: String, at ms: Double) {
         wait(until: ms)
         step("active space now \(id)") {
-            let first = system.screens.first.flatMap { spaces[$0.displayID] } ?? []
+            let display = system.screens.first?.displayID ?? FakeSystem.screen.displayID
+            let first = spaces[display] ?? []
             system.currentSpaceIDs = system.currentSpaceIDs.subtracting(first).union([id])
+            dock.select(id, on: display)
             labels.activeSpaceChanged()
         }
     }

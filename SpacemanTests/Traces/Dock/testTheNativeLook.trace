@@ -91,7 +91,7 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, dock measures, render r0.0000, same labels
-1.0000 poll
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
@@ -168,16 +168,16 @@
 1.9667 frame: request, render r0.6106, same slide, no labels
 1.9833 frame: request, render r0.7227, same slide, no labels
 2.0000 frame: request, render r0.8180, same slide, no labels
-2.0000 poll
+2.0030 poll
 2.0167 frame: request, render r0.8925, same slide, no labels
 2.0333 frame: request, render r0.9460, same slide, no labels
 2.0500 frame: request, render r0.9804, same slide, no labels
 2.0667 frame: request, render r0.9981, same slide, no labels
 2.0833 frame: request, render r1.0015, same slide, no labels
 2.1000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.1000 dock shows no Mission Control
 2.1300 window server 1328, Mission Control ended
-2.1300 dock shows no Mission Control: an earlier session's read lands, discarded
-2.5000 dock busy until 2.7800
+2.5000 dock busy until 2.7800: an earlier session's read lands, discarded
 2.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
   following no thumbnails
   render r1.0000, slide 1.0000>0.0000 at 2.4917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -250,8 +250,8 @@
 2.9667 frame: request remeasure, render r0.0000, same labels
 2.9833 frame: request remeasure, render r0.0000, same labels
 3.0000 frame: request remeasure, dock measures, render r0.0000, same labels
-3.0000 poll
 3.0000 pointer to 292,20
+3.0030 poll
 3.0167 frame: request remeasure, render r0.0000, same labels
 3.0333 frame: request remeasure
   render r0.0000:
@@ -396,7 +396,7 @@
 3.9667 frame: request, render r0.0377, same slide, no labels
 3.9833 frame: request, render r0.0963, same slide, no labels
 4.0000 frame: request, render r0.1713, same slide, no labels
-4.0000 poll
+4.0030 poll
 4.0167 frame: request, render r0.2635, same slide, no labels
 4.0333 frame: request, render r0.3713, same slide, no labels
 4.0500 frame: request, render r0.4900, same slide, no labels
@@ -409,5 +409,5 @@
 4.1667 frame: request, render r0.9981, same slide, no labels
 4.1833 frame: request, render r1.0015, same slide, no labels
 4.2000 frame: request, on every desktop, reader ends, hide, swipes settle
+4.2000 dock shows no Mission Control
 4.2300 window server 1328, Mission Control ended
-4.2300 dock shows no Mission Control: an earlier session's read lands, discarded

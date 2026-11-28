@@ -152,7 +152,7 @@
 0.9833 frame: request remeasure, render r0.0000, same labels
 0.9917 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
+1.0030 poll
 1.0040 dock shows 16 thumbnails, 7 magnified
 1.0050 pointer to 1067,73
 1.0083 frame: request remeasure, render r0.0000, same labels
@@ -368,5 +368,5 @@
   render r1.0004, same slide, same labels:
     drawn 109 1356.00,-8.88
 1.7000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.7000 dock shows no Mission Control
 1.7300 window server 1328, Mission Control ended
-1.7300 dock shows no Mission Control: an earlier session's read lands, discarded

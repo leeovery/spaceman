@@ -84,16 +84,16 @@
     over 0.0,0.0 hills
 0.9833 frame: request remeasure, render r0.0000, no labels
 1.0000 frame: request remeasure, render r0.0000, no labels
-1.0000 poll
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, no labels
 1.0333 frame: request remeasure, render r0.0000, no labels
 1.0500 frame: request remeasure, render r0.0000, no labels
 1.0667 frame: request remeasure, render r0.0000, no labels
 1.0833 frame: request remeasure, render r0.0000, no labels
 1.1000 frame: request remeasure, render r0.0000, no labels
-1.1167 frame: request remeasure, render r0.0000, no labels
-1.1333 frame: request remeasure, keep FAKE-SCREEN|2560|15 doesNotMagnify, render r0.0000, no labels
-1.1500 frame: request remeasure, following no thumbnails, render r0.0000, no labels
+1.1167 frame: request remeasure, keep FAKE-SCREEN|2560|15 doesNotMagnify, render r0.0000, no labels
+1.1333 frame: request remeasure, following no thumbnails, render r0.0000, no labels
+1.1500 frame: request remeasure, render r0.0000, no labels
 1.1667 frame: request remeasure, dock measures, render r0.0000, no labels
 1.1833 frame: request remeasure, render r0.0000, no labels
 1.2000 frame: request remeasure, render r0.0000, no labels
@@ -189,8 +189,8 @@
 2.0000 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 331.76,116.00
-2.0000 poll
 2.0000 captions at 146 389 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
+2.0030 poll
 2.0167 frame: request remeasure
   render r0.0000, redrawing, same labels:
     drawn 101 111.00,116.00 103 315.11,116.00
@@ -339,7 +339,7 @@
 3.0000 frame: request
   render r0.1713, same slide, same labels:
     drawn 101 111.00,84.57 102 271.00,84.57 103 419.00,84.57
-3.0000 poll
+3.0030 poll
 3.0167 frame: request
   render r0.2635, same slide, same labels:
     drawn 101 111.00,69.92 102 271.00,69.92 103 419.00,69.92
@@ -374,5 +374,5 @@
   render r1.0015, same slide, same labels:
     drawn 101 111.00,-30.00 102 271.00,-30.00 103 419.00,-30.00
 3.2000 frame: request, on every desktop, reader ends, hide, swipes settle
+3.2000 dock shows no Mission Control
 3.2300 window server 1328, Mission Control ended
-3.2300 dock shows no Mission Control: an earlier session's read lands, discarded

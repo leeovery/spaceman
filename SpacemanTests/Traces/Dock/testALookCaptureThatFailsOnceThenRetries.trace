@@ -72,7 +72,7 @@
 0.9667 frame: request remeasure, render r0.0000, no labels
 0.9833 frame: request remeasure, render r0.0000, no labels
 1.0000 frame: request remeasure, dock measures, render r0.0000, no labels
-1.0000 poll
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, no labels, reads backgrounds, capture looks of Mail, Code, Music
   asked:
     screen 0,0 2560x1440 on display 1
@@ -165,5 +165,5 @@
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
 1.7000 frame: request, on every desktop, reader ends, hide, swipes settle
+1.7000 dock shows no Mission Control
 1.7300 window server 1328, Mission Control ended
-1.7300 dock shows no Mission Control: an earlier session's read lands, discarded

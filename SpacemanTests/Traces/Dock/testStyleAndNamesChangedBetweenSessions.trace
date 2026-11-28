@@ -141,11 +141,11 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 0.9000 frame: request, on every desktop, reader ends, hide, swipes settle
+0.9000 dock shows no Mission Control
 0.9300 window server 1328, Mission Control ended
-0.9300 dock shows no Mission Control: an earlier session's read lands, discarded
-1.0000 poll: swipes start
+1.0030 poll: swipes start
 1.2000 space 104 named Docs
-1.5000 dock busy until 1.7800
+1.5000 dock busy until 1.7800: an earlier session's read lands, discarded
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request
   render r1.0000, slide 1.0000>0.0000 at 1.4917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
@@ -259,7 +259,7 @@
 1.9667 frame: request remeasure, render r0.0000, same labels
 1.9833 frame: request remeasure, render r0.0000, same labels
 2.0000 frame: request remeasure, dock measures, render r0.0000, same labels
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -346,12 +346,12 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 2.4000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.4000 dock shows no Mission Control
 2.4300 window server 1328, Mission Control ended
-2.4300 dock shows no Mission Control: an earlier session's read lands, discarded
 2.6000 labels' style now nativeLook
-3.0000 poll: swipes start, reads backgrounds
-3.0000 dock busy until 3.2800
-3.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
+3.0000 dock busy until 3.2800: an earlier session's read lands, discarded
+3.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reads backgrounds
+  reader begins, request
   render r1.0000, slide 1.0000>0.0000 at 2.9917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
@@ -360,6 +360,7 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,-32.50 102 696.00,-32.50 103 774.00,-32.50
+3.0030 poll
 3.0050 window server 1327, Mission Control began
 3.0167 frame: request
   render r0.9792, same slide, same labels:
@@ -471,6 +472,6 @@
 3.7833 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 606.00,-32.53 102 696.00,-32.53 103 774.00,-32.53
-3.8000 frame: request, on every desktop, reader ends, hide, swipes settle
+3.8000 frame: request, on every desktop, reader ends, hide, swipes settle, reads backgrounds
+3.8000 dock shows no Mission Control
 3.8300 window server 1328, Mission Control ended
-3.8300 dock shows no Mission Control: an earlier session's read lands, discarded

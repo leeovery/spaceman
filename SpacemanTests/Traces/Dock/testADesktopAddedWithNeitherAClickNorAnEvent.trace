@@ -104,16 +104,16 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, render r0.0000, same labels
 1.0000 frame: request remeasure, render r0.0000, same labels
-1.0000 poll
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
 1.0667 frame: request remeasure, render r0.0000, same labels
 1.0833 frame: request remeasure, render r0.0000, same labels
 1.1000 frame: request remeasure, render r0.0000, same labels
-1.1167 frame: request remeasure, render r0.0000, same labels
-1.1333 frame: request remeasure, keep FAKE-SCREEN|2560|14 doesNotMagnify, render r0.0000, same labels
-1.1500 frame: request remeasure, following no thumbnails, render r0.0000, same labels
+1.1167 frame: request remeasure, keep FAKE-SCREEN|2560|14 doesNotMagnify, render r0.0000, same labels
+1.1333 frame: request remeasure, following no thumbnails, render r0.0000, same labels
+1.1500 frame: request remeasure, render r0.0000, same labels
 1.1667 frame: request remeasure, dock measures, render r0.0000, same labels
 1.1833 frame: request remeasure, render r0.0000, same labels
 1.2000 frame: request remeasure, render r0.0000, same labels
@@ -211,13 +211,13 @@
 1.5000 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 148.68,128.97 102 321.41,128.97 103 494.14,128.97 104 666.87,128.97 105 839.60,128.97
-      106 1012.33,128.97 107 1185.06,128.97 108 1357.79,128.97 109 1530.53,128.97 110 1703.26,128.97
+      106 1012.33,128.97 107 1185.06,128.97 108 1357.80,128.97 109 1530.53,128.97 110 1703.26,128.97
       111 1875.99,128.97 112 2048.72,128.97 113 2221.45,128.97 114 2394.18,128.97
 1.5167 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 148.63,128.97 102 321.16,128.97 103 493.69,128.97 104 666.21,128.97 105 838.74,128.97
       106 1011.27,128.97 107 1183.79,128.97 108 1356.32,128.97 109 1528.85,128.97 110 1701.37,128.97
-      111 1873.90,128.97 112 2046.43,128.97 113 2218.95,128.97 114 2391.48,128.97
+      111 1873.90,128.97 112 2046.43,128.97 113 2218.96,128.97 114 2391.48,128.97
 1.5333 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 148.58,128.97 102 320.89,128.97 103 493.20,128.97 104 665.51,128.97 105 837.81,128.97
@@ -352,7 +352,7 @@
   render r0.0000, same labels:
     drawn 101 146.58,128.97 102 310.92,128.97 103 475.25,128.97 104 639.58,128.97 105 803.92,128.97
       106 968.25,128.97 107 1132.58,128.97 108 1296.92,128.97 109 1461.25,128.97 110 1625.58,128.97
-      111 1789.92,128.97 112 1954.25,128.97 113 2118.58,128.97 114 2282.91,128.97
+      111 1789.92,128.97 112 1954.25,128.97 113 2118.58,128.97 114 2282.92,128.97
 1.9833 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 146.52,128.97 102 310.59,128.97 103 474.67,128.97 104 638.75,128.97 105 802.82,128.97
@@ -363,7 +363,7 @@
     drawn 101 146.46,128.97 102 310.29,128.97 103 474.12,128.97 104 637.95,128.97 105 801.78,128.97
       106 965.61,128.97 107 1129.45,128.97 108 1293.28,128.97 109 1457.11,128.97 110 1620.94,128.97
       111 1784.77,128.97 112 1948.60,128.97 113 2112.43,128.97 114 2276.26,128.97
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 146.40,128.97 102 310.00,128.97 103 473.60,128.97 104 637.20,128.97 105 800.80,128.97
@@ -376,7 +376,7 @@
       111 1780.19,128.97 112 1943.57,128.97 113 2106.96,128.97 114 2270.34,128.97
 2.0500 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 146.30,128.97 102 309.48,128.97 103 472.66,128.97 104 635.84,128.97 105 799.02,128.97
+    drawn 101 146.30,128.97 102 309.48,128.97 103 472.66,128.97 104 635.84,128.97 105 799.03,128.97
       106 962.21,128.97 107 1125.39,128.97 108 1288.57,128.97 109 1451.75,128.97 110 1614.94,128.97
       111 1778.12,128.97 112 1941.30,128.97 113 2104.48,128.97 114 2267.67,128.97
 2.0667 frame: request remeasure
@@ -555,5 +555,5 @@
       106 956.00,-17.03 107 1118.00,-17.03 108 1280.00,-17.03 109 1442.00,-17.03 110 1604.00,-17.03
       111 1766.00,-17.03 112 1928.00,-17.03 113 2090.00,-17.03 114 2252.00,-17.03 115 2414.00,-17.03
 2.7000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.7000 dock shows no Mission Control
 2.7300 window server 1328, Mission Control ended
-2.7300 dock shows no Mission Control: an earlier session's read lands, discarded

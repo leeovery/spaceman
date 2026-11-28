@@ -102,11 +102,12 @@ final class MissionControlTraceTests: XCTestCase {
     }
 
     /// Escape `ms` in: the Dock reports the bar fully up at once (as `restingPlacement` has it), and Mission Control
-    /// gone from it as the window server says it has ended, 330ms on (invented: the close lasts 300ms).
+    /// gone from it as the close's slide ends, 300ms on, the window server saying it has ended 30ms after (both
+    /// invented).
     private func escape(_ trace: TraceHarness, at ms: Double) {
         trace.dockSlides(to: 1, at: ms)
+        trace.dockShowsNoMissionControl(at: ms + 300)
         trace.windowServer(ended, at: ms + 330)
-        trace.dockShowsNoMissionControl(at: ms + 330)
     }
 
     // MARK: Checking
@@ -400,6 +401,7 @@ final class MissionControlTraceTests: XCTestCase {
         openOnThumbnails(trace, desktops: 15, at: 0)
         trace.movePointer(to: thumbnail(5, of: 15), at: 1000)
         trace.click(at: 1100)
+        trace.dockSelects("106", at: 1100)
         trace.dockBusy(until: 1450, at: 1100)
         trace.switchSpace(to: "106", at: 1400)
         trace.windowServer(ended, at: 1450)
@@ -508,12 +510,13 @@ final class MissionControlTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// A switch of space with Mission Control open: the pill, and the label wearing it, move to the new space, and the
-    /// labels may show on every desktop again.
+    /// A switch of space with Mission Control open: the Dock moves its pill to the new space first, and the label
+    /// wearing it moves with it, before macOS announces the space, when the labels may show on every desktop again.
     func testASwitchOfSpaceWhileOpen() throws {
         let trace = harness(desktops: 15, style: .nativeLook)
         trace.readKept(looks: try lookedUp(["Mail", "Code", "Music"]), at: 0)
         open(trace, desktops: 15, at: 0)
+        trace.dockSelects("101", at: 500)
         trace.switchSpace(to: "101", at: 700)
         trace.wait(until: 900)
         escape(trace, at: 900)
@@ -1095,15 +1098,36 @@ extension MissionControlTraceTests {
         assertTrace(trace)
     }
 
-    /// An open replayed from the last session's bar that the Dock never answers: the labels hold where the slide left
-    /// them for `openAnswerLimit`, then the session ends.
-    func testAnOpenTheDockNeverAnswers() {
+    /// An open replayed from the last session's bar that the Dock, slow but within the AX timeout, answers only 800ms
+    /// on (invented), past the slide's end and `openAnswerLimit` after it: the labels hold where the slide left them
+    /// for the limit, then the session ends, its read discarded when it lands; the next poll finds Mission Control
+    /// and starts another.
+    func testAnOpenTheDockAnswersPastTheOpenAnswerLimit() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
         escape(trace, at: 600)
-        trace.dockBusy(until: 100_000, at: 1500)
+        trace.dockBusy(until: 2300, at: 1500)
         trace.windowServer(began, at: 1500)
-        trace.wait(until: 2300)
+        trace.windowServer(began, at: 1505)
+        trace.dockShows([.names(15)], at: 2300)
+        trace.wait(until: 3300)
+        escape(trace, at: 3300)
+        assertTrace(trace)
+    }
+
+    /// An open replayed while the Dock hangs past the AX timeout: the read made as it starts times out and lands empty
+    /// 100ms on, a reading with no bar, which an open never has, so it was not Mission Control and the session ends.
+    /// The polls find nothing while the Dock hangs, and Mission Control once it answers again.
+    func testAnOpenTheDockHangsOnIsTakenForNotMissionControl() {
+        let trace = harness(desktops: 15)
+        open(trace, desktops: 15, at: 0)
+        escape(trace, at: 600)
+        trace.dockHangs(until: 2500, at: 1500)
+        trace.windowServer(began, at: 1500)
+        trace.windowServer(began, at: 1505)
+        trace.dockShows([.names(15)], at: 1780)
+        trace.wait(until: 3300)
+        escape(trace, at: 3300)
         assertTrace(trace)
     }
 
@@ -1134,6 +1158,7 @@ extension MissionControlTraceTests {
         open(trace, desktops: 15, at: 0)
         trace.movePointer(to: name(4, of: 15), at: 700)
         trace.click(at: 800)
+        trace.dockSelects("105", at: 800)
         trace.dockBusy(until: 950, at: 800)
         trace.dockShowsNoMissionControl(at: 950)
         trace.switchSpace(to: "105", at: 1100)
@@ -1162,6 +1187,7 @@ extension MissionControlTraceTests {
         openOnThumbnails(trace, desktops: 15, at: 0)
         trace.movePointer(to: thumbnail(5, of: 15), at: 1000)
         trace.click(at: 1100, holding: 90)
+        trace.dockSelects("106", at: 1190)
         trace.dockBusy(until: 1550, at: 1190)
         trace.switchSpace(to: "106", at: 1500)
         trace.windowServer(ended, at: 1550)
@@ -1242,6 +1268,87 @@ extension MissionControlTraceTests {
         trace.dockShows([.names(15)], at: 20)
         trace.wait(until: 700)
         escape(trace, at: 700)
+        trace.wait(until: 1300)
+        assertTrace(trace)
+    }
+}
+
+// MARK: - The Dock's own state
+
+extension MissionControlTraceTests {
+
+    /// The Dock selecting Code's thumbnail, under the pointer on the magnifying bar, 300ms before macOS announces
+    /// the space (invented): the label that is current goes by the Dock's selection, so Code's strip is cut at once
+    /// below the selected thumbnail's border, while macOS still says Music.
+    func testTheDocksSelectionLeadsMacOSOnAMagnifyingBar() throws {
+        let trace = harness(desktops: 16, style: .nativeLook)
+        trace.readKept(looks: try lookedUp(["Mail", "Code", "Music"]),
+                       strips: [(.thumbnails(16), try XCTUnwrap(FakeCaptures.strip(background: "hills")))],
+                       magnifying: [(.thumbnails(16), .magnifies)], at: 0)
+        open(trace, desktops: 16, at: 0)
+        trace.movePointer(to: CGPoint(x: thumbnail(1, of: 16).x, y: 20), at: 500)
+        grow(trace, into: .thumbnails(16, magnified: 1), at: 500)
+        trace.movePointer(to: thumbnail(1, of: 16), at: 800)
+        trace.dockSelects("102", at: 1100)
+        trace.switchSpace(to: "102", at: 1400)
+        trace.wait(until: 1600)
+        escape(trace, at: 1600)
+        assertTrace(trace)
+    }
+
+    /// The first thumbnail, at place 0, dragged two places right: the Dock moves the thumbnails it passes aside, and
+    /// once it is let go reorders the desktops; the reader follows the thumbnails it measured by their elements, each
+    /// its space, to where the Dock puts them.
+    func testADragOfTheFirstThumbnail() {
+        let trace = harness(desktops: 15)
+        openOnThumbnails(trace, desktops: 15, at: 0)
+        trace.movePointer(to: thumbnail(0, of: 15), at: 1000)
+        trace.press(at: 1100)
+        trace.windowServer(began, at: 1180)
+        drag(trace, from: thumbnail(0, of: 15).x, by: 24, frames: 14, at: 1200)
+        trace.release(at: 1450)
+        trace.moveSpace(from: 0, to: 2, at: 1460)
+        trace.windowServer(ended, at: 1700)
+        trace.wait(until: 1900)
+        escape(trace, at: 1900)
+        assertTrace(trace)
+    }
+
+    /// A thumbnail dragged along a bar known to magnify, the Dock magnifying the one under the pointer as it goes: the
+    /// reader follows the thumbnails by their elements while they resize, and the drag's reorder once let go.
+    func testADragOnAMagnifyingBar() {
+        let trace = harness(desktops: 16)
+        trace.readKept(magnifying: [(.thumbnails(16), .magnifies)], at: 0)
+        open(trace, desktops: 16, at: 0)
+        trace.movePointer(to: CGPoint(x: thumbnail(4, of: 16).x, y: 20), at: 500)
+        grow(trace, into: .thumbnails(16, magnified: 4), at: 500)
+        trace.movePointer(to: thumbnail(4, of: 16), at: 800)
+        trace.press(at: 1000)
+        trace.windowServer(began, at: 1080)
+        var x = thumbnail(4, of: 16).x
+        for frame in 0..<12 {
+            let ms = 1100 + Double(frame) * 1000 / 60
+            x += 26
+            trace.movePointer(to: CGPoint(x: x, y: thumbnail(4, of: 16).y), at: ms)
+            trace.dockShows([magnified(at: x)], at: ms + 8)
+        }
+        trace.release(at: 1320)
+        trace.moveSpace(from: 4, to: 6, at: 1330)
+        trace.windowServer(ended, at: 1570)
+        trace.wait(until: 1800)
+        escape(trace, at: 1800)
+        assertTrace(trace)
+    }
+
+    /// A poll landing between the labels' close ending and the Dock letting Mission Control go, the Dock keeping it
+    /// 50ms past the slide's end (invented): the poll finds it still up and starts a session, hidden, over a bar fully
+    /// up, which the next reading ends.
+    func testAPollBetweenTheClosesEndAndTheDockLettingGo() {
+        let trace = harness(desktops: 15)
+        open(trace, desktops: 15, at: 0)
+        trace.dockSlides(to: 1, at: 700)
+        trace.dockShowsNoMissionControl(at: 1050)
+        trace.windowServer(ended, at: 1060)
         trace.wait(until: 1300)
         assertTrace(trace)
     }

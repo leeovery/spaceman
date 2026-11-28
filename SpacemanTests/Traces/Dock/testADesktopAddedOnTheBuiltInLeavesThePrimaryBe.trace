@@ -115,8 +115,8 @@
 0.9667 frame: request remeasure, render r0.0000, same labels
 0.9833 frame: request remeasure, keep FAKE-BUILT-IN|1728|4 doesNotMagnify, render r0.0000, same labels
 1.0000 frame: request remeasure, following no thumbnails, render r0.0000, same labels
-1.0000 poll
 1.0000 pointer to 4250,976
+1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, same labels
 1.0333 frame: request remeasure, render r0.0000, same labels
 1.0500 frame: request remeasure, render r0.0000, same labels
@@ -168,7 +168,7 @@
       107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
       113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00 201 3171.56,1049.25 202 3339.56,1049.25
       203 3507.56,1049.25 204 3675.56,1049.25
-1.1833 frame: request remeasure, dock measures
+1.1833 frame: request remeasure, dock measures, 4 thumbnails but 5 spaces
   render r0.0000, same labels:
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
       107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
@@ -469,7 +469,7 @@
       107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
       113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00 201 3089.46,1049.25 202 3257.46,1049.25
       203 3425.46,1049.25 204 3593.46,1049.25
-2.0000 poll
+2.0030 poll
 2.0167 frame: request remeasure
   render r0.0000, same labels:
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
@@ -643,5 +643,5 @@
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
       201 3088.00,885.11 202 3256.00,885.11 203 3424.00,885.11 204 3592.00,885.11 205 3760.00,885.11
 2.6000 frame: request, on every desktop, reader ends, hide, swipes settle
+2.6000 dock shows no Mission Control
 2.6300 window server 1328, Mission Control ended
-2.6300 dock shows no Mission Control: an earlier session's read lands, discarded
