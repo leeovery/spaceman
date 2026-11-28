@@ -34,10 +34,12 @@ final class MissionControlLabels {
 
     private var timer: Timer?
     private var apps: [String: (pid: pid_t, element: AXUIElement)] = [:]
-    let overlay = MissionControlLabelOverlay()
-    let swipe = MissionControlSwipeTracker()
-    let reader = DockReader()
-    lazy var clock = FrameClock { [weak self] in self?.tick() }
+    let environment: TrackerEnvironment
+    let overlay: LabelDrawing
+    let swipe: SwipeSource
+    let reader: BarReader
+    private let makeClock: (@escaping () -> Void) -> FrameTicking
+    lazy var clock = makeClock { [weak self] in self?.tick() }
 
     /// macOS 27 moved the Spaces Bar to WindowManager and left the Dock an empty stub.
     static let spacesBarIsInDock =
@@ -173,14 +175,14 @@ final class MissionControlLabels {
     lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons", findBars: Self.dockBars)
 
     var isEnabled: Bool {
-        UserDefaults.standard.bool(forKey: MissionControlLabelStyle.namesShownKey)
+        environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
     }
 
     /// How often to look for Mission Control while it is closed (default 50ms). A trackpad swipe
     /// is noticed at once without it; this catches the keyboard, hot corners and the Dock. Once
     /// Mission Control is open the labels follow the display's refresh instead.
-    private static var pollInterval: TimeInterval {
-        let pollMs = UserDefaults.standard.object(forKey: "missionControlPollMs") as? Int ?? 50
+    private var pollInterval: TimeInterval {
+        let pollMs = environment.defaults.object(forKey: "missionControlPollMs") as? Int ?? 50
         return TimeInterval(max(16, pollMs)) / 1000
     }
 
@@ -226,9 +228,34 @@ final class MissionControlLabels {
     /// Gap between neighbouring labels.
     static let labelGap: CGFloat = 4
 
-    init() {
+    /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
+    /// readings, once a frame of the clock `makeClock` makes. Starts nothing, listens for nothing: `init()` does.
+    init(
+        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
+        clock makeClock: @escaping (@escaping () -> Void) -> FrameTicking
+    ) {
+        self.environment = environment
+        self.overlay = overlay
+        self.swipe = swipe
+        self.reader = reader
+        self.makeClock = makeClock
+
         // Measure the label font here, on the main thread, before the Dock reader needs it.
         _ = MissionControlLabelOverlay.labelHeight
+
+        swipe.currentRetraction = { [weak self] in
+            guard let self, self.isTracking else { return 1 }
+            return self.retraction
+        }
+        swipe.onSwipe = { [weak self] in self?.beginTracking() }
+        swipe.onClick = { [weak self] point in self?.handleClick(at: point) }
+        swipe.onDrop = { [weak self] point in self?.handleDrop(at: point) }
+    }
+
+    convenience init() {
+        self.init(
+            environment: .live, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
+            reader: DockReader(), clock: { FrameClock(onFrame: $0) })
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -248,7 +275,7 @@ final class MissionControlLabels {
         // thread inside a barrier that the main thread can be waiting on, which deadlocked the app.
         NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
-            object: UserDefaults.standard,
+            object: environment.defaults,
             queue: nil
         ) { [weak self] _ in
             DispatchQueue.main.async { self?.handlePreferenceChange() }
@@ -287,7 +314,7 @@ final class MissionControlLabels {
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             guard let self else { return }
-            self.currentSpaceIDs = Self.currentSpaceIDs()
+            self.currentSpaceIDs = self.environment.currentSpaceIDs()
             self.closedBackgroundsReadAt = nil
             self.readBackgroundsSoon()
             if self.isTracking, self.keptToThisDesktop, self.zoom == nil {
@@ -296,15 +323,7 @@ final class MissionControlLabels {
             }
         }
 
-        swipe.currentRetraction = { [weak self] in
-            guard let self, self.isTracking else { return 1 }
-            return self.retraction
-        }
-        swipe.onSwipe = { [weak self] in self?.beginTracking() }
-        swipe.onClick = { [weak self] point in self?.handleClick(at: point) }
-        swipe.onDrop = { [weak self] point in self?.handleDrop(at: point) }
-
-        if Self.spacesBarIsInDock {
+        if environment.spacesBarIsInDock {
             CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
             BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
             CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
@@ -326,8 +345,8 @@ final class MissionControlLabels {
 
     private func start() {
         guard timer == nil else { return }
-        if Self.spacesBarIsInDock { observeWindowServer() }
-        let interval = seesMissionControlBegin ? Self.eventBackedPollInterval : Self.pollInterval
+        if environment.spacesBarIsInDock { observeWindowServer() }
+        let interval = seesMissionControlBegin ? Self.eventBackedPollInterval : pollInterval
         let pollTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             self?.poll()
         }
@@ -335,7 +354,7 @@ final class MissionControlLabels {
         RunLoop.main.add(pollTimer, forMode: .common)
         timer = pollTimer
         readBackgroundsIfDue()
-        if Self.spacesBarIsInDock { swipe.start() }
+        if environment.spacesBarIsInDock { swipe.start() }
         requestCaptureAccessIfNeeded()
         MissionControlMotionRecorder.shared.start()
     }
@@ -363,7 +382,7 @@ final class MissionControlLabels {
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if timer != nil, Self.spacesBarIsInDock {
+        if timer != nil, environment.spacesBarIsInDock {
             swipe.stop()
             swipe.start()
         }
@@ -389,7 +408,7 @@ final class MissionControlLabels {
     /// Looks for Mission Control while it is closed. The Dock's bar starts tracking, which then
     /// runs every display frame until the bar is gone; WindowManager's bar is drawn here.
     private func poll() {
-        guard AXIsProcessTrusted() else {
+        guard environment.isTrusted() else {
             logOutcome("Not trusted for Accessibility")
             endTracking()
             overlay.hide()
@@ -397,18 +416,18 @@ final class MissionControlLabels {
         }
         guard !isTracking else { return }
         // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if Self.spacesBarIsInDock { swipe.start() }
+        if environment.spacesBarIsInDock { swipe.start() }
 
         // macOS 27+: WindowManager. macOS 26.7's WindowManager shows the Spaces Bar too, at its resting place
         // from the first moment of a swipe, so on 26 the Dock alone is followed.
-        if !Self.spacesBarIsInDock, let windowManager = appElement("com.apple.WindowManager") {
+        if !environment.spacesBarIsInDock, let windowManager = appElement("com.apple.WindowManager") {
             let bars = AX.spacesBars(in: windowManager, depthLimit: 2) {
                 AX.identifier(of: $0) == "mc.spaces"
             }
             if !bars.isEmpty {
                 if !showingWindowManagerLabels { lastMismatch = nil }
-                let screens = ScreenInfo.current()
-                let mirror = bars.count == 1 && screens.count > 1 && Self.displaysShareSpaces()
+                let screens = environment.screens()
+                let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
                 var labels: [MissionControlLabel] = []
                 for bar in bars {
                     for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
@@ -419,7 +438,7 @@ final class MissionControlLabels {
                     }
                 }
                 logOutcome("Spaces Bar found, \(labels.count) labels shown")
-                overlay.render(labels)
+                overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
                 showingWindowManagerLabels = true
                 return
             }
@@ -430,7 +449,7 @@ final class MissionControlLabels {
         }
 
         // Dock (macOS 26 and earlier)
-        if Self.spacesBarIsInDock, let dock = appElement("com.apple.dock"),
+        if environment.spacesBarIsInDock, let dock = appElement("com.apple.dock"),
            AX.children(of: dock).contains(where: { AX.title(of: $0) == "Mission Control" }) {
             beginTracking()
         } else {
@@ -445,13 +464,13 @@ final class MissionControlLabels {
     /// Never as Mission Control opens: each read asks another process, 1.5-5ms at rest and maybe much longer while
     /// the system is busy opening it, and nothing should hold up the labels' first frame.
     private func readBackgroundsIfDue() {
-        let now = ProcessInfo.processInfo.systemUptime
-        guard Self.spacesBarIsInDock,
+        let now = environment.now()
+        guard environment.spacesBarIsInDock,
               Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
-              MissionControlLabelStyle.current() == .nativeLook
+              environment.labelStyle() == .nativeLook
         else { return }
         closedBackgroundsReadAt = now
-        closedBackgrounds = CaptionLooks.currentBackgrounds()
+        closedBackgrounds = environment.backgrounds()
     }
 
     /// Reads what the screens show once this turn of the run loop is done, if it is due then and the labels are on: a
@@ -470,12 +489,12 @@ final class MissionControlLabels {
     }
 
     func beginTracking() {
-        guard !isTracking, Self.spacesBarIsInDock, AXIsProcessTrusted(),
+        guard !isTracking, environment.spacesBarIsInDock, environment.isTrusted(),
               appElement("com.apple.dock") != nil, let pid = apps["com.apple.dock"]?.pid
         else { return }
         isTracking = true
-        trackingStarted = ProcessInfo.processInfo.systemUptime
-        let screens = ScreenInfo.current()
+        trackingStarted = environment.now()
+        let screens = environment.screens()
         overlay.prepare(screens: screens.map(\.frame))
         beginLookSession(screens: screens)
         magnification.interrupt()
@@ -483,16 +502,15 @@ final class MissionControlLabels {
         sawBar = false
         latestReadingTime = 0
         previousReadingTime = 0
-        currentSpaceIDs = Self.currentSpaceIDs()
+        currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0
         reader.begin(dockPID: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed)
-        pointer = (trackingStarted, Self.axPoint(NSEvent.mouseLocation))
+        pointer = (trackingStarted, environment.axMouseLocation())
         pointerPace = PointerPace()
         hoverTrails = [:]
         clock.start()
-        record(String(format: "tracking began in %.1fms", (ProcessInfo.processInfo.systemUptime - trackingStarted)
-                      * 1000))
+        record(String(format: "tracking began in %.1fms", (environment.now() - trackingStarted) * 1000))
         noteWindowsOverBars(at: "tracking began", dockPID: pid, screens: screens)
         tick()
     }
@@ -504,7 +522,7 @@ final class MissionControlLabels {
     /// window server.
     func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
         guard MissionControlMotionRecorder.isEnabled, let pid = dockPID ?? apps["com.apple.dock"]?.pid else { return }
-        let areas = (screens ?? ScreenInfo.current()).map { screen in
+        let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(
                 width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
         }
@@ -524,7 +542,7 @@ final class MissionControlLabels {
     /// stored now: an opening slide replays them before the Dock answers, and the style may have changed.
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
-        let storedNames = SpaceNameStore.shared.loadAll()
+        let storedNames = environment.storedNames()
         let rematch = { (layout: BarLayout) in
             layout.rematched(labelsUnnamed: labelsUnnamed, storedNames: storedNames)
         }
@@ -545,7 +563,7 @@ final class MissionControlLabels {
 
     /// Where the pointer is, each frame: global event monitors hear nothing while Mission Control is up.
     private func followPointer(at time: TimeInterval) {
-        let point = Self.axPoint(NSEvent.mouseLocation)
+        let point = environment.axMouseLocation()
         guard point != pointer?.point else { return }
         if drag != nil, swipe.pressedAt != nil {
             dragMoved(to: point, at: time)
@@ -681,7 +699,7 @@ final class MissionControlLabels {
         clock.stop()
         reader.end()
         overlay.hide()
-        recordDrawn(at: ProcessInfo.processInfo.systemUptime)
+        recordDrawn(at: environment.now())
         retraction = 1
         swipe.settle()
         logOutcome("Spaces Bar not found")
@@ -703,13 +721,13 @@ final class MissionControlLabels {
     /// Runs every display frame while Mission Control is open or a swipe is moving: works out how
     /// far the Spaces Bar is off its screen and draws the labels there. It only reads what the
     /// Dock reader last learned, and asks it for more, so it never waits on the Dock.
-    private func tick() {
+    func tick() {
         guard isTracking else { return }
         // A frame that doesn't find the bars fully in and still counts as motion for the capture. One that finds them
         // within `restSlack` of fully in, with nothing moving them, counts as still for a strip's.
         var resting = false
         var still = false
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = environment.now()
         defer {
             if !resting { noteMotion() }
             if !still {
@@ -872,7 +890,7 @@ final class MissionControlLabels {
         }
         guard resizing else { return }
         noteMotion()
-        thumbnailsResizedAt = ProcessInfo.processInfo.systemUptime
+        thumbnailsResizedAt = environment.now()
     }
 
     /// Bars reported away from where they were last, as when the Dock moves one a little within `restSlack` of fully
@@ -905,7 +923,7 @@ final class MissionControlLabels {
             let labelling = learned == .magnifies ? "only the hovered one" : "every thumbnail"
             Self.log.log("\(found, privacy: .public): labelling \(labelling, privacy: .public)")
             record(found, at: time)
-            BarMagnificationStore.save(magnification.kept)
+            environment.saveMagnification(magnification.kept)
         }
     }
 
@@ -1129,14 +1147,8 @@ final class MissionControlLabels {
 
     private func appElement(_ bundleID: String) -> AXUIElement? {
         if let cached = apps[bundleID] { return cached.element }
-        guard let app = NSRunningApplication.runningApplications(
-            withBundleIdentifier: bundleID).first else {
-            apps[bundleID] = nil
-            return nil
-        }
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, Self.axMessagingTimeout)
-        apps[bundleID] = (app.processIdentifier, element)
-        return element
+        let app = environment.runningApp(bundleID)
+        apps[bundleID] = app
+        return app?.element
     }
 }

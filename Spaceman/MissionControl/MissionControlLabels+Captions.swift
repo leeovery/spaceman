@@ -14,8 +14,8 @@ extension MissionControlLabels {
     /// Offset from AX position (thumbnail center) to caption center.
     /// On macOS 27+, AX reports position as thumbnail center, not top-left.
     /// Caption sits 53pt below center (measured by ActiveSpace on macOS 27.0).
-    private static var captionOffset: CGFloat {
-        let offset = UserDefaults.standard.object(forKey: "missionControlCaptionOffset") as? Double
+    private var captionOffset: CGFloat {
+        let offset = environment.defaults.object(forKey: "missionControlCaptionOffset") as? Double
         return offset.map { CGFloat($0) } ?? 53
     }
 
@@ -29,13 +29,14 @@ extension MissionControlLabels {
             // macOS 27: AX position is thumbnail CENTER, not top-left
             // frame.minX/minY = center point
             // Caption sits below the visible thumbnail
-            CGPoint(x: $0.frame.minX, y: $0.frame.minY + Self.captionOffset)
+            CGPoint(x: $0.frame.minX, y: $0.frame.minY + captionOffset)
         }
         guard let first = centres.first, let last = centres.last else { return [] }
         let source = screens.first { $0.frame.contains(first) }
         let fallbackWidth = found.first?.frame.width ?? 0
         let result = Self.match(found, centres: centres, fallbackWidth: fallbackWidth,
-                                spaceIDs: Self.orderedSpaceIDs(displayUUID: source?.uuid), labelsUnnamed: true)
+                                spaceIDs: environment.spaceOrder(source?.uuid), labelsUnnamed: true,
+                                storedNames: environment.storedNames())
         logMismatch(result.mismatch)
         var captions = result.captions
 
@@ -46,7 +47,8 @@ extension MissionControlLabels {
             let offsetY = target.frame.minY - source.frame.minY
             let moved = centres.map { CGPoint(x: $0.x + offsetX, y: $0.y + offsetY) }
             let mirrored = Self.match(found, centres: moved, fallbackWidth: fallbackWidth,
-                                      spaceIDs: Self.orderedSpaceIDs(displayUUID: target.uuid), labelsUnnamed: true)
+                                      spaceIDs: environment.spaceOrder(target.uuid), labelsUnnamed: true,
+                                      storedNames: environment.storedNames())
             logMismatch(mirrored.mismatch)
             captions += mirrored.captions
         }
@@ -150,7 +152,7 @@ extension MissionControlLabels {
 
     /// Returns ManagedSpaceIDs (as strings) for the display with `displayUUID`, in visual order.
     /// With one display, or with displays sharing their spaces, that display's spaces.
-    fileprivate static func orderedSpaceIDs(displayUUID: String?) -> [String] {
+    static func orderedSpaceIDs(displayUUID: String?) -> [String] {
         let conn = _CGSDefaultConnection()
         guard let spacesRef = CGSCopyManagedDisplaySpaces(conn) else { return [] }
         guard let displays = spacesRef.takeRetainedValue() as? [[String: Any]] else { return [] }

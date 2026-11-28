@@ -22,7 +22,7 @@ extension MissionControlLabels {
     /// and looks captured over another background, as last read while Mission Control was closed, are dropped,
     /// so the native captions show until they are captured again. Caption strips are captured afresh too.
     func beginLookSession(screens: [ScreenInfo]) {
-        labelStyle = MissionControlLabelStyle.current()
+        labelStyle = environment.labelStyle()
         restingSignature = nil
         capturedSignature = nil
         captureAttempts = [:]
@@ -34,7 +34,7 @@ extension MissionControlLabels {
         preparedStyles = [:]
         captionLooks.beginSession()
         let backgrounds = labelStyle != .nativeLook ? [:]
-            : closedBackgrounds.isEmpty ? CaptionLooks.currentBackgrounds() : closedBackgrounds
+            : closedBackgrounds.isEmpty ? environment.backgrounds() : closedBackgrounds
         magnification.know(screens)
         captionStrips.beginSession(backgrounds: backgrounds, screens: screens)
         guard labelStyle == .nativeLook else { return }
@@ -62,7 +62,7 @@ extension MissionControlLabels {
     /// next waits for them to rest again.
     func noteMotion() {
         restingSignature = nil
-        if isCapturing, movedAt == nil { movedAt = ProcessInfo.processInfo.systemUptime }
+        if isCapturing, movedAt == nil { movedAt = environment.now() }
     }
 
     /// Once the bars have rested, fully in and unchanged, for a moment, captures them to match the
@@ -93,7 +93,7 @@ extension MissionControlLabels {
         movedAt = nil
         let capture = captionLooks.capture(of: bars, attempt: attempts + 1)
         let captured = Set(bars.map { CaptionLooks.screenKey($0.screen) })
-        let backgrounds = CaptionLooks.currentBackgrounds().filter { captured.contains($0.key) }
+        let backgrounds = environment.backgrounds().filter { captured.contains($0.key) }
         let jobs = bars.map { bar in
             let rest = bar.atRest()
             return (displayID: rest.displayID, screen: rest.screen, captions: rest.captions.map { caption in
@@ -104,14 +104,13 @@ extension MissionControlLabels {
             })
         }
         let owner = WeakOwner(self)
+        let captureLooks = environment.captureLooks
         Task.detached(priority: .userInitiated) {
             var result = CaptionLooks.Result(backgrounds: backgrounds)
             var reports: [(screen: String, report: CaptureReport)] = []
             for job in jobs {
                 let screen = CaptionLooks.screenKey(job.screen)
-                guard let captured = await MissionControlCaptionLook.capture(
-                    displayID: job.displayID, screen: job.screen, captions: job.captions)
-                else {
+                guard let captured = await captureLooks(job.displayID, job.screen, job.captions) else {
                     result.failed.insert(screen)
                     continue
                 }
@@ -127,18 +126,18 @@ extension MissionControlLabels {
 
     /// Writes the looks in use on `screens` (`CaptionLooks.Keys.screen`) to disk, each with its background.
     private func keepLooks(on screens: Set<String>) {
-        for info in ScreenInfo.current() {
+        for info in environment.screens() {
             let screen = CaptionLooks.screenKey(info.frame)
             guard screens.contains(screen), let uuid = info.uuid, let looks = captionLooks.screenLooks(screen)
             else { continue }
-            CaptionLookStore.save(looks, file: BarKey.looks(display: uuid, screen: info.frame.size))
+            environment.saveLooks(looks, BarKey.looks(display: uuid, screen: info.frame.size))
         }
     }
 
     /// Takes the looks read from disk at launch, for the screens as they are, over what they show now.
     func adoptLooks(_ stored: [String: CaptionLooks.ScreenLooks]) {
         let taken = captionLooks.adopt(
-            stored, screens: ScreenInfo.current(), current: CaptionLooks.currentBackgrounds())
+            stored, screens: environment.screens(), current: environment.backgrounds())
         record("caption looks kept from before: \(taken) taken")
         guard taken > 0 else { return }
         captionStrips.looksChanged()
@@ -171,7 +170,7 @@ extension MissionControlLabels {
         }
         guard outcome != .kept else { return }
         capturedSignature = nil
-        restingSince = ProcessInfo.processInfo.systemUptime
+        restingSince = environment.now()
         if MissionControlCaptionLook.isDebugging {
             let why = outcome == .moved ? "the bars moved while it ran" : "a screen failed or a caption moved"
             let next = capture.attempt < CaptionLooks.attemptLimit ? "capturing again after another rest"

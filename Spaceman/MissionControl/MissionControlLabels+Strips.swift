@@ -32,7 +32,7 @@ extension MissionControlLabels {
                   var capture = captionStrips.capture(
                     key: key, hovered: place, thumbnail: bar.buttons[place].frame, at: now, steadySince: steadySince),
                   // Read as a look's capture reads it, once it is due: what the screen shows as it is shot.
-                  let background = CaptionLooks.currentBackgrounds()[CaptionLooks.screenKey(bar.screen)]
+                  let background = environment.backgrounds()[CaptionLooks.screenKey(bar.screen)]
             else { continue }
             capture.background = background
             startStripCapture(capture, of: bar)
@@ -53,9 +53,9 @@ extension MissionControlLabels {
         let motion = barMotionCount
         let displayID = bar.displayID, screen = bar.screen, background = capture.background
         let owner = WeakOwner(self)
+        let captureStrip = environment.captureStrip
         Task.detached(priority: .userInitiated) {
-            let shot = await MissionControlCaptionLook.captureStrip(
-                displayID: displayID, screen: screen, hovered: hovered, background: background)
+            let shot = await captureStrip(displayID, screen, hovered, background)
             DispatchQueue.main.async {
                 // An earlier session's shot would take the place of this session's own.
                 guard let labels = owner.labels, labels.captionStrips.isCurrent(capture) else { return }
@@ -87,12 +87,12 @@ extension MissionControlLabels {
     ) {
         let outcome = captionStrips.finish(
             capture, result, moved: motion != barMotionCount || !thumbnailStayed,
-            at: ProcessInfo.processInfo.systemUptime)
+            at: environment.now())
         guard outcome != .stale else { return }
         isCapturingStrip = false
         record("strip capture \(capture.key) hovered \(capture.place + 1): \(outcome)")
         guard outcome == .kept, let strip = captionStrips.kept[capture.key] else { return }
-        CaptionStripStore.save(strip, key: capture.key)
+        environment.saveStrip(strip, capture.key)
     }
 
     /// How a magnifying bar's labels are drawn this frame, with `shown` its labels shown. Each caption's name on the

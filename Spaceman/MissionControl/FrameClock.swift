@@ -8,7 +8,7 @@
 import AppKit
 
 /// Calls back once per display refresh while running, or 60 times a second without a screen.
-final class FrameClock: NSObject {
+final class FrameClock: NSObject, FrameTicking {
 
     private let onFrame: () -> Void
     private var link: CADisplayLink?

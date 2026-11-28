@@ -36,7 +36,7 @@ extension MissionControlLabels {
     /// bars while one shows thumbnails. A click on the add button, or on a thumbnail's close button, waits for the
     /// window server to confirm it.
     func handleClick(at point: CGPoint) {
-        let time = ProcessInfo.processInfo.systemUptime
+        let time = environment.now()
         let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point) }.first
         record(String(format: "click at %.0f,%.0f", point.x, point.y) + (change.map { " (\($0))" } ?? ""), at: time)
         guard isTracking, retraction <= 0, swipe.state == .idle, slide == nil else { return }
@@ -204,7 +204,7 @@ extension MissionControlLabels {
     private static let fullStripMargin: CGFloat = 77.5
     private static let fullStripSlack: CGFloat = 8
 
-    private func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {
+    func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {
         record("window server \(type) " + payload.map { String(format: "%02x", $0) }.joined(), at: time)
         if type == WindowServerEvents.missionControlBegan { missionControlBegan(at: time) }
         if type == WindowServerEvents.missionControlEnded {
@@ -217,7 +217,7 @@ extension MissionControlLabels {
                 record("drag over", at: time)
                 // Have the space names keep their new places: a later launch or wake matches names to
                 // spaces by place, and would swap them by the old ones.
-                NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil)
+                environment.spacesReordered()
             }
         }
     }
@@ -225,11 +225,11 @@ extension MissionControlLabels {
     /// The window server says Mission Control is starting: 12-19ms after the key that opens it, while
     /// the Dock won't answer Accessibility requests until the bar has landed. Slide the labels in on
     /// the Dock's timing, from the last session's layout.
-    private func missionControlBegan(at time: TimeInterval) {
+    func missionControlBegan(at time: TimeInterval) {
         // It comes twice for each start.
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
-        guard isEnabled, Self.spacesBarIsInDock else { return }
+        guard isEnabled, environment.spacesBarIsInDock else { return }
         // A swipe opening Mission Control confirms itself with this time (see `dockTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
         if isTracking, let timed = slide, timed.to > timed.from,

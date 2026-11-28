@@ -11,7 +11,7 @@ import ApplicationServices
 /// Reads the Dock's Spaces Bars on a background queue. The main thread asks for a reading each
 /// display frame and draws with the latest one it has, so a slow Dock delays the labels a little
 /// but never stalls the drawing.
-final class DockReader {
+final class DockReader: BarReader {
 
     struct Reading {
         var session = 0

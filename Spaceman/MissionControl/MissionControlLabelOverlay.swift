@@ -64,7 +64,7 @@ struct DrawnLabel: Equatable {
     let frame: CGRect
 }
 
-final class MissionControlLabelOverlay {
+final class MissionControlLabelOverlay: LabelDrawing {
 
     /// Height of one label, which the caption positions are worked out from.
     static var labelHeight: CGFloat { LabelLayer.height }

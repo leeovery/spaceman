@@ -17,7 +17,7 @@
 import AppKit
 import os
 
-final class MissionControlSwipeTracker {
+final class MissionControlSwipeTracker: SwipeSource {
 
     enum State: Equatable {
         case idle

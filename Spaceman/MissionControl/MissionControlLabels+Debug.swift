@@ -11,9 +11,8 @@ import os
 extension MissionControlLabels {
 
     /// Notes `text` in the debug motion recording, when it is on.
-    func record(
-        _ text: @autoclosure () -> String, at time: TimeInterval = ProcessInfo.processInfo.systemUptime
-    ) {
+    func record(_ text: @autoclosure () -> String, at time: TimeInterval? = nil) {
+        let time = time ?? environment.now()
         guard MissionControlMotionRecorder.isEnabled else { return }
         MissionControlMotionRecorder.shared.note(text(), at: time)
     }
@@ -64,7 +63,7 @@ extension MissionControlLabels {
     func recordBars() {
         guard MissionControlMotionRecorder.isEnabled else { return }
         if let pid = pid(of: "com.apple.WindowManager") { windowManagerProbe.request(pid: pid) }
-        if UserDefaults.standard.bool(forKey: "missionControlMotionDockButtons"), let pid = pid(of: "com.apple.dock") {
+        if environment.defaults.bool(forKey: "missionControlMotionDockButtons"), let pid = pid(of: "com.apple.dock") {
             dockProbe.request(pid: pid)
         }
     }
@@ -83,7 +82,7 @@ extension MissionControlLabels {
 
     func recordPointer() {
         guard MissionControlMotionRecorder.isEnabled else { return }
-        let point = NSEvent.mouseLocation
+        let point = environment.mouseLocation()
         guard point != lastPointerRecord else { return }
         lastPointerRecord = point
         record(String(format: "pointer %.0f %.0f", point.x, point.y))
