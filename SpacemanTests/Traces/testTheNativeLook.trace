@@ -1,6 +1,7 @@
 0.0000 labels on: listens to the window server, polls every 1.000s, reads backgrounds, swipes start
   asks for Screen Recording, recorder starts
-0.0000 kept from before: looks for Code, Mail, a strip, FAKE-SCREEN|2560|16 magnifies: reads backgrounds
+0.0000 kept from before: looks for Code, Mail, strip FAKE-SCREEN-2560x1440-146, FAKE-SCREEN|2560|16 magnifies
+  reads backgrounds
 0.0000 dock busy until 0.2800
 0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
   following no thumbnails, latest waits 4ms, hide

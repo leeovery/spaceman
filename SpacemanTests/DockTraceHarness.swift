@@ -35,13 +35,15 @@ final class TraceHarness {
     private var lookCapturesDone = 0
     private var stripCapturesDone = 0
 
-    /// Mail, Code and Music named and coloured on the primary, Notes on the built-in, the rest never named; Music and
-    /// Notes the current spaces.
+    /// Mail, Code and Music named and coloured on the primary, Notes, Photos and Chat on the built-in, the rest never
+    /// named; Music and Notes the current spaces.
     static let storedNames = [
         "101": SpaceNameInfo(spaceNum: 1, spaceName: "Mail", spaceLabel: "1", colorHex: "E5484D"),
         "102": SpaceNameInfo(spaceNum: 2, spaceName: "Code", spaceLabel: "2", colorHex: "3E63DD"),
         "103": SpaceNameInfo(spaceNum: 3, spaceName: "Music", spaceLabel: "3", colorHex: "30A46C"),
         "201": SpaceNameInfo(spaceNum: 1, spaceName: "Notes", spaceLabel: "1", colorHex: "8E4EC6"),
+        "203": SpaceNameInfo(spaceNum: 3, spaceName: "Photos", spaceLabel: "3", colorHex: "F76B15"),
+        "206": SpaceNameInfo(spaceNum: 6, spaceName: "Chat", spaceLabel: "6", colorHex: "12A594"),
     ]
 
     /// `desktops` desktops on the first of `screens`, spaces 101 on, and `otherDesktops` on each other, 201 on,
@@ -342,10 +344,10 @@ final class TraceHarness {
 
     // MARK: What was kept, and captures
 
-    /// What earlier runs kept, read back as at launch: `looks` by name for the first screen's names row, `strip` for
-    /// its bar of thumbnails, and what is known of `magnifying` bars, each keyed as the tracker keys them.
+    /// What earlier runs kept, read back as at launch: `looks` by name for the first screen's names row, `strips` for
+    /// bars of thumbnails, and what is known of `magnifying` bars, each keyed as the tracker keys them.
     func readKept(
-        looks: [String: NativeCaptionLook] = [:], strip: CaptionStrip? = nil,
+        looks: [String: NativeCaptionLook] = [:], strips: [(bar: DockBar, strip: CaptionStrip)] = [],
         magnifying: [(bar: DockBar, learned: BarMagnification.Learned)] = [], at ms: Double
     ) {
         wait(until: ms)
@@ -367,15 +369,14 @@ final class TraceHarness {
             return (BarKey.magnification(of: layout, display: bar.screen.uuid), learned)
         })
         let background = system.backgrounds[CaptionLooks.screenKey(screen.frame)] ?? ""
+        let keptStrips = Dictionary(uniqueKeysWithValues: strips.map { bar, strip in
+            (BarKey.strip(display: bar.screen.uuid ?? "", screen: bar.screen.frame.size, barHeight: bar.height), strip)
+        })
         let kept = (entries.isEmpty ? [] : ["looks for " + looks.keys.sorted().joined(separator: ", ")])
-            + (strip == nil ? [] : ["a strip"])
+            + keptStrips.keys.sorted().map { "strip \($0)" }
             + learned.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }
         step("kept from before: " + kept.joined(separator: ", ")) {
-            if let strip {
-                let height = DockBar.thumbnails(1, on: screen).height
-                let key = BarKey.strip(display: display, screen: screen.frame.size, barHeight: height)
-                labels.captionStrips.adopt([key: strip])
-            }
+            labels.captionStrips.adopt(keptStrips)
             labels.magnification.adopt(learned)
             labels.adoptLooks([BarKey.looks(display: display, screen: screen.frame.size):
                 CaptionLooks.ScreenLooks(background: background, entries: entries)])
