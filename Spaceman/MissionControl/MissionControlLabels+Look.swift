@@ -121,24 +121,37 @@ extension MissionControlLabels {
         then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
     ) {
         Task.detached(priority: .userInitiated) {
-            var result = CaptionLooks.Result(backgrounds: backgrounds)
-            var reports: [LookReport] = []
+            var captured: [MissionControlCaptionLook.Captured?] = []
             for job in jobs {
-                let screen = CaptionLooks.screenKey(job.screen)
-                guard let captured = await MissionControlCaptionLook.capture(
-                    displayID: job.displayID, screen: job.screen, captions: job.captions)
-                else {
-                    result.failed.insert(screen)
-                    continue
-                }
-                result.found.merge(captured.looks) { $1 }
-                result.taken[screen] = captured.taken
-                if let report = captured.report { reports.append((screen, report)) }
+                captured.append(await MissionControlCaptionLook.capture(
+                    displayID: job.displayID, screen: job.screen, captions: job.captions))
             }
+            let (result, reports) = MissionControlLabels.lookResult(
+                of: jobs, captured: captured, backgrounds: backgrounds)
             DispatchQueue.main.async {
                 done(result, reports)
             }
         }
+    }
+
+    /// What capturing `jobs`' screens found, over `backgrounds`, each job's capture `captured` in order, nil where it
+    /// failed: every look found, the screens that failed, when each shot came back, and each screen's report.
+    static func lookResult(
+        of jobs: [LookJob], captured: [MissionControlCaptionLook.Captured?], backgrounds: [String: String]
+    ) -> (CaptionLooks.Result, [LookReport]) {
+        var result = CaptionLooks.Result(backgrounds: backgrounds)
+        var reports: [LookReport] = []
+        for (job, captured) in zip(jobs, captured) {
+            let screen = CaptionLooks.screenKey(job.screen)
+            guard let captured else {
+                result.failed.insert(screen)
+                continue
+            }
+            result.found.merge(captured.looks) { $1 }
+            result.taken[screen] = captured.taken
+            if let report = captured.report { reports.append((screen, report)) }
+        }
+        return (result, reports)
     }
 
     /// Writes the looks in use on `screens` (`CaptionLooks.Keys.screen`) to disk, each with its background.

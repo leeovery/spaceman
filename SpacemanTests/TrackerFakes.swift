@@ -41,6 +41,14 @@ final class FakeSystem {
         let jobs: [MissionControlLabels.LookJob]
         let backgrounds: [String: String]
         let done: (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
+
+        /// Hands the tracker what each job's screen brought back, nil where its capture failed, put together as a
+        /// capture puts it together.
+        func finish(with captured: [MissionControlCaptionLook.Captured?]) {
+            let (result, reports) = MissionControlLabels.lookResult(
+                of: jobs, captured: captured, backgrounds: backgrounds)
+            done(result, reports)
+        }
     }
 
     struct StripCapture {
@@ -377,6 +385,43 @@ final class FakeCaptionWatcher: CaptionWatching {
         -> CaptionFrame? {
         guard let newest, newest.shown > last else { return nil }
         return newest
+    }
+}
+
+/// What a capture finds, made up: looks and strips of plain images, measured as given.
+enum FakeCaptures {
+
+    /// A plain image `width` by `height` pixels.
+    static func image(width: Int = 1, height: Int = 1) -> CGImage? {
+        CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )?.makeImage()
+    }
+
+    /// A caption's look: `width` across plain, `pillWidth` in the current space's pill, `top` below the bar's top.
+    static func look(width: CGFloat = 86, pillWidth: CGFloat = 94, top: CGFloat = 7.5) -> NativeCaptionLook? {
+        guard let image = image() else { return nil }
+        let variant = { (width: CGFloat) in
+            NativeCaptionLook.Variant(
+                frame: CGRect(x: -width / 2, y: -12.5, width: width, height: 25), top: top, image: image,
+                baseline: 17.5)
+        }
+        var look = NativeCaptionLook(plain: variant(width), current: variant(pillWidth), wasCurrent: false, summary: "")
+        look.textColor = CGColor(srgbRed: 0.96, green: 0.96, blue: 0.99, alpha: 1)
+        look.barColor = CGColor(srgbRed: 0.11, green: 0.08, blue: 0.57, alpha: 1)
+        return look
+    }
+
+    /// A magnifying bar's caption strip across the fake screen, `top` below its top, captured over `background`.
+    static func strip(top: CGFloat = 112, background: String) -> CaptionStrip? {
+        let screen = FakeSystem.screen
+        guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
+        else { return nil }
+        return CaptionStrip(
+            image: image, scale: screen.scale, top: top, baseline: 19, lineOffset: 0.5,
+            text: CaptionStrip.TextStyle(fontSize: 12, color: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)),
+            background: background)
     }
 }
 

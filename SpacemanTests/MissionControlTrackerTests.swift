@@ -132,6 +132,92 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(labels.restingLayouts.map(\.buttons.count), [3])
     }
 
+    // MARK: - Captures
+
+    private let screenKey = CaptionLooks.screenKey(FakeSystem.screen.frame)
+    private let named = [
+        "1": SpaceNameInfo(spaceNum: 1, spaceName: "Mail", spaceLabel: "1"),
+        "2": SpaceNameInfo(spaceNum: 2, spaceName: "Code", spaceLabel: "2"),
+        "6": SpaceNameInfo(spaceNum: 6, spaceName: "Music", spaceLabel: "6"),
+    ]
+
+    /// Frames for `seconds`, the Dock answering `bar` each one, as measured in the first.
+    private func frames(for seconds: TimeInterval, showing bar: BarLayout) {
+        let end = system.now + seconds
+        var measured = reader.reading.layouts.isEmpty
+        while system.now < end {
+            system.now += clock.frameDuration
+            reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: system.now, measured: measured)
+            measured = false
+            clock.frame(target: system.now + clock.frameDuration)
+        }
+    }
+
+    /// A native-look session on a names row with Mail and Code, at rest long enough for its looks to be captured: the
+    /// labels, which the capture holds only weakly, and the capture.
+    private func captureTheNamesRow() throws -> (MissionControlLabels, FakeSystem.LookCapture) {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [screenKey: "hills"]
+        system.storedNames = named
+        let labels = makeLabels()
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.4, showing: namesRow)
+        return (labels, try XCTUnwrap(system.lookCaptures.first))
+    }
+
+    private var namesRow: BarLayout {
+        DockBar.names(2).layout(spaces: ["1", "2"], labelsUnnamed: false, storedNames: named)
+    }
+
+    func testALookCapturesFindsAreKeptWithWhatItsScreenShowed() throws {
+        let (labels, capture) = try captureTheNamesRow()
+        XCTAssertEqual(capture.backgrounds, [screenKey: "hills"])
+        let look = try XCTUnwrap(FakeCaptures.look())
+
+        let found = Dictionary(uniqueKeysWithValues: capture.jobs.flatMap(\.captions).map { ($0.key, look) })
+        capture.finish(with: [(looks: found, report: nil, taken: system.now)])
+
+        XCTAssertEqual(system.savedLooks.map(\.file), ["FAKE-SCREEN-2560x1440"])
+        XCTAssertEqual(system.savedLooks.first?.looks.background, "hills")
+        XCTAssertEqual(system.savedLooks.first?.looks.entries.map(\.name), ["Mail|40", "Code|40"])
+        XCTAssertNotNil(labels.captionLooks.look(for: try XCTUnwrap(namesRow.captions.first), on: namesRow))
+    }
+
+    func testALookCaptureThatFailsKeepsNothingAndIsTakenAgainAfterAnotherRest() throws {
+        let (labels, capture) = try captureTheNamesRow()
+
+        capture.finish(with: [nil])
+        XCTAssertEqual(system.savedLooks.count, 0)
+        frames(for: 0.4, showing: namesRow)
+
+        XCTAssertEqual(system.lookCaptures.count, 2)
+        XCTAssertTrue(labels.isCapturing)
+    }
+
+    func testAStripCapturesShotReachesTheLabelsOnceTheBarIsReadAfterIt() throws {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [screenKey: "hills"]
+        system.storedNames = named
+        let labels = makeLabels()
+        labels.magnification.adopt(["FAKE-SCREEN|2560|16": .magnifies])
+        let hovered = DockBar.thumbnails(16, magnified: 5)
+        system.mouseLocation = NSPoint(x: hovered.middle(of: 5), y: FakeSystem.screen.frame.maxY - 70)
+        let bar = hovered.layout(spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named)
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.3, showing: bar)
+        let capture = try XCTUnwrap(system.stripCaptures.first)
+        XCTAssertEqual(capture.background, "hills")
+        XCTAssertEqual(overlay.renders.last?.labels.count, 0)
+
+        capture.done(MissionControlCaptionLook.StripShot(
+            captured: .strip(try XCTUnwrap(FakeCaptures.strip(background: "hills"))), taken: system.now))
+        frames(for: clock.frameDuration, showing: bar)
+
+        XCTAssertFalse(labels.isCapturingStrip)
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["6"])
+        XCTAssertNotNil(overlay.renders.last?.labels.first?.strip)
+    }
+
     // MARK: - Running
 
     func testTurningTheLabelsOnListensPollsAndRecordsAndTurningThemOffUndoesIt() {
