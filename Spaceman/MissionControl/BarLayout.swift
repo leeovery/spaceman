@@ -218,15 +218,6 @@ enum BarKey {
     }
 }
 
-extension CGRect {
-    /// Whether this is `other` to within `tolerance` points: its least x and y, its width and its height each, the
-    /// bound included.
-    func isWithin(_ tolerance: CGFloat, of other: CGRect) -> Bool {
-        abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance
-            && abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
-    }
-}
-
 /// One name label's place over a "Desktop N" caption, in AX coordinates, and its space.
 struct Caption {
     var centre: CGPoint
