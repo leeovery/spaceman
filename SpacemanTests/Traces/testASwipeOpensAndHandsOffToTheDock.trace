@@ -1,0 +1,78 @@
+0.0000 labels on
+0.0000 fingers down
+0.0080 swipe to r0.98: prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request
+  hide
+0.0140 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0240 swipe to r0.93
+0.0333 frame: request, hide
+0.0400 swipe to r0.89
+0.0500 frame: request, hide
+0.0560 swipe to r0.84
+0.0667 frame: request, hide
+0.0720 swipe to r0.80
+0.0833 frame: request, hide
+0.0880 swipe to r0.76
+0.1000 frame: request, hide
+0.1040 swipe to r0.71
+0.1167 frame: request, hide
+0.1200 swipe to r0.67
+0.1333 frame: request, hide
+0.1360 swipe to r0.62
+0.1500 frame: request, hide
+0.1520 swipe to r0.58
+0.1667 frame: request, hide
+0.1680 swipe to r0.53
+0.1833 frame: request, hide
+0.1840 swipe to r0.49
+0.2000 frame: request, hide
+0.2000 swipe to r0.44
+0.2040 dock shows names row of 15 at r0.48
+0.2160 swipe to r0.40
+0.2167 frame: request
+  render r0.3990:
+    101 "Mail" over "Desktop 1" at 636.00,60.00 max 88.00 bar 40 colour E5484D
+    102 "Code" over "Desktop 2" at 728.00,60.00 max 88.00 bar 40 colour 3E63DD
+    103 "Music" over "Desktop 3" at 820.00,60.00 max 88.00 bar 40 colour 30A46C
+    104 "Desktop 4" at 912.00,60.00 max 88.00 bar 40 colour none
+    105 "Desktop 5" at 1004.00,60.00 max 88.00 bar 40 colour none
+    106 "Desktop 6" at 1096.00,60.00 max 88.00 bar 40 colour none
+    107 "Desktop 7" at 1188.00,60.00 max 88.00 bar 40 colour none
+    108 "Desktop 8" at 1280.00,60.00 max 88.00 bar 40 colour none
+    109 "Desktop 9" at 1372.00,60.00 max 88.00 bar 40 colour none
+    110 "Desktop 10" at 1464.00,60.00 max 88.00 bar 40 colour none
+    111 "Desktop 11" at 1556.00,60.00 max 88.00 bar 40 colour none
+    112 "Desktop 12" at 1648.00,60.00 max 88.00 bar 40 colour none
+    113 "Desktop 13" at 1740.00,60.00 max 88.00 bar 40 colour none
+    114 "Desktop 14" at 1832.00,60.00 max 88.00 bar 40 colour none
+    115 "Desktop 15" at 1924.00,60.00 max 88.00 bar 40 colour none
+0.2200 dock has the bar at r0.43
+0.2320 swipe to r0.35
+0.2333 frame: request, render r0.3545, same labels
+0.2360 dock has the bar at r0.39
+0.2480 swipe to r0.31
+0.2500 frame: request, render r0.3100, same labels
+0.2520 dock has the bar at r0.34
+0.2560 fingers lift at r0.31
+0.2640 dock has the bar at r0.33
+0.2667 frame: request, render r0.3100, same labels
+0.2800 dock has the bar at r0.22
+0.2833 frame: request, render r0.2200, same labels
+0.2960 dock has the bar at r0.13
+0.3000 frame: request, render r0.1300, same labels
+0.3120 dock has the bar at r0.06
+0.3167 frame: request, render r0.0600, same labels
+0.3280 dock has the bar at r0.02
+0.3333 frame: request, render r0.0200, same labels
+0.3440 dock has the bar at r0.00
+0.3500 frame: request, render r0.0000, same labels, on this desktop only
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3800 dock shows names row of 15
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, render r0.0000, same labels

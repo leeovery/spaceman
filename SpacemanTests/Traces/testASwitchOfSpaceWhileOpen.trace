@@ -1,0 +1,99 @@
+0.0000 labels on
+0.0000 kept from before: looks for Code, Mail, Music
+0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
+  hide
+0.0050 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0333 frame: request, hide
+0.0500 frame: request, hide
+0.0667 frame: request, hide
+0.0833 frame: request, hide
+0.1000 frame: request, hide
+0.1167 frame: request, hide
+0.1333 frame: request, hide
+0.1500 frame: request, hide
+0.1667 frame: request, hide
+0.1833 frame: request, hide
+0.2000 frame: request, hide
+0.2167 frame: request, hide
+0.2333 frame: request, hide
+0.2500 frame: request, hide
+0.2667 frame: request, hide
+0.2800 dock shows names row of 15
+0.2833 frame: request
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 636.00,60.00 max 88.00 bar 40
+      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
+    102 "Code" over "Desktop 2" at 728.00,60.00 max 88.00 bar 40
+      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 696.00,7.50
+    103 "Music" over "Desktop 3" at 820.00,60.00 max 88.00 bar 40
+      look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
+  on this desktop only
+0.3000 frame: request remeasure, render r0.0000, same labels
+0.3167 frame: request remeasure, render r0.0000, same labels
+0.3333 frame: request remeasure, render r0.0000, same labels
+0.3500 frame: request remeasure, render r0.0000, same labels
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, render r0.0000, same labels
+0.5167 frame: request remeasure, render r0.0000, same labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 frame: request remeasure, render r0.0000, same labels, capture looks of Mail, Code, Music
+0.6167 frame: request remeasure, render r0.0000, same labels
+0.6333 frame: request remeasure, render r0.0000, same labels
+0.6500 frame: request remeasure, render r0.0000, same labels
+0.6667 frame: request remeasure, render r0.0000, same labels
+0.6833 frame: request remeasure, render r0.0000, same labels
+0.7000 frame: request remeasure, render r0.0000, same labels
+0.7000 active space now 101: on every desktop
+0.7167 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 636.00,60.00 max 88.00 bar 40
+      look -42.00,-12.50 84.00x25.00 top 7.50 base 17.50 from 594.00,7.50
+    102 "Code" over "Desktop 2" at 728.00,60.00 max 88.00 bar 40
+      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 696.00,7.50
+    103 "Music" over "Desktop 3" at 820.00,60.00 max 88.00 bar 40
+      look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 786.00,7.50
+  on this desktop only
+0.7333 frame: request remeasure, render r0.0000, same labels
+0.7500 frame: request remeasure, render r0.0000, same labels
+0.7667 frame: request remeasure, render r0.0000, same labels
+0.7833 frame: request remeasure, render r0.0000, same labels
+0.8000 frame: request remeasure, render r0.0000, same labels
+0.8167 frame: request remeasure, render r0.0000, same labels
+0.8333 frame: request remeasure, render r0.0000, same labels
+0.8500 frame: request remeasure, render r0.0000, same labels
+0.8667 frame: request remeasure, render r0.0000, same labels
+0.8833 frame: request remeasure, render r0.0000, same labels
+0.9000 frame: request remeasure, render r0.0000, same labels
+0.9000 dock has the bar at r1.00
+0.9167 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 0.9010 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
+0.9333 frame: request, render r0.0000, same slide, same labels
+0.9500 frame: request, render r0.0000, same slide, same labels
+0.9667 frame: request, render r0.0703, same slide, same labels
+0.9833 frame: request, render r0.1700, same slide, same labels
+1.0000 frame: request, render r0.2904, same slide, same labels
+1.0167 frame: request, render r0.4311, same slide, same labels
+1.0333 frame: request, render r0.5821, same slide, same labels
+1.0500 frame: request, render r0.7210, same slide, same labels
+1.0667 frame: request, render r0.8301, same slide, same labels
+1.0833 frame: request, render r0.9075, same slide, same labels
+1.1000 frame: request, render r0.9591, same slide, same labels
+1.1167 frame: request, render r0.9914, same slide, same labels
+1.1333 frame: request, render r1.0094, same slide, same labels
+1.1500 frame: request, render r1.0164, same slide, same labels
+1.1667 frame: request, render r1.0150, same slide, same labels
+1.1833 frame: request, render r1.0070, same slide, same labels
+1.2000 frame: request, on every desktop, reader ends, hide
+1.2300 window server 1328, Mission Control ended
+1.2300 dock busy

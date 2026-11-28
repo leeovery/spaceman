@@ -1,0 +1,295 @@
+0.0000 labels on
+0.0000 kept from before: FAKE-SCREEN|2560|16 magnifies
+0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
+  reader begins labelling unnamed spaces, request, hide
+0.0050 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0333 frame: request, hide
+0.0500 frame: request, hide
+0.0667 frame: request, hide
+0.0833 frame: request, hide
+0.1000 frame: request, hide
+0.1167 frame: request, hide
+0.1333 frame: request, hide
+0.1500 frame: request, hide
+0.1667 frame: request, hide
+0.1833 frame: request, hide
+0.2000 frame: request, hide
+0.2167 frame: request, hide
+0.2333 frame: request, hide
+0.2500 frame: request, hide
+0.2667 frame: request, hide
+0.2800 dock shows names row of 16
+0.2833 frame: request
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 590.00,60.00 max 88.00 bar 40 colour E5484D
+    102 "Code" over "Desktop 2" at 682.00,60.00 max 88.00 bar 40 colour 3E63DD
+    103 "Music" over "Desktop 3" at 774.00,60.00 max 88.00 bar 40 colour 30A46C
+    104 "Desktop 4" at 866.00,60.00 max 88.00 bar 40 colour none
+    105 "Desktop 5" at 958.00,60.00 max 88.00 bar 40 colour none
+    106 "Desktop 6" at 1050.00,60.00 max 88.00 bar 40 colour none
+    107 "Desktop 7" at 1142.00,60.00 max 88.00 bar 40 colour none
+    108 "Desktop 8" at 1234.00,60.00 max 88.00 bar 40 colour none
+    109 "Desktop 9" at 1326.00,60.00 max 88.00 bar 40 colour none
+    110 "Desktop 10" at 1418.00,60.00 max 88.00 bar 40 colour none
+    111 "Desktop 11" at 1510.00,60.00 max 88.00 bar 40 colour none
+    112 "Desktop 12" at 1602.00,60.00 max 88.00 bar 40 colour none
+    113 "Desktop 13" at 1694.00,60.00 max 88.00 bar 40 colour none
+    114 "Desktop 14" at 1786.00,60.00 max 88.00 bar 40 colour none
+    115 "Desktop 15" at 1878.00,60.00 max 88.00 bar 40 colour none
+    116 "Desktop 16" at 1970.00,60.00 max 88.00 bar 40 colour none
+  on this desktop only
+0.3000 frame: request remeasure, render r0.0000, same labels
+0.3167 frame: request remeasure, render r0.0000, same labels
+0.3333 frame: request remeasure, render r0.0000, same labels
+0.3500 frame: request remeasure, render r0.0000, same labels
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, render r0.0000, same labels
+0.5000 pointer to 1052,20
+0.5150 dock shows 16 thumbnails, 7 magnified
+0.5167 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 140.00,129.00 max 148.00 bar 146 colour E5484D
+      move 450.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    102 "Code" over "Desktop 2" at 292.00,129.00 max 148.00 bar 146 colour 3E63DD
+      move 390.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    103 "Music" over "Desktop 3" at 444.00,129.00 max 148.00 bar 146 colour 30A46C
+      move 330.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    104 "Desktop 4" at 596.00,129.00 max 148.00 bar 146 colour none
+      move 270.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    105 "Desktop 5" at 748.00,129.00 max 148.00 bar 146 colour none
+      move 210.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    106 "Desktop 6" at 900.00,129.00 max 148.00 bar 146 colour none
+      move 150.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    107 "Desktop 7" at 1052.00,129.00 max 148.00 bar 146 colour none
+      move 90.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    108 "Desktop 8" at 1204.00,129.00 max 148.00 bar 146 colour none
+      move 30.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    109 "Desktop 9" at 1356.00,129.00 max 148.00 bar 146 colour none
+      move -30.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    110 "Desktop 10" at 1508.00,129.00 max 148.00 bar 146 colour none
+      move -90.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    111 "Desktop 11" at 1660.00,129.00 max 148.00 bar 146 colour none
+      move -150.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    112 "Desktop 12" at 1812.00,129.00 max 148.00 bar 146 colour none
+      move -210.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    113 "Desktop 13" at 1964.00,129.00 max 148.00 bar 146 colour none
+      move -270.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    114 "Desktop 14" at 2116.00,129.00 max 148.00 bar 146 colour none
+      move -330.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    115 "Desktop 15" at 2268.00,129.00 max 148.00 bar 146 colour none
+      move -390.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    116 "Desktop 16" at 2420.00,129.00 max 148.00 bar 146 colour none
+      move -450.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 frame: request remeasure, render r0.0000, same labels
+0.6167 frame: request remeasure, render r0.0000, same labels
+0.6333 frame: request remeasure, render r0.0000, same labels
+0.6500 frame: request remeasure, render r0.0000, same labels
+0.6667 frame: request remeasure, render r0.0000, same labels
+0.6833 frame: request remeasure, render r0.0000, same labels
+0.7000 frame: request remeasure, render r0.0000, same labels
+0.7167 frame: request remeasure, render r0.0000, same labels
+0.7333 frame: request remeasure, render r0.0000, same labels
+0.7500 frame: request remeasure, render r0.0000, same labels
+0.7667 frame: request remeasure
+  render r0.0000:
+    107 "Desktop 7" at 1052.00,129.00 max 148.00 bar 146 colour none
+      move 90.00,-69.00 at 0.5167 [0.044+0.197 c0.778,0.857,0.590,0.898]
+0.7833 frame: request remeasure, render r0.0000, same labels
+0.8000 frame: request remeasure
+  render r0.0000:
+    107 "Desktop 7" at 1052.00,129.00 max 148.00 bar 146 colour none
+0.8000 pointer to 1052,70
+0.8167 frame: request remeasure, render r0.0000, same labels
+0.8333 frame: request remeasure, render r0.0000, same labels
+0.8500 frame: request remeasure, render r0.0000, same labels
+0.8667 frame: request remeasure, render r0.0000, same labels
+0.8833 frame: request remeasure, render r0.0000, same labels
+0.9000 frame: request remeasure, render r0.0000, same labels
+0.9167 frame: request remeasure, render r0.0000, same labels
+0.9333 frame: request remeasure, render r0.0000, same labels
+0.9500 frame: request remeasure, render r0.0000, same labels
+0.9667 frame: request remeasure, render r0.0000, same labels
+0.9833 frame: request remeasure, render r0.0000, same labels
+1.0000 frame: request remeasure, render r0.0000, same labels
+1.0080 dock shows 16 thumbnails, 7 magnified
+1.0090 pointer to 1082,70
+1.0167 frame: request remeasure, render r0.0000, same labels
+1.0247 dock shows 16 thumbnails, 7 magnified
+1.0257 pointer to 1112,70
+1.0333 frame: request remeasure
+  render r0.0000:
+    107 "Desktop 7" at 1052.00,129.00 max 148.00 bar 146 colour none
+    108 "Desktop 8" at 1204.00,129.00 max 148.00 bar 146 colour none
+1.0413 dock shows 16 thumbnails, 7 magnified
+1.0423 pointer to 1142,70
+1.0500 frame: request remeasure, render r0.0000, same labels
+1.0580 dock shows 16 thumbnails, 8 magnified
+1.0590 pointer to 1172,70
+1.0667 frame: request remeasure, render r0.0000, same labels
+1.0747 dock shows 16 thumbnails, 8 magnified
+1.0757 pointer to 1202,70
+1.0833 frame: request remeasure, render r0.0000, same labels
+1.0913 dock shows 16 thumbnails, 8 magnified
+1.0923 pointer to 1232,70
+1.1000 frame: request remeasure, render r0.0000, same labels
+1.1080 dock shows 16 thumbnails, 8 magnified
+1.1090 pointer to 1262,70
+1.1167 frame: request remeasure
+  render r0.0000:
+    108 "Desktop 8" at 1204.00,129.00 max 148.00 bar 146 colour none
+    109 "Desktop 9" at 1356.00,129.00 max 148.00 bar 146 colour none
+1.1247 dock shows 16 thumbnails, 8 magnified
+1.1257 pointer to 1292,70
+1.1333 frame: request remeasure, render r0.0000, same labels
+1.1413 dock shows 16 thumbnails, 9 magnified
+1.1423 pointer to 1322,70
+1.1500 frame: request remeasure, render r0.0000, same labels
+1.1580 dock shows 16 thumbnails, 9 magnified
+1.1590 pointer to 1352,70
+1.1667 frame: request remeasure, render r0.0000, same labels
+1.1747 dock shows 16 thumbnails, 9 magnified
+1.1757 pointer to 1382,70
+1.1833 frame: request remeasure, render r0.0000, same labels
+1.1913 dock shows 16 thumbnails, 9 magnified
+1.1923 pointer to 1412,70
+1.2000 frame: request remeasure
+  render r0.0000:
+    109 "Desktop 9" at 1356.00,129.00 max 148.00 bar 146 colour none
+    110 "Desktop 10" at 1508.00,129.00 max 148.00 bar 146 colour none
+1.2080 dock shows 16 thumbnails, 9 magnified
+1.2090 pointer to 1442,70
+1.2167 frame: request remeasure, render r0.0000, same labels
+1.2247 dock shows 16 thumbnails, 10 magnified
+1.2257 pointer to 1472,70
+1.2333 frame: request remeasure, render r0.0000, same labels
+1.2413 dock shows 16 thumbnails, 10 magnified
+1.2423 pointer to 1502,70
+1.2500 frame: request remeasure, render r0.0000, same labels
+1.2580 dock shows 16 thumbnails, 10 magnified
+1.2590 pointer to 1532,70
+1.2667 frame: request remeasure, render r0.0000, same labels
+1.2833 frame: request remeasure
+  render r0.0000:
+    110 "Desktop 10" at 1508.00,129.00 max 148.00 bar 146 colour none
+1.2900 dock shows 16 thumbnails, 10 magnified
+1.3000 frame: request remeasure, render r0.0000, same labels
+1.3167 frame: request remeasure, render r0.0000, same labels
+1.3333 frame: request remeasure, render r0.0000, same labels
+1.3500 frame: request remeasure, render r0.0000, same labels
+1.3667 frame: request remeasure, render r0.0000, same labels
+1.3833 frame: request remeasure, render r0.0000, same labels
+1.4000 frame: request remeasure, render r0.0000, same labels
+1.4167 frame: request remeasure, render r0.0000, same labels
+1.4333 frame: request remeasure, render r0.0000, same labels
+1.4500 frame: request remeasure, render r0.0000, same labels
+1.4667 frame: request remeasure, render r0.0000, same labels
+1.4833 frame: request remeasure, render r0.0000, same labels
+1.5000 frame: request remeasure, render r0.0000, same labels
+1.5000 pointer to 2420,70
+1.5167 frame: request remeasure
+  render r0.0000:
+    110 "Desktop 10" at 1508.00,129.00 max 148.00 bar 146 colour none
+    112 "Desktop 12" at 1812.00,129.00 max 148.00 bar 146 colour none
+    113 "Desktop 13" at 1964.00,129.00 max 148.00 bar 146 colour none
+    114 "Desktop 14" at 2116.00,129.00 max 148.00 bar 146 colour none
+    115 "Desktop 15" at 2268.00,129.00 max 148.00 bar 146 colour none
+    116 "Desktop 16" at 2420.00,129.00 max 148.00 bar 146 colour none
+1.5200 dock shows 16 thumbnails, 16 magnified
+1.5333 frame: request remeasure, render r0.0000, same labels
+1.5500 frame: request remeasure, render r0.0000, same labels
+1.5667 frame: request remeasure
+  render r0.0000:
+    116 "Desktop 16" at 2420.00,129.00 max 148.00 bar 146 colour none
+1.5833 frame: request remeasure, render r0.0000, same labels
+1.6000 frame: request remeasure, render r0.0000, same labels
+1.6000 dock shows 16 thumbnails -20 off the middle, 16 magnified
+1.6167 frame: request remeasure
+  render r0.0000:
+    116 "Desktop 16" at 2400.00,129.00 max 148.00 bar 146 colour none
+      shift 20.00 at 1.6005 [0.040+0.220 c0.000,0.600,0.600,1.050]
+1.6333 frame: request remeasure, render r0.0000, same labels
+1.6500 frame: request remeasure, render r0.0000, same labels
+1.6667 frame: request remeasure, render r0.0000, same labels
+1.6833 frame: request remeasure, render r0.0000, same labels
+1.7000 frame: request remeasure, render r0.0000, same labels
+1.7167 frame: request remeasure, render r0.0000, same labels
+1.7333 frame: request remeasure, render r0.0000, same labels
+1.7500 frame: request remeasure, render r0.0000, same labels
+1.7667 frame: request remeasure, render r0.0000, same labels
+1.7833 frame: request remeasure, render r0.0000, same labels
+1.8000 frame: request remeasure, render r0.0000, same labels
+1.8167 frame: request remeasure, render r0.0000, same labels
+1.8333 frame: request remeasure, render r0.0000, same labels
+1.8500 frame: request remeasure, render r0.0000, same labels
+1.8667 frame: request remeasure
+  render r0.0000:
+    116 "Desktop 16" at 2400.00,129.00 max 148.00 bar 146 colour none
+1.8833 frame: request remeasure, render r0.0000, same labels
+1.9000 frame: request remeasure, render r0.0000, same labels
+1.9167 frame: request remeasure, render r0.0000, same labels
+1.9333 frame: request remeasure, render r0.0000, same labels
+1.9500 frame: request remeasure, render r0.0000, same labels
+1.9667 frame: request remeasure, render r0.0000, same labels
+1.9833 frame: request remeasure, render r0.0000, same labels
+2.0000 frame: request remeasure, render r0.0000, same labels
+2.0000 pointer to 1280,720
+2.0167 frame: request remeasure, render r0.0000, no labels
+2.0333 frame: request remeasure, render r0.0000, no labels
+2.0500 frame: request remeasure, render r0.0000, no labels
+2.0500 dock shows 16 thumbnails -20 off the middle
+2.0667 frame: request remeasure, render r0.0000, no labels
+2.0833 frame: request remeasure, render r0.0000, no labels
+2.1000 frame: request remeasure, render r0.0000, no labels
+2.1000 dock shows 16 thumbnails
+2.1167 frame: request remeasure, render r0.0000, no labels
+2.1333 frame: request remeasure, render r0.0000, no labels
+2.1500 frame: request remeasure, render r0.0000, no labels
+2.1667 frame: request remeasure, render r0.0000, no labels
+2.1833 frame: request remeasure, render r0.0000, no labels
+2.2000 frame: request remeasure, render r0.0000, no labels
+2.2167 frame: request remeasure, render r0.0000, no labels
+2.2333 frame: request remeasure, render r0.0000, no labels
+2.2500 frame: request remeasure, render r0.0000, no labels
+2.2667 frame: request remeasure, render r0.0000, no labels
+2.2833 frame: request remeasure, render r0.0000, no labels
+2.3000 frame: request remeasure, render r0.0000, no labels
+2.3167 frame: request remeasure, render r0.0000, no labels
+2.3333 frame: request remeasure, render r0.0000, no labels
+2.3500 frame: request remeasure, render r0.0000, no labels
+2.3667 frame: request remeasure, render r0.0000, no labels
+2.3833 frame: request remeasure, render r0.0000, no labels
+2.4000 frame: request remeasure, render r0.0000, no labels
+2.4000 dock has the bar at r1.00
+2.4167 frame: request remeasure
+  render r0.0000, slide 0.0000>1.0000 at 2.4010 [0.060+0.236 c0.436,0.241,0.514,1.046], no labels
+2.4333 frame: request, render r0.0000, same slide, no labels
+2.4500 frame: request, render r0.0000, same slide, no labels
+2.4667 frame: request, render r0.0377, same slide, no labels
+2.4833 frame: request, render r0.0963, same slide, no labels
+2.5000 frame: request, render r0.1713, same slide, no labels
+2.5167 frame: request, render r0.2635, same slide, no labels
+2.5333 frame: request, render r0.3713, same slide, no labels
+2.5500 frame: request, render r0.4900, same slide, no labels
+2.5667 frame: request, render r0.6106, same slide, no labels
+2.5833 frame: request, render r0.7227, same slide, no labels
+2.6000 frame: request, render r0.8180, same slide, no labels
+2.6167 frame: request, render r0.8925, same slide, no labels
+2.6333 frame: request, render r0.9460, same slide, no labels
+2.6500 frame: request, render r0.9804, same slide, no labels
+2.6667 frame: request, render r0.9981, same slide, no labels
+2.6833 frame: request, render r1.0015, same slide, no labels
+2.7000 frame: request, on every desktop, reader ends, hide
+2.7300 window server 1328, Mission Control ended
+2.7300 dock busy

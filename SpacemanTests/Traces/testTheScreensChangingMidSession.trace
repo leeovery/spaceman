@@ -1,0 +1,89 @@
+0.0000 labels on
+0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
+  reader begins labelling unnamed spaces, request, hide
+0.0050 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0333 frame: request, hide
+0.0500 frame: request, hide
+0.0667 frame: request, hide
+0.0833 frame: request, hide
+0.1000 frame: request, hide
+0.1167 frame: request, hide
+0.1333 frame: request, hide
+0.1500 frame: request, hide
+0.1667 frame: request, hide
+0.1833 frame: request, hide
+0.2000 frame: request, hide
+0.2167 frame: request, hide
+0.2333 frame: request, hide
+0.2500 frame: request, hide
+0.2667 frame: request, hide
+0.2800 dock shows names row of 15
+0.2833 frame: request
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 636.00,60.00 max 88.00 bar 40 colour E5484D
+    102 "Code" over "Desktop 2" at 728.00,60.00 max 88.00 bar 40 colour 3E63DD
+    103 "Music" over "Desktop 3" at 820.00,60.00 max 88.00 bar 40 colour 30A46C
+    104 "Desktop 4" at 912.00,60.00 max 88.00 bar 40 colour none
+    105 "Desktop 5" at 1004.00,60.00 max 88.00 bar 40 colour none
+    106 "Desktop 6" at 1096.00,60.00 max 88.00 bar 40 colour none
+    107 "Desktop 7" at 1188.00,60.00 max 88.00 bar 40 colour none
+    108 "Desktop 8" at 1280.00,60.00 max 88.00 bar 40 colour none
+    109 "Desktop 9" at 1372.00,60.00 max 88.00 bar 40 colour none
+    110 "Desktop 10" at 1464.00,60.00 max 88.00 bar 40 colour none
+    111 "Desktop 11" at 1556.00,60.00 max 88.00 bar 40 colour none
+    112 "Desktop 12" at 1648.00,60.00 max 88.00 bar 40 colour none
+    113 "Desktop 13" at 1740.00,60.00 max 88.00 bar 40 colour none
+    114 "Desktop 14" at 1832.00,60.00 max 88.00 bar 40 colour none
+    115 "Desktop 15" at 1924.00,60.00 max 88.00 bar 40 colour none
+  on this desktop only
+0.3000 frame: request remeasure, render r0.0000, same labels
+0.3167 frame: request remeasure, render r0.0000, same labels
+0.3333 frame: request remeasure, render r0.0000, same labels
+0.3500 frame: request remeasure, render r0.0000, same labels
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, render r0.0000, same labels
+0.5167 frame: request remeasure, render r0.0000, same labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 frame: request remeasure, render r0.0000, same labels
+0.6000 screens changed: on every desktop, reader ends, hide, close
+0.9000 window server 1328, Mission Control ended
+0.9000 dock busy
+1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
+  reader begins labelling unnamed spaces, request, hide
+1.5050 window server 1327, Mission Control began
+1.5167 frame: request, hide
+1.5333 frame: request, hide
+1.5500 frame: request, hide
+1.5667 frame: request, hide
+1.5833 frame: request, hide
+1.6000 frame: request, hide
+1.6167 frame: request, hide
+1.6333 frame: request, hide
+1.6500 frame: request, hide
+1.6667 frame: request, hide
+1.6833 frame: request, hide
+1.7000 frame: request, hide
+1.7167 frame: request, hide
+1.7333 frame: request, hide
+1.7500 frame: request, hide
+1.7667 frame: request, hide
+1.7800 dock shows names row of 15
+1.7833 frame: request, render r0.0000, same labels, on this desktop only
+1.8000 frame: request remeasure, render r0.0000, same labels
+1.8167 frame: request remeasure, render r0.0000, same labels
+1.8333 frame: request remeasure, render r0.0000, same labels
+1.8500 frame: request remeasure, render r0.0000, same labels
+1.8667 frame: request remeasure, render r0.0000, same labels
+1.8833 frame: request remeasure, render r0.0000, same labels
+1.9000 frame: request remeasure, render r0.0000, same labels

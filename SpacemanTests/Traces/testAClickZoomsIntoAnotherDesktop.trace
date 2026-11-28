@@ -1,0 +1,226 @@
+0.0000 labels on
+0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
+  reader begins labelling unnamed spaces, request, hide
+0.0050 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0333 frame: request, hide
+0.0500 frame: request, hide
+0.0667 frame: request, hide
+0.0833 frame: request, hide
+0.1000 frame: request, hide
+0.1167 frame: request, hide
+0.1333 frame: request, hide
+0.1500 frame: request, hide
+0.1667 frame: request, hide
+0.1833 frame: request, hide
+0.2000 frame: request, hide
+0.2167 frame: request, hide
+0.2333 frame: request, hide
+0.2500 frame: request, hide
+0.2667 frame: request, hide
+0.2800 dock shows names row of 15
+0.2833 frame: request
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 636.00,60.00 max 88.00 bar 40 colour E5484D
+    102 "Code" over "Desktop 2" at 728.00,60.00 max 88.00 bar 40 colour 3E63DD
+    103 "Music" over "Desktop 3" at 820.00,60.00 max 88.00 bar 40 colour 30A46C
+    104 "Desktop 4" at 912.00,60.00 max 88.00 bar 40 colour none
+    105 "Desktop 5" at 1004.00,60.00 max 88.00 bar 40 colour none
+    106 "Desktop 6" at 1096.00,60.00 max 88.00 bar 40 colour none
+    107 "Desktop 7" at 1188.00,60.00 max 88.00 bar 40 colour none
+    108 "Desktop 8" at 1280.00,60.00 max 88.00 bar 40 colour none
+    109 "Desktop 9" at 1372.00,60.00 max 88.00 bar 40 colour none
+    110 "Desktop 10" at 1464.00,60.00 max 88.00 bar 40 colour none
+    111 "Desktop 11" at 1556.00,60.00 max 88.00 bar 40 colour none
+    112 "Desktop 12" at 1648.00,60.00 max 88.00 bar 40 colour none
+    113 "Desktop 13" at 1740.00,60.00 max 88.00 bar 40 colour none
+    114 "Desktop 14" at 1832.00,60.00 max 88.00 bar 40 colour none
+    115 "Desktop 15" at 1924.00,60.00 max 88.00 bar 40 colour none
+  on this desktop only
+0.3000 frame: request remeasure, render r0.0000, same labels
+0.3167 frame: request remeasure, render r0.0000, same labels
+0.3333 frame: request remeasure, render r0.0000, same labels
+0.3500 frame: request remeasure, render r0.0000, same labels
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, render r0.0000, same labels
+0.5000 pointer to 1280,20
+0.5167 frame: request remeasure, render r0.0000, same labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5500 dock shows 15 thumbnails
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+      move 490.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+      move 420.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+      move 350.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    104 "Desktop 4" at 632.00,129.00 max 158.00 bar 146 colour none
+      move 280.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    105 "Desktop 5" at 794.00,129.00 max 158.00 bar 146 colour none
+      move 210.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    106 "Desktop 6" at 956.00,129.00 max 158.00 bar 146 colour none
+      move 140.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    107 "Desktop 7" at 1118.00,129.00 max 158.00 bar 146 colour none
+      move 70.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    108 "Desktop 8" at 1280.00,129.00 max 158.00 bar 146 colour none
+      move 0.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    109 "Desktop 9" at 1442.00,129.00 max 158.00 bar 146 colour none
+      move -70.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    110 "Desktop 10" at 1604.00,129.00 max 158.00 bar 146 colour none
+      move -140.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+      move -210.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+      move -280.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+      move -350.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+      move -420.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+      move -490.00,-69.00 at 0.5083 [0.092+0.200 c0.100,0.400,0.600,1.050]
+0.6000 frame: request remeasure, render r0.0000, same labels
+0.6167 frame: request remeasure, render r0.0000, same labels
+0.6333 frame: request remeasure, render r0.0000, same labels
+0.6500 frame: request remeasure, render r0.0000, same labels
+0.6667 frame: request remeasure, render r0.0000, same labels
+0.6833 frame: request remeasure, render r0.0000, same labels
+0.7000 frame: request remeasure, render r0.0000, same labels
+0.7167 frame: request remeasure, render r0.0000, same labels
+0.7333 frame: request remeasure, render r0.0000, same labels
+0.7500 frame: request remeasure, render r0.0000, same labels
+0.7667 frame: request remeasure, render r0.0000, same labels
+0.7833 frame: request remeasure, render r0.0000, same labels
+0.8000 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+    104 "Desktop 4" at 632.00,129.00 max 158.00 bar 146 colour none
+    105 "Desktop 5" at 794.00,129.00 max 158.00 bar 146 colour none
+    106 "Desktop 6" at 956.00,129.00 max 158.00 bar 146 colour none
+    107 "Desktop 7" at 1118.00,129.00 max 158.00 bar 146 colour none
+    108 "Desktop 8" at 1280.00,129.00 max 158.00 bar 146 colour none
+    109 "Desktop 9" at 1442.00,129.00 max 158.00 bar 146 colour none
+    110 "Desktop 10" at 1604.00,129.00 max 158.00 bar 146 colour none
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+0.8000 pointer to 1280,70
+0.8167 frame: request remeasure, render r0.0000, same labels
+0.8333 frame: request remeasure, render r0.0000, same labels
+0.8500 frame: request remeasure, render r0.0000, same labels
+0.8667 frame: request remeasure, render r0.0000, same labels
+0.8833 frame: request remeasure, render r0.0000, same labels
+0.9000 frame: request remeasure, render r0.0000, same labels
+0.9167 frame: request remeasure, render r0.0000, same labels
+0.9333 frame: request remeasure, render r0.0000, same labels
+0.9500 frame: request remeasure, render r0.0000, same labels
+0.9667 frame: request remeasure, render r0.0000, same labels
+0.9833 frame: request remeasure, render r0.0000, same labels
+1.0000 frame: request remeasure, render r0.0000, same labels
+1.0000 pointer to 956,70
+1.0167 frame: request remeasure, render r0.0000, same labels
+1.0333 frame: request remeasure, render r0.0000, same labels
+1.0500 frame: request remeasure, render r0.0000, same labels
+1.0667 frame: request remeasure, render r0.0000, same labels
+1.0833 frame: request remeasure, render r0.0000, same labels
+1.1000 frame: request remeasure, render r0.0000, same labels
+1.1000 click
+1.1000 dock busy
+1.1167 frame: request remeasure, render r0.0000, same labels
+1.1333 frame: request remeasure, render r0.0000, same labels
+1.1500 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+    104 "Desktop 4" at 632.00,129.00 max 158.00 bar 146 colour none
+    105 "Desktop 5" at 794.00,129.00 max 158.00 bar 146 colour none
+    108 "Desktop 8" at 1280.00,129.00 max 158.00 bar 146 colour none
+    109 "Desktop 9" at 1442.00,129.00 max 158.00 bar 146 colour none
+    110 "Desktop 10" at 1604.00,129.00 max 158.00 bar 146 colour none
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.1667 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+    104 "Desktop 4" at 632.00,129.00 max 158.00 bar 146 colour none
+    109 "Desktop 9" at 1442.00,129.00 max 158.00 bar 146 colour none
+    110 "Desktop 10" at 1604.00,129.00 max 158.00 bar 146 colour none
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.1833 frame: request remeasure, render r0.0000, same labels
+1.2000 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+    110 "Desktop 10" at 1604.00,129.00 max 158.00 bar 146 colour none
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.2167 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    103 "Music" over "Desktop 3" at 470.00,129.00 max 158.00 bar 146 colour 30A46C
+    111 "Desktop 11" at 1766.00,129.00 max 158.00 bar 146 colour none
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.2333 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    112 "Desktop 12" at 1928.00,129.00 max 158.00 bar 146 colour none
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.2500 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    102 "Code" over "Desktop 2" at 308.00,129.00 max 158.00 bar 146 colour 3E63DD
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.2667 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    113 "Desktop 13" at 2090.00,129.00 max 158.00 bar 146 colour none
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.2833 frame: request remeasure
+  render r0.0000:
+    101 "Mail" over "Desktop 1" at 146.00,129.00 max 158.00 bar 146 colour E5484D
+    114 "Desktop 14" at 2252.00,129.00 max 158.00 bar 146 colour none
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.3000 frame: request remeasure
+  render r0.0000:
+    115 "Desktop 15" at 2414.00,129.00 max 158.00 bar 146 colour none
+1.3167 frame: request remeasure, render r0.0000, no labels
+1.3333 frame: request remeasure, on every desktop, reader ends, hide
+1.4000 active space now 106
+1.4500 window server 1328, Mission Control ended
