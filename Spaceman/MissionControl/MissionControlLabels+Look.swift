@@ -131,7 +131,7 @@ extension MissionControlLabels {
             let screen = CaptionLooks.screenKey(info.frame)
             guard screens.contains(screen), let uuid = info.uuid, let looks = captionLooks.screenLooks(screen)
             else { continue }
-            CaptionLookStore.save(looks, file: CaptionLookStore.file(display: uuid, screen: info.frame.size))
+            CaptionLookStore.save(looks, file: BarKey.looks(display: uuid, screen: info.frame.size))
         }
     }
 

@@ -225,7 +225,7 @@ struct CaptionLooks {
         return ScreenLooks(background: background, entries: entries)
     }
 
-    /// Takes looks kept on disk, by `CaptionLookStore.file`, for `screens`: only those captured over what each
+    /// Takes looks kept on disk, by `BarKey.looks`, for `screens`: only those captured over what each
     /// screen shows now, its `current` background, by `Keys.screen`, and only for captions this run has no look
     /// for, on screens it hasn't captured over another background. Returns how many it took.
     mutating func adopt(
@@ -234,7 +234,7 @@ struct CaptionLooks {
         var taken = 0
         for info in screens {
             guard let uuid = info.uuid,
-                  let kept = stored[CaptionLookStore.file(display: uuid, screen: info.frame.size)]
+                  let kept = stored[BarKey.looks(display: uuid, screen: info.frame.size)]
             else { continue }
             let screen = Self.screenKey(info.frame)
             guard current[screen] == kept.background, (backgrounds[screen] ?? kept.background) == kept.background

@@ -58,21 +58,6 @@ struct CaptionStrips {
     /// How far a hovered thumbnail may have moved by the first reading after the shot, in points.
     static let thumbnailTolerance: CGFloat = 0.5
 
-    /// A bar as its strip is kept: by display, screen size and bar height.
-    private struct BarID: Hashable {
-        let display: CGDirectDisplayID
-        let width: Int
-        let height: Int
-        let barHeight: Int
-
-        init(_ bar: BarLayout) {
-            display = bar.displayID
-            width = Int(bar.screen.width.rounded())
-            height = Int(bar.screen.height.rounded())
-            barHeight = Int(bar.frame.height.rounded())
-        }
-    }
-
     /// One strip's hover this session: the thumbnail hovered and since when, how often that changed, when it was
     /// last seen hovered, and how long it has been hovered with no strip to draw.
     private struct Hover {
@@ -98,7 +83,7 @@ struct CaptionStrips {
     private var screens: [CGDirectDisplayID: ScreenInfo] = [:]
     /// This session's keys by bar, the background behind each key's bar, and the strips drawn: those kept that
     /// were captured over it.
-    private var keys: [BarID: String] = [:]
+    private var keys: [BarKey.Strip: String] = [:]
     private var backgroundOf: [String: String] = [:]
     private var drawable: [String: CaptionStrip] = [:]
     /// Captures that disagreed with the strip drawn, each waiting for another to agree.
@@ -130,10 +115,10 @@ struct CaptionStrips {
 
     /// Where `bar`'s strip is kept; nil for a display not known this session. Worked out once a session per bar.
     mutating func key(for bar: BarLayout) -> String? {
-        let id = BarID(bar)
+        let id = BarKey.Strip(bar)
         if let key = keys[id] { return key }
         guard let uuid = screens[bar.displayID]?.uuid else { return nil }
-        let key = CaptionStrip.key(display: uuid, screen: bar.screen.size, barHeight: bar.frame.height)
+        let key = BarKey.strip(display: uuid, screen: bar.screen.size, barHeight: bar.frame.height)
         keys[id] = key
         if let background = backgrounds[CaptionLooks.screenKey(bar.screen)] {
             backgroundOf[key] = background

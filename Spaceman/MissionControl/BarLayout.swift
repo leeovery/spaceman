@@ -154,6 +154,69 @@ struct BarLayout {
     }
 }
 
+/// The keys a bar is kept by, each made of those of its parts that decide what is kept: its display, its screen's size
+/// in whole points, its height and its number of thumbnails. On disk a display goes by its UUID, which, unlike its ID,
+/// stays the same from one launch to the next. The string forms name what is on disk letter for letter: one changed
+/// loses all that was kept by it.
+enum BarKey {
+
+    /// A bar for the run, by display, screen width and number of thumbnails: each magnifying bar's hover.
+    struct Run: Hashable {
+        let display: CGDirectDisplayID
+        let width: Int
+        let count: Int
+
+        init(_ bar: BarLayout) {
+            display = bar.displayID
+            width = points(bar.screen.width)
+            count = bar.buttons.count
+        }
+    }
+
+    /// Thumbnails laid out on a display, by their number, for the run.
+    struct Layout: Hashable {
+        let display: CGDirectDisplayID
+        let count: Int
+    }
+
+    /// A bar as its strip is found for a session: by display, screen size and bar height.
+    struct Strip: Hashable {
+        let display: CGDirectDisplayID
+        let width: Int
+        let height: Int
+        let barHeight: Int
+
+        init(_ bar: BarLayout) {
+            display = bar.displayID
+            width = points(bar.screen.width)
+            height = points(bar.screen.height)
+            barHeight = points(bar.frame.height)
+        }
+    }
+
+    /// What is learned of whether `bar` magnifies, kept on disk: by its display's `uuid`, or where that isn't known by
+    /// `#` and its ID, for the run only; its screen's width; and its number of thumbnails. "UUID|2560|16".
+    static func magnification(of bar: BarLayout, display uuid: String?) -> String {
+        "\(uuid ?? "#\(bar.displayID)")|\(points(bar.screen.width))|\(bar.buttons.count)"
+    }
+
+    /// The file a screen's looks are kept in: by its display's UUID and its size. "UUID-2560x1440".
+    static func looks(display: String, screen: CGSize) -> String {
+        "\(display)-\(points(screen.width))x\(points(screen.height))"
+    }
+
+    /// The file a bar's strip is kept in: by its screen, as its looks are, and the bar's height. Those decide how deep
+    /// in the bar the captions sit and what lies behind them; the number of thumbnails doesn't, so 16 desktops and 17
+    /// share a strip. "UUID-2560x1440-146".
+    static func strip(display: String, screen: CGSize, barHeight: CGFloat) -> String {
+        "\(looks(display: display, screen: screen))-\(points(barHeight))"
+    }
+
+    private static func points(_ length: CGFloat) -> Int {
+        Int(length.rounded())
+    }
+}
+
 extension CGRect {
     /// Whether this is `other` to within `tolerance` points: its least x and y, its width and its height each, the
     /// bound included.

@@ -190,11 +190,6 @@ enum CaptionLookStore {
         let looks: [Look]
     }
 
-    /// The file a screen's looks are kept in: its display's UUID and its size in points.
-    static func file(display: String, screen: CGSize) -> String {
-        "\(display)-\(Int(screen.width.rounded()))x\(Int(screen.height.rounded()))"
-    }
-
     /// What each file holds, as read or written: on the caches' queue only.
     private static var written = WrittenFiles<CaptionLooks.ScreenLooks> { $0.holdsSame(as: $1) }
 

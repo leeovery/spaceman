@@ -1220,7 +1220,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// display's resolution changes, it would replay a grow, or a desktop coming or going, off the thumbnails.
     func testThumbnailsPlacesSeenBeforeAreTakenOnlyWhileTheirScreenIsWhereItWas() {
         let seen = thumbnailBar(on: builtIn)
-        let layouts = ["\(seen.displayID)|16": seen.atRest().centred()]
+        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): seen.atRest().centred()]
         func known(_ count: Int, on screen: CGRect) -> BarLayout? {
             MissionControlLabels.knownLayout(of: count, on: thumbnailBar(height: 40, on: screen), in: layouts)
         }
@@ -2052,7 +2052,7 @@ final class MissionControlLabelsTests: XCTestCase {
         return strips
     }
 
-    private var magnifiedKey: String { CaptionStrip.key(display: "PRIMARY", screen: primary.size, barHeight: 146) }
+    private var magnifiedKey: String { BarKey.strip(display: "PRIMARY", screen: primary.size, barHeight: 146) }
 
     /// The magnified bar drawn at `time` with the thumbnail at `place` hovered, measured to have `colors`.
     @discardableResult
@@ -2083,7 +2083,7 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testAStripIsKeptByDisplayScreenSizeAndBarHeightWhateverTheNumberOfThumbnails() {
-        XCTAssertEqual(CaptionStrip.key(display: "PRIMARY", screen: primary.size, barHeight: 146.4),
+        XCTAssertEqual(BarKey.strip(display: "PRIMARY", screen: primary.size, barHeight: 146.4),
                        "PRIMARY-2560x1440-146")
         var strips = strips()
         XCTAssertEqual(strips.key(for: magnifiedBar), magnifiedKey)
@@ -2912,17 +2912,21 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// Each magnifying bar's hover is kept for the run by display, screen width and number of thumbnails.
     func testAMagnifyingBarsHoverIsKeptForTheRunByDisplayScreenWidthAndNumberOfThumbnails() {
-        XCTAssertEqual(BarMagnification.key(of: magnifiedBar), "1|2560|16")
-        XCTAssertEqual(BarMagnification.key(of: thumbnailBar(count: 9, on: fractionalInfo.frame)), "2|1512|9")
+        let run = BarKey.Run(thumbnailBar(count: 9, on: fractionalInfo.frame))
+        XCTAssertEqual(run.display, 2)
+        XCTAssertEqual(run.width, 1512)
+        XCTAssertEqual(run.count, 9)
+        XCTAssertEqual(BarKey.Run(magnifiedBar), BarKey.Run(thumbnailBar()))
+        XCTAssertNotEqual(BarKey.Run(magnifiedBar), BarKey.Run(thumbnailBar(count: 15)))
     }
 
     /// Where thumbnails were laid out is kept for the run by display and number of thumbnails.
     func testWhereThumbnailsWereLaidOutIsKeptForTheRunByDisplayAndNumberOfThumbnails() {
-        let layouts = ["1|16": thumbnailBar().atRest().centred()]
+        let layouts = [BarKey.Layout(display: 1, count: 16): thumbnailBar().atRest().centred()]
         XCTAssertNotNil(MissionControlLabels.knownLayout(of: 16, on: thumbnailBar(height: 40), in: layouts))
     }
 
-    private var primaryLooksFile: String { CaptionLookStore.file(display: "PRIMARY", screen: primary.size) }
+    private var primaryLooksFile: String { BarKey.looks(display: "PRIMARY", screen: primary.size) }
 
     /// The names row's looks a run captured on the primary screen over `background`, `top` below the bar's top.
     private func namesRowLooks(over background: String = "hills", top: CGFloat = 7.5) throws -> CaptionLooks {

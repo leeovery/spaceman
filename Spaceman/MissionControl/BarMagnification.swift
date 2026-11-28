@@ -34,15 +34,10 @@ struct BarMagnification {
     /// Each display's UUID, which, unlike its ID, stays the same from one launch to the next.
     private var displays: [CGDirectDisplayID: String] = [:]
 
-    /// A bar's screen, by display and width, and its number of thumbnails, for the run.
-    static func key(of bar: BarLayout) -> String {
-        "\(bar.displayID)|\(Int(bar.screen.width.rounded()))|\(bar.buttons.count)"
-    }
-
     /// What is learned of `bar` is kept by: its screen, by display UUID and width, and its number of thumbnails,
     /// whether its thumbnails fit at full size. A display whose UUID isn't known goes by its ID, for the run only.
     private func learnedKey(of bar: BarLayout) -> String {
-        "\(displays[bar.displayID] ?? "#\(bar.displayID)")|\(Int(bar.screen.width.rounded()))|\(bar.buttons.count)"
+        BarKey.magnification(of: bar, display: displays[bar.displayID])
     }
 
     /// What has been learned of bars on displays known by UUID, to keep on disk.
