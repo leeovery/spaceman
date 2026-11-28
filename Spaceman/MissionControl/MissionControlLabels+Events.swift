@@ -24,9 +24,7 @@ extension MissionControlLabels {
     func observeWindowServer() {
         guard !registeredWindowServerEvents else { return }
         registeredWindowServerEvents = true
-        seesMissionControlBegin = WindowServerEvents.observe(
-            [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded]
-        ) { [weak self] type, time, payload in
+        seesMissionControlBegin = environment.observeWindowServer { [weak self] type, time, payload in
             self?.windowServerEvent(type, at: time, payload: payload)
         }
     }

@@ -12,10 +12,10 @@ extension MissionControlLabels {
 
     /// Asks, once per launch, for the Screen Recording permission the native look needs.
     func requestCaptureAccessIfNeeded() {
-        guard !requestedCaptureAccess, MissionControlLabelStyle.needsScreenRecordingNow() else { return }
+        guard !requestedCaptureAccess, environment.needsScreenRecording() else { return }
         requestedCaptureAccess = true
         Self.log.log("Asking for Screen Recording, to match Mission Control's captions")
-        CGRequestScreenCaptureAccess()
+        environment.requestScreenRecording()
     }
 
     /// Readies the native look for a session on `screens`: the style is decided afresh, captures start afresh,

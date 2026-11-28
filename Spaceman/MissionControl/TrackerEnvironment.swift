@@ -76,6 +76,19 @@ struct TrackerEnvironment {
     var onMain: @Sendable (@escaping () -> Void) -> Void
     /// Runs work off the main thread.
     var offMain: (@escaping @Sendable () -> Void) -> Void
+    /// Calls the poll on the main thread every interval given, until the stop it hands back is called.
+    var schedulePoll: (TimeInterval, @escaping () -> Void) -> () -> Void
+    /// Hands the window server's Mission Control events, its start and its end, to the handler from now on; whether
+    /// the window server took them.
+    var observeWindowServer: (@escaping WindowServerEvents.Handler) -> Bool
+    /// Whether to ask for the Screen Recording the native look needs.
+    var needsScreenRecording: () -> Bool
+    /// Asks for Screen Recording.
+    var requestScreenRecording: () -> Void
+    /// Starts the debug motion recording, if it is on.
+    var startRecorder: () -> Void
+    /// Stops the debug motion recording.
+    var stopRecorder: () -> Void
 
     /// The pointer in Accessibility's coordinates.
     func axMouseLocation() -> CGPoint {
@@ -113,7 +126,16 @@ extension TrackerEnvironment {
         windowsOnScreen: { ListedWindow.onScreen() },
         isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
         onMain: { DispatchQueue.main.async(execute: $0) },
-        offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) })
+        offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
+        schedulePoll: MissionControlLabels.schedulePoll,
+        observeWindowServer: {
+            WindowServerEvents.observe(
+                [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded], handler: $0)
+        },
+        needsScreenRecording: { MissionControlLabelStyle.needsScreenRecordingNow() },
+        requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
+        startRecorder: { MissionControlMotionRecorder.shared.start() },
+        stopRecorder: { MissionControlMotionRecorder.shared.stop() })
 
     /// The running app's process, and its element, answering within `MissionControlLabels.axMessagingTimeout`.
     private static func findRunningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {

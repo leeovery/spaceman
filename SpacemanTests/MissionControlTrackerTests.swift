@@ -86,4 +86,136 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertTrue(system.notes.contains { $0.text == "drop at 30,40" })
         XCTAssertEqual(reader.remeasuresSoon, 1)
     }
+
+    // MARK: - Running
+
+    func testTurningTheLabelsOnListensPollsAndRecordsAndTurningThemOffUndoesIt() {
+        let labels = makeLabels()
+
+        labels.start()
+        labels.start()
+
+        XCTAssertTrue(labels.isRunning)
+        XCTAssertNotNil(system.windowServerHandler)
+        // The window server's events catch every open: the poll is only a safety net.
+        XCTAssertEqual(system.polls.map(\.interval), [1])
+        XCTAssertEqual(swipe.starts, 1)
+        XCTAssertEqual(system.recorderStarts, 1)
+
+        labels.stop()
+
+        XCTAssertFalse(labels.isRunning)
+        XCTAssertEqual(system.polls.map(\.stopped), [true])
+        XCTAssertEqual(swipe.stops, 1)
+        XCTAssertEqual(swipe.starts, 1)
+        XCTAssertEqual(system.recorderStops, 1)
+        XCTAssertEqual(overlay.closes, 1)
+    }
+
+    func testWithoutTheWindowServersEventsTheLabelsPollEvery50ms() {
+        system.takesWindowServerEvents = false
+        let labels = makeLabels()
+
+        labels.start()
+
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
+    }
+
+    func testTheWindowServersEventsReachRunningLabels() {
+        let labels = makeLabels()
+        labels.start()
+
+        system.post(WindowServerEvents.missionControlBegan)
+
+        XCTAssertTrue(labels.isTracking)
+    }
+
+    func testRunningLabelsAskForScreenRecordingOnceWhenTheNativeLookNeedsIt() {
+        system.needsScreenRecording = true
+        let labels = makeLabels()
+
+        labels.start()
+        labels.stop()
+        labels.start()
+
+        XCTAssertEqual(system.screenRecordingRequests, 1)
+    }
+
+    func testASwitchOfSpaceHasRunningLabelsReadWhatTheScreensShowOnceTheRunLoopTurns() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels()
+        labels.start()
+        XCTAssertEqual(system.backgroundReads, 1)
+
+        system.currentSpaceIDs = ["7"]
+        labels.activeSpaceChanged()
+
+        XCTAssertEqual(labels.currentSpaceIDs, ["7"])
+        XCTAssertEqual(system.backgroundReads, 1)
+        system.main.drain()
+        XCTAssertEqual(system.backgroundReads, 2)
+    }
+
+    func testASwitchOfSpaceHasLabelsThatAreOffReadNothing() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels()
+
+        labels.activeSpaceChanged()
+        system.main.drain()
+
+        XCTAssertEqual(system.backgroundReads, 0)
+    }
+
+    func testAnEndedDockIsLookedForAfresh() {
+        let labels = makeLabels()
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now + 1)
+        labels.endTracking()
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+
+        labels.appTerminated(FakeSystem.dockPID)
+        labels.missionControlBegan(at: system.now + 2)
+
+        XCTAssertEqual(system.appsAsked, ["com.apple.dock", "com.apple.dock"])
+    }
+
+    func testResettingRunningLabelsEndsTrackingClosesTheWindowsAndListensForSwipesAfresh() {
+        system.labelStyle = .nativeLook
+        system.backgrounds = [CaptionLooks.screenKey(FakeSystem.screen.frame): "hills"]
+        let labels = makeLabels()
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        let reads = system.backgroundReads
+
+        labels.reset(reason: "screens changed")
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(reader.ends, 1)
+        XCTAssertEqual(overlay.closes, 1)
+        XCTAssertEqual(swipe.stops, 1)
+        XCTAssertEqual(swipe.starts, 2)
+        XCTAssertEqual(system.backgroundReads, reads)
+        system.main.drain()
+        XCTAssertEqual(system.backgroundReads, reads + 1)
+    }
+
+    func testTheWindowsOverTheBarsAreListedOffTheMainThreadAndNotedOnIt() {
+        system.isRecording = true
+        system.windows = [ListedWindow(
+            layer: 20, owner: "Dock", pid: FakeSystem.dockPID, bounds: CGRect(x: 0, y: 0, width: 2560, height: 146),
+            name: nil)]
+        let labels = makeLabels()
+        let noted = { (prefix: String) in self.system.notes.contains { $0.text.hasPrefix(prefix) } }
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertFalse(noted("windows over the bar"))
+        system.background.drain()
+        XCTAssertFalse(noted("windows over the bar"))
+        system.main.drain()
+
+        XCTAssertTrue(noted("windows over the bar (tracking began): 20 Dock 0,0,2560,146; +0 at layer 0"))
+        XCTAssertTrue(noted("overlay level 21 would be: above the Dock's layer 20, below the menu bar's 24"))
+    }
 }

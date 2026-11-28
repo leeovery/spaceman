@@ -26,7 +26,7 @@ final class FakeQueue {
 }
 
 /// The system as a tracker test has it: one screen, the Dock running, Accessibility granted, nothing named or kept,
-/// the debug recording off, and the main and background queues run by the test.
+/// the debug recording off, and the main and background queues and the window server's events driven by the test.
 final class FakeSystem {
     static let dockPID: pid_t = 4242
     static let screen = ScreenInfo(
@@ -62,6 +62,9 @@ final class FakeSystem {
     var windows: [ListedWindow]? = []
     var isRecording = false
     var isDebuggingLooks = false
+    /// Whether the window server takes the Mission Control events the labels listen for.
+    var takesWindowServerEvents = true
+    var needsScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
 
@@ -76,10 +79,23 @@ final class FakeSystem {
     private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
     private(set) var reorders = 0
+    private(set) var backgroundReads = 0
+    /// Each poll scheduled, by its interval, and whether it has been stopped. Never run: a poll messages the Dock's
+    /// element through Accessibility.
+    private(set) var polls: [(interval: TimeInterval, stopped: Bool)] = []
+    private(set) var windowServerHandler: WindowServerEvents.Handler?
+    private(set) var screenRecordingRequests = 0
+    private(set) var recorderStarts = 0
+    private(set) var recorderStops = 0
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults) {
         self.defaults = defaults
+    }
+
+    /// The window server posting a Mission Control event, to whoever listens.
+    func post(_ type: Int32, payload: [UInt8] = []) {
+        windowServerHandler?(type, now, payload)
     }
 
     func environment() -> TrackerEnvironment {
@@ -107,7 +123,10 @@ final class FakeSystem {
             defaults: defaults,
             labelStyle: { [unowned self] in self.labelStyle },
             storedNames: { [unowned self] in self.storedNames },
-            backgrounds: { [unowned self] in self.backgrounds },
+            backgrounds: { [unowned self] in
+                self.backgroundReads += 1
+                return self.backgrounds
+            },
             captureLooks: { [unowned self] jobs, backgrounds, done in
                 self.lookCaptures.append(LookCapture(jobs: jobs, backgrounds: backgrounds, done: done))
             },
@@ -130,7 +149,20 @@ final class FakeSystem {
             windowsOnScreen: { [unowned self] in self.windows },
             isDebuggingLooks: { [unowned self] in self.isDebuggingLooks },
             onMain: { [unowned self] in self.main.run($0) },
-            offMain: { [unowned self] in self.background.run($0) })
+            offMain: { [unowned self] in self.background.run($0) },
+            schedulePoll: { [unowned self] interval, _ in
+                let index = self.polls.count
+                self.polls.append((interval, false))
+                return { [unowned self] in self.polls[index].stopped = true }
+            },
+            observeWindowServer: { [unowned self] handler in
+                self.windowServerHandler = handler
+                return self.takesWindowServerEvents
+            },
+            needsScreenRecording: { [unowned self] in self.needsScreenRecording },
+            requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
+            startRecorder: { [unowned self] in self.recorderStarts += 1 },
+            stopRecorder: { [unowned self] in self.recorderStops += 1 })
     }
 }
 

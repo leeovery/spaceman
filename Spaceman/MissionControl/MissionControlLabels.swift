@@ -32,7 +32,8 @@ final class MissionControlLabels {
     static let log = Logger(
         subsystem: Constants.AppInfo.bundleId, category: "missionControlLabels")
 
-    private var timer: Timer?
+    /// Stops the poll while the labels are on; nil while they are off.
+    private var stopPolling: (() -> Void)?
     private var apps: [String: (pid: pid_t, element: AXUIElement)] = [:]
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
@@ -354,28 +355,36 @@ final class MissionControlLabels {
         }
     }
 
-    private func start() {
-        guard timer == nil else { return }
+    /// Whether the labels are on: looking for Mission Control, and following it once it opens.
+    var isRunning: Bool { stopPolling != nil }
+
+    /// Turns the labels on.
+    func start() {
+        guard !isRunning else { return }
         if environment.spacesBarIsInDock { observeWindowServer() }
         let interval = seesMissionControlBegin ? Self.eventBackedPollInterval : pollInterval
-        let pollTimer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            self?.poll()
-        }
-        pollTimer.tolerance = interval * Self.pollToleranceFraction
-        RunLoop.main.add(pollTimer, forMode: .common)
-        timer = pollTimer
+        stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
         if environment.spacesBarIsInDock { swipe.start() }
         requestCaptureAccessIfNeeded()
-        MissionControlMotionRecorder.shared.start()
+        environment.startRecorder()
     }
 
-    private func stop() {
-        timer?.invalidate()
-        timer = nil
+    /// Turns the labels off.
+    func stop() {
+        stopPolling?()
+        stopPolling = nil
         swipe.stop()
-        MissionControlMotionRecorder.shared.stop()
+        environment.stopRecorder()
         reset(reason: "disabled")
+    }
+
+    /// Calls `poll` on the main run loop every `interval`, up to `pollToleranceFraction` of it late, until stopped.
+    static func schedulePoll(every interval: TimeInterval, _ poll: @escaping () -> Void) -> () -> Void {
+        let timer = Timer(timeInterval: interval, repeats: true) { _ in poll() }
+        timer.tolerance = interval * pollToleranceFraction
+        RunLoop.main.add(timer, forMode: .common)
+        return { timer.invalidate() }
     }
 
     /// Drops cached AX elements, measurements and label windows, so the next poll starts as fresh
@@ -393,7 +402,7 @@ final class MissionControlLabels {
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if timer != nil, environment.spacesBarIsInDock {
+        if isRunning, environment.spacesBarIsInDock {
             swipe.stop()
             swipe.start()
         }
@@ -488,7 +497,7 @@ final class MissionControlLabels {
     /// turn that ends tracking can begin it again straight away, as a fresh open does.
     private func readBackgroundsSoon() {
         environment.onMain { [weak self] in
-            guard let self, self.timer != nil else { return }
+            guard let self, self.isRunning else { return }
             self.readBackgroundsIfDue()
         }
     }
