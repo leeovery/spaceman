@@ -78,7 +78,8 @@ enum SpacesBarHost {
 
 /// Where a host keeps its Spaces Bars in its Accessibility, and how they are read there, each asked through the client
 /// handed it: so the poll, its drawing at rest and the reader find and read the bars alike, through the one client
-/// their bar source holds. A test stands in for any part.
+/// their bar source holds. A test stands in for any part. The reader calls them on its queue, and they aren't
+/// `@Sendable`: they hold no state shared with another thread.
 struct BarFinding {
     /// The host's bars, by its app's element.
     var bars: (_ app: AXUIElement, _ ax: AXClient) -> [AXUIElement]

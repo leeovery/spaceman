@@ -97,7 +97,7 @@ struct BarLayout {
         labelHeight: CGFloat
     ) -> BarLayout? {
         guard count == buttons.count, let raw, raw.count == buttons.count else { return nil }
-        let frames = normaliser.row(raw, frame)
+        let frames = normaliser.rects(of: raw, on: frame)
         var followed = self
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = raw.first?.minX

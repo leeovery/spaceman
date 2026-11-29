@@ -14,6 +14,11 @@ import ApplicationServices
 /// are and on which kind of bar it is, which the bar's own frame tells; a lone button on the bar, as the one that adds
 /// a desktop, is taken alone. The bar's own frame is taken as Accessibility gives it, and so are the positions of the
 /// first and last buttons the follower reads again to notice a shift.
+///
+/// A row's rects must move as its frames do when the row slides across: the follower moves a shifted layout's rects
+/// by the raw distance Accessibility has the buttons slide, without asking `row` again. One that hangs on where the
+/// row sits, as a scale across the screen would, needs the shift to re-run `row` on frames moved instead. Its closures
+/// are called on the reader's queue, and aren't `@Sendable`: they hold no state shared with another thread.
 struct RowNormaliser {
     /// The rects of a row of buttons whose Accessibility frames are `raw`, left to right, one each, on a bar whose
     /// frame is `bar`.
@@ -23,6 +28,13 @@ struct RowNormaliser {
 
     /// Frames that are already the rects on screen, taken as they are.
     static let identity = RowNormaliser(row: { raw, _ in raw }, button: { raw, _ in raw })
+
+    /// `row`'s rects of `raw` on a bar whose frame is `bar`: one each, as those who zip them with the buttons need.
+    func rects(of raw: [CGRect], on bar: CGRect) -> [CGRect] {
+        let rects = row(raw, bar)
+        assert(rects.count == raw.count, "a row normaliser made \(rects.count) rects of \(raw.count) frames")
+        return rects
+    }
 }
 
 /// Reads the Spaces Bars through Accessibility, a read at a time, for a reader that keeps it on its queue: it measures
@@ -181,9 +193,8 @@ struct BarFollower {
             else { continue }
             let list = finding.list(bar, ax)
             let raw = list?.buttons ?? []
-            let found = zip(raw, normaliser.row(raw.map(\.frame), barFrame)).map { button, frame -> AXButton in
-                (button.element, frame, button.title)
-            }
+            let rects = normaliser.rects(of: raw.map(\.frame), on: barFrame)
+            let found = zip(raw, rects).map { button, frame -> AXButton in (button.element, frame, button.title) }
             let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
