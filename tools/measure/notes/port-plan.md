@@ -85,12 +85,14 @@ references (add files one PR at a time).
   1327 and 1328; WindowManager's 1508 alone, told apart by whether Mission Control shows (tracked, or tracking ended
   under 0.6s ago, the close's own event coming late, R72). WindowManager has `.windowServerEvents` on, but its poll
   keeps 50ms, as `announcesEveryOpen` is false (R73). The open is hidden from the event's own time
-  (`beginTracking(announcedAt:)`), or from the poll's start without one. The answers (`WindowManagerMotion`):
+  (`beginTracking(announcedAt:)`), or from the poll's start without one, and from the session's first reading of a
+  bar too, the later end winning. The answers (`WindowManagerMotion`):
   - open: hide 135ms: the event within 5ms of AX's first bar (B0), the names row at rest 129ms after AX in r1's
     warm-up;
-  - grow: hide 670ms from the reading that first shows the names grown (`noticeHiddenGrow` in `take()`), the
-    pointer's hide gone: AX switches 27-41ms after the pointer, 15's captions settle 650-700ms after it, 16's band
-    about 525ms;
+  - grow: hide 670ms from the reading that first shows the names grown (`noticeHiddenGrow` in `take()`), or that
+    first shows a bar already grown, the pointer in the names' band as Mission Control opened (a hot corner, or the
+    pointer on the menu bar); the pointer's hide gone: AX switches 27-41ms after the pointer, 15's captions settle
+    650-700ms after it, 16's band about 525ms;
   - shift at 15: hide 670ms from the reading (AX 23ms after the pointer leaves, settled about 690ms after);
   - add, remove: hide 1s, a guess (the Dock's add, its longest glide);
   - closes, clickClose, choose, reverse, zoom, makeRoom, dropSettle: follow, with why; the swipe follows the reader
@@ -105,10 +107,11 @@ references (add files one PR at a time).
   before, from `open -a`, Ctrl+Up, a hot corner and a swipe; whether 1508 comes for a hot corner and a swipe (R73),
   and when after each close (R72); at 15, no frame of labels over captions already riding before the grow's cut,
   and the labels back as the captions settle under the thumbnails; at 16, the names cut and the labels cut in the
-  same frame, then only the hovered picture labelled, none between pictures or off the bar; 15's slide-back
-  covered from its first moved frame to its last (a second slide, for B4's replay); a desktop added and removed at
-  15 against the 1s guess; every close's captions bare only between AX's report and the first moved frame; the
-  zoom (R69).
+  same frame (a review held that the hide from the reading starts a frame or two after the names start to change
+  at 16; the film decides whether it needs a lead, R55), then only the hovered picture labelled, none between
+  pictures or off the bar; 15's slide-back covered from its first moved frame to its last (a second slide, for B4's
+  replay); a desktop added and removed at 15 against the 1s guess; every close's captions bare only between AX's
+  report and the first moved frame; the zoom (R69).
 - B2a straight after B1b, the names-row close: replay from AX (27ms, 243ms, (0.222, 0.060, 0.270, 1.005)) once B0
   answers R28, with R28's tracker half (what 27's "bar closed" means) and R29. B2b the thumbnails' closes, measured in
   `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow + draw-in at 16 (cut). B4 grow at 15
@@ -287,11 +290,12 @@ Left by A6c.
   until the names cut. If cover.py finds the labels a frame late at 15, over captions already riding,
   `Disposition.hide` needs a lead as well as a span.
 - R56. Where each hide's span is measured from, as B1b's spans were fitted: the open from the window server's event
-  time where it starts tracking (`beginTracking(announcedAt:)`), else from the poll's `trackingStarted`; the grow,
-  the shift, and an add or remove without the window server, from when the reader noticed the change (halfway between
-  its last two readings), the grow at the reading that first shows the names grown (`noticeHiddenGrow` in `take()`;
-  no hide starts at the pointer); an add or remove with it from
-  its "began"; the reverse from the window server's event or when the reader noticed the bar coming back in.
+  time where it starts tracking (`beginTracking(announcedAt:)`), else from the poll's `trackingStarted`, and from
+  when the reader noticed the session's first bar, the later end winning; the grow, the shift, and an add or remove
+  without the window server, from when the reader noticed the change (halfway between its last two readings), the
+  grow at the reading that first shows the names grown, or a bar first seen grown (`noticeHiddenGrow` in `take()`;
+  no hide starts at the pointer); an add or remove with it from its "began"; the reverse from the window server's
+  event or when the reader noticed the bar coming back in.
 - R57. (With R3's tail.) A hide draws its screens empty, their windows kept in: `render`'s `held` screens, never
   `hide()`'s `orderOut`, as a window ordered back in reaches the screen about 3 frames late. The overlay shows a held
   screen's window empty, orders it back in if it is out (a hide starting after the `.hidden` wait ordered the windows
@@ -361,14 +365,17 @@ Left by B1b.
 - R72. 1508 marks the open and the close alike, told apart by the tracker's own state: an event while tracked, or
   under 0.6s (`closeEventWindow`) after tracking ended, is the close's; any other an open. The window rests on one
   probe close whose event came 434ms after AX had the bar closed (the other 2ms). A close's event later than that
-  starts a tracking that finds no bar and ends after `appearGrace` (0.3s), drawing nothing; an open within it is left
-  to the poll, up to 60ms late. An event while the poll has just begun tracking an open is taken for a close and only
-  sets `missionControlEndedAt`, harmless while no close is replayed. Films of more closes, from both rows, time it.
+  starts a tracking that finds no bar and ends after `appearGrace` (0.3s), drawing nothing; an open inside that
+  wait has its own event taken for a close, and is hidden from its first bar's reading instead
+  (`testAnOpenInsideASessionAStrayEventBeganIsHiddenFromItsFirstBar`). An open within the window after tracking ends
+  is left to the poll, up to 60ms late. An event while the poll has just begun tracking an open is taken for a close
+  and only sets `missionControlEndedAt`, harmless while no close is replayed. Films of more closes, from both rows,
+  time it.
 - R73. `MissionControlEvents.announcesEveryOpen` keeps WindowManager's poll at 50ms: 1508 was filmed for `open -a` and
   Ctrl+Up only. Once a hot corner and a swipe are shown to send it, set it true for the 1s safety net, as the Dock's.
 - R74. A reset while tracked (screens changed, wake, unlock) ends tracking, and the next poll begins it again with the
-  open's hide: the labels go for 135ms over a bar at rest. Harmless while resets are rare; a reset that keeps tracking
-  would skip it.
+  open's hide: the labels go for 135ms over a bar at rest, or 670ms over thumbnails, as the bar's first reading has
+  it grown already. Harmless while resets are rare; a reset that keeps tracking would skip it.
 
 Cleared, struck from the list:
 - R2 (reader made by the source; remainder with R44) and R36 (readers take order and names from the environment), by
