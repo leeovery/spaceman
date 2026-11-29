@@ -12,7 +12,8 @@ that overlap are one caption, their union (the grow at 15 crossfades two caption
 
 Labels come from the two films on the same refresh: the shown film is the native one with Spaceman's windows on it,
 so where they differ, in luma or in colour, by more than the films' compression noise, a label is drawn. Each part
-of that, split along the columns and rows where nothing differs, is a label's box (`label_boxes`).
+of that, split along the columns and rows where nothing differs, is a label's box (`label_boxes`). The colour planes
+are half the size, so an edge seen only in colour, where a plate is as light as what it covers, is placed to 1pt.
 
 A caption is covered when one label's box holds its ink box to within the tolerance on every side; otherwise it
 shows, its offset being how far its ink sticks out of the label that touches it most ("bare": none touches it).
