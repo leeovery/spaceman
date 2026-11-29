@@ -3,8 +3,10 @@
 Run every script here with numpy, e.g.:
     uv run --offline --no-project --with numpy python tools/measure/analysis/<script>.py tools/measure/runs/r2
 
-A run folder holds log.txt, native.mov and shown.mov (see film27.swift). Films are the main display's top 200pt at
-2x (5120x400 px), one frame each time the screen changed, so frame n's time is the log's `<film> frame n` line.
+A run folder holds log.txt, native.mov, shown.mov and, in runs since it was added, labels.mov (see film27.swift).
+Films are the main display's top 200pt at 2x (5120x400 px) unless the run says otherwise in its
+`<film> filming WxH px` line (`film27 --band`), one frame each time the screen changed, so frame n's time is the
+log's `<film> frame n` line.
 The first use of a film decodes its luma once into MC27_CACHE (default: the temp folder), about 2MB a frame,
 and later uses memory-map it.
 """
@@ -16,7 +18,7 @@ import tempfile
 import numpy as np
 
 FFMPEG = '/opt/homebrew/bin/ffmpeg'
-W, H = 5120, 400
+W, H = 5120, 400  # a film's size in px unless its log says otherwise
 SCALE = 2.0  # px per pt
 CACHE = os.environ.get('MC27_CACHE', os.path.join(tempfile.gettempdir(), 'mc27-cache'))
 
@@ -59,9 +61,14 @@ class Run:
     def __init__(self, folder):
         self.folder = folder.rstrip('/')
         self.name = os.path.basename(self.folder)
-        self.frames = {'native': [], 'shown': []}
+        self.frames = {'native': [], 'shown': [], 'labels': []}
+        self.size = {}  # film: (width, height) px
+        self.refresh_hz = None  # the main display's, from runs that log it
+        self.stopping = {}  # film: when film27 began to stop it, from runs that log it
         self.bars, self.marks, self.pointer, self.events, self.dropped, self.lines = [], [], [], [], [], []
-        for line in open(os.path.join(self.folder, 'log.txt')):
+        with open(os.path.join(self.folder, 'log.txt')) as log:
+            lines = log.readlines()
+        for line in lines:
             parts = line.split()
             if len(parts) < 2:
                 continue
@@ -85,12 +92,19 @@ class Run:
                         x, y, w, h = (float(v) for v in nums.split(','))
                         buttons.append(Button(name, x, y, w, h))
                 self.bars.append(Bar(t, buttons, group))
+            elif rest[0] in self.frames and len(rest) >= 3 and rest[1] == 'filming':
+                self.size[rest[0]] = tuple(int(v) for v in rest[2].split('x'))
             elif rest[0] == 'mark':
                 self.marks.append((t, ' '.join(rest[1:])))
             elif rest[0] in ('key', 'click'):
                 self.events.append((t, ' '.join(rest[:2]) if rest[0] == 'click' else ' '.join(rest)))
-            elif len(rest) >= 2 and rest[1] == 'dropped':
+            elif rest[0] in self.frames and ('dropped' in rest or rest[1:3] == ['append', 'failed:']):
                 self.dropped.append((t, rest[0]))
+            elif rest[0] in self.frames and (rest[1:] == ['stopping'] or rest[1:3] == ['stream', 'stopped:']):
+                # film27 stopping it, or its stream dying mid-run: the first of them
+                self.stopping[rest[0]] = min(self.stopping.get(rest[0], t), t)
+            elif rest[:2] == ['main', 'display'] and 'refreshing' in rest:
+                self.refresh_hz = float(rest[rest.index('refreshing') + 2])  # 0 when macOS gave no rate
             else:
                 self.lines.append((t, ' '.join(rest)))
         self.bar_times = [b.t for b in self.bars]
@@ -133,22 +147,47 @@ class Run:
 
     # -- frames --
     def film(self, film='native'):
-        """The film's luma as a memory map of shape (frames, 400, 5120), uint8."""
-        if film in self._films:
-            return self._films[film]
+        """The film's luma as a memory map of shape (frames, height, width), uint8: (n, 400, 5120) by default."""
+        w, h = self.size.get(film, (W, H))
+        return self._decoded(film, 'y8', (h, w), self._decode_luma)
+
+    def chroma(self, film='native'):
+        """The film's colour, its U and V planes at half the size each way (the films are 4:2:0), as a memory map
+        of shape (frames, 2, height / 2, width / 2), uint8. About 1MB a frame in the cache."""
+        w, h = self.size.get(film, (W, H))
+        return self._decoded(film, 'uv8', (2, h // 2, w // 2), self._decode_chroma)
+
+    def _decoded(self, film, kind, shape, decode):
+        if (film, kind) in self._films:
+            return self._films[film, kind]
         os.makedirs(CACHE, exist_ok=True)
-        path = os.path.join(CACHE, f'{self.name}_{film}_{os.path.getsize(self.movie(film))}.y8')
+        path = os.path.join(CACHE, f'{self.name}_{film}_{os.path.getsize(self.movie(film))}.{kind}')
         if not os.path.exists(path):
-            tmp = path + '.part'
-            with open(tmp, 'wb') as out:
-                subprocess.run([FFMPEG, '-v', 'error', '-i', self.movie(film), '-fps_mode', 'passthrough',
-                                '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], stdout=out, check=True)
-            os.rename(tmp, path)
-        n = os.path.getsize(path) // (W * H)
+            with open(path + '.part', 'wb') as out:
+                decode(film, out)
+            os.rename(path + '.part', path)
+        n = os.path.getsize(path) // int(np.prod(shape))
         assert n == len(self.frames[film]), f'{film}: decoded {n} frames, logged {len(self.frames[film])}'
-        m = np.memmap(path, dtype=np.uint8, mode='r', shape=(n, H, W))
-        self._films[film] = m
+        m = np.memmap(path, dtype=np.uint8, mode='r', shape=(n,) + shape)
+        self._films[film, kind] = m
         return m
+
+    def _ffmpeg(self, film, pix_fmt):
+        return [FFMPEG, '-v', 'error', '-i', self.movie(film), '-fps_mode', 'passthrough', '-f', 'rawvideo',
+                '-pix_fmt', pix_fmt, '-']
+
+    def _decode_luma(self, film, out):
+        subprocess.run(self._ffmpeg(film, 'gray'), stdout=out, check=True)
+
+    def _decode_chroma(self, film, out):
+        """Decodes 4:2:0 frames and keeps each one's U and V planes, which follow its luma."""
+        w, h = self.size.get(film, (W, H))
+        luma, frame = w * h, w * h * 3 // 2
+        with subprocess.Popen(self._ffmpeg(film, 'yuv420p'), stdout=subprocess.PIPE) as decoder:
+            while chunk := decoder.stdout.read(frame):
+                out.write(chunk[luma:])
+        if decoder.returncode:
+            raise subprocess.CalledProcessError(decoder.returncode, FFMPEG)
 
     def movie(self, film):
         return os.path.join(self.folder, f'{film}.mov')
@@ -161,13 +200,6 @@ def save_png(path, image):
     h, w = image.shape[:2]
     subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', fmt, '-s', f'{w}x{h}', '-i', '-',
                     path], input=image.tobytes(), check=True)
-
-
-def rgb_frame(movie, n):
-    """Frame n of a film in colour, (400, 5120, 3) uint8, decoded on its own (slow: decodes from the start)."""
-    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', movie, '-vf', f'select=eq(n\\,{n})', '-frames:v', '1',
-                          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, check=True).stdout
-    return np.frombuffer(raw, np.uint8).reshape(H, W, 3)
 
 
 # -- cubic Bézier, as CSS cubic-bezier() and Spaceman's CubicBezier --
@@ -340,8 +372,9 @@ def fit_series(series, delays=None, durations=None, curves=None, init=None):
 
 
 def describe_fit(name, fit, reference_name):
-    text = (f'{name}: delay {fit["delay"] * 1000:.0f}ms after {reference_name}, duration {fit["duration"] * 1000:.0f}ms, '
-            f'{fmt_bezier(fit["curve"])}; {fit["n"]} samples, rms {fit["rms"]:.2f}pt, worst {fit["worst"]:.2f}pt')
+    text = (f'{name}: delay {fit["delay"] * 1000:.0f}ms after {reference_name}, '
+            f'duration {fit["duration"] * 1000:.0f}ms, {fmt_bezier(fit["curve"])}; {fit["n"]} samples, '
+            f'rms {fit["rms"]:.2f}pt, worst {fit["worst"]:.2f}pt')
     if fit.get('dropped'):
         f0 = fit['first']
         text += (f' (after leaving out {fit["dropped"]} samples off by a refresh; on all {f0["n"]}: rms '
@@ -370,7 +403,7 @@ def find_text(frame, x0, x1, y0, y1, min_contrast=35, bright=True):
     Edges are where the ink profile crosses half its peak, interpolated."""
     X0, X1, Y0, Y1 = (int(round(v * SCALE)) for v in (x0, x1, y0, y1))
     X0, Y0 = max(X0, 0), max(Y0, 0)
-    X1, Y1 = min(X1, W), min(Y1, H)
+    X1, Y1 = min(X1, frame.shape[1]), min(Y1, frame.shape[0])
     if X1 - X0 < 8 or Y1 - Y0 < 6:
         return None
     img = frame[Y0:Y1, X0:X1].astype(np.float32)
@@ -422,7 +455,7 @@ def gap_columns(frame, y0, y1, x0=0, x1=None, grad=5, mask_boxes=()):
     than grad levels down the column, nor to either neighbouring column. A thumbnail's edge columns therefore mark
     their gap neighbours too, so a run of non-gap columns s..e is a thumbnail covering px s+1..e-1. mask_boxes are
     (x0, x1, y0, y1) px boxes to ignore (the pointer). Returns a bool array over the columns."""
-    x1 = W if x1 is None else x1
+    x1 = frame.shape[1] if x1 is None else x1
     img = frame[y0:y1, x0:x1].astype(np.float32)
     for bx0, bx1, by0, by1 in mask_boxes:
         cx0, cx1 = max(bx0 - x0, 0), min(bx1 - x0, img.shape[1])
@@ -488,7 +521,7 @@ def thumbnail_rows(frame, left_pt, right_pt, y_from_pt=2, y_to_pt=170, flat=8, i
     Y0, Y1 = int(y_from_pt * SCALE), int(y_to_pt * SCALE)
     gl = int(round(left_pt * SCALE)) - 3
     gr = int(round(right_pt * SCALE)) + 3
-    if gl < 0 or gr >= W:
+    if gl < 0 or gr >= frame.shape[1]:
         side = frame[Y0:Y1, gr if gl < 0 else gl].astype(np.float32)
         bg = np.repeat(side[:, None], R - L, 1)
     else:

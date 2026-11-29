@@ -1,14 +1,24 @@
 // Films the top of macOS 27's main display while driving Mission Control, to measure the Spaces Bar.
-// Two ScreenCaptureKit films (native.mov without Spaceman, shown.mov with it), a 10ms AX sampler of the bar, the
-// pointer moves and the phase marks all log onto one systemUptime timeline in <out-dir>/log.txt.
-// Every step checks Mission Control's state in WindowManager's AX tree; anything unexpected aborts cleanly.
+// Three ScreenCaptureKit films (native.mov without Spaceman and shown.mov with it, both with the cursor; labels.mov
+// with Spaceman's label windows alone, on magenta, without it), a 10ms AX sampler of the bar, the window server's
+// notifications, the pointer moves and the phase marks all log onto one systemUptime timeline in <out-dir>/log.txt.
+// Every step checks Mission Control's state in WindowManager's AX tree; anything unexpected aborts cleanly, leaving
+// Mission Control closed, no key held and the pointer where it was. The third film gives the capture and the encoder
+// more to keep up with, a cost not yet measured: each film's `finished` line gives its average rate and each frame
+// it couldn't keep is logged.
 //
-//   film27 <out-dir> <expected-desktop-count> [entry-x ...] [--corners]
-//   film27 <out-dir> <expected-desktop-count> --entries [entry-x ...] [--corners]
+//   film27 <out-dir> <expected-desktop-count> [entry-x ...]
+//   film27 <out-dir> <expected-desktop-count> --entries [entry-x ...]
 //                                       maps where the thumbnails lay out for each entry x; no sweeps
+//   film27 <out-dir> <expected-desktop-count> --opens [repeats]
+//                                       opens Mission Control each way it can (5 times by default), closing each
+//   film27 <out-dir> --probe            opens Mission Control twice, recording in both layouts the bar's AX on
+//                                       every display, the windows over the bar and Spaceman's state
 //   film27 --selftest <out-dir>        films for 2s; never touches Mission Control or the pointer
 //
-// --corners reads AX positions as top-left corners; by default they're read as centres (see `onScreen`).
+// Any of them also takes:
+//   --band <points>   films the top <points> of the display (default 200), for the thumbnails' whole close
+//   --corners         reads AX positions as top-left corners; by default they're read as centres (see `onScreen`)
 import AppKit
 import ApplicationServices
 import AVFoundation
@@ -21,9 +31,19 @@ func up() -> Double { ProcessInfo.processInfo.systemUptime }
 func rest(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
 func sleep(until time: Double) { let wait = time - up(); if wait > 0 { Thread.sleep(forTimeInterval: wait) } }
 
+/// Each line to the log file and echoed to stdout. A write that fails is let go, never raised: a closed terminal
+/// (a hang-up, a dead pipe) must not stop an abort from closing Mission Control. Nor may a stdout that blocks (a
+/// `| less` not scrolled, a `| tee` stopped): it's echoed from a queue of its own, and once `echoLimit` lines wait
+/// there, or a write fails, the echo stops for good. The file keeps every line.
 final class Log: @unchecked Sendable {
+    static let echoLimit = 1000
+
     private let lock = NSLock()
     private var file: FileHandle?
+    private var echoing = true
+    private var waiting = 0
+    private let echo = DispatchQueue(label: "log echo")
+    private let echoes = DispatchGroup()
 
     func open(_ url: URL) {
         FileManager.default.createFile(atPath: url.path, contents: nil)
@@ -32,12 +52,27 @@ final class Log: @unchecked Sendable {
     func line(_ text: String, at time: Double = up()) {
         let data = Data((String(format: "%.6f ", time) + text + "\n").utf8)
         lock.withLock {
-            FileHandle.standardOutput.write(data)
-            file?.write(data)
+            try? file?.write(contentsOf: data)
+            guard echoing else { return }
+            guard waiting < Self.echoLimit else {
+                echoing = false
+                let note = String(format: "%.6f stdout fell %d lines behind: no more echoed\n", up(), Self.echoLimit)
+                try? file?.write(contentsOf: Data(note.utf8))
+                return
+            }
+            waiting += 1
+            echo.async(group: echoes) { [self] in
+                let written = (try? FileHandle.standardOutput.write(contentsOf: data)) != nil
+                lock.withLock { waiting -= 1; if !written { echoing = false } }
+            }
         }
     }
     func mark(_ name: String) { line("mark \(name)") }
-    func close() { lock.withLock { try? file?.close(); file = nil } }
+    /// Closes the file once the echo has caught up, or has had half a second to.
+    func close() {
+        _ = echoes.wait(timeout: .now() + 0.5)
+        lock.withLock { try? file?.close(); file = nil }
+    }
 }
 let log = Log()
 
@@ -99,6 +134,8 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     private var stream: SCStream?
     // Touched only on `queue`.
     private var written = 0
+    private var firstWritten: Double?
+    private var lastWritten: Double?
     private var sessionStarted = false
     private var finishing = false
     private var finished = false
@@ -116,8 +153,8 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [
-                AVVideoAverageBitRateKey: 40_000_000, AVVideoExpectedSourceFrameRateKey: 60,
-                AVVideoMaxKeyFrameIntervalKey: 60,
+                AVVideoAverageBitRateKey: Int(40e6 * max(1, Double(height) / 400)),
+                AVVideoExpectedSourceFrameRateKey: filmRate, AVVideoMaxKeyFrameIntervalKey: filmRate,
             ],
         ])
         guard writer.canAdd(input) else { throw Failure("\(name): the writer won't take a \(width)x\(height) input") }
@@ -137,12 +174,14 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
             throw error
         }
         self.stream = stream
-        log.line("\(name) filming \(config.width)x\(config.height) px")
+        log.line("\(name) filming \(config.width)x\(config.height) px, the top \(number(filmHeight))pt, "
+                 + "at most \(filmRate) frames a second")
     }
 
     func stop() {
         guard let stream else { return }
         self.stream = nil
+        log.line("\(name) stopping")
         do {
             let error: Error? = try blocking("\(name) stop") { done in stream.stopCapture { done($0) } }
             if let error { log.line("\(name) stop: \(error.localizedDescription)") }
@@ -157,8 +196,10 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
         receiver.finish()
         let writer = writer
         _ = try? blocking("\(name) finish", timeout: 10) { done in writer.finishWriting { done(()) } }
-        let count = queue.sync { written }
-        log.line("\(name) finished: \(count) frames, writer status \(writer.status.rawValue) \(describe(writer.error))")
+        let (count, span) = queue.sync { (written, (lastWritten ?? 0) - (firstWritten ?? 0)) }
+        let rate = span > 0 ? String(format: ", %.1f a second on average", Double(count - 1) / span) : ""
+        log.line("\(name) finished: \(counted(count, "frame"))\(rate), writer status \(writer.status.rawValue) "
+                 + describe(writer.error))
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer buffer: CMSampleBuffer, of type: SCStreamOutputType) {
@@ -197,6 +238,8 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
         }
         log.line("\(name) frame \(written)", at: uptime)
         written += 1
+        if firstWritten == nil { firstWritten = uptime }
+        lastWritten = uptime
     }
 
     private func enqueue(_ frame: Frame) {
@@ -299,8 +342,12 @@ struct FrameInfo {
     }
 }
 
-let filmHeight = 200.0
+nonisolated(unsafe) var filmHeight = 200.0
+let filmRate = 60
+/// labels.mov's ground, wherever Spaceman draws nothing: a colour no label is drawn in.
+let labelsBackground = CGColor(red: 1, green: 0, blue: 1, alpha: 1)
 let spacemanID = "com.leeovery.Spaceman"
+let windowManagerID = "com.apple.WindowManager"
 nonisolated(unsafe) var films: [Film] = []
 
 func startFilms(in dir: URL) throws {
@@ -315,12 +362,25 @@ func startFilms(in dir: URL) throws {
     guard let spaceman = content.applications.first(where: { $0.bundleIdentifier == spacemanID }) else {
         throw Failure("\(spacemanID) isn't running")
     }
+    // Its menu bar item and any other window it has now: a window it opens later would show in labels.mov too.
+    let unlabelled = content.windows.filter {
+        $0.owningApplication?.processID == spaceman.processID && $0.windowLayer != WindowCensus.labelLevel
+    }
+    log.line("labels: Spaceman's windows but \(counted(unlabelled.count, "window")) not at the labels' level "
+             + "\(WindowCensus.labelLevel): " + unlabelled.map { "#\($0.windowID) layer \($0.windowLayer)" }
+                 .joined(separator: ", "))
     let filters = [
         ("native", SCContentFilter(display: display, excludingApplications: [spaceman], exceptingWindows: [])),
         ("shown", SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])),
+        ("labels", SCContentFilter(display: display, including: [spaceman], exceptingWindows: unlabelled)),
     ]
     for (name, filter) in filters {
         let config = filmConfig(display: display, scale: Double(filter.pointPixelScale))
+        if name == "labels" {
+            config.backgroundColor = labelsBackground
+            config.showsCursor = false  // the pointer is no label: it would read as one over nothing
+            log.line("labels cursor: off")
+        }
         let film = try Film(name: name, url: dir.appendingPathComponent("\(name).mov"),
                             width: config.width, height: config.height)
         films.append(film)
@@ -334,7 +394,7 @@ func filmConfig(display: SCDisplay, scale: Double) -> SCStreamConfiguration {
     config.sourceRect = CGRect(x: 0, y: 0, width: Double(display.width), height: filmHeight)
     config.width = even(Double(display.width))
     config.height = even(filmHeight)
-    config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+    config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(filmRate))
     config.pixelFormat = kCVPixelFormatType_32BGRA
     config.showsCursor = true
     config.queueDepth = 8
@@ -342,6 +402,87 @@ func filmConfig(display: SCDisplay, scale: Double) -> SCStreamConfiguration {
 }
 
 func stopFilms() { films.forEach { $0.stop() } }
+
+// MARK: - Window-server events
+
+/// The window server's notifications, each logged as it arrives: `ws <type> <length> <first bytes, hex>`, with a
+/// name for the two the app listens for, Mission Control's began and ended (see the app's `WindowServerEvents`).
+/// Every type in `types` the server takes is registered, so a run shows whatever else macOS posts around Mission
+/// Control too. They arrive through AppKit's event loop, which the main thread runs: a bare run loop gets none.
+enum WindowServer {
+    static let names: [Int32: String] = [1327: "mission-control-began", 1328: "mission-control-ended"]
+    static let types: ClosedRange<Int32> = 100...2000
+
+    private typealias NotifyProc = @convention(c) (Int32, UnsafeMutableRawPointer?, UInt32, UnsafeMutableRawPointer?)
+        -> Void
+    private typealias RegisterNotifyProc = @convention(c) (NotifyProc, Int32, UnsafeMutableRawPointer?) -> Int32
+
+    /// How many of each type are logged; the rest only counted. Mission Control's two are logged every time.
+    static let logged = 5
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var counts: [Int32: Int] = [:]
+    /// Touched only on the main thread.
+    nonisolated(unsafe) private static var testWindow: NSWindow?
+
+    private static let notify: NotifyProc = { type, data, length, _ in
+        let time = up()
+        let count = lock.withLock { counts[type, default: 0] += 1; return counts[type, default: 0] }
+        guard count <= logged || names[type] != nil else { return }
+        let bytes = data.map { Array(UnsafeRawBufferPointer(start: $0, count: Int(min(length, 16)))) } ?? []
+        let hex = bytes.isEmpty ? "-" : bytes.map { String(format: "%02x", $0) }.joined()
+        log.line("ws \(type) \(length) \(hex)" + (names[type].map { " " + $0 } ?? ""), at: time)
+    }
+
+    static func listen() {
+        _ = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
+        let defaultHandle = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+        let functions = ["SLSRegisterNotifyProc", "CGSRegisterNotifyProc"]
+        guard let symbol = functions.lazy.compactMap({ dlsym(defaultHandle, $0) }).first else {
+            return log.line("ws: no SLSRegisterNotifyProc, so no window-server events")
+        }
+        let register = unsafeBitCast(symbol, to: RegisterNotifyProc.self)
+        let refused = types.filter { register(notify, $0, nil) != 0 }
+        let named = names.keys.sorted().map { "\($0) \(refused.contains($0) ? "refused" : "taken")" }
+        log.line("ws: registered \(types.count - refused.count) of types \(types.lowerBound)...\(types.upperBound); "
+                 + named.joined(separator: ", "))
+    }
+
+    static var received: Int { lock.withLock { counts.values.reduce(0, +) } }
+
+    /// Whether events reach this tool at all: shows a 1pt window with nothing in it, far off every display, moves it
+    /// and takes it away, and logs whether any event came of it. The window lives on the main thread alone, as
+    /// AppKit's windows must.
+    static func checkDelivery() {
+        let before = received
+        DispatchQueue.main.sync {
+            let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 1, height: 1),
+                                  styleMask: .borderless, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.alphaValue = 0
+            window.orderFrontRegardless()
+            testWindow = window
+        }
+        rest(0.1)
+        DispatchQueue.main.sync { testWindow?.setFrameOrigin(NSPoint(x: -20100, y: -20000)) }
+        rest(0.1)
+        DispatchQueue.main.sync {
+            testWindow?.orderOut(nil)
+            testWindow = nil
+        }
+        let end = up() + 1
+        while received == before, up() < end { rest(0.01) }
+        let count = received - before
+        log.line(count > 0 ? "ws: delivery check: \(counted(count, "event")) from a window of the tool's own"
+                 : "ws: delivery check FAILED: no event from a window of the tool's own in 1s")
+    }
+
+    static func logCounts() {
+        let all = lock.withLock { counts }.sorted { $0.key < $1.key }
+        log.line("ws: counts, each type's first \(logged) logged and \(names.keys.sorted()) every time: "
+                 + (all.isEmpty ? "none" : all.map { "\($0.key):\($0.value)" }.joined(separator: " ")))
+    }
+}
 
 // MARK: - AX
 
@@ -403,6 +544,8 @@ func number(_ value: CGFloat) -> String {
     return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
 }
 func numbers(_ r: CGRect) -> String { [r.minX, r.minY, r.width, r.height].map(number).joined(separator: ",") }
+/// `1 window`, `2 windows`.
+func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
 extension BarButton {
     /// `title@x,y,w,h` with the title's spaces swapped for underscores, so each button is one field.
@@ -534,16 +677,62 @@ struct ThumbnailRow {
 
 // MARK: - Pointer and keys
 
+/// The driver's input: once a run aborts, none of it reaches the Mac, so only the abort's own Escape and pointer
+/// restore do. The lock is held across each HID post, so `stop` waits out one under way, a key's or a click's down
+/// and up whole; never across a child process, which could hang.
+enum Input {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var stopped = false
+    nonisolated(unsafe) private static var child: Process?
+
+    /// Stops the driver's input: once it returns, nothing more is posted or started. The driver's command still
+    /// running, if any, for the abort to end.
+    static func stop() -> Process? { lock.withLock { stopped = true; return child } }
+
+    static var aborting: Bool { lock.withLock { stopped } }
+
+    /// Posts `post` unless the run is aborting; the time it began, nil if it didn't.
+    @discardableResult
+    static func unlessAborting(_ post: () -> Void) -> Double? {
+        lock.withLock {
+            guard !stopped else { return nil }
+            let time = up()
+            post()
+            return time
+        }
+    }
+
+    /// Starts `process`, the driver's (`gated`) only unless the run is aborting, and keeps it for `stop`; the time
+    /// it started, nil if it didn't.
+    static func start(_ process: Process, gated: Bool) throws -> Double? {
+        guard gated else { let time = up(); try process.run(); return time }
+        return try lock.withLock {
+            guard !stopped else { return nil }
+            let time = up()
+            try process.run()
+            child = process
+            return time
+        }
+    }
+
+    static func ended(_ process: Process) { lock.withLock { if child === process { child = nil } } }
+}
+
 final class Pointer: @unchecked Sendable {
     let original = CGEvent(source: nil)?.location ?? CGPoint(x: 1280, y: 800)
     private(set) lazy var at = original
     static let lowestClickY: CGFloat = 300
 
     func jump(to point: CGPoint) {
+        if let time = Input.unlessAborting({ move(to: point) }) { logPosition(at: time) }
+    }
+
+    private func move(to point: CGPoint) {
         post(.mouseMoved, at: point)
         at = point
-        log.line("p \(number(point.x)) \(number(point.y))")
     }
+
+    private func logPosition(at time: Double = up()) { log.line("p \(number(at.x)) \(number(at.y))", at: time) }
 
     /// Moves in a straight line at 120 steps a second, each step on its deadline.
     func glide(to point: CGPoint, over seconds: Double) {
@@ -557,15 +746,26 @@ final class Pointer: @unchecked Sendable {
 
     func click() {
         guard at.y >= Self.lowestClickY else { abortRun("refused a click at y \(number(at.y)), above y 300") }
-        post(.leftMouseDown, at: at)
-        log.line("click down \(number(at.x)) \(number(at.y))")
-        rest(0.04)
-        post(.leftMouseUp, at: at)
-        log.line("click up \(number(at.x)) \(number(at.y))")
+        var times: (down: Double, up: Double)?
+        Input.unlessAborting {
+            let down = up()
+            post(.leftMouseDown, at: at)
+            rest(0.04)
+            times = (down, up())
+            post(.leftMouseUp, at: at)
+        }
+        // Logged once the button is up, so nothing between the down and the up can fail.
+        guard let times else { return }
+        log.line("click down \(number(at.x)) \(number(at.y))", at: times.down)
+        log.line("click up \(number(at.x)) \(number(at.y))", at: times.up)
     }
 
-    /// Only if it moved, so a run that never drove the pointer leaves it alone.
-    func restore() { if at != original { jump(to: original) } }
+    /// Only if it moved, so a run that never drove the pointer leaves it alone. Not the driver's: an abort's too.
+    func restore() {
+        guard at != original else { return }
+        move(to: original)
+        logPosition()
+    }
 
     private func post(_ type: CGEventType, at point: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
@@ -573,16 +773,169 @@ final class Pointer: @unchecked Sendable {
     }
 }
 
-func launch(_ args: [String]) {
+/// Runs a command to its end, or for `deadline` seconds and then terminates it, logging `what` as it starts; its
+/// exit status, nil if it didn't start or end in time. The driver's commands (`gated`) start through `Input`: none
+/// once the run is aborting, and an abort ends the one running. It has to: NSTask puts each in a process group of
+/// its own, out of reach of `exit` and the terminal's signals, so an `open` or a key sent through System Events
+/// could otherwise arrive after the abort had closed Mission Control.
+@discardableResult
+func launch(_ args: [String], logging what: String, gated: Bool = true, deadline: Double = 5) -> Int32? {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: args[0])
     process.arguments = Array(args.dropFirst())
-    try? process.run()
-    process.waitUntilExit()
+    let ended = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in ended.signal() }
+    let started: Double?
+    do { started = try Input.start(process, gated: gated) } catch {
+        log.line("\(args[0]) didn't start: \(error.localizedDescription)")
+        return nil
+    }
+    guard let started else { return nil }
+    log.line(what, at: started)
+    defer { if gated { Input.ended(process) } }
+    guard ended.wait(timeout: .now() + deadline) == .success else {
+        process.terminate()
+        log.line("\(args[0]) still running after \(number(deadline))s: terminated")
+        return nil
+    }
+    return process.terminationStatus
 }
-func pressEscape() {
-    log.line("key escape")
-    launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code 53"])
+
+func pressEscape() { escapeThroughSystemEvents(gated: true) }
+
+/// Escape through System Events, as the driver closes Mission Control (`gated`) and as an abort does; its exit
+/// status, nil if osascript didn't start or end in time.
+@discardableResult
+func escapeThroughSystemEvents(gated: Bool) -> Int32? {
+    launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code 53"], logging: "key escape",
+           gated: gated)
+}
+
+/// A keyboard shortcut: a key, pressed with its modifiers held.
+struct Shortcut {
+    let name: String
+    let keyCode: CGKeyCode
+    let flags: CGEventFlags
+
+    /// Control and the up arrow, which carries the function-key flag as the arrow keys do.
+    static let ctrlUp = Shortcut(name: "ctrl-up", keyCode: 126, flags: CGEventFlags(rawValue: 0x840000))
+
+    /// Mission Control's shortcut as System Settings keeps it, symbolic hot key 32: Ctrl+Up unless it was changed,
+    /// nil if it's turned off. Its parameters are the character, the key code and the modifiers, as event flags.
+    static func missionControl() -> Shortcut? {
+        let keys = UserDefaults(suiteName: "com.apple.symbolichotkeys")?.dictionary(forKey: "AppleSymbolicHotKeys")
+        guard let entry = keys?["32"] as? [String: Any] else { return .ctrlUp }
+        guard entry["enabled"] as? Bool ?? true else { return nil }
+        guard let parameters = (entry["value"] as? [String: Any])?["parameters"] as? [Int], parameters.count == 3
+        else { return .ctrlUp }
+        let keyCode = CGKeyCode(parameters[1]), flags = CGEventFlags(rawValue: UInt64(parameters[2]))
+        if keyCode == ctrlUp.keyCode, flags == ctrlUp.flags { return .ctrlUp }
+        return Shortcut(name: "key-\(keyCode)-" + String(flags.rawValue, radix: 16), keyCode: keyCode, flags: flags)
+    }
+
+    static let escape = Shortcut(name: "escape", keyCode: 53, flags: [])
+
+    /// Posts the key down and up into the HID stream, where the window server matches shortcuts.
+    func post() { if let time = Input.unlessAborting(stroke) { log.line("key \(name)", at: time) } }
+
+    /// The same whether or not the run is aborting, as an abort closes Mission Control.
+    func press() {
+        log.line("key \(name)")
+        stroke()
+    }
+
+    private func stroke() {
+        send(down: true)
+        rest(0.03)
+        send(down: false)
+    }
+
+    private func send(down: Bool) {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down)
+        event?.flags = flags
+        event?.post(tap: .cghidEventTap)
+    }
+
+    /// The same through System Events, as Escape is pressed.
+    func pressThroughSystemEvents() {
+        let held: [(CGEventFlags, String)] = [
+            (.maskControl, "control down"), (.maskAlternate, "option down"), (.maskCommand, "command down"),
+            (.maskShift, "shift down"),
+        ]
+        let using = held.filter { flags.contains($0.0) }.map(\.1).joined(separator: ", ")
+        launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code \(keyCode)"
+                    + (using.isEmpty ? "" : " using {\(using)}")], logging: "key \(name) through System Events")
+    }
+}
+
+/// A corner of the main display that opens Mission Control, as the Dock keeps its hot corners.
+enum HotCorner: String, CaseIterable {
+    case topLeft = "tl", topRight = "tr", bottomLeft = "bl", bottomRight = "br"
+
+    static let missionControlAction = 2
+
+    /// The first corner set to Mission Control with no modifier key, logging what every corner holds.
+    static func missionControl() -> HotCorner? {
+        let dock = UserDefaults(suiteName: "com.apple.dock")
+        let corners = allCases.map { corner in
+            (corner, action: dock?.integer(forKey: "wvous-\(corner.rawValue)-corner") ?? 0,
+             modifier: dock?.integer(forKey: "wvous-\(corner.rawValue)-modifier") ?? 0)
+        }
+        log.line("hot corners, action/modifier: "
+                 + corners.map { "\($0.0.rawValue) \($0.action)/\($0.modifier)" }.joined(separator: ", "))
+        return corners.first { $0.action == missionControlAction && $0.modifier == 0 }?.0
+    }
+
+    /// The corner's own point on the main display.
+    var point: CGPoint {
+        let bounds = CGDisplayBounds(CGMainDisplayID())
+        let left = self == .topLeft || self == .bottomLeft, top = self == .topLeft || self == .topRight
+        return CGPoint(x: left ? bounds.minX : bounds.maxX - 1, y: top ? bounds.minY : bounds.maxY - 1)
+    }
+}
+
+/// A way of opening Mission Control, with the tries it makes in turn until one opens it.
+enum OpenWay {
+    case app
+    case shortcut(Shortcut)
+    case hotCorner(HotCorner)
+
+    var name: String {
+        switch self {
+        case .app: "open-a"
+        case let .shortcut(shortcut): shortcut.name
+        case let .hotCorner(corner): "hot-corner-\(corner.rawValue)"
+        }
+    }
+
+    var tries: [() -> Void] {
+        switch self {
+        case .app:
+            let open = { _ = launch(["/usr/bin/open", "-a", "Mission Control"], logging: "open -a Mission Control") }
+            return [open, open]
+        case let .shortcut(shortcut): return [shortcut.post, shortcut.pressThroughSystemEvents]
+        case let .hotCorner(corner): return [{ pointer.glide(to: corner.point, over: 0.25) }]
+        }
+    }
+
+    /// Every way this Mac can open it, logging the ones it can't.
+    static func available() -> [OpenWay] {
+        var ways: [OpenWay] = []
+        if let shortcut = Shortcut.missionControl() {
+            ways.append(.shortcut(shortcut))
+        } else {
+            log.line("opens: Mission Control's keyboard shortcut is off: skipped")
+        }
+        ways.append(.app)
+        if let corner = HotCorner.missionControl() {
+            ways.append(.hotCorner(corner))
+        } else {
+            log.line("opens: no hot corner opens Mission Control without a modifier key: skipped")
+        }
+        log.line("opens: trackpad swipe skipped: no public API posts a trackpad gesture")
+        log.line("opens: " + ways.map(\.name).joined(separator: ", "))
+        return ways
+    }
 }
 
 // MARK: - Abort
@@ -592,20 +945,42 @@ nonisolated(unsafe) var sampler: BarSampler?
 nonisolated(unsafe) var driving = false
 private let abortLock = NSLock()
 
-/// Closes Mission Control, puts the pointer back, logs why, finishes the films and exits 1.
-/// The lock is never released: a second abort (an interrupt, say) waits while the first exits.
+/// Stops the driver's input and ends the command it had running, logs why, closes Mission Control, finishes the
+/// films, closes Mission Control again if it opened meanwhile and puts the pointer back, then exits 1. No key or
+/// button can be left held: `Input` keeps each down and its up whole, and has posted or started its last by the
+/// time `stop` returns.
+
+/// The lock is never released: a second abort (an interrupt, say), or the run's end, waits while the first exits.
 func abortRun(_ why: String) -> Never {
+    let running = Input.stop().flatMap { $0.isRunning ? $0 : nil }
+    running?.terminate()
     abortLock.lock()
-    if driving, sampler?.state.open ?? false {
-        pressEscape()
-        _ = waitFor("closed after abort", within: 2) { !$0.open }
-    }
-    pointer.restore()
     log.line("ABORT \(why)")
+    if let running { log.line("ended the driver's \(running.executableURL?.lastPathComponent ?? "command")") }
+
+    if driving {
+        rest(0.5)  // an open posted just before the abort can take this long to show
+        closeAfterAbort()
+    }
     stopFilms()
+    if driving { closeAfterAbort() }
     sampler?.stop()
+    WindowServer.logCounts()
+    pointer.restore()
     log.close()
     exit(1)
+}
+
+/// Closes Mission Control if it's open: Escape through System Events, then, only if Mission Control is still open
+/// whatever osascript said, Escape posted straight, so an Escape that did arrive isn't sent on to the front app.
+private func closeAfterAbort() {
+    guard sampler?.state.open ?? false else { return }
+    let status = escapeThroughSystemEvents(gated: false)
+    if waitFor("closed after abort", within: 2, { !$0.open }) != nil { return }
+    log.line("Escape through System Events ended \(status.map { "with \($0)" } ?? "unfinished") and Mission Control "
+             + "is still open: posting Escape")
+    Shortcut.escape.press()
+    _ = waitFor("closed after a posted Escape", within: 2) { !$0.open }
 }
 
 // MARK: - Driver
@@ -643,17 +1018,17 @@ struct Driver {
         if !current().open { abortRun("Mission Control closed during \(phase)") }
     }
 
-    func openMissionControl() {
+    func openMissionControl(by way: OpenWay = .app) {
         guard waitFor("Mission Control closed before opening", within: 1, { !$0.open }) != nil else {
             abortRun("Mission Control is already open")
         }
-        for attempt in 1...2 {
-            log.line("open Mission Control, try \(attempt)")
+        for (index, open) in way.tries.enumerated() {
+            log.line("open Mission Control by \(way.name), try \(index + 1)")
             let since = up()
-            launch(["/usr/bin/open", "-a", "Mission Control"])
+            open()
             if waitFor("Mission Control open", within: 3, since: since, { $0.open }) != nil { return }
         }
-        abortRun("Mission Control didn't open in two tries")
+        abortRun("Mission Control didn't open by \(way.name) in \(way.tries.count) tries")
     }
 
     func requireNamesRow(_ what: String) {
@@ -687,7 +1062,7 @@ struct Driver {
             abortRun("warm-up: no names row; bar is \(current().logLine)")
         }
         guard state.buttons.count == expected else {
-            abortRun("warm-up: \(state.buttons.count) desktops, expected \(expected)")
+            abortRun("warm-up: \(counted(state.buttons.count, "desktop")), expected \(expected)")
         }
         log.line("warm-up: \(expected) desktops")
         close(.escape)
@@ -839,6 +1214,235 @@ struct Driver {
         let first = state.buttons.first?.logField ?? "-", last = state.buttons.last?.logField ?? "-"
         log.line("entry x \(number(x)): first \(first) last \(last)\(suffix)")
     }
+
+    /// Opens Mission Control every way this Mac can, `repeats` rounds of them in turn. Each opens from rest with the
+    /// pointer parked off the bar, marked `open <way> <round>` just before, and closes by Escape a second later.
+    func runOpens(repeats: Int) {
+        let ways = OpenWay.available()
+        warmUp()
+        for round in 1...repeats {
+            for way in ways {
+                pointer.jump(to: Self.clickPoint)
+                log.mark("open \(way.name) \(round)")
+                openMissionControl(by: way)
+                if case .hotCorner = way { pointer.jump(to: Self.clickPoint) }
+                rest(1)
+                requireOpen(after: "open \(way.name) \(round)")
+                log.mark(isNamesRow(current()) ? "escape names" : "escape thumbnails")
+                close(.escape)
+            }
+        }
+    }
+}
+
+/// The probe: the windows before Mission Control opens, then the bar at rest as a names row and as thumbnails,
+/// recorded by `probe`; then closed by Escape and opened once more by the keyboard, for the window server's events
+/// from a key.
+func runProbe(_ probe: Probe) {
+    let opener = Driver(expected: 0)
+    pointer.jump(to: Driver.clickPoint)
+    probe.recordWindows("before opening")
+    opener.openMissionControl()
+    guard let state = waitFor("names row", within: 2, { $0.open && BarShape.namesRow($0.buttons) }) else {
+        abortRun("probe: no names row; bar is \(opener.current().logLine)")
+    }
+    let driver = Driver(expected: state.buttons.count)
+    rest(0.6)
+    probe.record("names row")
+    log.mark("enter")
+    driver.enterThumbnails(at: Driver.clickPoint.x)
+    rest(0.6)
+    probe.record("thumbnails")
+    log.mark("escape thumbnails")
+    driver.close(.escape)
+    guard let shortcut = Shortcut.missionControl() else { return log.line("probe: the keyboard shortcut is off") }
+    pointer.jump(to: Driver.clickPoint)
+    log.mark("open \(shortcut.name) 1")
+    driver.openMissionControl(by: .shortcut(shortcut))
+    driver.requireNamesRow("names row opened by \(shortcut.name)")
+    rest(0.6)
+    log.mark("escape names")
+    driver.close(.escape)
+}
+
+// MARK: - Probe
+
+/// What the probe records, each line `probe <layout>: ...`: the windows over the main display's bar and Spaceman's
+/// state (`WindowCensus`), the displays, then every Spaces Bar WindowManager has, on any display: its group's frame,
+/// the attributes its group, list and buttons offer, its list's AXSelectedChildren, every element under it, and the
+/// buttons outside its list, one of which is the add button.
+struct Probe {
+    let windowManager: AXUIElement
+
+    /// The windows alone, as before Mission Control opens.
+    func recordWindows(_ point: String) {
+        log.mark("probe \(point)")
+        WindowCensus.record(over: nil, open: false) { log.line("probe \(point): \($0)") }
+    }
+
+    func record(_ layout: String) {
+        log.mark("probe \(layout)")
+        let say = { (text: String) in log.line("probe \(layout): \(text)") }
+        let groups = find(windowManager, id: "mc.spaces")
+        let main = CGDisplayBounds(CGMainDisplayID())
+        let mainBar = groups.lazy.compactMap(frame).first(where: main.intersects)
+        WindowCensus.record(over: mainBar, open: sampler?.state.open ?? !groups.isEmpty, say)
+        for display in activeDisplays() {
+            let main = display == CGMainDisplayID() ? ", main" : ""
+            say("display \(display) at \(numbers(CGDisplayBounds(display)))\(main)")
+        }
+        say(counted(groups.count, "bar"))
+        for (index, group) in groups.enumerated() {
+            bar(group) { say("bar \(index): \($0)") }
+        }
+    }
+
+    private func bar(_ group: AXUIElement, _ say: (String) -> Void) {
+        let place = frame(group)
+        let display = place.flatMap { place in
+            activeDisplays().first { CGDisplayBounds($0).contains(CGPoint(x: place.midX, y: place.midY)) }
+        }
+        say("group at \(place.map(numbers) ?? "-") on display \(display.map { "\($0)" } ?? "-")")
+        say("group attributes \(attributeNames(group))")
+        guard let list = find(group, id: "mc.spaces.list").first else { return say("no list") }
+        say("list attributes \(attributeNames(list))")
+        let selected = attr(list, kAXSelectedChildrenAttribute) as? [AXUIElement]
+        say("AXSelectedChildren " + (selected.map { $0.isEmpty ? "none" : $0.map(describe).joined(separator: " | ") }
+                                     ?? "unreadable"))
+        let listed = children(list)
+        if let first = listed.first { say("button attributes \(attributeNames(first))") }
+        var elements: [Element] = []
+        collect(group, depth: 0, into: &elements)
+        for (depth, element) in elements { say("tree " + String(repeating: ". ", count: depth) + describe(element)) }
+        let outside = elements.map(\.element).filter { element in
+            attr(element, kAXRoleAttribute) as? String == kAXButtonRole && !listed.contains { CFEqual($0, element) }
+        }
+        for element in outside { say("button outside the list: \(describe(element))") }
+        if outside.isEmpty { say("no button outside the list") }
+    }
+
+    private typealias Element = (depth: Int, element: AXUIElement)
+
+    private func collect(_ element: AXUIElement, depth: Int, into elements: inout [Element]) {
+        elements.append((depth, element))
+        guard depth < 8 else { return }
+        for child in children(element) { collect(child, depth: depth + 1, into: &elements) }
+    }
+
+    private func describe(_ element: AXUIElement) -> String {
+        let keys = [kAXRoleAttribute, kAXSubroleAttribute, kAXIdentifierAttribute, kAXTitleAttribute,
+                    kAXDescriptionAttribute, kAXPositionAttribute, kAXSizeAttribute]
+        guard let found = values(element, keys) else { return "unreadable" }
+        let texts = zip(["role", "subrole", "id", "title", "description"], found).compactMap { key, value in
+            (value as? String).map { "\(key)=\"\($0)\"" }
+        }
+        return (texts + ["frame=" + (rect(position: found[5], size: found[6]).map(numbers) ?? "-")])
+            .joined(separator: " ")
+    }
+
+    private func attributeNames(_ element: AXUIElement) -> String {
+        var names: CFArray?
+        guard AXUIElementCopyAttributeNames(element, &names) == .success, let names = names as? [String] else {
+            return "unreadable"
+        }
+        return names.joined(separator: ",")
+    }
+}
+
+func activeDisplays() -> [CGDirectDisplayID] {
+    var count: UInt32 = 0
+    guard CGGetActiveDisplayList(0, nil, &count) == .success else { return [] }
+    var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    guard CGGetActiveDisplayList(count, &displays, &count) == .success else { return [] }
+    return Array(displays.prefix(Int(count)))
+}
+
+// MARK: - Windows over the bar
+
+/// One window from the window server's list.
+struct ListedWindow {
+    let id: Int
+    let layer: Int
+    let owner: String
+    let pid: pid_t
+    let alpha: Double
+    let bounds: CGRect
+    let onScreen: Bool
+
+    init?(_ entry: [String: Any]) {
+        guard let layer = entry[kCGWindowLayer as String] as? Int, let pid = entry[kCGWindowOwnerPID as String] as? Int,
+              let box = entry[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: box)
+        else { return nil }
+        id = entry[kCGWindowNumber as String] as? Int ?? 0
+        self.layer = layer
+        owner = entry[kCGWindowOwnerName as String] as? String ?? "?"
+        self.pid = pid_t(pid)
+        alpha = entry[kCGWindowAlpha as String] as? Double ?? 1
+        self.bounds = bounds
+        onScreen = entry[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    var logField: String {
+        "#\(id) layer \(layer) \"\(owner)\" pid \(pid) alpha \(number(CGFloat(alpha))) at \(numbers(bounds)) "
+            + (onScreen ? "on screen" : "off screen")
+    }
+}
+
+/// Whether Spaceman's labels are in front over the bar: Spaceman's own state and windows, every window showing over
+/// the bar front to back, and a verdict line. Only the overlay's label windows count as Spaceman's side; against them
+/// is every other process's window on screen and not fully transparent over the bar's AX frame, the Dock's included.
+/// Which is in front is the window server's own front-to-back order, so windows at one level are told apart too.
+/// A label window is in front whether or not it has drawn anything.
+enum WindowCensus {
+    /// The level the overlay's label windows take (`MissionControlLabelOverlay.defaultLevel`).
+    static let labelLevel = Int(CGWindowLevelForKey(.screenSaverWindow)) + 1
+
+    /// Records it all against `bar`, the bar's frame from AX; with no bar, Spaceman's state and windows alone, and
+    /// whether Mission Control was `open` with its bar's frame unreadable.
+    static func record(over bar: CGRect?, open: Bool, _ say: (String) -> Void) {
+        let spaceman = NSRunningApplication.runningApplications(withBundleIdentifier: spacemanID)
+        if spaceman.isEmpty { say("Spaceman (\(spacemanID)) isn't running") }
+        for app in spaceman {
+            let version = app.bundleURL.flatMap { Bundle(url: $0) }?
+                .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+            say("Spaceman running: pid \(app.processIdentifier), version \(version), "
+                + "at \(app.bundleURL?.path ?? "?")")
+        }
+        let pids = Set(spaceman.map(\.processIdentifier))
+        for window in windows([.optionAll]) where pids.contains(window.pid) {
+            say((window.layer == labelLevel ? "Spaceman label window: " : "Spaceman other window: ") + window.logField)
+        }
+        guard let bar else {
+            let why = open ? "bar frame unreadable" : "no bar open"
+            return say("verdict: \(why), so nothing to set the labels against")
+        }
+        let over = windows([.optionOnScreenOnly]).filter { $0.alpha > 0 && $0.bounds.intersects(bar) }
+        say("\(counted(over.count, "window")) showing over the bar at \(numbers(bar)), front to back; "
+            + "the labels' level is \(labelLevel)")
+        for (index, window) in over.enumerated() { say("over the bar \(index + 1): \(window.logField)") }
+        say(verdict(over: over, spaceman: pids))
+    }
+
+    /// Plainly, whether the front one of Spaceman's label windows over the bar is in front of every other process's
+    /// window there, and if not, whose are in front of it. `over` is front to back.
+    static func verdict(over: [ListedWindow], spaceman: Set<pid_t>) -> String {
+        let isLabel = { (window: ListedWindow) in spaceman.contains(window.pid) && window.layer == labelLevel }
+        guard let front = over.firstIndex(where: isLabel) else {
+            return "verdict: Spaceman has no label window showing over the bar"
+        }
+        let what = "Spaceman's front label window over the bar (\(over.filter(isLabel).count) in all) is"
+        let ahead = over[..<front].filter { !spaceman.contains($0.pid) && $0.pid != getpid() }
+        guard !ahead.isEmpty else { return "verdict: \(what) in front of every other window there" }
+        return "verdict: \(what) behind "
+            + ahead.map { "\"\($0.owner)\" #\($0.id) at layer \($0.layer)" }.joined(separator: ", ")
+    }
+
+    /// The windows the window server lists with `options`, front to back.
+    static func windows(_ options: CGWindowListOption) -> [ListedWindow] {
+        let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap(ListedWindow.init)
+    }
 }
 
 // MARK: - Main
@@ -847,29 +1451,61 @@ enum Mode {
     case selftest
     case drive(expected: Int, entries: [CGFloat])
     case mapEntries(expected: Int, entries: [CGFloat])
+    case opens(expected: Int, repeats: Int)
+    case probe
 }
 
 func usage() -> Never {
-    print("usage: film27 <out-dir> <expected-desktop-count> [entry-x ...] [--corners]")
-    print("       film27 <out-dir> <expected-desktop-count> --entries [entry-x ...] [--corners]")
-    print("       film27 --selftest <out-dir>")
+    print("usage: film27 <out-dir> <expected-desktop-count> [entry-x ...] [--band <points>] [--corners]")
+    print("       film27 <out-dir> <expected-desktop-count> --entries [entry-x ...] [--band <points>] [--corners]")
+    print("       film27 <out-dir> <expected-desktop-count> --opens [repeats] [--band <points>] [--corners]")
+    print("       film27 <out-dir> --probe [--band <points>] [--corners]")
+    print("       film27 --selftest <out-dir> [--band <points>]")
     exit(2)
 }
 
 func parse(_ arguments: [String]) -> (dir: URL, mode: Mode) {
-    readsCorners = arguments.contains("--corners")
-    let args = arguments.filter { $0 != "--corners" }
+    var args = arguments
+    readsCorners = take("--corners", from: &args)
+    if let band = takeValue(of: "--band", from: &args) {
+        guard let height = Double(band), (40...CGDisplayBounds(CGMainDisplayID()).height).contains(height) else {
+            usage()
+        }
+        filmHeight = height
+    }
     if args.first == "--selftest" {
         guard args.count == 2 else { usage() }
         return (URL(fileURLWithPath: args[1]), .selftest)
     }
+    guard let first = args.first else { usage() }
+    let dir = URL(fileURLWithPath: first)
+    if args.count == 2, args[1] == "--probe" { return (dir, .probe) }
     guard args.count >= 2, let expected = Int(args[1]), expected > 0 else { usage() }
-    let dir = URL(fileURLWithPath: args[0])
     if args.count > 2, args[2] == "--entries" {
         let entries = entryXs(args.dropFirst(3), default: [300, 600, 900, 1280, 1700, 2000, 2300])
         return (dir, .mapEntries(expected: expected, entries: entries))
     }
+    if args.count > 2, args[2] == "--opens" {
+        guard args.count <= 4, let repeats = args.count == 4 ? Int(args[3]) : 5, repeats > 0 else { usage() }
+        return (dir, .opens(expected: expected, repeats: repeats))
+    }
     return (dir, .drive(expected: expected, entries: entryXs(args.dropFirst(2), default: [1280, 600, 2000])))
+}
+
+/// Whether `flag` was given, taking it out of `args`.
+func take(_ flag: String, from args: inout [String]) -> Bool {
+    let given = args.contains(flag)
+    args.removeAll { $0 == flag }
+    return given
+}
+
+/// The value given after `option`, taking both out of `args`; a missing value is a usage error.
+func takeValue(of option: String, from args: inout [String]) -> String? {
+    guard let index = args.firstIndex(of: option) else { return nil }
+    guard index + 1 < args.count else { usage() }
+    let value = args[index + 1]
+    args.removeSubrange(index...index + 1)
+    return value
 }
 
 /// The given entry xs, each within the clamp, or the default if none are given.
@@ -879,20 +1515,32 @@ func entryXs(_ args: ArraySlice<String>, default fallback: [CGFloat]) -> [CGFloa
     return given.isEmpty ? fallback : given.compactMap { $0 }
 }
 
+nonisolated(unsafe) var windowManager: AXUIElement?
+
 func prepare(_ dir: URL) {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     log.open(dir.appendingPathComponent("log.txt"))
     log.line(String(format: "host clock offset to uptime %.9fs, bracket %.0fns", HostClock.offset,
                     HostClock.bracket * 1e9))
     log.line("AX positions read as \(readsCorners ? "top-left corners" : "centres")")
+    let policy = DispatchQueue.main.sync { NSApplication.shared.activationPolicy() }
+    log.line("activation policy \(policy == .accessory ? "accessory" : policy == .regular ? "regular" : "prohibited")")
+    let main = CGMainDisplayID()
+    let refresh = CGDisplayCopyDisplayMode(main)?.refreshRate ?? 0
+    log.line("main display \(numbers(CGDisplayBounds(main))) pt, refreshing at \(number(refresh)) Hz; "
+             + "filming its top \(number(filmHeight))pt at most \(filmRate) frames a second")
     guard AXIsProcessTrusted() else { abortRun("no Accessibility access") }
     let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
-    if CGDisplayIsAsleep(CGMainDisplayID()) != 0 || session["CGSSessionScreenIsLocked"] as? Bool == true {
+    if CGDisplayIsAsleep(main) != 0 || session["CGSSessionScreenIsLocked"] as? Bool == true {
         abortRun("the screen is asleep or locked: there's nothing to film")
     }
-    guard let wm = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first
+    guard let wm = NSRunningApplication.runningApplications(withBundleIdentifier: windowManagerID).first
     else { abortRun("WindowManager isn't running") }
-    let bar = BarSampler(windowManager: AXUIElementCreateApplication(wm.processIdentifier))
+    WindowServer.listen()
+    WindowServer.checkDelivery()
+    let element = AXUIElementCreateApplication(wm.processIdentifier)
+    windowManager = element
+    let bar = BarSampler(windowManager: element)
     sampler = bar
     bar.start()
     do { try startFilms(in: dir) } catch { abortRun("films: \(error)") }
@@ -900,8 +1548,12 @@ func prepare(_ dir: URL) {
 }
 
 func finish() -> Never {
+    abortLock.lock()
     stopFilms()
     sampler?.stop()
+    WindowServer.logCounts()
+    // An abort that came once this had the lock waits for good; the driver had finished, so the run ends as it would.
+    if Input.aborting { log.line("an abort came as the run was finishing: it finished as it would have") }
     log.line("done")
     pointer.restore()
     log.close()
@@ -909,12 +1561,26 @@ func finish() -> Never {
 }
 
 let (outDir, mode) = parse(Array(CommandLine.arguments.dropFirst()))
-signal(SIGINT, SIG_IGN)
-let interrupt = DispatchSource.makeSignalSource(signal: SIGINT, queue: .global())
-interrupt.setEventHandler { abortRun("interrupted") }
-interrupt.resume()
+// A closed terminal or pipe mustn't end the run: writes to it fail instead (see `Log`). Ctrl+Z aborts it, as being
+// stopped would leave Mission Control open.
+signal(SIGPIPE, SIG_IGN)
+let aborts = [
+    (SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up"), (SIGQUIT, "quit"), (SIGTSTP, "suspended"),
+]
 
-// The driver runs off the main thread, so ScreenCaptureKit's callbacks are free to use the main queue.
+let signals = aborts.map { signo, why in
+    signal(signo, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: signo, queue: .global())
+    source.setEventHandler { abortRun(why) }
+    source.resume()
+    return source
+}
+
+// The driver runs off the main thread, so ScreenCaptureKit's callbacks are free to use the main queue. The main
+// thread runs AppKit's event loop, the only way the window server's events arrive. As an accessory the tool has no
+// Dock icon or menu bar, but may have the delivery check's window.
+let application = NSApplication.shared
+application.setActivationPolicy(.accessory)
 Thread {
     prepare(outDir)
     switch mode {
@@ -927,7 +1593,14 @@ Thread {
     case let .mapEntries(expected, entries):
         driving = true
         Driver(expected: expected).mapEntries(entries)
+    case let .opens(expected, repeats):
+        driving = true
+        Driver(expected: expected).runOpens(repeats: repeats)
+    case .probe:
+        driving = true
+        guard let windowManager else { abortRun("WindowManager isn't readable") }
+        runProbe(Probe(windowManager: windowManager))
     }
     finish()
 }.start()
-dispatchMain()
+application.run()
