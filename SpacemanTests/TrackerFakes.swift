@@ -151,6 +151,8 @@ final class FakeSystem {
             displaysShareSpaces: { false },
             host: host,
             features: host.features,
+            spacesBars: { _ in [] },
+            barButtons: { _ in [] },
             defaults: defaults,
             labelStyle: { [unowned self] in self.labelStyle },
             storedNames: { [unowned self] in self.storedNames },

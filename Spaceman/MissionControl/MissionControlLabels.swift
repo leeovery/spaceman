@@ -464,7 +464,7 @@ final class MissionControlLabels {
     /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
     /// there were any.
     private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.host.bars(in: app)
+        let bars = environment.spacesBars(app)
         guard !bars.isEmpty else { return false }
         if !showingRestingLabels { lastMismatch = nil }
         let screens = environment.screens()

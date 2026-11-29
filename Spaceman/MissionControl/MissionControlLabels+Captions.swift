@@ -24,7 +24,7 @@ extension MissionControlLabels {
         mirrorToOtherScreens mirror: Bool,
         screens: [ScreenInfo]
     ) -> [Caption] {
-        let found = AX.buttons(in: bar)
+        let found = environment.barButtons(bar)
         let centres = found.map {
             // macOS 27: AX position is thumbnail CENTER, not top-left
             // frame.minX/minY = center point
