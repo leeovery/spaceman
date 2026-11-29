@@ -32,8 +32,10 @@ struct BarReading {
 protocol BarReader: AnyObject {
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool)
     func end()
+    /// The latest reading, after waiting up to `timeout` for one under way to finish.
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading
     func request(remeasure: Bool, magnification: BarMagnification)
+    /// Measures everything at the next reading, as after desktops are reordered.
     func remeasureSoon()
 }
 

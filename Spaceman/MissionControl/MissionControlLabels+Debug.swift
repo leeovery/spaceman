@@ -74,9 +74,9 @@ extension MissionControlLabels {
     /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
     func recordBars() {
         guard environment.isRecording() else { return }
-        if let pid = pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
+        if let pid = apps.pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
         if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
-           let pid = pid(of: SpacesBarHost.dock.bundleID) {
+           let pid = apps.pid(of: SpacesBarHost.dock.bundleID) {
             dockProbe.request(pid: pid)
         }
     }
@@ -160,5 +160,30 @@ extension MissionControlLabels {
         guard line != lastTrace else { return }
         lastTrace = line
         Self.log.log("\(line, privacy: .public)")
+    }
+
+    /// Lists the windows over the bars off the main thread and notes them in the recording, as at `moment`, with the
+    /// level they would give the label windows. Only noted: under the menu bar's level macOS moves a window below
+    /// the menu bar, and the list at tracking start lacks Mission Control's windows, so applying it put the labels
+    /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
+    /// window server.
+    func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
+        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.host.bundleID)
+        else { return }
+        let areas = (screens ?? environment.screens()).map { screen in
+            CGRect(origin: screen.frame.origin, size: CGSize(
+                width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
+        }
+        let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
+        environment.offMain { [weak self] in
+            let windows = windowsOnScreen()
+            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, dockPID: pid)
+            onMain {
+                guard let self else { return }
+                self.record("windows over the bar (\(moment)): "
+                            + (windows.map { MissionControlLabelOverlay.describe($0, over: areas) } ?? "no list"))
+                self.record("overlay level \(chosen.level) would be: \(chosen.reason)")
+            }
+        }
     }
 }

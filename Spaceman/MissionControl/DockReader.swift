@@ -13,22 +13,13 @@ import ApplicationServices
 /// but never stalls the drawing.
 final class DockReader: BarReader {
 
-    private let queue = DispatchQueue(label: "\(Constants.AppInfo.bundleId).dockReader", qos: .userInteractive)
-    private let condition = NSCondition()
+    private let readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader")
     /// The height of one label, which places each caption below its thumbnail.
     private let labelHeight: CGFloat
     /// Where the host of the bars it reads puts their parts: the tracker's own, so a reading and its drawing agree.
     private let geometry: BarGeometry
 
-    // Guarded by `condition`.
-    private var reading = BarReading()
-    private var session = 0
-    private var inFlight = false
-    private var screens: [ScreenInfo] = []
-    private var dockPID: pid_t = 0
-    private var labelsUnnamed = false
-
-    // Used only on `queue`.
+    // Used only on `readings`' queue.
     private var dock: (pid: pid_t, element: AXUIElement)?
     private var layouts: [BarLayout] = []
     private var layoutsVersion = 0
@@ -37,8 +28,6 @@ final class DockReader: BarReader {
     private var lastMeasured: TimeInterval = 0
     /// Each followed bar's frame at the last reading, by its place among the bars, to tell it has come to rest.
     private var followedBarFrames: [Int: CGRect] = [:]
-    /// Asked to measure everything at the next reading, whether due or not. Guarded by `condition`.
-    private var measureRequested = false
 
     /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread, as
     /// `geometry` places them.
@@ -50,71 +39,29 @@ final class DockReader: BarReader {
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives
     /// spaces never named a label too, as the session's style has it.
     func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        condition.lock()
-        session += 1
-        reading = BarReading(session: session)
-        self.dockPID = dockPID
-        self.screens = screens
-        self.labelsUnnamed = labelsUnnamed
-        condition.unlock()
+        readings.begin(ReadingQueue.Subject(pid: dockPID, screens: screens, labelsUnnamed: labelsUnnamed))
     }
 
     func end() {
-        condition.lock()
-        session += 1
-        reading = BarReading(session: session)
-        condition.unlock()
+        readings.end()
     }
 
-    /// The latest reading, after waiting up to `timeout` for one under way to finish.
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading {
-        condition.lock()
-        defer { condition.unlock() }
-        let deadline = Date(timeIntervalSinceNow: timeout)
-        while inFlight {
-            if !condition.wait(until: deadline) { break }
-        }
-        return reading
+        readings.latest(waitingUpTo: timeout)
     }
 
-    /// Measures everything at the next reading, as after desktops are reordered.
     func remeasureSoon() {
-        condition.lock()
-        measureRequested = true
-        condition.unlock()
+        readings.remeasureSoon()
     }
 
     /// Asks for a fresh reading unless one is already under way; never waits. `remeasure` allows
     /// the periodic full measurement, which takes many more AX calls than following the bar. The
     /// thumbnails of bars `magnification` knows to magnify are followed as they resize.
     func request(remeasure: Bool, magnification: BarMagnification) {
-        condition.lock()
-        guard !inFlight else {
-            condition.unlock()
-            return
-        }
-        inFlight = true
-        let force = measureRequested
-        measureRequested = false
-        let session = self.session
-        let screens = self.screens
-        let dockPID = self.dockPID
-        let labelsUnnamed = self.labelsUnnamed
-        condition.unlock()
-        let requested = ProcessInfo.processInfo.systemUptime
-
-        queue.async { [weak self] in
-            guard let self else { return }
-            var fresh = self.read(
-                session: session, screens: screens, dockPID: dockPID, labelsUnnamed: labelsUnnamed,
+        readings.request { [weak self] session, subject, force in
+            self?.read(
+                session: session, screens: subject.screens, dockPID: subject.pid, labelsUnnamed: subject.labelsUnnamed,
                 remeasure: remeasure, force: force, magnification: magnification)
-            fresh.answered = ProcessInfo.processInfo.systemUptime
-            fresh.requested = requested
-            self.condition.lock()
-            if fresh.session == self.session { self.reading = fresh }
-            self.inFlight = false
-            self.condition.broadcast()
-            self.condition.unlock()
         }
     }
 
@@ -154,7 +101,7 @@ final class DockReader: BarReader {
                                       barFrame: barFrame, mismatch: mismatch, selected: selected())
                 }
             }
-            let due = force || remeasure && now - lastMeasured >= MissionControlLabels.measureInterval
+            let due = force || remeasure && now - lastMeasured >= ReadingQueue.measureInterval
             if !reshaped, !shifted, !due, followThumbnails(magnification, firstBarFrame: barFrame) {
                 return BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion,
                                   barFrame: barFrame, mismatch: mismatch, selected: selected())
@@ -211,9 +158,7 @@ final class DockReader: BarReader {
     ) -> String? {
         lastMeasured = now
         if dock?.pid != dockPID {
-            let element = AXUIElementCreateApplication(dockPID)
-            AXUIElementSetMessagingTimeout(element, MissionControlLabels.axMessagingTimeout)
-            dock = (dockPID, element)
+            dock = (dockPID, AXApps.element(ofProcess: dockPID))
         }
         guard let dock,
               let missionControl = AX.children(of: dock.element).first(where: {

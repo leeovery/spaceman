@@ -242,7 +242,7 @@ struct ScreenInfo {
             let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             return ScreenInfo(
                 frame: axFrame(of: screen), displayID: number?.uint32Value ?? 0,
-                uuid: MissionControlLabels.displayUUID(of: screen), scale: screen.backingScaleFactor)
+                uuid: SpaceOrder.displayUUID(of: screen), scale: screen.backingScaleFactor)
         }
     }
 

@@ -468,7 +468,7 @@ final class FakeDockReader: BarReader {
                     return reading(now.frame)
                 }
             }
-            let due = read.force || read.remeasure && time - lastMeasured >= MissionControlLabels.measureInterval
+            let due = read.force || read.remeasure && time - lastMeasured >= ReadingQueue.measureInterval
             if !reshaped, !shifted, !due, followThumbnails(read.magnification, in: truth, note: note) {
                 return reading(now.frame)
             }
@@ -525,7 +525,7 @@ final class FakeDockReader: BarReader {
         }
     }
 
-    private static let timeout = TimeInterval(MissionControlLabels.axMessagingTimeout)
+    private static let timeout = TimeInterval(AXApps.axMessagingTimeout)
 
     /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
     /// by Apple's documentation of `AXUIElementSetMessagingTimeout`.
