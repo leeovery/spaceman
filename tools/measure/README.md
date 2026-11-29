@@ -48,15 +48,16 @@ cost no run has measured yet: compare a run's averages and drops with r1's and r
 A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT` or `SIGTSTP`, so Ctrl+Z
 aborts rather than leave Mission Control open) first stops the driver's input, so a step under way posts nothing
 more; a key's or a click's down and up are posted together, so neither is left held. It ends the `open` or
-`osascript` the driver had running, which `exit` and the terminal's signals can't reach in its own process group, so
-it can't deliver a late open or key. It waits half a second for an open already posted, closes Mission Control
-by Escape through System Events, and posts Escape itself only if Mission Control is still open 2s later. Then it
-finishes the films, closes Mission Control again if it opened meanwhile, and puts the pointer back last. `osascript`
-and `open` get 5s before they're terminated, so neither can hang an abort. Nor can a closed or blocked terminal or
-pipe: the log lets failed writes go, `SIGPIPE` is ignored, and stdout is echoed from a queue of its own, which stops
-echoing after a failed write or once 1000 lines wait on it (a `| less` not scrolled, say); `log.txt` keeps every
-line. An abort that comes once the run is finishing is logged, and the run finishes.
-
+`osascript` the driver had running, which `exit` and the terminal's signals can't reach in its own process group:
+the driver starts nothing more, and one it started that hasn't yet handed its open or key on is ended. An open or
+key already handed to LaunchServices or System Events can still land, so it waits half a second, closes Mission
+Control by Escape through System Events, and posts Escape itself only if Mission Control is still open 2s later.
+Then it finishes the films, closes Mission Control again if it opened meanwhile (a late open lands there), and puts
+the pointer back last. `osascript` and `open` get 5s before they're terminated, so neither can hang an abort. Nor
+can a closed or blocked terminal or pipe: the log lets failed writes go, `SIGPIPE` is ignored, and stdout is echoed
+from a queue of its own, which stops echoing after a failed write or once 1000 lines wait on it (a `| less` not
+scrolled, say); `log.txt` keeps every line. An abort that comes once the run is finishing is logged, and the run
+finishes.
 
 | Mode | What it does | The screen |
 |------|--------------|------------|
@@ -158,31 +159,47 @@ whether the shown film hides it. It reports per phase (`open`, `rest`, `grow`, `
   label beside the right one is over nothing) or covers two. These and the captions that show are the check's own;
   size and place only catch the grossly wrong;
 - the refreshes where a label reaches more than a plate's padding and 1pt past its caption and its own ink (too big),
-  or sits off its caption (off place): its centre more than 1pt across from the centre of the caption's ink (or of
-  anywhere between the centres of the captions a crossfade merged), or more than 3pt down from it, whatever the
-  plate's style. Where the cursor touches a caption in the native film, its ink pulls the caption's centre, so the
-  place across isn't judged there. Spaceman's ink in `labels.mov` stands out from its row in luma a pixel in from
-  the label's edge, or in colour 3px in, past the 4:2:0 colour sample the edge cuts through and the encoder's smear;
+  or sits off its caption (off place). At rest, its centre may sit within 1pt across of the centre of the caption's
+  ink (or of anywhere between the centres of the captions a crossfade merged), and from 3.5pt above it to 0.5pt
+  below, whatever the plate's style: every style sits above it, 27's pill the furthest at 2.7pt (the docstring
+  gives each style's margins). In motion, its centre less its caption's must keep within 1pt each way of where it
+  sat in the adjoining rest or hover of the same session (before a close or leave, after an open or grow), but
+  where a box is cut by the screen's top or the cursor touches the caption; where that rest has no label, the window
+  at rest applies. Where the cursor touches a caption in the native film, its ink pulls the caption's centre, so the
+  place across isn't judged there. Spaceman's ink in `labels.mov` stands out from its row in luma or in colour 3px in
+  from the label's edge, past a pill's antialiased rounded ends, the 4:2:0 colour sample the edge cuts through and
+  the encoder's smear;
 - the refreshes with fewer captions than AX implies (`short`), where the search missed one; only buttons whose
-  caption fits on the display count. A short refresh counts as unjudged;
+  caption fits on the display count. A short refresh counts as unjudged, and records no label over nothing;
 - the refreshes left unjudged, and those of them left so because, as the bar moved, the films disagreed on what was
   new (`one film`): native without shown, shown without native, or `labels.mov` without shown. One of them is a
-  refresh stale there, so a mismatch is the capture's. Shown new with `labels.mov` still is normal, but as the bar
-  moves, a refresh where any film isn't new has its labels' place left unjudged (`place unjudged`), and whether its
-  captions show judged still. An unjudged or short refresh carries a run of failures on;
+  refresh stale there, so a mismatch is the capture's. An unjudged or short refresh carries a run of failures on;
+- the refreshes with their place unjudged (`place unjudged`), where, as the bar moved, `labels.mov` had no new
+  frame and the shown film held its labels elsewhere: `labels.mov` missed a frame, so its labels are judged where
+  the shown film has them, all but their place. Where the shown film holds them just where `labels.mov` does, they
+  didn't move, and are judged as they are, so a frozen label fails, and one redrawn every other refresh; where it
+  holds them nowhere within 24pt, the refresh is unjudged;
 - the spans not judged, and the worst refreshes, and where each label sits against the caption it covers.
 
 The verdict is per span: each open, close, grow and leave, and each unbroken stretch of rest, hover and closed. A
 span fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall
 within any three, each run of failures charged to every span it touches. On a display refreshing faster than the
-films' 60 frames a second, any failure lasts longer than a refresh. A span with more than a fifth of its refreshes
-unjudged or short, as one with nothing judged has, is not judged. A phase fails if any of its spans fails, and is
+films' 60 frames a second, any failure lasts longer than a refresh. A span is not judged where at least 3, and more
+than a fifth, of its refreshes are unjudged: short, or with their place unjudged two or more in a row (one alone
+isn't counted: fast motion repeats about one film frame in five). A phase fails if any of its spans fails, and is
 otherwise not judged if any of them is; a run passes only if every phase passes, and otherwise reads FAIL or NO
 VERDICT. A check of part of a run (`--phase`, `--from`, `--to`) says so: `PASS (partial: --phase close)`. A run
 filmed before `labels.mov` falls back, with a warning, to where the shown film differs from the native one, knowing
 none of Spaceman's ink, and judges a label's place across only. Magenta is a colour a user can give a space: such a
-plate vanishes in `labels.mov`, so its caption fails as bare, never passes. In a run whose log lacks `labels cursor:
-off`, filmed before film27 left the cursor out of `labels.mov`, the cursor's box is masked there.
+plate vanishes in `labels.mov`, so its caption fails as bare, never passes. In any run whose log lacks `labels
+cursor: off`, whatever filmed it, the cursor's box is masked in `labels.mov`.
+
+The first run filmed with `labels.mov` (B1b) checks `cover.py`'s own numbers before its verdict is trusted: how
+often `labels.mov` has no new frame as the bar moves, and how many of those are missed frames or labels not found,
+against the one-in-five repeat rate; how much a label's two films differ where it is unmoved, against the 5% that
+only made-up frames have set; that labels and their ink are found on real plates, the ink 3px in short of the
+plate's edges by more than the padding's 4pt; each style's centre against the ink's at rest, against the margins;
+and how far a correct label wanders from its rest offset in motion, against the 1pt tolerance.
 
 A trap for D1, the native look on 27: the place is judged by centres because the app draws plates of more than one
 style. 26.7's native pill reaches 17pt above the caption's baseline and 7pt below, 27's 18 and 6, and the spaces'
@@ -195,7 +212,6 @@ rides in at 16, words cut off at the top past their lowest 35%, and captions the
 `--noise` measures, on a run's resting names rows, how much ink a showing and an erased caption keep, which the
 hidden test's threshold is set from. Its rules are tested on made-up frames and on one real caption
 (`analysis/fixtures/`), with no run needed:
-
 
 ```bash
 uv run --offline --no-project --with numpy python tools/measure/analysis/test_cover.py
