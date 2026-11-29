@@ -78,3 +78,33 @@ Left by A4b.
   hover may be two-dimensional (crossings onto pictures from the bar's top). B1 decides from a 120fps edge-crossing
   film, checked by cover.py: whether hover neighbours need two dimensions (pass edges with an axis, a 2-D
   `PointerPace`), whether 27 keeps a label across a gap, and `keptFrames` per host. The contract may change then.
+
+Left by A4c.
+- R20. Fixed: a click's close was told by its timing's value; slides now carry `turnsBack`, false from clicks.
+- R21. B3: `GrowMotion.captions` is required, but at 16 the names cut out and nothing rides; B3's GrowPolicy decides.
+- R22. B4: per-axis keyframes are linear samples over the span, so the 11pt jump needs a keyframe or step of its own;
+  `growStart`/`growIsOver` take a per-axis grow's earliest start and latest end, to check against 27's reports.
+- R23. B1/B2/B5: with no close or open replayed the labels follow the geometry's `retraction`, whose WindowManager
+  fail-safe is 1 (gone): B1 answers it before tracking turns on.
+- R24. E: with no `dropSettle` a dropped label waits for the window server's "ended"; check 27 sends it.
+- R25. A new `BarMotion` field needs a row in `testEveryReplayedMotionIsTheEnvironments`, a nil test in
+  `MotionNotReplayedTests`, and its features in `BarMotionTests.reach`, which fails until it has them.
+- R26. Nil coverage gate: `BarMotionTests` fails when a host has a feature on that reaches a motion it neither replays
+  nor lists in `followed` with why. Nil follows the reader, safe only where its end state trails the screen; 27's AX
+  leads (the open by 62-129ms, the grow at 15 ends in AX 27-41ms in against a 650-700ms ride, the slide-back at +23ms
+  against ~690ms). WindowManager follows only its closes, which end gone. B1 answers each motion, lists the follow, or
+  splits the feature so that motion stays off.
+- R27. B5: `timedPlacement`'s "not Mission Control" assumes the Dock answers an open only once the bar is in;
+  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking.
+- R28. B2: `dock >= 0.9` is the Dock's "fully up at once"; decide what 27's "bar closed" means.
+- R29. B2: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
+  returns; suppress it until the reader reports the bar in.
+- R30. B3/B4: `GrowMotion` is the Dock's shape. `growTiming` picks captions or thumbnails by `magnifies`, led by 0 or
+  half a frame (the Dock's fit), which 27 inverts; `thumbnails` also times `growStart`, `growIsOver` and the record;
+  the grow's `delay` comes after 27's 11pt jump.
+- R31. B4: the overlay's uniform keyTimes can't hold a step: B4 needs keyTimes from `TimedMove` and a jump component.
+- R32. B4: the caption ink's union over the crossfade is a size, for GrowPolicy.
+- R33. D1: an unreplayed motion counts as resting, and `captureSettle` (0.3s) is shorter than 27's grow, so captures
+  can shoot mid-ride.
+- R34. E: a nil zoom leaves labels over the zooming desktop; hide them at the click.
+- R35. E: `justStarted`, `startAfterNudge` and `watchAfter` were measured on the Dock and go with `makeRoom`.
