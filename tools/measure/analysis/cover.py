@@ -4,11 +4,12 @@ under a label, and no label may sit over no caption.
     cover.py <run-folder> [--from <uptime>] [--to <uptime>] [--phase <name>] [--worst <n>] [--tolerance <pt>]
 
 Captions come from the native film. Each starts with the word "Desktop", drawn 14pt in the names row and 12pt under
-the thumbnails. Both words are cut from the run's own resting frames, where AX says where to look, and every frame of
-the bar's band is searched for them by normalised cross-correlation: at 1px a point to find candidates, then at the
-film's 2px a point to confirm them. A word cut off by the top of the screen, as the names row slides in or out, is
-found by its lower part. Each confirmed word is measured with `mc27.find_text`, digits and all, as one ink box; boxes
-that overlap are one caption, their union (the grow at 15 crossfades two captions sharing a left edge).
+the thumbnails. Both words are cut from the run's own resting frames, where AX says where to look, and the 12pt one
+is resampled to the sizes the hovered caption at 16 grows through as it rides in with the grow (`RIDING_PT`). Every
+frame of the bar's band is searched for them all by normalised cross-correlation: at 1px a point to find candidates,
+then at the film's 2px a point to confirm them. A word cut off by the top of the screen, as the names row slides in
+or out, is found by its lower part. Each confirmed word is measured with `mc27.find_text`, digits and all, as one ink
+box; boxes that overlap are one caption, their union (the grow at 15 crossfades two captions sharing a left edge).
 
 Labels come from the two films on the same refresh: the shown film is the native one with Spaceman's windows on it,
 so where they differ, in luma or in colour, by more than the films' compression noise, a label is drawn. Each part
@@ -44,8 +45,9 @@ NOISE = 30  # luma levels; on the same refresh the films differ by 15 at p99 and
 COLOUR_NOISE = 24  # U or V levels; on the same refresh the films differ by 11-13 at p99 and 14 at worst
 LABEL_MIN_PX = 30  # a label's box holds at least this many changed pixels; noise comes as single pixels
 GAP_PT = 2  # unchanged columns or rows a label may have across it: a plate's colour can match the band in places
-COARSE, FINE, CUT_FINE = 0.55, 0.7, 0.8  # correlation a word needs to be a candidate, to be confirmed, when cut off
-CUT_PARTS = (0.6, 0.35)  # the lower parts of a word looked for where the top of the screen cuts it
+COARSE, FINE, CUT_FINE = 0.5, 0.65, 0.8  # correlation a word needs to be a candidate, to be confirmed, when cut off
+CUT_PARTS = (0.6, 0.35)  # the lower parts of the resting words looked for where the top of the screen cuts them
+RIDING_PT = (9.5, 10.25, 11, 11.5)  # the hovered caption at 16 rides in from about 9.5pt, growing to 12pt
 SEARCH_PT = 160  # captions are looked for in the top 160pt: the thumbnails' band ends at 146.5
 NAMES_LIMIT_PT, THUMBS_LIMIT_PT = 46, 150  # a caption's ink ends above these, below each band's bottom edge
 DIGITS_PT = 26  # room after the word for the digits, short of the next caption (90pt on at the closest)
@@ -81,13 +83,14 @@ def ncc(img, template):
 
 
 class Word:
-    """'Desktop' at one size, whole and in its lower parts (`CUT_PARTS`): each part at 2px a point, at 1px a point
-    for the coarse search, and how many rows of the word lie above it (0 for the whole word)."""
+    """'Desktop' at one size, whole and in the lower parts `cuts` the top of the screen may leave of it: each part
+    at 2px a point, at 1px a point for the coarse search, and how many rows of the word lie above it (0 for the whole
+    word)."""
 
-    def __init__(self, name, fine):
+    def __init__(self, name, fine, cuts=()):
         self.name, self.fine = name, fine
         self.parts = []
-        for part in (1.0,) + CUT_PARTS:
+        for part in (1.0,) + cuts:
             cut = int(round(fine.shape[0] * (1 - part)))
             self.parts.append((fine[cut:], pool(fine[cut:]), cut))
 
@@ -269,7 +272,7 @@ def names_word(run, film):
         texts = [mc27.find_text(film[n], b.cx - 45, b.cx + 45, 2, 38) for b in clear]
         texts = [x for x in texts if x and x['glyphs'] >= 8]
         if texts:
-            return Word('names', word_of(film[n], min(texts, key=lambda x: x['background'])))
+            return Word('names', word_of(film[n], min(texts, key=lambda x: x['background'])), CUT_PARTS)
     return None
 
 
@@ -285,16 +288,16 @@ def thumbnails_word(run, film):
                 continue
             text = mc27.find_text(f, left, right, rows[1] + 1, 143)
             if text and text['glyphs'] >= 8 and 50 < text['width'] < 66 and 7.9 < text['cap_height'] < 9:
-                return Word('thumbnails', word_of(f, text))
+                return Word('thumbnails', word_of(f, text), CUT_PARTS)
     return None
 
 
-def scaled(word, factor, name):
-    """The word resampled by factor, for a run that never rested in one of the two layouts."""
+def scaled(word, factor, name, cuts=()):
+    """The word resampled by factor."""
     h, w = word.fine.shape
     ys, xs = np.linspace(0, h - 1, round(h * factor)), np.linspace(0, w - 1, round(w * factor))
     rows = np.array([np.interp(xs, np.arange(w), r) for r in word.fine])
-    return Word(name, np.array([np.interp(ys, np.arange(h), c) for c in rows.T]).T)
+    return Word(name, np.array([np.interp(ys, np.arange(h), c) for c in rows.T]).T, cuts)
 
 
 def words(run, film):
@@ -303,12 +306,13 @@ def words(run, film):
     if names is None and thumbnails is None:
         raise SystemExit(f'{run.name}: no resting caption to learn "Desktop" from')
     if names is None:
-        names = scaled(thumbnails, 14 / 12, 'names')
+        names = scaled(thumbnails, 14 / 12, 'names', CUT_PARTS)
         notes.append('the 14pt word scaled from the 12pt one')
     if thumbnails is None:
-        thumbnails = scaled(names, 12 / 14, 'thumbnails')
+        thumbnails = scaled(names, 12 / 14, 'thumbnails', CUT_PARTS)
         notes.append('the 12pt word scaled from the 14pt one')
-    return [names, thumbnails], notes
+    riding = [scaled(thumbnails, size / 12, f'{size:g}pt') for size in RIDING_PT]
+    return [names, thumbnails] + riding, notes
 
 
 # -- phases --
