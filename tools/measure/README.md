@@ -36,18 +36,23 @@ Compiles each `*.swift` into `tools/measure/bin/<name>`; works from any director
 ## film27
 
 Every mode writes `log.txt` and three films into its run folder: `native.mov` (the screen without Spaceman),
-`shown.mov` (with it) and `labels.mov` (Spaceman's label windows alone, on magenta). `labels.mov` leaves out
-Spaceman's other windows as filming starts, its menu bar item among them, and logs them on a `labels:` line; a window
+`shown.mov` (with it), both with the cursor, and `labels.mov` (Spaceman's label windows alone, on magenta, without
+the cursor). `labels.mov` leaves out Spaceman's other windows as filming starts, its menu bar item among them, and logs them on a `labels:` line; a window
 Spaceman opens later would show in it. The log's header gives the main display's size and refresh rate, the tool's
 activation policy, and each film's size and frame rate (at most 60 frames a second); each film's last line gives the
-rate it averaged, and each frame it couldn't keep is logged, as is when each began to stop: the films stop one
-after another, so for a moment the last films alone. A third film gives the capture and the encoder more to
+rate it averaged, and each frame it couldn't keep is logged, as is when each began to stop (the films stop one
+after another, so for a moment the last films alone) or its stream died. A third film gives the capture and the encoder more to
 keep up with, a cost no run has measured yet: compare a run's averages and drops with r1's and r2's two films.
 
-A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM` or `SIGHUP`) first stops the driver's input,
-so a step under way posts nothing more. It waits half a second for an open already posted, closes Mission Control
-by Escape through System Events (posting Escape itself if that fails or doesn't close it), finishes the films, closes
-Mission Control again if it opened meanwhile, posts the Mission Control key's up, and puts the pointer back last.
+A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM`, `SIGHUP` or `SIGQUIT`) first stops the
+driver's input, so a step under way posts nothing more; a key's or a click's down and up are posted together, so
+neither is left held. It waits half a second for an open already posted, closes Mission Control by Escape through
+System Events, and posts Escape itself only if Mission Control is still open 2s later. Then it finishes the films,
+closes Mission Control again if it opened meanwhile, and puts the pointer back last. `osascript` and `open` get 5s
+before they're terminated, so neither can hang an abort. A closed terminal or pipe can't stop it either: the log lets
+failed writes go and stops echoing to stdout after one, and `SIGPIPE` is ignored, as is `SIGTSTP`, so Ctrl+Z can't
+suspend a run with Mission Control open. An abort that comes once the run is finishing is logged, and the run
+finishes.
 
 | Mode | What it does | The screen |
 |------|--------------|------------|
@@ -107,7 +112,8 @@ The pointer goes back where it was. Each record is a set of `probe <layout>: ...
 - a `verdict:` line: whether the front one of Spaceman's label windows over the bar is in front of every other
   process's window there, the Dock's and WindowManager's included, and if not, the owner and layer of each in front
   of it. The order decides, so windows at the same level are told apart too. It says nothing of what a label window
-  holds: one that has drawn nothing reads as in front all the same;
+  holds: one that has drawn nothing reads as in front all the same. With Mission Control open but the bar's frame
+  unreadable, it says `bar frame unreadable`;
 - every display's id and bounds;
 - every Spaces Bar WindowManager has, on any display (a second display's too): its group's frame and display;
 - the attribute names of its group, its list and a button;
@@ -136,29 +142,38 @@ for colour, which only `cover.py` decodes.
 
 ### cover.py: the acceptance check
 
-Each macOS 27 step is accepted on a film of it by `cover.py`. At every refresh, any film's frame, it finds where the
-native "Desktop N" captions are (in the native film) and where Spaceman's labels and their ink are (in `labels.mov`),
-and asks of each caption whether the shown film hides it. It reports per phase (`open`, `rest`, `grow`, `hover`,
-`leave`, `close`, and `closed` after Mission Control has gone):
+Each macOS 27 step is accepted on a film of it by `cover.py`, which needs films at least 150pt tall (the thumbnails'
+band) and refuses shorter ones. At every refresh, any film's frame, it finds where the native "Desktop N" captions
+are (in the native film) and where Spaceman's labels and their ink are (in `labels.mov`), and asks of each caption
+whether the shown film hides it. It reports per phase (`open`, `rest`, `grow`, `hover`, `leave`, `close`, and
+`closed` after Mission Control has gone):
 
 - the refreshes where a caption shows: the shown film keeps its ink further inside it than 1pt, or its word is still
   found there, a half-transparent plate's caption included; "bare" where no label covers it;
 - the refreshes where a label covers no caption (each caption's cover is the label overlapping it most, so a second
-  label beside the right one is over nothing), or reaches more than a plate's padding and 1pt past what it covers;
-- the refreshes with fewer captions than AX implies, where the search missed one;
-- the refreshes left unjudged because only one of the native and shown films had a new frame as the bar moved
-  (`one film`): one of them is a refresh stale there, so a mismatch is the capture's, and a label that really lags
-  shows where both are new. Such a refresh carries a run of failures on, as any unjudged one does;
+  label beside the right one is over nothing) or covers two; reaches more than a plate's padding and 1pt past what it
+  covers; or sits more than 1pt off the app's place for it: centred across on the caption's ink, from 17pt above
+  its baseline to 7pt below;
+- the refreshes with fewer captions than AX implies (`short`), where the search missed one; only buttons whose
+  caption fits on the display count;
+- the refreshes left unjudged, and those of them left so because, as the bar moved, the films disagreed on what was
+  new (`one film`): native without shown, shown without native, or `labels.mov` without shown. One of them is a
+  refresh stale there, so a mismatch is the capture's; a label a refresh late still fails, off its place, where all
+  are new. Shown new with `labels.mov` still is normal. An unjudged refresh carries a run of failures on;
 - the worst refreshes, and where each label sits against the caption it covers.
 
 A phase fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall
 within any three, each run of failures charged to every phase it touches. On a display refreshing faster than the
-films' 60 frames a second, any failure lasts longer than a refresh. A run filmed before `labels.mov` falls back, with
-a warning, to where the shown film differs from the native one, knowing none of Spaceman's ink. The docstring gives
+films' 60 frames a second, any failure lasts longer than a refresh. A phase with nothing judged has no verdict, and
+one with more than a fifth of its refreshes unjudged is not judged; a run passes only if every phase passes, and
+otherwise reads FAIL or NO VERDICT. A run filmed before `labels.mov` falls back, with a warning, to where the shown
+film differs from the native one, knowing none of Spaceman's ink, and judges a label's place across only. Magenta is
+a colour a user can give a space: such a plate vanishes in `labels.mov`, so its caption fails as bare, never
+passes. The docstring gives
 the reasoning, the detectors and what isn't checked: the hovered caption's first frames as it rides in at 16, words
 cut off at the top past their lowest 35%, and captions the cursor hides from the search. `--noise` measures, on a
 run's resting names rows, how much ink a showing and an erased caption keep, which the hidden test's threshold is set
-from. It needs films at least 150pt tall. Its rules are tested on made-up frames and on one real caption
+from. Its rules are tested on made-up frames and on one real caption
 (`analysis/fixtures/`), with no run needed:
 
 ```bash
