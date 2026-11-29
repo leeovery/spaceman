@@ -9,9 +9,12 @@ import AppKit
 
 /// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its reader turns them from Accessibility's,
 /// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
-/// Every other answer is not yet measured: asked, it is reported, and a fail-safe answer comes back that hides labels
-/// rather than misplaces them. Only features off on WindowManager ask, and the step of the macOS 27 port that films
-/// each turns it on and answers it here.
+///
+/// What keeps macOS 27 off the answers not yet measured is `BarFeatures`: only features off on WindowManager ask
+/// them, and the step of the port that films each turns it on and answers it here. Should one be asked all the same,
+/// it is reported and a fail-safe answer comes back, a last resort and not a design. Some fail-safes hide labels:
+/// `hover` and `hoverPasses`, `retraction` with `travel`, `closeButton` and `predictedCentres`. The rest would
+/// misplace them if reached: `showsThumbnails` false, `centred`, `grabOffset`, `dragGap` and `plateCeiling`.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -46,11 +49,11 @@ struct WindowManagerGeometry: BarGeometry {
 
     /// Gone, so the labels go with it.
     func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        notYetMeasured(until: "B2, the closes", answering: 1)
+        notYetMeasured(until: "B1, the bar at rest, per frame", answering: 1)
     }
 
     func travel(ofBar bar: CGRect) -> CGFloat {
-        notYetMeasured(until: "B2, the closes", answering: bar.height)
+        notYetMeasured(until: "B1, the bar at rest, per frame", answering: bar.height)
     }
 
     // MARK: Hover
@@ -73,7 +76,7 @@ struct WindowManagerGeometry: BarGeometry {
 
     /// Where they are.
     func centred(_ bar: BarLayout) -> BarLayout {
-        notYetMeasured(until: "B4, the grow and slide-back at 15", answering: bar)
+        notYetMeasured(until: "B1, the bar at rest, per frame", answering: bar)
     }
 
     /// None, so no move is predicted.

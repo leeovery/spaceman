@@ -346,13 +346,13 @@ final class BarGeometryTests: XCTestCase {
         let (retraction, reports) = failSafe { $0.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40),
                                                              screen: self.primary) }
         XCTAssertEqual(retraction, 1)
-        XCTAssertEqual(reports, ["retraction(bar:screen:) until B2, the closes"])
+        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredTravelIsTheBarsHeight() {
         let (travel, reports) = failSafe { $0.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)) }
         XCTAssertEqual(travel, 146)
-        XCTAssertEqual(reports, ["travel(ofBar:) until B2, the closes"])
+        XCTAssertEqual(reports, ["travel(ofBar:) until B1, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredHoverIsOffTheBar() {
@@ -378,7 +378,7 @@ final class BarGeometryTests: XCTestCase {
     func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
         let (centred, reports) = failSafe { $0.centred(self.bar(height: 146, frames: [self.thumbnailsAt15[0]])) }
         XCTAssertEqual(centred.buttons.map(\.frame), [thumbnailsAt15[0]])
-        XCTAssertEqual(reports, ["centred(_:) until B4, the grow and slide-back at 15"])
+        XCTAssertEqual(reports, ["centred(_:) until B1, the bar at rest, per frame"])
     }
 
     func testUnmeasuredPredictedCentresPredictNothing() {

@@ -121,9 +121,7 @@ extension MissionControlLabels {
                 let inPill = Self.wearsPill(
                     current: current, source: source, at: frameTime, growReference: growing?.reference)
                 let plain = Self.label(for: caption, centre: centre, screen: bar.screen, look: nil)
-                let ceiling = bar.buttons.indices.contains(caption.index) ? environment.geometry.plateCeiling(
-                    underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
-                    screen: bar.screen.size, current: current) : 0
+                let ceiling = drawing == nil ? 0 : plateCeiling(under: caption, on: bar, current: current)
                 guard var label = dressed(
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
@@ -255,6 +253,15 @@ extension MissionControlLabels {
     /// in a bar this tall; a strip's drawn in `style`, with no pill, and it and a fallback's plate start no higher than
     /// `ceiling` below the bar's top. Nil when a strip's label can't be drawn: then macOS's caption shows rather than
     /// the fallback.
+    /// How far below `bar`'s top the plate of `caption`'s label may start under its thumbnail, `current` or not: at
+    /// the top for a caption with no thumbnail.
+    private func plateCeiling(under caption: Caption, on bar: BarLayout, current: Bool) -> CGFloat {
+        guard bar.buttons.indices.contains(caption.index) else { return 0 }
+        return environment.geometry.plateCeiling(
+            underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
+            screen: bar.screen.size, current: current)
+    }
+
     private func dressed(
         _ label: MissionControlLabel, from source: LookSource, current: Bool, style: CaptionStrip.TextStyle?,
         ceiling: CGFloat
