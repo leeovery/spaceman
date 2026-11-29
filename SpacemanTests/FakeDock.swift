@@ -257,8 +257,9 @@ struct DockCalls: Equatable {
 /// application element holds Mission Control while it is up, which holds each display's Spaces Bar, which holds the
 /// list of its thumbnails and the button that adds a desktop. Each element is the same each time it is shown: a bar,
 /// its list and its add button by their display, a thumbnail by the space it shows as the Dock lists them, so a
-/// reader can follow it as the Dock moves it. Each is an application element of a process no test runs, which no
-/// call ever reaches. A call on one no longer shown fails.
+/// reader can follow it as the Dock moves it. Each is an application element, which no call ever reaches: the app's
+/// of the Dock's process, as the poll finds it, the others' of processes no test runs. A call on one no longer shown
+/// fails.
 ///
 /// Each call is timed as `calls` has it. `DockReader` sets `axMessagingTimeout` on the Dock's application element
 /// alone, as a timeout set on any element but the system-wide one holds for that element only (`AXUIElement.h`): a
@@ -270,7 +271,7 @@ final class FakeDockAccessibility: AXClient {
 
     /// What the Dock shows.
     var shown = FakeDockReader.Shown()
-    /// The calls of the read under way.
+    /// The calls of the read under way, or of the poll's look for Mission Control.
     var calls = DockCalls()
 
     /// How long a call on the Dock's application element waits: the AX timeout `DockReader` gives it.
@@ -298,6 +299,7 @@ final class FakeDockAccessibility: AXClient {
     /// The Dock listing each display's `spaces`, as macOS does, until it lays them out otherwise.
     init(spaces: @escaping (CGDirectDisplayID) -> [String]) {
         self.spaces = spaces
+        _ = element(.app)
     }
 
     // MARK: AXClient
@@ -431,7 +433,7 @@ final class FakeDockAccessibility: AXClient {
     /// The element of `part`, the same each time.
     private func element(_ part: Part) -> AXUIElement {
         if let made = elements[part] { return made }
-        let pid = pid_t(90_000 + elements.count)
+        let pid = part == .app ? FakeSystem.dockPID : pid_t(90_000 + elements.count)
         let made = AXUIElementCreateApplication(pid)
         elements[part] = made
         parts[pid] = part
@@ -506,9 +508,11 @@ final class FakeDockReader: BarReader {
         follower = BarFollower(ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment))
     }
 
-    /// Whether the Dock answers a look for Mission Control within the AX timeout, and shows it.
-    var answersMissionControl: Bool {
-        shown.missionControl && hungUntil - now() <= FakeDockAccessibility.appTimeout
+    /// Whether the Dock, by its application element `app`, shows Mission Control as its host tells it for the poll:
+    /// the calls made now, the first waiting out a hang up to the AX timeout.
+    func showsMissionControl(in app: AXUIElement) -> Bool {
+        accessibility.calls = DockCalls(from: now(), hungUntil: hungUntil)
+        return SpacesBarHost.dock.showsMissionControl(in: app, through: accessibility)
     }
 
     /// The Dock showing something else from now on: a read due to land before now answers with what it showed.
