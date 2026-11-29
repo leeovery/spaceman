@@ -3,9 +3,10 @@
 Run every script here with numpy, e.g.:
     uv run --offline --no-project --with numpy python tools/measure/analysis/<script>.py tools/measure/runs/r2
 
-A run folder holds log.txt, native.mov and shown.mov (see film27.swift). Films are the main display's top 200pt at
-2x (5120x400 px) unless the run says otherwise in its `<film> filming WxH px` line (`film27 --band`), one frame each
-time the screen changed, so frame n's time is the log's `<film> frame n` line.
+A run folder holds log.txt, native.mov, shown.mov and, in runs since it was added, labels.mov (see film27.swift).
+Films are the main display's top 200pt at 2x (5120x400 px) unless the run says otherwise in its
+`<film> filming WxH px` line (`film27 --band`), one frame each time the screen changed, so frame n's time is the
+log's `<film> frame n` line.
 The first use of a film decodes its luma once into MC27_CACHE (default: the temp folder), about 2MB a frame,
 and later uses memory-map it.
 """
@@ -60,10 +61,11 @@ class Run:
     def __init__(self, folder):
         self.folder = folder.rstrip('/')
         self.name = os.path.basename(self.folder)
-        self.frames = {'native': [], 'shown': []}
+        self.frames = {'native': [], 'shown': [], 'labels': []}
         self.size = {}  # film: (width, height) px
+        self.refresh_hz = None  # the main display's, from runs that log it
+        self.stopping = {}  # film: when film27 began to stop it, from runs that log it
         self.bars, self.marks, self.pointer, self.events, self.dropped, self.lines = [], [], [], [], [], []
-        self.ws = []  # (uptime, type) for each window-server event
         with open(os.path.join(self.folder, 'log.txt')) as log:
             lines = log.readlines()
         for line in lines:
@@ -92,14 +94,16 @@ class Run:
                 self.bars.append(Bar(t, buttons, group))
             elif rest[0] in self.frames and len(rest) >= 3 and rest[1] == 'filming':
                 self.size[rest[0]] = tuple(int(v) for v in rest[2].split('x'))
-            elif rest[0] == 'ws' and len(rest) >= 2 and rest[1].isdigit():
-                self.ws.append((t, int(rest[1])))
             elif rest[0] == 'mark':
                 self.marks.append((t, ' '.join(rest[1:])))
             elif rest[0] in ('key', 'click'):
                 self.events.append((t, ' '.join(rest[:2]) if rest[0] == 'click' else ' '.join(rest)))
-            elif len(rest) >= 2 and rest[1] == 'dropped':
+            elif rest[0] in self.frames and ('dropped' in rest or rest[1:3] == ['append', 'failed:']):
                 self.dropped.append((t, rest[0]))
+            elif rest[0] in self.frames and rest[1:] == ['stopping']:
+                self.stopping[rest[0]] = t
+            elif rest[:2] == ['main', 'display'] and 'refreshing' in rest:
+                self.refresh_hz = float(rest[rest.index('refreshing') + 2]) or None
             else:
                 self.lines.append((t, ' '.join(rest)))
         self.bar_times = [b.t for b in self.bars]
@@ -148,7 +152,7 @@ class Run:
 
     def chroma(self, film='native'):
         """The film's colour, its U and V planes at half the size each way (the films are 4:2:0), as a memory map
-        of shape (frames, 2, height / 2, width / 2), uint8. About 0.5MB a frame in the cache."""
+        of shape (frames, 2, height / 2, width / 2), uint8. About 1MB a frame in the cache."""
         w, h = self.size.get(film, (W, H))
         return self._decoded(film, 'uv8', (2, h // 2, w // 2), self._decode_chroma)
 
@@ -195,13 +199,6 @@ def save_png(path, image):
     h, w = image.shape[:2]
     subprocess.run([FFMPEG, '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', fmt, '-s', f'{w}x{h}', '-i', '-',
                     path], input=image.tobytes(), check=True)
-
-
-def rgb_frame(movie, n):
-    """Frame n of a film in colour, (400, 5120, 3) uint8, decoded on its own (slow: decodes from the start)."""
-    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', movie, '-vf', f'select=eq(n\\,{n})', '-frames:v', '1',
-                          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE, check=True).stdout
-    return np.frombuffer(raw, np.uint8).reshape(H, W, 3)
 
 
 # -- cubic Bézier, as CSS cubic-bezier() and Spaceman's CubicBezier --
