@@ -41,8 +41,9 @@ references (add files one PR at a time).
 - B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27). Before B1.
 - B1 27 source at rest, per frame, spaces' colours (15: all labels with x correction; 16: hovered label from live
   AX, picture-only hover rule); delete the 50ms poll path. B2 closes, measured in `macos27-bar.md` (names-row curve;
-  thumbnails close visible part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves,
-  11pt first-frame jump, crossfade union) + slide-back. B5 opens (needs opens film).
+  thumbnails close visible part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15
+  (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union) + slide-back. B5 opens (needs opens
+  film).
 - D1-D3 native look on 27 (per-OS caption metrics, Screen Recording, strips at 16, riding looks at 15).
 - E swipes, thumbnail clicks, switching while open, add/remove, drag: each after its own film.
 
@@ -281,10 +282,13 @@ Left by A6d.
   edge, for every host's reader. A6d deleted `DockGeometry.retraction(bar:screens:)`, a copy of the rule only its tests
   asked. B1 checks the rule against WindowManager's group frame (`mc.spaces`, R16), whose names reach above the screen.
 - R62. `BarSource.dock(through:)`, `windowManager(tunedBy:through:reportingUnmeasured:)` and
-  `SpacesBarHost.source(tunedBy:through:)` take an `AXClient` that no caller passes yet: kept for B1's WindowManager fake
-  answering an `AXClient` (R42).
+  `SpacesBarHost.source(tunedBy:through:)` take an `AXClient` that no caller passes but the default: kept for B1's
+  WindowManager fake answering an `AXClient` (R42).
 - R63. Shared code's docs still name the Dock where the claim is the Dock's, measured on 26: its timings (the opening
   swipe's 140-300ms, the drop's reorder, `captureSettle`'s 0.27s), its Accessibility silent until the bar lands (R27),
   its "fully up at once" (R28), Ctrl+Up dropping Mission Control from its tree, the native look's caption metrics, the
-  spaces' order from its preferences, its dock-control swipe events, and the debug probes of its buttons. Each step
-  that films WindowManager's counterpart rewrites the claim for the host or moves it into the host's own types.
+  spaces' order from its preferences, its dock-control swipe events, and the debug probes of its buttons. So do its
+  reports that trail the bar: the grow and a click's close reported only well into them, which 27's film contradicts
+  (its AX leads both), and, unfilmed on 27, the swipe's reports, the reverse, desktops added and removed, a drag's
+  room made, the shift and the pill. Each step that films WindowManager's counterpart rewrites the claim for the host
+  or moves it into the host's own types.
