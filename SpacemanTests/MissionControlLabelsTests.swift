@@ -1627,6 +1627,8 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(4)), "display 1 hovered 5")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .all), "display 1 all")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .none), "display 1 none")
+        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(nil)), "display 1 between")
+        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(nil, also: [8])), "display 1 between 9")
     }
 
     func testWithThePointerOffAMagnifyingBarNoLabelShows() {

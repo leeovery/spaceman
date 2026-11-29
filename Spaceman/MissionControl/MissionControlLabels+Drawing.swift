@@ -249,10 +249,6 @@ extension MissionControlLabels {
         return looks.lookMayArrive(for: caption, on: bar) ? .awaited : .fallback(nil)
     }
 
-    /// `label` with its look from `source`, as the current space's or not, placed as high as the native caption sits
-    /// in a bar this tall; a strip's drawn in `style`, with no pill, and it and a fallback's plate start no higher than
-    /// `ceiling` below the bar's top. Nil when a strip's label can't be drawn: then macOS's caption shows rather than
-    /// the fallback.
     /// How far below `bar`'s top the plate of `caption`'s label may start under its thumbnail, `current` or not: at
     /// the top for a caption with no thumbnail.
     private func plateCeiling(under caption: Caption, on bar: BarLayout, current: Bool) -> CGFloat {
@@ -262,6 +258,10 @@ extension MissionControlLabels {
             screen: bar.screen.size, current: current)
     }
 
+    /// `label` with its look from `source`, as the current space's or not, placed as high as the native caption sits
+    /// in a bar this tall; a strip's drawn in `style`, with no pill, and it and a fallback's plate start no higher than
+    /// `ceiling` below the bar's top. Nil when a strip's label can't be drawn: then macOS's caption shows rather than
+    /// the fallback.
     private func dressed(
         _ label: MissionControlLabel, from source: LookSource, current: Bool, style: CaptionStrip.TextStyle?,
         ceiling: CGFloat

@@ -537,7 +537,9 @@ final class MissionControlTrackerTests: XCTestCase {
         let labels = makeLabels(host: .windowManager) { environment in
             environment.spacesBars = { _ in [bar] }
             environment.barButtons = { _ in [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")] }
-            environment.geometry = WindowManagerGeometry(tuning: tuning)
+            environment.geometry = WindowManagerGeometry(tuning: tuning) {
+                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+            }
         }
         labels.start()
 

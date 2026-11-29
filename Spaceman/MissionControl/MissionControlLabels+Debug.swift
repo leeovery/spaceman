@@ -39,16 +39,18 @@ extension MissionControlLabels {
         record(line, at: frameTime)
     }
 
-    /// "display <id> all", "display <id> none", or "display <id> hovered 9+10": the spaces whose labels `bar` shows.
+    /// "display <id> all", "display <id> none", "display <id> hovered 9+10", or "display <id> between 9" with the
+    /// pointer on the bar between pictures: the spaces whose labels `bar` shows.
     static func shownRecord(bar: BarLayout, shown: ShownLabels) -> String {
         let which: String
         switch shown {
         case .all: which = "all"
         case .none: which = "none"
-        case .only:
-            which = "hovered " + shown.places.map {
+        case .only(let place, _):
+            let spaces = shown.places.map {
                 bar.spaceIDs.indices.contains($0) ? bar.spaceIDs[$0] : "place \($0 + 1)"
             }.joined(separator: "+")
+            which = place == nil ? (spaces.isEmpty ? "between" : "between \(spaces)") : "hovered \(spaces)"
         }
         return "display \(bar.displayID) \(which)"
     }
