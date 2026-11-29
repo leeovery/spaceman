@@ -53,6 +53,21 @@ references (add files one PR at a time).
   whether elements keep their identity within a session (R70); a trackpad swipe open and close filmed as the owner
   swipes (R64); a 120fps hover edge film at 16 (R19); 15's x correction filmed at other desktop counts and screen
   widths (R71); a thumbnail chosen on 27, for the zoom fix (R69).
+  Probe run 2026-11-29 (`runs/probe`, 16 desktops, one 2560pt display, Spaceman 2.1.0):
+  - Spaceman's label window (level 1001) is in front of every WindowManager and Dock window over the bar, on the
+    names row and the thumbnails; only the window server's two 28pt windows at the top-right corner (layer
+    2147483630) are above it. Labels show over Mission Control on 27.
+  - Window-server event 1508 fires on every open and close, by `open -a` and by Ctrl+Up: on Ctrl+Up 39ms after the
+    key, 6ms before AX reports Mission Control. 1325 and 1326 fire about 25 times a second throughout; 723, 822,
+    827 and 1502 once or twice.
+  - `AXSelectedChildren` on `mc.spaces.list` names the current desktop's button on both layouts.
+  - No add button: nothing outside the list on either layout, and nothing but desktops in it.
+  - Not covered: a second display and shared spaces (one display), AX with the bar closed, latency, element
+    identity, the swipe, the hover edges, other counts.
+  - cover.py on the probe, the resting draw only: rest passes (centre offset x −0.1, y −1.6). The open fails
+    (labels at rest about 4 refreshes before the row lands, captions showing above them), the close fails
+    (captions bare about 3 refreshes as the row leaves), and the thumbnails at 16 fail (a label under every
+    thumbnail while macOS captions only the hovered one).
 - B1a inert on 27, `.perFrameTracking` still off: WindowManager's normaliser (R15); its reader,
   `{ SpacesBarReader(environment: $0) }` in `makeReader` (R44); the fake WindowManager as an `AXClient`, a
   `FakeHostAccessibility`, seeded from `macos27-bar.md`'s trees (R42); the geometry answers (R10), with
