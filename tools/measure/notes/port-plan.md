@@ -28,7 +28,7 @@ references (add files one PR at a time).
   A6a (done 2026-11-29) readers = injected AX I/O + one shared read logic that the goldens run (FakeDock supplies
   AX and timing, its hand copy of DockReader's logic goes); ReadingQueue on the environment's clock; readers take
   space order and names from the environment; caption matching out of the tracker; AX to its own file.
-  A6b one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
+  A6b (done 2026-11-29) one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
   showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host keys, 26's keys
   byte-identical), reader cadence; the native-look gate applied once.
   A6c motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens under per-frame
@@ -53,18 +53,22 @@ over the film while magnifying at 16 (about 20ms), for a per-host reading lag.
 Left by A4a; each says the step that clears it.
 - R1. The poll asks the host's `showsMissionControl`; WindowManager's always says no. It needs its own before B1 turns
   `.perFrameTracking` on.
-- R2. The convenience init always builds a `DockReader`, and `beginTracking` hands it the host's pid as `dockPID`.
-  B1 chooses the reader by host.
-- R3. `BarMagnificationStore`, `CaptionStripStore` and `CaptionLookStore` are keyed with no host: an upgraded Mac would
-  load 26's data on 27. Key or file them per host, 26's keys byte-identical; magnification loads by policy (learned on
-  26, live on 27).
+- R2. Cleared by A6b. ~~The convenience init always builds a `DockReader`, and `beginTracking` hands it the host's pid
+  as `dockPID`.~~ The convenience init asks the environment's `BarSource.makeReader`, nil on WindowManager, and
+  `begin` takes a `ReadingQueue.Subject`. B1 gives WindowManager its reader in `SpacesBarHost.readerFactory`.
+- R3. Filing cleared by A6b. ~~The stores are keyed with no host: an upgraded Mac would load 26's data on 27.~~
+  `KeptStore.live` files them in the host's `KeptFolders`: the Dock's the folders every run used, WindowManager's under
+  `WindowManager/`. Left for B1: 27's `MagnificationPolicy`. A6b gives WindowManager the Dock's learned one, never asked
+  on 27 without per-frame tracking. The review's warning: "live" detection from widths fails at rest at 16, where AX
+  reports equal widths once the pointer leaves, so 27 probably keeps learning, filed per host as it now is.
 - R4. `noteWindowsOverBars` → `MissionControlLabelOverlay.level(windows:over:dockPID:)` assumes the Dock's windows.
 - R5. `drawRestingBars` has a WindowManager-only body (centres + 53pt). B1 deletes it.
 - R6. `missionControlBegan` starts `DockMotion.open` slides once tracking is on; 27's open is unfilmed (B5).
 - R7. The tick's grow, shift, reflow and zoom replays run on `DockMotion` with no feature check; A4c's `BarMotion`
   lands first.
 - R8. `PreferencesView` (~511, 521) says the native look "works only on macOS 26"; update it at D1.
-- R9. The `dockPID` parameters now carry the host's pid; rename them with the `BarReader` seam.
+- R9. The `dockPID` parameters now carry the host's pid; rename them with the `BarReader` seam. A6b took `begin`'s;
+  `noteWindowsOverBars(dockPID:)` and the overlay's `level(windows:over:dockPID:)` are left for A6d.
 
 Left by A4b.
 - R10. `WindowManagerGeometry` answers only the resting captions; `BarFeatures` keep 27 off the rest, whose fail-safes
@@ -161,3 +165,28 @@ Left by A6a.
   thread's), but `FakeSystem`'s read its plain vars, safe only while the fake reads on main. Any test that runs a
   real `ReadingQueue`, and B1's reader, must keep them thread-safe, as `DockReaderTests` does with `TickingClock` and
   fixed answers.
+
+Left by A6b.
+- R44. Tracking never begins without a reader (`beginTracking` guards it), so a host with `.perFrameTracking` on and no
+  `readerFactory` would silently never track. `BarSourceTests.testEveryHostThatTracksPerFrameHasAReader` fails first:
+  B1 adds WindowManager's reader in the same step that turns tracking on.
+- R45. `DockReader` stays pinned to the Dock: its `BarFollower` finds bars by `SpacesBarHost.dock.bars`, not the
+  environment's `bar.bars`, so a test that changes `bar.bars` moves the poll's finding but not the reader's. B1's reader
+  takes the environment's finding (as R11 has it take the geometry), or R38's add-button find moves with it.
+- R46. `MagnificationPolicy` asks for `kept`, `adopt` and `learn` in `BarMagnification.Learned`, the learned policy's
+  shape. A policy reported live (R3) would answer them emptily; if B1 picks one, slim the protocol rather than fake
+  the learning.
+- R47. Preferences decides its Screen Recording note and its "native look works only on macOS 26" note from its own
+  settings with `TrackerEnvironment.live.allowsNativeLook`, not through `needsScreenRecording()`, which reads the
+  stored defaults. Whoever changes the gate (D1, a per-feature native look) changes those two uses with it; R8's
+  wording goes with them.
+- R48. The fakes' `labelStyle` and `needsScreenRecording` are independent: the goldens draw the native look while
+  asking for Screen Recording, which live can't both be. A test that infers one from the other, or a fake that makes
+  them agree, changes the goldens.
+- R49. What 26 kept stays in its folders on a Mac upgraded to 27, unread and never cleared. Harmless while 27 keeps
+  nothing; clear them if the caches folder's size ever matters.
+- R50. `MissionControlLabels.Kept.feature` still decides what is read back by features (`.nativeLook` for strips and
+  looks, `.perFrameTracking` for magnification), apart from the environment's native-look gate. If D1 splits the
+  native look into captures and strips, `.strips` moves to the feature that carries strips.
+- R51. WindowManager's reader cadence is the Dock's half second (`SpacesBarHost.measureInterval`), unmeasured on 27:
+  B1 sets it from how fast WindowManager answers a full measure.

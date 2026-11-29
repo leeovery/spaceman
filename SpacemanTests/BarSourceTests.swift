@@ -94,6 +94,58 @@ final class BarSourceTests: XCTestCase {
             atPath: caches.appendingPathComponent("one/bars/magnification.plist").path))
     }
 
+    // MARK: - Where the app asks
+
+    /// Only the host makes its reader and its magnification policy: nowhere else in the app is the Dock's reader or the
+    /// learned policy made, so the tracker reads and learns through those its bar source makes.
+    func testNothingInTheAppButTheHostMakesAReaderOrAMagnificationPolicy() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bDockReader\("#, #"\bBarMagnification\("#],
+            outside: ["SpacesBarHost.swift", "DockReader.swift", "BarMagnification.swift"]), [])
+    }
+
+    /// Nor is a host asked for its reader, magnification policy, cadence or kept folders anywhere but where its bar
+    /// source is made: the tracker and its reader ask the environment's, which a test may change.
+    func testNothingInTheAppButTheBarSourceAsksAHostForItsOtherFacts() throws {
+        let facts = #"(readerFactory|magnification\(tellingBarsBy:|measureInterval|keptFolders)"#
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bhost\."# + facts, #"SpacesBarHost\.\w+\."# + facts],
+            outside: ["BarSource.swift", "SpacesBarHost.swift"]), [])
+    }
+
+    /// This Mac's host is read where the live environment is made, and nowhere else: whatever else needs a host's
+    /// fact asks an environment, which a test may change.
+    func testNothingInTheAppButTheLiveEnvironmentReadsThisMacsHost() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"SpacesBarHost\.current\b"#, #"SpacesBarHost\s*=\s*\.current\b"#],
+            outside: ["SpacesBarHost.swift", "TrackerEnvironment.swift"]), [])
+    }
+
+    /// Whether the host allows the native look is asked of its features in one place, the environment's gate, which
+    /// both the labels' style and the Screen Recording they ask for go through.
+    func testNothingInTheAppButTheEnvironmentAsksWhetherTheNativeLookIsOn() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"contains\(\.nativeLook\)"#], outside: ["TrackerEnvironment.swift"]), [])
+    }
+
+    /// What earlier runs kept is read and written through the environment's store alone: only its live
+    /// implementation calls the stores on disk.
+    func testNothingInTheAppButTheLiveKeptStoreLoadsOrSavesWhatWasKept() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\b(CaptionStripStore|CaptionLookStore|BarMagnificationStore)\.(load|save)\b"#],
+            outside: ["KeptStore.swift"]), [])
+    }
+
+    // MARK: - Magnification
+
+    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
+    /// B1 gives WindowManager its reader before it turns tracking on.
+    func testEveryHostThatTracksPerFrameHasAReader() {
+        for host in [SpacesBarHost.dock, .windowManager] where host.features.contains(.perFrameTracking) {
+            XCTAssertNotNil(source(host).makeReader, "\(host) tracks every frame with no reader")
+        }
+    }
+
     /// Both hosts learn which bars magnify, telling bars of thumbnails by the very geometry handed over.
     func testEachHostsMagnificationIsLearnedByTheGeometryHandedIt() {
         let geometry = SpyGeometry()
