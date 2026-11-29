@@ -895,7 +895,7 @@ final class MissionControlLabelsTests: XCTestCase {
                             colorHex: "00FF00"),
     ]
 
-    private func thumbnails(_ titles: [String], spacing: CGFloat = 100) -> [AX.Button] {
+    private func thumbnails(_ titles: [String], spacing: CGFloat = 100) -> [AXButton] {
         let element = AXUIElementCreateApplication(getpid())
         return titles.indices.map { index in
             (element, CGRect(x: CGFloat(index + 1) * spacing, y: 0, width: 80, height: 24), titles[index])
@@ -905,7 +905,7 @@ final class MissionControlLabelsTests: XCTestCase {
     private func matchedCaptions(
         labelsUnnamed: Bool, titles: [String] = ["Desktop 1", "Desktop 2", "Desktop 3"]
     ) -> [Caption] {
-        MissionControlLabels.captions(
+        CaptionMatcher.captions(
             thumbnails(titles), spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed, storedNames: storedNames,
             geometry: geometry, labelHeight: labelHeight
         ).captions
@@ -932,7 +932,7 @@ final class MissionControlLabelsTests: XCTestCase {
     func testAnEmptyNameCountsAsUnnamed() {
         let named = ["1": SpaceNameInfo(spaceNum: 1, spaceName: "", spaceLabel: "1")]
         let match = { (labelsUnnamed: Bool) in
-            MissionControlLabels.captions(
+            CaptionMatcher.captions(
                 self.thumbnails(["Desktop 1"]), spaceIDs: ["1"], labelsUnnamed: labelsUnnamed, storedNames: named,
                 geometry: self.geometry, labelHeight: self.labelHeight
             ).captions
@@ -954,6 +954,34 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// A reader matches a bar with the spaces of its screen's display, asked for by its UUID, and then the names
+    /// stored, both from its world; it keeps the spaces only as many as the thumbnails.
+    func testAReaderMatchesABarWithItsDisplaysSpacesThenTheNamesStored() {
+        var asked: [String] = []
+        let matcher = CaptionMatcher(
+            geometry: geometry, labelHeight: labelHeight,
+            spaceOrder: { uuid in
+                asked.append("spaces of \(uuid ?? "none")")
+                return ["11", "12", "13"]
+            },
+            storedNames: {
+                asked.append("names")
+                return self.storedNames
+            })
+        let screen = ScreenInfo(frame: primary, displayID: 1, uuid: "PRIMARY", scale: 2)
+
+        let matched = matcher.captions(thumbnails(["Desktop 1", "Desktop 2", "Desktop 3"]), on: screen,
+                                       labelsUnnamed: false)
+        XCTAssertEqual(asked, ["spaces of PRIMARY", "names"])
+        XCTAssertEqual(matched.spaceIDs, ["11", "12", "13"])
+        XCTAssertEqual(matched.captions.map(\.name), ["Mail"])
+        XCTAssertNil(matched.mismatch)
+
+        let fewer = matcher.captions(thumbnails(["Desktop 1", "Desktop 2"]), on: screen, labelsUnnamed: false)
+        XCTAssertEqual(fewer.spaceIDs, [])
+        XCTAssertEqual(fewer.mismatch, "2 thumbnails but 3 spaces")
+    }
+
     /// Two full-screen windows of one app share a title: each caption knows its own thumbnail.
     func testCaptionsKnowTheirThumbnailsWhenTitlesRepeat() {
         let captions = matchedCaptions(labelsUnnamed: true, titles: ["Safari", "Safari", "Desktop 3"])
@@ -969,7 +997,7 @@ final class MissionControlLabelsTests: XCTestCase {
         return BarLayout(
             bar: nil, firstButton: nil, frame: CGRect(x: 0, y: 0, width: 2560, height: 40), firstButtonX: nil,
             screen: primary, displayID: 1,
-            captions: MissionControlLabels.captions(
+            captions: CaptionMatcher.captions(
                 found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
                 geometry: geometry, labelHeight: labelHeight).captions,
             buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: spaceIDs)
@@ -1089,7 +1117,7 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(placed.captions.map(\.centre), grown.buttons.map {
             captionCentre($0.frame)
         })
-        XCTAssertEqual(placed.captions.map(\.maxWidth), [300, 300, 300].map { $0 - MissionControlLabels.labelGap })
+        XCTAssertEqual(placed.captions.map(\.maxWidth), [300, 300, 300].map { $0 - CaptionMatcher.labelGap })
     }
 
     // MARK: - Magnification
@@ -1326,8 +1354,8 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(followed.captions.map(\.spaceID), bar.captions.map(\.spaceID))
         let centres = frames.map(\.midX)
         XCTAssertEqual(followed.captions[5].maxWidth, min(centres[5] - centres[4], centres[6] - centres[5])
-                       - MissionControlLabels.labelGap)
-        XCTAssertEqual(followed.captions[0].maxWidth, centres[1] - centres[0] - MissionControlLabels.labelGap)
+                       - CaptionMatcher.labelGap)
+        XCTAssertEqual(followed.captions[0].maxWidth, centres[1] - centres[0] - CaptionMatcher.labelGap)
     }
 
     /// Only the labelled thumbnails have captions: each keeps its own thumbnail's place.

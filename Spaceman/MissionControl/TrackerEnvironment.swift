@@ -12,7 +12,7 @@ import ApplicationServices
 
 struct TrackerEnvironment {
 
-    /// System uptime.
+    /// System uptime. Any thread: the reader stamps its readings by it on its queue.
     var now: () -> TimeInterval
     /// The pointer, in AppKit's screen coordinates.
     var mouseLocation: () -> NSPoint
@@ -26,7 +26,8 @@ struct TrackerEnvironment {
     var screens: () -> [ScreenInfo]
     /// Each display's current space, as ManagedSpaceIDs.
     var currentSpaceIDs: () -> Set<String>
-    /// A display's spaces, by its UUID, in the order Mission Control shows them.
+    /// A display's spaces, by its UUID, in the order Mission Control shows them. Any thread: the reader matches its
+    /// captions by them on its queue.
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
@@ -42,12 +43,12 @@ struct TrackerEnvironment {
     /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
     var spacesBars: (AXUIElement) -> [AXUIElement]
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
-    var barButtons: (AXUIElement) -> [AX.Button]
+    var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style labels are drawn in now.
     var labelStyle: () -> MissionControlLabelStyle
-    /// The names and colours given to spaces, by ManagedSpaceID.
+    /// The names and colours given to spaces, by ManagedSpaceID. Any thread, as `spaceOrder`.
     var storedNames: () -> [String: SpaceNameInfo]
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
     var backgrounds: () -> [String: String]
@@ -134,8 +135,8 @@ extension TrackerEnvironment {
             features: host.features,
             geometry: host.geometry(tunedBy: defaults),
             motion: host.motion,
-            spacesBars: host.bars(in:),
-            barButtons: AX.buttons(in:),
+            spacesBars: { host.bars(in: $0, through: AX()) },
+            barButtons: AX().buttons(in:),
             defaults: defaults,
             labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
             storedNames: { SpaceNameStore.shared.loadAll() },
@@ -165,7 +166,7 @@ extension TrackerEnvironment {
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },
-            showsMissionControl: host.showsMissionControl(in:),
+            showsMissionControl: { host.showsMissionControl(in: $0, through: AX()) },
             textMetrics: .system)
     }
 }

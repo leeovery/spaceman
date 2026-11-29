@@ -24,7 +24,18 @@ references (add files one PR at a time).
   native look) recorded frame by frame; the 26 safety net from then on.
 - A4a host + feature seam (27 poll moved verbatim); A4b geometry seam; A4c motion seam. A5 split the 1,141-line
   MissionControlLabels into +Tracking/+Placement/+Grow, extract ReadingQueue/SpaceOrder/AXApps.
-- B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27).
+- A6 (from the phase review, 2026-11-29; Dock only, goldens byte-identical, before B1):
+  A6a (done 2026-11-29) readers = injected AX I/O + one shared read logic that the goldens run (FakeDock supplies
+  AX and timing, its hand copy of DockReader's logic goes); ReadingQueue on the environment's clock; readers take
+  space order and names from the environment; caption matching out of the tracker; AX to its own file.
+  A6b one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
+  showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host keys, 26's keys
+  byte-identical), reader cadence; the native-look gate applied once.
+  A6c motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens under per-frame
+  tracking, features only decide what can replay; gate covers all three.
+  A6d renames (dock -> reported, dockPID, barHeight -> travel) and stale Dock wording in shared code; dead code.
+  After B1, before B2: one Session struct reset by assignment (R37).
+- B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27). Before B1.
 - B1 27 source at rest, per frame, spaces' colours (15: all labels with x correction; 16: hovered label from live
   AX, picture-only hover rule); delete the 50ms poll path. B2 closes (names-row curve; thumbnails close visible
   part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves,
@@ -35,7 +46,8 @@ references (add files one PR at a time).
 ## Film still needed
 Events on 27 (any run); full thumbnails close (taller band or menu bar hidden); 15-desktop entry map + ends;
 more off-centre leaves at 15; opens x5 each (Ctrl+Up, open -a, hot corner, trackpad); E's interactions; a second
-display / another width.
+display / another width; 120fps edge crossings at 16, onto pictures from the side and from above (R19); AX's lead
+over the film while magnifying at 16 (about 20ms), for a per-host reading lag.
 
 ## Traps for later steps
 Left by A4a; each says the step that clears it.
@@ -58,8 +70,8 @@ Left by A4b.
 - R10. `WindowManagerGeometry` answers only the resting captions; `BarFeatures` keep 27 off the rest, whose fail-safes
   are a last resort. Each step answers what it turns on first: B1 `showsThumbnails`, `hover`, `hoverPasses`,
   `retraction`, `travel`, `centred`; D1 `plateCeiling`; E `closeButton`, `predictedCentres`, `grabOffset`, `dragGap`.
-- R11. Readers take the environment's geometry, as `DockReader(labelHeight:geometry:)` does; B1's WindowManager reader
-  must too, never a geometry of its own.
+- R11. Readers take the environment's geometry, as `DockReader` does through `CaptionMatcher(environment:)`; B1's
+  WindowManager reader must too, never a geometry of its own.
 - R12. The grow's placement in `startGrowIfDue` (the hovered place, `dx` from the entry x) is the Dock's rule in shared
   code: B3/B4 move it into a GrowPolicy. On 27 at 16 the layout doesn't depend on the entry x; at 15 it follows it.
 - R13. `MissionControlLabel.barHeight` and the overlay's `lift(barHeight:)` carry the geometry's travel, not a height;
@@ -110,7 +122,42 @@ Left by A4c.
 - R35. E: `justStarted`, `startAfterNudge` and `watchAfter` were measured on the Dock and go with `makeRoom`.
 
 Left by A5.
-- R36. `DockReader`'s captions take the space order from `SpaceOrder.orderedSpaceIDs` directly, not the environment's
-  `spaceOrder`. B1's reader takes the order from the environment, as R11 has it take the geometry.
+- R36. Cleared by A6a. ~~`DockReader`'s captions take the space order from `SpaceOrder.orderedSpaceIDs` directly, not
+  the environment's `spaceOrder`.~~ `CaptionMatcher` takes the order and the names from the environment, and
+  `ReadingQueue` and the readers its clock; `DockReaderTests`' source scan fails if a reader asks the system for any
+  of them. B1's reader takes them from the environment too, as R11 has it take the geometry.
 - R37. The split left much of `MissionControlLabels`' state internal, as its extensions set it. A pointer type and a
   per-session state struct would let it tighten later.
+
+Left by A6a.
+- R38. `BarFollower.measure` finds a bar's add button by the identifier `mc.spaces.add`, the Dock's tree in shared
+  logic. B0 checks 27's add button (its identifier, and whether it is a child of the bar); B1 moves the find behind
+  the host's bar finding if it differs.
+- R39. `BarFollower` has no place yet for R15's conversion of WindowManager's centred frames into rects, nor for 15's
+  per-place x correction. B1 adds both at the `AXClient` boundary (S3 of the phase review), a client over `AX` that
+  normalises every read: the measure's buttons, and also the shift check's raw `position(of:)` and the thumbnail
+  follow's `frames(of:)`, which a fix in the measure alone would miss.
+- R40. The fake Dock times a read by a copy of the follower making its calls as the read is asked for, then makes
+  the read again as it lands. That holds only while three things do: a call that times out fails, a hang is fixed
+  when the read is asked for, and once one call answers no later call can time out. Then the calls a read makes
+  until the Dock answers, and how long they take, hang on what the follower measured, not on what the Dock shows.
+  `FakeDockReader.land` guards it, asserting on every golden read that the read's calls are the copy's
+  (`XCTAssertEqual(ran.calls, flight.calls)`). A B1 WindowManager fake that reuses `DockCalls` must keep all three,
+  or time its reads another way.
+- R41. Fake element identity: `FakeDockAccessibility` keeps each bar's, list's, add button's and thumbnail's element
+  for its whole life, across a grow, a close turned back and a close and reopen, while `FakeWindowManager` makes new
+  ones each time it shows bars. Nobody has checked what the Dock does. A new session measures afresh, but within one,
+  if the Dock makes new elements, the live reader measures where the fake follows (the shift check and the thumbnail
+  follow find their elements gone), and the goldens hide it. Check it on 26 before a golden leans on such a follow.
+- R42. What the goldens still bypass:
+  - `FakeDockReader` hand-copies `ReadingQueue`: one read in flight, a forced measure captured at the request, and a
+    read of an earlier session dropped.
+  - `FakeWindowManager.spacesBars` and `buttons` hand-copy WindowManager's bar finding and `AXClient.list`/`buttons`,
+    so B1's WindowManager fake answers an `AXClient`, as `FakeDockAccessibility` does, and the real finding runs.
+  - The fake Dock's request-time copy calls `spaceOrder` and `storedNames` a second time per read, which would
+    distort any environment closure that counts its calls.
+- R43. `spaceOrder`, `storedNames` and `now` are now called off the main thread, on the reader's queue. Live they are
+  safe (`SpaceOrder` asks the window server, `SpaceNameStore` serialises on its own queue, the uptime is any
+  thread's), but `FakeSystem`'s read its plain vars, safe only while the fake reads on main. Any test that runs a
+  real `ReadingQueue`, and B1's reader, must keep them thread-safe, as `DockReaderTests` does with `TickingClock` and
+  fixed answers.

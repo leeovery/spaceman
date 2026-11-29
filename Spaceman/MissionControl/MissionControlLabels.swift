@@ -170,8 +170,8 @@ final class MissionControlLabels {
     /// For the debug recording: which labels each bar last showed, to note only changes.
     var lastShownRecord: String?
     /// For the debug recording: what WindowManager and the Dock report of their Spaces Bars' buttons.
-    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm", findBars: SpacesBarHost.windowManager.bars(in:))
-    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons", findBars: SpacesBarHost.dock.bars(in:))
+    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm") { SpacesBarHost.windowManager.bars(in: $0, through: AX()) }
+    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons") { SpacesBarHost.dock.bars(in: $0, through: AX()) }
 
     var isEnabled: Bool {
         environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
@@ -179,9 +179,6 @@ final class MissionControlLabels {
 
     /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
-
-    /// Gap between neighbouring labels.
-    static let labelGap: CGFloat = 4
 
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
     /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
@@ -214,7 +211,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(labelHeight: environment.textMetrics.labelHeight, geometry: environment.geometry),
+            reader: DockReader(environment: environment),
             clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements

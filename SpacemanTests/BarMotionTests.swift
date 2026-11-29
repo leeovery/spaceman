@@ -267,8 +267,8 @@ final class MotionNotReplayedTests: XCTestCase {
     }
 
     /// `bar` showing spaces 1 on, `retraction` of the way off its screen.
-    private func layout(_ bar: DockBar, retraction: CGFloat = 0) -> BarLayout {
-        bar.layout(
+    private func layout(_ bar: DockBar, retraction: CGFloat = 0) throws -> BarLayout {
+        try bar.layout(
             spaces: (1...bar.count).map(String.init), retraction: retraction, labelsUnnamed: true, storedNames: [:])
     }
 
@@ -301,9 +301,9 @@ final class MotionNotReplayedTests: XCTestCase {
 
     // MARK: Opening and closing
 
-    func testWithoutAnOpenTheLabelsWaitForTheReadersFirstBar() {
+    func testWithoutAnOpenTheLabelsWaitForTheReadersFirstBar() throws {
         let labels = makeLabels { $0.open = nil }
-        let names = layout(.names(3))
+        let names = try layout(.names(3))
         labels.restingLayouts = [names]
 
         labels.missionControlBegan(at: system.now)
@@ -317,11 +317,11 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertNil(overlay.renders.last?.slide)
     }
 
-    func testWithoutACloseTheLabelsGoUpWithTheBarAsReportedAndGoWithIt() {
+    func testWithoutACloseTheLabelsGoUpWithTheBarAsReportedAndGoWithIt() throws {
         let labels = makeLabels { $0.close = nil }
-        open(labels, onto: layout(.names(3)))
+        try open(labels, onto: layout(.names(3)))
 
-        frame(showing: [layout(.names(3), retraction: 1)])
+        try frame(showing: [layout(.names(3), retraction: 1)])
         XCTAssertNil(labels.slide)
         XCTAssertEqual(overlay.renders.last?.retraction, 1)
         XCTAssertTrue(labels.isTracking)
@@ -331,27 +331,27 @@ final class MotionNotReplayedTests: XCTestCase {
     }
 
     /// As Ctrl+Up has it: Mission Control gone from the reader with the bar at rest.
-    func testWithoutACloseABarGoneFromRestTakesTheLabelsWithIt() {
+    func testWithoutACloseABarGoneFromRestTakesTheLabelsWithIt() throws {
         let labels = makeLabels { $0.close = nil }
-        open(labels, onto: layout(.names(3)))
+        try open(labels, onto: layout(.names(3)))
 
         frame(showing: [])
         XCTAssertNil(labels.slide)
         XCTAssertFalse(labels.isTracking)
     }
 
-    func testWithoutAnExpandedCloseTheLabelsGoUpWithTheThumbnailsAsReported() {
+    func testWithoutAnExpandedCloseTheLabelsGoUpWithTheThumbnailsAsReported() throws {
         let labels = makeLabels { $0.closeExpanded = nil }
-        open(labels, onto: layout(.thumbnails(3)))
+        try open(labels, onto: layout(.thumbnails(3)))
 
-        frame(showing: [layout(.thumbnails(3), retraction: 1)])
+        try frame(showing: [layout(.thumbnails(3), retraction: 1)])
         XCTAssertNil(labels.slide)
         XCTAssertEqual(overlay.renders.last?.retraction, 1)
     }
 
-    func testWithoutAClickCloseAClickOffTheBarsLeavesTheLabelsWithTheBar() {
+    func testWithoutAClickCloseAClickOffTheBarsLeavesTheLabelsWithTheBar() throws {
         let labels = makeLabels { $0.clickClose = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         open(labels, onto: thumbnails)
 
         labels.handleClick(at: offTheBars)
@@ -361,9 +361,9 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
 
-    func testWithoutAChoiceAClickOnTheCurrentDesktopLeavesTheLabelsWithTheBar() {
+    func testWithoutAChoiceAClickOnTheCurrentDesktopLeavesTheLabelsWithTheBar() throws {
         let labels = makeLabels { $0.choose = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         open(labels, onto: thumbnails)
 
         labels.handleClick(at: DockBar.thumbnails(3).point(at: 0))
@@ -375,11 +375,11 @@ final class MotionNotReplayedTests: XCTestCase {
     }
 
     /// A replayed close turned back, the reader reporting the bar coming back in: the labels go back with it at once.
-    func testWithoutAReverseAReplayedCloseTurnedBackFollowsTheReader() {
+    func testWithoutAReverseAReplayedCloseTurnedBackFollowsTheReader() throws {
         let labels = makeLabels { $0.reverse = nil }
-        let names = layout(.names(3))
+        let names = try layout(.names(3))
         open(labels, onto: names)
-        frame(showing: [layout(.names(3), retraction: 1)])
+        try frame(showing: [layout(.names(3), retraction: 1)])
         XCTAssertNotNil(labels.slide)
 
         frame(showing: [names])
@@ -391,11 +391,11 @@ final class MotionNotReplayedTests: XCTestCase {
 
     /// Mission Control asked back while closing, as the window server says: the replayed close stops, and the labels
     /// follow the reader.
-    func testWithoutAReverseMissionControlAskedBackStopsTheReplayedClose() {
+    func testWithoutAReverseMissionControlAskedBackStopsTheReplayedClose() throws {
         let labels = makeLabels { $0.reverse = nil }
-        let names = layout(.names(3))
+        let names = try layout(.names(3))
         open(labels, onto: names)
-        frame(showing: [layout(.names(3), retraction: 1)])
+        try frame(showing: [layout(.names(3), retraction: 1)])
         XCTAssertNotNil(labels.slide)
 
         labels.missionControlBegan(at: system.now)
@@ -410,9 +410,9 @@ final class MotionNotReplayedTests: XCTestCase {
 
     /// The pointer into the names, and the reader reporting the thumbnails two frames later, as a grow under way: the
     /// labels move to them only once reported, and ride nothing there.
-    func testWithoutAGrowTheLabelsStayOnTheNamesUntilTheReaderReportsTheThumbnails() {
+    func testWithoutAGrowTheLabelsStayOnTheNamesUntilTheReaderReportsTheThumbnails() throws {
         let labels = makeLabels { $0.grow = nil }
-        let names = layout(.names(3)), thumbnails = layout(.thumbnails(3))
+        let names = try layout(.names(3)), thumbnails = try layout(.thumbnails(3))
         open(labels, onto: names)
 
         movePointer(to: DockBar.names(3).point(at: 1))
@@ -427,11 +427,11 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.grow), [])
     }
 
-    func testWithoutAShiftTheLabelsGoStraightToTheThumbnailsNewPlaces() {
+    func testWithoutAShiftTheLabelsGoStraightToTheThumbnailsNewPlaces() throws {
         let labels = makeLabels { $0.shift = nil }
-        open(labels, onto: layout(.thumbnails(3)))
+        try open(labels, onto: layout(.thumbnails(3)))
 
-        let shifted = layout(.thumbnails(3, dx: 87))
+        let shifted = try layout(.thumbnails(3, dx: 87))
         frame(showing: [shifted], measured: true)
         XCTAssertNil(labels.shift)
         XCTAssertTrue(noted("shift 87.0 (not replayed)"))
@@ -439,22 +439,22 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.shift), [])
     }
 
-    func testWithoutAnAddTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() {
+    func testWithoutAnAddTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() throws {
         let labels = makeLabels { $0.add = nil }
-        open(labels, onto: layout(.thumbnails(3)))
+        try open(labels, onto: layout(.thumbnails(3)))
 
-        let added = layout(.thumbnails(4))
+        let added = try layout(.thumbnails(4))
         frame(showing: [added], measured: true)
         XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop added (not replayed)"))
         XCTAssertEqual(drawnCentres, added.captions.map(\.centre))
     }
 
-    func testWithoutARemoveTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() {
+    func testWithoutARemoveTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() throws {
         let labels = makeLabels { $0.remove = nil }
-        open(labels, onto: layout(.thumbnails(3)))
+        try open(labels, onto: layout(.thumbnails(3)))
 
-        let removed = layout(.thumbnails(2))
+        let removed = try layout(.thumbnails(2))
         frame(showing: [removed], measured: true)
         XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop removed (not replayed)"))
@@ -464,7 +464,7 @@ final class MotionNotReplayedTests: XCTestCase {
     /// A click on the add button, which the window server confirms: no move towards where the thumbnails will go.
     func testWithoutAnAddAClickOnTheAddButtonMovesNoLabels() throws {
         let labels = makeLabels { $0.add = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         open(labels, onto: thumbnails)
 
         let add = try XCTUnwrap(thumbnails.addButton)
@@ -477,9 +477,9 @@ final class MotionNotReplayedTests: XCTestCase {
     }
 
     /// Another desktop chosen: the labels stay with the bar, uncovered, until the reader reports the close.
-    func testWithoutAZoomAClickOnAnotherDesktopLeavesTheLabelsWithTheBar() {
+    func testWithoutAZoomAClickOnAnotherDesktopLeavesTheLabelsWithTheBar() throws {
         let labels = makeLabels { $0.zoom = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         open(labels, onto: thumbnails)
 
         labels.handleClick(at: DockBar.thumbnails(3).point(at: 1))
@@ -502,9 +502,9 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertNotNil(labels.drag)
     }
 
-    func testWithoutMakingRoomTheThumbnailsADragPassesGoAsideAtOnce() {
+    func testWithoutMakingRoomTheThumbnailsADragPassesGoAsideAtOnce() throws {
         let labels = makeLabels { $0.makeRoom = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         pickUpTheFirstThumbnail(labels, of: thumbnails)
 
         movePointer(to: DockBar.thumbnails(3).point(at: 2))
@@ -520,9 +520,9 @@ final class MotionNotReplayedTests: XCTestCase {
     }
 
     /// A dragged thumbnail let go: its label shows once the window server says the drag is over.
-    func testWithoutADropSettleTheDroppedLabelShowsOnceTheDragIsOver() {
+    func testWithoutADropSettleTheDroppedLabelShowsOnceTheDragIsOver() throws {
         let labels = makeLabels { $0.dropSettle = nil }
-        let thumbnails = layout(.thumbnails(3))
+        let thumbnails = try layout(.thumbnails(3))
         pickUpTheFirstThumbnail(labels, of: thumbnails)
 
         labels.handleDrop(at: DockBar.thumbnails(3).point(at: 0))

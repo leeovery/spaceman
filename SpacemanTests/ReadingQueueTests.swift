@@ -10,7 +10,8 @@ import XCTest
 
 final class ReadingQueueTests: XCTestCase {
 
-    private let readings = ReadingQueue(label: "test.readingQueue")
+    private let clock = TickingClock()
+    private lazy var readings = ReadingQueue(label: "test.readingQueue", now: clock.now)
     private let subject = ReadingQueue.Subject(pid: 42, screens: [], labelsUnnamed: true)
 
     /// A read of `session` that waits for `release` before answering, read at `time`.
@@ -52,19 +53,19 @@ final class ReadingQueueTests: XCTestCase {
         XCTAssertEqual(handed?.labelsUnnamed, true)
     }
 
-    /// Stamped as asked for before the read starts, and as answered once it is done, over whatever the read stamped.
-    func testTheLatestReadingIsStampedWhenAskedForAndAnswered() throws {
+    /// Stamped by its clock as asked for, before the read starts, and as answered once it is done, over whatever the
+    /// read stamped.
+    func testTheLatestReadingIsStampedByItsClockWhenAskedForAndAnswered() {
         readings.begin(subject)
-        var started: TimeInterval?
-        readings.request { session, _, _ in
-            started = ProcessInfo.processInfo.systemUptime
+        var readAt: TimeInterval?
+        readings.request { [clock] session, _, _ in
+            readAt = clock.time
             return BarReading(session: session, time: 1, answered: -1, requested: -1)
         }
         let reading = readings.latest(waitingUpTo: 1)
-        let start = try XCTUnwrap(started)
-        XCTAssertLessThanOrEqual(reading.requested, start)
-        XCTAssertLessThanOrEqual(start, reading.answered)
-        XCTAssertGreaterThan(reading.requested, 0)
+        XCTAssertEqual(reading.requested, 1)
+        XCTAssertEqual(readAt, 1)
+        XCTAssertEqual(reading.answered, 2)
     }
 
     func testAReadingOfASessionEndedMeanwhileIsDropped() {

@@ -78,7 +78,7 @@ struct BarLayout {
             guard centres.indices.contains(caption.index) else { return nil }
             var moved = caption
             moved.centre = centres[caption.index]
-            moved.maxWidth = MissionControlLabels.labelWidth(
+            moved.maxWidth = CaptionMatcher.labelWidth(
                 at: caption.index, centres: centres, fallbackWidth: buttons.first?.frame.width ?? 0)
             return moved
         }
@@ -100,7 +100,7 @@ struct BarLayout {
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
             moved.centre = centres[caption.index]
-            moved.maxWidth = MissionControlLabels.labelWidth(
+            moved.maxWidth = CaptionMatcher.labelWidth(
                 at: caption.index, centres: centres, fallbackWidth: frames.first?.width ?? 0)
             return moved
         }
@@ -145,7 +145,7 @@ struct BarLayout {
         labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: BarGeometry, labelHeight: CGFloat
     ) -> BarLayout {
         var layout = self
-        layout.captions = MissionControlLabels.captions(
+        layout.captions = CaptionMatcher.captions(
             buttons.map { ($0.element, $0.frame, $0.title) }, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed,
             storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
         ).captions

@@ -81,12 +81,12 @@ final class FakeWindowManager {
     static let pid: pid_t = 4343
 
     var onRead: ((String) -> Void)?
-    private var shown: [(element: AXUIElement, buttons: [AX.Button])] = []
+    private var shown: [(element: AXUIElement, buttons: [AXButton])] = []
 
     /// WindowManager showing `bars` from now; each bar a new element, as when Mission Control opens again.
     func show(_ bars: [WindowManagerBar]) {
         shown = bars.map { bar in
-            let buttons = zip(bar.buttonFrames, bar.titles).map { frame, title -> AX.Button in
+            let buttons = zip(bar.buttonFrames, bar.titles).map { frame, title -> AXButton in
                 (FakeSystem.element(Self.pid), frame, title)
             }
             return (FakeSystem.element(Self.pid), buttons)
@@ -107,7 +107,7 @@ final class FakeWindowManager {
     }
 
     /// The buttons of `bar`, by its element; none once it is no longer shown, as Accessibility has a bar that's gone.
-    func buttons(in bar: AXUIElement) -> [AX.Button] {
+    func buttons(in bar: AXUIElement) -> [AXButton] {
         guard let place = shown.firstIndex(where: { $0.element === bar }) else {
             onRead?("reads a bar no longer shown")
             return []

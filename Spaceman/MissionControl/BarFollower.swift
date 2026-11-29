@@ -1,0 +1,192 @@
+//
+//  BarFollower.swift
+//  Spaceman
+//
+//  What a reader of the Spaces Bars learns of them through Accessibility, read by read: every bar measured when one
+//  appears or changes, and followed in a few calls in between.
+//
+
+import AppKit
+import ApplicationServices
+
+/// Reads the Spaces Bars through Accessibility, a read at a time, for a reader that keeps it on its queue: it measures
+/// every bar its host finds, with its thumbnails and captions, when there is none yet, one changed, or a measure is
+/// due, and in between follows them in a few calls: the first bar's frame, its thumbnails sliding together, and the
+/// thumbnails of bars that magnify as they resize. What it measured is the session's: a read of another session
+/// starts afresh.
+struct BarFollower {
+
+    /// What a read did beyond following the bars as measured.
+    enum Change {
+        /// Moved the first bar's layout `dx` across, its thumbnails having slid together.
+        case shifted(dx: CGFloat)
+        /// Moved the captions of thumbnails followed as they resized or slid.
+        case followedThumbnails
+        /// Measured every bar afresh.
+        case measured
+    }
+
+    /// How often the bars are measured afresh while they rest, for reorders and renames.
+    static let measureInterval: TimeInterval = 0.5
+
+    private let ax: AXClient
+    /// The app that draws the bars, which finds them in its app's element.
+    private let host: SpacesBarHost
+    /// How the captions are matched and placed: by the tracker's own geometry, so a reading and its drawing agree.
+    private let matcher: CaptionMatcher
+    /// Where the captions of thumbnails followed go, as the matcher placed them when measured.
+    private let geometry: BarGeometry
+    private let labelHeight: CGFloat
+
+    private var app: (pid: pid_t, element: AXUIElement)?
+    private var layouts: [BarLayout] = []
+    private var layoutsVersion = 0
+    private var mismatch: String?
+    private var layoutsSession = -1
+    private var lastMeasured: TimeInterval = 0
+    /// Each followed bar's frame at the last reading, by its place among the bars, to tell it has come to rest.
+    private var followedBarFrames: [Int: CGRect] = [:]
+
+    /// A follower of the bars `host` draws, read through `ax`, their captions matched by `matcher`.
+    init(ax: AXClient, host: SpacesBarHost, matcher: CaptionMatcher) {
+        self.ax = ax
+        self.host = host
+        self.matcher = matcher
+        geometry = matcher.geometry
+        labelHeight = matcher.labelHeight
+    }
+
+    /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them if `force` or, with
+    /// `remeasure`, if the periodic measure is due, which takes many more calls than following them, and following
+    /// the thumbnails of bars `magnification` knows to magnify as they resize. With what the read did beyond following
+    /// them.
+    mutating func read(
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, magnification: BarMagnification,
+        at now: TimeInterval
+    ) -> (reading: BarReading, change: Change?) {
+        if layoutsSession != session {
+            layouts = []
+            layoutsVersion = 0
+            mismatch = nil
+            layoutsSession = session
+            lastMeasured = 0
+            followedBarFrames = [:]
+        }
+
+        // Follow the bars measured already: the first bar's frame, and every thumbnail of a bar whose
+        // thumbnails resize under the pointer, or else the first bar's first thumbnail to notice a shift.
+        if let layout = layouts.first, let bar = layout.bar, let barFrame = ax.frame(of: bar) {
+            let reshaped = abs(barFrame.width - layout.frame.width) > 0.5
+                || abs(barFrame.height - layout.frame.height) > 0.5
+            var shifted = false
+            if !magnification.follows(layout), let button = layout.firstButton,
+               let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
+                shifted = abs(buttonX - measuredX) > 0.5
+                // The thumbnails sliding together, as the Dock moves them back to the middle: move the
+                // layout with them rather than measure it all again, which takes many calls to a Dock
+                // that is slow to answer as it starts the slide.
+                let dx = buttonX - measuredX
+                if shifted, !reshaped, let last = layout.lastButton, let lastX = layout.lastButtonX,
+                   let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
+                    layouts[0] = layout.offsetBy(dx: dx)
+                    layoutsVersion += 1
+                    lastMeasured = now
+                    return (reading(session, at: now, barFrame: barFrame), .shifted(dx: dx))
+                }
+            }
+            let due = force || remeasure && now - lastMeasured >= Self.measureInterval
+            if !reshaped, !shifted, !due, let moved = followThumbnails(magnification, firstBarFrame: barFrame) {
+                return (reading(session, at: now, barFrame: barFrame), moved ? .followedThumbnails : nil)
+            }
+        }
+
+        // No bar yet, the bar was replaced, or it changed: measure everything.
+        mismatch = measure(subject, at: now)
+        layoutsVersion += 1
+        return (reading(session, at: now, barFrame: layouts.first?.frame), .measured)
+    }
+
+    /// The reading of `session` at `now`, the first bar's frame now `barFrame`, with each bar's selected thumbnail.
+    private func reading(_ session: Int, at now: TimeInterval, barFrame: CGRect?) -> BarReading {
+        BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion, barFrame: barFrame,
+                   mismatch: mismatch, selected: selected())
+    }
+
+    /// Re-reads the thumbnails of each bar followed as they resize or slide under the pointer: a call for
+    /// the list's count and one per thumbnail. Not while the bar itself is off its place, sliding in or out:
+    /// the thumbnails move with it, which its frame tells, and taking their places too would move the labels
+    /// twice. Whether any moved; nil, to measure everything, when they can't be read, their number changed, or the
+    /// bar has come to rest off the place it was measured at.
+    private mutating func followThumbnails(_ magnification: BarMagnification, firstBarFrame: CGRect) -> Bool? {
+        var changed = false
+        for (index, layout) in layouts.enumerated() where magnification.follows(layout) {
+            guard let barFrame = index == 0 ? firstBarFrame : layout.bar.flatMap(ax.frame(of:)) else { continue }
+            let before = followedBarFrames[index]
+            followedBarFrames[index] = barFrame
+            guard layout.isWhereMeasured(now: barFrame) else {
+                if layout.restsOffItsPlace(now: barFrame, before: before) { return nil }
+                continue
+            }
+            guard let followed = layout.following(
+                count: layout.list.flatMap(ax.childCount(of:)),
+                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: geometry, labelHeight: labelHeight)
+            else { return nil }
+            guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
+            layouts[index] = followed
+            changed = true
+        }
+        if changed { layoutsVersion += 1 }
+        return changed
+    }
+
+    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes,
+    /// before macOS announces the new space.
+    private func selected() -> [Int?] {
+        layouts.map { layout in
+            guard let list = layout.list, let chosen = ax.selectedChild(of: list) else { return nil }
+            return layout.buttons.firstIndex { CFEqual($0.element, chosen) }
+        }
+    }
+
+    /// Measures every Spaces Bar of `subject` and its captions, returning why they match no spaces, if they don't:
+    /// dozens of AX calls, so it runs when a bar appears or changes, and twice a second while it rests.
+    private mutating func measure(_ subject: ReadingQueue.Subject, at now: TimeInterval) -> String? {
+        lastMeasured = now
+        var measured: [BarLayout] = []
+        var mismatch: String?
+        for bar in host.bars(in: appElement(subject.pid), through: ax) {
+            guard let barFrame = ax.frame(of: bar) else { continue }
+            let foot = CGPoint(x: barFrame.midX, y: barFrame.maxY)
+            guard let screen = subject.screens.first(where: { $0.frame.contains(foot) }) else { continue }
+            let list = ax.list(in: bar)
+            let found = list?.buttons ?? []
+            let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
+            mismatch = result.mismatch ?? mismatch
+            measured.append(BarLayout(
+                bar: bar,
+                firstButton: found.first?.element,
+                frame: barFrame,
+                firstButtonX: found.first?.frame.minX,
+                screen: screen.frame,
+                displayID: screen.displayID,
+                captions: result.captions,
+                list: list?.element,
+                buttons: found.map { ($0.element, $0.title, $0.frame) },
+                spaceIDs: result.spaceIDs,
+                lastButton: found.last?.element,
+                lastButtonX: found.last?.frame.minX,
+                addButton: ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
+                    .flatMap(ax.frame(of:))))
+        }
+        layouts = measured
+        return mismatch
+    }
+
+    /// The element of the host's app, whose process is `pid`: made once, and again only for another process.
+    private mutating func appElement(_ pid: pid_t) -> AXUIElement {
+        if let app, app.pid == pid { return app.element }
+        let element = ax.element(ofProcess: pid)
+        app = (pid, element)
+        return element
+    }
+}

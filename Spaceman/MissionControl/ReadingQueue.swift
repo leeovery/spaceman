@@ -20,11 +20,9 @@ final class ReadingQueue {
         var labelsUnnamed = false
     }
 
-    /// The readers' shared cadence: each re-measures the bars this often while the bar rests, for reorders and
-    /// renames. The queue itself never reads it.
-    static let measureInterval: TimeInterval = 0.5
-
     private let queue: DispatchQueue
+    /// The clock the readings are stamped by, asked on the requesting thread and on the queue.
+    private let now: () -> TimeInterval
     private let condition = NSCondition()
 
     // Guarded by `condition`.
@@ -35,9 +33,10 @@ final class ReadingQueue {
     /// Asked to measure everything at the next reading, whether due or not.
     private var measureRequested = false
 
-    /// Readings on a queue labelled `label`.
-    init(label: String) {
+    /// Readings on a queue labelled `label`, stamped by `now`.
+    init(label: String, now: @escaping () -> TimeInterval) {
         queue = DispatchQueue(label: label, qos: .userInteractive)
+        self.now = now
     }
 
     /// Starts a session reading `subject`, forgetting the last one's readings.
@@ -89,12 +88,12 @@ final class ReadingQueue {
         let session = self.session
         let subject = self.subject
         condition.unlock()
-        let requested = ProcessInfo.processInfo.systemUptime
+        let requested = now()
 
         queue.async { [weak self] in
             guard let self else { return }
             var fresh = read(session, subject, force)
-            fresh?.answered = ProcessInfo.processInfo.systemUptime
+            fresh?.answered = self.now()
             fresh?.requested = requested
             self.condition.lock()
             if let fresh, fresh.session == self.session { self.reading = fresh }
