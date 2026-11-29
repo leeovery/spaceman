@@ -1,7 +1,8 @@
-"""The acceptance check for Spaceman's labels on macOS 27: frame by frame, every native "Desktop N" caption must lie
-under a label, and no label may sit over no caption.
+"""The acceptance check for Spaceman's labels on macOS 27: at every refresh, each native "Desktop N" caption must be
+hidden by a label, and no label may sit over nothing.
 
     cover.py <run-folder> [--from <uptime>] [--to <uptime>] [--phase <name>] [--worst <n>] [--tolerance <pt>]
+    cover.py <run-folder> --noise       how much of a showing caption's ink the films' noise takes, at rest
 
 Captions come from the native film. Each starts with the word "Desktop", drawn 14pt in the names row and 12pt under
 the thumbnails. Both words are cut from the run's own resting frames, where AX says where to look, and the 12pt one
@@ -9,16 +10,37 @@ is resampled to the sizes the hovered caption at 16 grows through as it rides in
 frame of the bar's band is searched for them all by normalised cross-correlation: at 1px a point to find candidates,
 then at the film's 2px a point to confirm them. A word cut off by the top of the screen, as the names row slides in
 or out, is found by its lower part. Each confirmed word is measured with `mc27.find_text`, digits and all, as one ink
-box; boxes that overlap are one caption, their union (the grow at 15 crossfades two captions sharing a left edge).
+box, or kept as the word's own match box where that finds no text; boxes that overlap are one caption, their union
+(the grow at 15 crossfades two captions sharing a left edge).
 
-Labels come from the two films on the same refresh: the shown film is the native one with Spaceman's windows on it,
-so where they differ, in luma or in colour, by more than the films' compression noise, a label is drawn. Each part
-of that, split along the columns and rows where nothing differs, is a label's box (`label_boxes`). The colour planes
-are half the size, so an edge seen only in colour, where a plate is as light as what it covers, is placed to 1pt.
+Labels come from labels.mov, Spaceman's label windows alone on magenta: each part of what isn't magenta, split along
+the columns and rows where nothing is drawn, is a label, and Spaceman's ink in it is what stands out from its row (the
+name). A run filmed before labels.mov falls back, with a warning, to where the shown film differs from the native one
+by more than the films' noise, in luma or in colour, and knows nothing of Spaceman's ink. A box is at least 2pt each
+way; where it was seen only in the colour planes, which are half size and bleed, its edges are put at half the colour
+difference's peak.
 
-A caption is covered when one label's box holds its ink box to within the tolerance on every side; otherwise it
-shows, its offset being how far its ink sticks out of the label that touches it most ("bare": none touches it).
-A label sits over nothing when it touches no caption, unless it touches the pointer, which can hide one.
+A caption is hidden when the shown frame keeps none of its ink further inside it than the tolerance, but for
+`KEPT_NOISE_PX`, and its word is no longer found where it was. Its ink is the native frame's pixels at half its peak
+contrast or more; one is kept where the shown frame holds it to within `NOISE` and it still stands out there from its
+row by more than `NOISE`, unless Spaceman drew ink there or the cursor is over it. The word is looked for again in
+the shown frame with Spaceman's ink taken out, which finds a caption dimmed rather than hidden. So a label must hide
+the caption, not just lie over it: a half-transparent plate shows. On the resting names rows of r1, r2 and e2
+(`--noise`), a caption with no label keeps all its inner ink, 438px at the fewest, and one with its box erased as the
+app's plate erases it keeps none: `KEPT_NOISE_PX`, 4px, a point's square, sits between with room for a real plate's
+noise.
+
+Labels pair one to one: each caption's cover is the label overlapping it most. A label that is no caption's cover is
+over nothing; so is one reaching further past its captions and its own ink than a plate's padding (`PAD_PT`) and the
+tolerance. The pointer masks the pixels under it; it never excuses a label.
+
+Time: the refreshes are the films' frames, all together; at each, each film shows its latest frame at or before it.
+A refresh a film has no frame for yet, dropped one at, or comes after a film stopped, can't be judged, and carries
+on a failure it falls in.
+Failing refreshes make runs over time, whatever the phase, each charged to every phase it touches. A phase fails if a
+run lasts longer than one refresh at the display's logged rate (60 Hz in runs that don't log it), or two failing
+refreshes fall within any three. The tolerance in space is 1pt: ink edges are measured to 0.25pt, a label is drawn on
+the 0.5pt pixel grid, and ink 1pt out from a label's edge is at most a half-lit column of an antialiased edge.
 
 Phases, from the log, the first that applies: `close` from AX's `bar closed` to 0.4s after it; `grow` from 0.1s
 before AX switches from the names row to the thumbnails to 0.75s after; `open` from 0.3s before AX first reports the
@@ -26,15 +48,18 @@ bar to 0.5s after; `leave` for 0.75s after the pointer leaves the thumbnails' ba
 the thumbnails' band; `rest` the rest of the time Mission Control is open; `closed` otherwise, where any label is
 over nothing.
 
-A phase passes when no failure lasts two frames or more. A failure of one frame is counted and listed but allowed:
-the films show a layer of the native bar a refresh off in 10-25% of a fast motion's frames, and AX leads the film by
-about 20ms, a frame, so no label can be held to the frame there (notes/macos27-bar.md). The tolerance in space is
-1pt: ink edges are measured to 0.25pt, a label is drawn on the 0.5pt pixel grid, and ink 1pt out from a label's edge
-is at most a half-lit column of an antialiased edge.
+Not checked, so not passed either:
+- The hovered caption riding in at 16, for its first frames: small and drawn twice, it isn't found until about +91ms
+  after AX switches to the thumbnails, where by eye it shows from +74ms (e2, entry 300).
+- A word cut off by the top of the screen to less than the lowest 35% of it.
+- A caption the cursor hides from the search.
+Each phase's `short` column counts the refreshes with fewer captions than AX implies (one per button in the names
+row; at 15 desktops, one per thumbnail too), which these and anything else missed show up in.
 """
 import argparse
 import bisect
 import math
+import sys
 
 import numpy as np
 
@@ -43,7 +68,8 @@ import mc27
 S = mc27.SCALE
 NOISE = 30  # luma levels; on the same refresh the films differ by 15 at p99 and 45 at worst, in single pixels
 COLOUR_NOISE = 24  # U or V levels; on the same refresh the films differ by 11-13 at p99 and 14 at worst
-LABEL_MIN_PX = 30  # a label's box holds at least this many changed pixels; noise comes as single pixels
+LABEL_MIN_PX = 30  # a label's part holds at least this many changed pixels; noise comes as single pixels
+LABEL_MIN_PT = 2  # and is at least this big each way: a seam of the films' noise or the colour planes' bleed isn't
 GAP_PT = 2  # unchanged columns or rows a label may have across it: a plate's colour can match the band in places
 COARSE, FINE, CUT_FINE = 0.5, 0.65, 0.8  # correlation a word needs to be a candidate, to be confirmed, when cut off
 CUT_PARTS = (0.6, 0.35)  # the lower parts of the resting words looked for where the top of the screen cuts them
@@ -51,7 +77,12 @@ RIDING_PT = (9.5, 10.25, 11, 11.5)  # the hovered caption at 16 rides in from ab
 SEARCH_PT = 160  # captions are looked for in the top 160pt: the thumbnails' band ends at 146.5
 NAMES_LIMIT_PT, THUMBS_LIMIT_PT = 46, 150  # a caption's ink ends above these, below each band's bottom edge
 DIGITS_PT = 26  # room after the word for the digits, short of the next caption (90pt on at the closest)
-PAIR_S = 0.002  # a shown frame within 2ms of a native one is on the same refresh
+# How far a plate may reach past the ink it covers, across and down. The app's plate is a native pill's: 11.5pt of
+# padding either side of the wider of the caption and the name, 2px more, and rounded up a pixel; 17pt above the
+# baseline and 7 below it, 2px more, over ink from the 8.5pt-high capitals' top to 3pt below the baseline.
+PAD_PT = (13.0, 9.5)
+KEPT_NOISE_PX = 4  # inner ink pixels a hidden caption may keep by noise: see the docstring
+DEFAULT_HZ = 60  # the display's refresh rate when the run doesn't log it: r1, r2 and e2's films come at 16.7ms
 PHASES = ('close', 'open', 'grow', 'leave', 'hover', 'rest', 'closed')
 BAND_PT = 146.5  # the thumbnails' band's bottom edge: the pointer above it hovers them
 
@@ -99,8 +130,9 @@ class Words:
     """Finds the words in a frame's band: the coarse search by FFT at 1px a point, each candidate confirmed by a
     direct correlation at 2px a point within a pixel or two of it."""
 
-    def __init__(self, words, width_px):
-        self.shape = (int(SEARCH_PT), width_px // 2)
+    def __init__(self, words, width_px, height_px):
+        self.rows = min(int(SEARCH_PT * S), height_px)
+        self.shape = (self.rows // 2, width_px // 2)
         self.spectra = []
         for word in words:
             for fine, coarse, cut in word.parts:
@@ -108,8 +140,8 @@ class Words:
                 self.spectra.append((word, fine, coarse.shape, cut, np.fft.rfft2(z[::-1, ::-1], s=self.shape)))
 
     def find(self, frame):
-        """(word, part, x, y, score) for each word found, the part (at 2px a point) at x, y px."""
-        band = frame[:int(SEARCH_PT * S)].astype(np.float64)
+        """(word, part, cut, x, y, score) for each word found, the part (at 2px a point) at x, y px."""
+        band = frame[:self.rows].astype(np.float64)
         img = pool(band)
         spectrum = np.fft.rfft2(img, s=self.shape)
         h, w = img.shape
@@ -128,18 +160,24 @@ class Words:
                     continue
                 confirmed = self.confirm(band, part, cut, x, y)
                 if confirmed:
-                    found.append((word, part) + confirmed)
+                    found.append((word, part, cut) + confirmed)
         return found
 
     @staticmethod
-    def confirm(band, part, cut, x, y):
+    def confirm(frame, part, cut, x, y):
         """The part's best place within 3px of x, y px, and its score, if it scores enough to be the word."""
         th, tw = part.shape
         y0, x0 = max(y - 3, 0), max(x - 3, 0)
-        area = band[y0:y + th + 3, x0:x + tw + 3]
+        return Words.best(frame[y0:y + th + 3, x0:x + tw + 3], part, cut, x0, y0)
+
+    @staticmethod
+    def best(area, part, cut, x0, y0):
+        """The part's best place in area, whose top left is at x0, y0 px, and its score, if it scores enough to be
+        the word."""
+        th, tw = part.shape
         if area.shape[0] < th or area.shape[1] < tw:
             return None
-        score = ncc(area, part)
+        score = ncc(area.astype(np.float64), part)
         if cut:
             score = score[:max(cut - y0, 1)]
         dy, dx = np.unravel_index(int(np.argmax(score)), score.shape)
@@ -150,53 +188,174 @@ class Words:
 def same_place(found, word, x, bottom):
     """Whether a word found already is `word` with its left edge at x and its bottom at `bottom`, give or take its
     size: a part of the word found again, or the word found again a pixel or two off."""
-    other, part, fx, fy, _ = found
+    other, part, _, fx, fy, _ = found
     h, w = part.shape
     return other is word and abs(fx - x) < w and abs(fy + h - bottom) < h
 
 
-def caption_boxes(frame, found, limit_pt):
-    """Each found word measured with its digits as an ink box (left, top, right, bottom) in points, overlapping
-    boxes merged, keeping those whose ink ends above limit_pt."""
-    boxes = []
-    for _, part, x, y, _ in found:
+class Caption:
+    """A caption's ink box (left, top, right, bottom) in points, and the words matched in it, each (part, cut, x, y)
+    with x, y the part's top left in px."""
+    __slots__ = ('box', 'matches')
+
+    def __init__(self, box, matches=()):
+        self.box, self.matches = list(box), list(matches)
+
+    def __repr__(self):
+        return f'Caption({[round(v, 2) for v in self.box]})'
+
+
+def captions(frame, found, limit_pt):
+    """Each found word measured with its digits as an ink box, or its match box where no text is measured there;
+    overlapping captions merged, keeping those whose ink ends above limit_pt."""
+    out = []
+    for _, part, cut, x, y, _ in found:
         th, tw = part.shape
         x0, y0 = x / S - 2, max(y / S - 2, 0)
         text = mc27.find_text(frame, x0, x0 + tw / S + DIGITS_PT, y0, (y + th) / S + 2)
-        if text and text['bottom'] <= limit_pt:
-            boxes.append([text['left'], text['top'], text['right'], text['bottom']])
-    return merge(boxes)
+        box = ([text['left'], text['top'], text['right'], text['bottom']] if text
+               else [x / S, y / S, (x + tw) / S, (y + th) / S])
+        if box[3] <= limit_pt:
+            out.append(Caption(box, [(part, cut, x, y)]))
+    return merge(out)
 
 
-def merge(boxes):
-    """The boxes with any that overlap replaced by their union, until none do."""
+def merge(items):
+    """The captions with any that overlap replaced by one, their union, until none do."""
     out = []
-    for box in boxes:
-        box = list(box)
-        while other := next((o for o in out if overlap(o, box)), None):
+    for item in items:
+        item = Caption(item.box, item.matches)
+        while other := next((o for o in out if overlap(o.box, item.box)), None):
             out.remove(other)
-            box = [min(box[0], other[0]), min(box[1], other[1]), max(box[2], other[2]), max(box[3], other[3])]
-        out.append(box)
-    return sorted(out)
+            a, b = item.box, other.box
+            item = Caption([min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])],
+                           item.matches + other.matches)
+        out.append(item)
+    return sorted(out, key=lambda c: c.box)
 
 
 def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def overlap_area(a, b):
+    return max(min(a[2], b[2]) - max(a[0], b[0]), 0) * max(min(a[3], b[3]) - max(a[1], b[1]), 0)
+
+
+def px(box, shape, margin=0):
+    """A box in points as (x0, y0, x1, y1) px slices, `margin` px bigger each way, clipped to a frame's shape."""
+    x0, y0 = max(int(box[0] * S) - margin, 0), max(int(box[1] * S) - margin, 0)
+    x1 = min(int(math.ceil(box[2] * S)) + margin, shape[1])
+    y1 = min(int(math.ceil(box[3] * S)) + margin, shape[0])
+    return x0, y0, x1, y1
+
+
+# -- labels --
+
+class Label:
+    """A label's box (left, top, right, bottom) in points, and the box of Spaceman's ink in it, or None."""
+    __slots__ = ('box', 'ink')
+
+    def __init__(self, box, ink=None):
+        self.box, self.ink = list(box), ink
+
+    def __repr__(self):
+        return f'Label({[round(v, 2) for v in self.box]})'
+
+
+def drawn_labels(luma, colour):
+    """Spaceman's labels in a labels.mov frame, and its ink as a px mask: what isn't the frame's ground (its
+    median, the magenta film27 asks for), in luma by more than `NOISE` or colour by more than `COLOUR_NOISE`, in
+    parts; and within each part, what stands out from its row by more than `NOISE`, a pixel in from the part's edge
+    (an antialiased edge stands out from the plate too)."""
+    y = luma.astype(np.int16)
+    uv = colour.astype(np.int16)
+    luma_diff = np.abs(y - int(np.median(y)))
+    colour_diff = np.abs(uv - np.median(uv, axis=(1, 2)).astype(np.int16)[:, None, None]).max(axis=0)
+    labels, ink = [], np.zeros(luma.shape, bool)
+    drawn = changed(luma_diff, colour_diff)
+    for x0, y0, x1, y1 in boxes(drawn, luma_diff, colour_diff):
+        region = y[y0:y1, x0:x1]
+        inside = erode(drawn[y0:y1, x0:x1])
+        rows = np.ma.median(np.ma.masked_array(region, ~drawn[y0:y1, x0:x1]), axis=1).filled(0)[:, None]
+        mine = inside & (np.abs(region - rows) > NOISE)
+        ink[y0:y1, x0:x1] |= mine
+        labels.append(Label([x0 / S, y0 / S, x1 / S, y1 / S], extent(mine, x0, y0)))
+    return labels, ink
+
+
 def label_boxes(native, shown, native_colour=None, shown_colour=None):
-    """Where the shown film differs from the native one, as boxes in points. A pixel differs when its luma does by
-    more than `NOISE`, or its colour (the films' U and V planes, at half size) by more than `COLOUR_NOISE`: a plate
-    in a space's colour can be as light as the band. A changed pixel with fewer than two changed neighbours is
-    noise. What's left is split into parts along unchanged columns and rows (`GAP_PT` bridged), each a label."""
-    changed = np.abs(native.astype(np.int16) - shown.astype(np.int16)) > NOISE
+    """For runs without labels.mov: where the shown film differs from the native one, as boxes in points. A pixel
+    differs when its luma does by more than `NOISE`, or its colour (the films' U and V planes, at half size) by more
+    than `COLOUR_NOISE`: a plate in a space's colour can be as light as the band."""
+    luma_diff = np.abs(native.astype(np.int16) - shown.astype(np.int16))
+    colour_diff = None
     if native_colour is not None:
-        colour = (np.abs(native_colour.astype(np.int16) - shown_colour.astype(np.int16)) > COLOUR_NOISE).any(axis=0)
-        changed |= np.repeat(np.repeat(colour, 2, axis=0), 2, axis=1)[:changed.shape[0], :changed.shape[1]]
-    changed &= neighbours(changed) >= 2
-    if not changed.any():
-        return []
-    return [[x0 / S, y0 / S, x1 / S, y1 / S] for x0, y0, x1, y1 in parts(changed, int(GAP_PT * S))]
+        colour_diff = np.abs(native_colour.astype(np.int16) - shown_colour.astype(np.int16)).max(axis=0)
+    return [[x0 / S, y0 / S, x1 / S, y1 / S]
+            for x0, y0, x1, y1 in boxes(changed(luma_diff, colour_diff), luma_diff, colour_diff)]
+
+
+def changed(luma_diff, colour_diff):
+    """Where luma or colour differ by more than their noise, a pixel with fewer than two such neighbours left out."""
+    mask = luma_diff > NOISE
+    if colour_diff is not None:
+        mask |= upsample(colour_diff > COLOUR_NOISE, mask.shape)
+    return mask & (neighbours(mask) >= 2)
+
+
+def upsample(half, shape):
+    return np.repeat(np.repeat(half, 2, axis=0), 2, axis=1)[:shape[0], :shape[1]]
+
+
+def boxes(mask, luma_diff, colour_diff):
+    """The mask's parts (`parts`) at least `LABEL_MIN_PT` each way, as (x0, y0, x1, y1) px, each edge seen only in
+    colour put where the colour difference crosses half its peak."""
+    out = []
+    for box in parts(mask, int(GAP_PT * S)):
+        x0, y0, x1, y1 = box if colour_diff is None else colour_edges(box, luma_diff, colour_diff)
+        if min(x1 - x0, y1 - y0) >= LABEL_MIN_PT * S:
+            out.append((x0, y0, x1, y1))
+    return out
+
+
+def colour_edges(box, luma_diff, colour_diff):
+    """A part's box with each edge where luma doesn't move, within a colour pixel of it, moved in to where the colour
+    difference's profile across it crosses half its peak: the colour planes are half size and their edges bleed a
+    colour pixel out."""
+    x0, y0, x1, y1 = box
+    luma = luma_diff[y0:y1, x0:x1] > NOISE
+    half = colour_diff[y0 // 2:(y1 + 1) // 2, x0 // 2:(x1 + 1) // 2]
+    colour = upsample(half, (2 * half.shape[0], 2 * half.shape[1]))
+    colour = colour[y0 % 2:y0 % 2 + y1 - y0, x0 % 2:x0 % 2 + x1 - x0].astype(np.float64)
+    edges = list(box)
+    for axis, (lo, hi) in ((0, (0, 2)), (1, (1, 3))):
+        moving = np.where(luma.any(axis=axis))[0]
+        profile = colour.max(axis=axis)
+        strong = np.where(profile >= profile.max() / 2)[0]
+        size = box[hi] - box[lo]
+        if len(moving) and moving[0] <= 2:
+            edges[lo] = box[lo] + int(moving[0])
+        elif len(strong):
+            edges[lo] = box[lo] + int(strong[0])
+        if len(moving) and moving[-1] >= size - 3:
+            edges[hi] = box[lo] + int(moving[-1]) + 1
+        elif len(strong):
+            edges[hi] = box[lo] + int(strong[-1]) + 1
+    return tuple(edges)
+
+
+def erode(mask):
+    """The mask less every pixel with an unset neighbour."""
+    return mask & (neighbours(mask) == 8)
+
+
+def extent(mask, x0, y0):
+    """The box in points of a px mask's set pixels, the mask's top left at x0, y0 px; None if none is set."""
+    if not mask.any():
+        return None
+    cols, rows = np.where(mask.any(axis=0))[0], np.where(mask.any(axis=1))[0]
+    return [(x0 + cols[0]) / S, (y0 + rows[0]) / S, (x0 + cols[-1] + 1) / S, (y0 + rows[-1] + 1) / S]
 
 
 def neighbours(mask):
@@ -211,6 +370,8 @@ def parts(mask, gap):
     """The boxes (x0, y0, x1, y1) px of the mask's parts: split along its empty columns, then each part along its
     empty rows, and so on until neither splits any part, bridging gaps of up to `gap`. Parts with fewer than
     `LABEL_MIN_PX` pixels set are left out."""
+    if not mask.any():
+        return []
     out, todo = [], [(0, 0, mask)]
     while todo:
         x, y, part = todo.pop()
@@ -237,9 +398,118 @@ def runs(indices, gap):
     return out
 
 
+# -- hidden or not --
+
+def kept_ink(native, shown, caption, ink=None, cursor=None, tolerance=1.0):
+    """The caption's ink deeper inside its box than `tolerance`, as a px mask, and the part of it the shown frame
+    keeps: in the native frame, the pixels standing out from their row by half the caption's peak contrast or more,
+    less those under Spaceman's `ink` mask or the `cursor` box (points); kept where the shown frame holds them to
+    within `NOISE` and they still stand out there from their row by more than `NOISE`. Ink within the tolerance of
+    the box's edge is left out: a label that close to the edge may leave it."""
+    x0, y0, x1, y1 = px(caption.box, native.shape)
+    nat = native[y0:y1, x0:x1].astype(np.float64)
+    sh = shown[y0:y1, x0:x1].astype(np.float64)
+    contrast = nat - np.median(nat, axis=1, keepdims=True)
+    strong = contrast >= np.percentile(contrast, 99.7) / 2
+    edge = int(round(tolerance * S))
+    inner = np.zeros_like(strong)
+    inner[edge:strong.shape[0] - edge, edge:strong.shape[1] - edge] = True
+    strong &= inner
+    if ink is not None:
+        strong &= ~ink[y0:y1, x0:x1]
+    if cursor is not None:
+        cx0, cy0, cx1, cy1 = px(cursor, native.shape)
+        strong[max(cy0 - y0, 0):max(cy1 - y0, 0), max(cx0 - x0, 0):max(cx1 - x0, 0)] = False
+    stands = sh - np.median(sh, axis=1, keepdims=True) > NOISE
+    return strong, strong & (np.abs(sh - nat) <= NOISE) & stands
+
+
+def erased(frame, box):
+    """The frame with the box (points) filled row by row with the band beside its left edge, as the app's plate
+    erases a caption's text."""
+    out = frame.copy()
+    x0, y0, x1, y1 = px(box, frame.shape)
+    rows = np.median(frame[y0:y1, max(x0 - 10, 0):max(x0, 1)].astype(np.float64), axis=1, keepdims=True)
+    out[y0:y1, x0:x1] = np.repeat(rows, x1 - x0, axis=1).astype(frame.dtype)
+    return out
+
+
+def found_again(shown, caption, ink=None):
+    """Whether any of the caption's words is still found in the shown frame where it was matched, with Spaceman's
+    ink there replaced by its row's other pixels."""
+    for part, cut, x, y in caption.matches:
+        th, tw = part.shape
+        y0, x0 = max(y - 3, 0), max(x - 3, 0)
+        area = shown[y0:y + th + 3, x0:x + tw + 3].astype(np.float64)
+        if ink is not None:
+            area = erase(area, ink[y0:y + th + 3, x0:x + tw + 3])
+        if Words.best(area, part, cut, x0, y0):
+            return True
+    return False
+
+
+def erase(area, mask):
+    """The area with its masked pixels set to the median of their row's unmasked ones (the area's, for a row with
+    none)."""
+    if not mask.any():
+        return area
+    out = area.copy()
+    fill = np.median(area[~mask]) if (~mask).any() else float(np.median(area))
+    for r in np.where(mask.any(axis=1))[0]:
+        rest = area[r][~mask[r]]
+        out[r][mask[r]] = np.median(rest) if len(rest) else fill
+    return out
+
+
+def hidden(native, shown, caption, ink=None, cursor=None, tolerance=1.0):
+    """Whether the shown frame hides the caption: no more of its inner ink kept than `KEPT_NOISE_PX`, nor its word
+    found."""
+    _, kept = kept_ink(native, shown, caption, ink, cursor, tolerance)
+    return kept.sum() <= KEPT_NOISE_PX and not found_again(shown, caption, ink)
+
+
 def stick_out(caption, label):
     """How far the caption's ink reaches past the label's box, in points; 0 when the label holds it."""
     return max(label[0] - caption[0], caption[2] - label[2], label[1] - caption[1], caption[3] - label[3], 0.0)
+
+
+def reach(label, held):
+    """How far the label reaches past `held`, a box in points, across and down: its furthest side each way."""
+    return (max(held[0] - label[0], label[2] - held[2], 0.0), max(held[1] - label[1], label[3] - held[3], 0.0))
+
+
+def union(boxes):
+    return [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
+
+
+def covers(captions, labels):
+    """Each caption's cover: the index of the label overlapping it most, or None if none does."""
+    out = []
+    for c in captions:
+        areas = [overlap_area(c.box, label.box) for label in labels]
+        best = int(np.argmax(areas)) if areas else None
+        out.append(best if best is not None and areas[best] > 0 else None)
+    return out
+
+
+def judge(native, shown, captions, labels, ink=None, cursor=None, tolerance=1.0):
+    """What fails in a frame: the captions that show, each with how far its ink sticks out of its cover (inf: it has
+    none); the labels over nothing, that cover no caption; and the labels that reach too far past what they cover,
+    each with how far over `PAD_PT` and the tolerance. Boxes in points; `ink` is Spaceman's, a px mask, if known."""
+    cover = covers(captions, labels)
+    shows = [(c, stick_out(c.box, labels[k].box) if k is not None else math.inf)
+             for c, k in zip(captions, cover) if not hidden(native, shown, c, ink, cursor, tolerance)]
+    nothing, oversized = [], []
+    for k, label in enumerate(labels):
+        mine = [c.box for c, j in zip(captions, cover) if j == k]
+        if not mine:
+            nothing.append(label.box)
+            continue
+        across, down = reach(label.box, union(mine + ([label.ink] if label.ink else [])))
+        over = max(across - PAD_PT[0], down - PAD_PT[1])
+        if over > tolerance:
+            oversized.append((label.box, over))
+    return shows, nothing, oversized
 
 
 # -- the words, from the run's own resting frames --
@@ -263,14 +533,19 @@ def settled(run, t, layout, since):
     return all(b is not None and b.open and layout(b) for b in map(run.bar_at, times))
 
 
-def names_word(run, film):
+def resting_names(run, film):
+    """Each native frame settled as the names row, with the measured captions clear of the pointer in it."""
     for n, t in enumerate(run.frames['native']):
         if not settled(run, t, mc27.Bar.names_row, 0.3):
             continue
         pointer = run.pointer_at(t)
         clear = [b for b in run.bar_at(t).buttons if not pointer or abs(pointer[1] - b.cx) > 60 or pointer[2] > 60]
         texts = [mc27.find_text(film[n], b.cx - 45, b.cx + 45, 2, 38) for b in clear]
-        texts = [x for x in texts if x and x['glyphs'] >= 8]
+        yield n, t, [x for x in texts if x and x['glyphs'] >= 8]
+
+
+def names_word(run, film):
+    for n, _, texts in resting_names(run, film):
         if texts:
             return Word('names', word_of(film[n], min(texts, key=lambda x: x['background'])), CUT_PARTS)
     return None
@@ -363,87 +638,172 @@ class Phases:
         return NAMES_LIMIT_PT if i >= 0 and self.run.bars[i].names_row() else THUMBS_LIMIT_PT
 
 
+def expected_captions(bar):
+    """How many captions AX implies: one per button in the names row, and at 15 desktops or fewer one per
+    thumbnail; None where it implies no count (at 16, where only the hovered thumbnail has one)."""
+    if not bar or not bar.open or not bar.buttons:
+        return None
+    if bar.names_row() or (bar.thumbnails() and len(bar.buttons) <= 15):
+        return len(bar.buttons)
+    return None
+
+
+def cursor_box(run, t):
+    """The cursor's box at t in points, (left, top, right, bottom), or None."""
+    box = mc27.pointer_box(run, t)
+    return box and [box[0] / S, box[2] / S, box[1] / S, box[3] / S]
+
+
 # -- the check --
 
-class Frame:
-    __slots__ = ('n', 't', 'phase', 'captions', 'labels', 'shows', 'nothing')
+class Refresh:
+    """One refresh of the screen: when, its phase, the frame each film shows, and what failed there; `judged` is
+    False where a film had no frame yet or dropped one, so nothing is known."""
+    __slots__ = ('t', 'phase', 'frames', 'judged', 'captions', 'labels', 'shows', 'nothing', 'oversized', 'short')
 
-    def __init__(self, n, t, phase, captions, labels, shows, nothing):
-        self.n, self.t, self.phase = n, t, phase
-        self.captions, self.labels, self.shows, self.nothing = captions, labels, shows, nothing
+    def __init__(self, t, phase, frames, judged=True, captions=(), labels=(), shows=(), nothing=(), oversized=(),
+                 short=False):
+        self.t, self.phase, self.frames, self.judged = t, phase, frames, judged
+        self.captions, self.labels, self.short = list(captions), list(labels), short
+        self.shows, self.nothing, self.oversized = list(shows), list(nothing), list(oversized)
 
     @property
     def failed(self):
-        return bool(self.shows or self.nothing)
+        return bool(self.shows or self.nothing or self.oversized)
 
     @property
     def worst(self):
         return max((s for _, s in self.shows), default=0.0)
 
 
-def check(run, words_found, start, end, only, tolerance):
-    native, shown = run.film('native'), run.film('shown')
-    native_colour, shown_colour = run.chroma('native'), run.chroma('shown')
-    finder = Words(words_found, native.shape[2])
-    phases = Phases(run)
-    shown_times = run.frames['shown']
-    frames, unpaired = [], 0
-    for n, t in enumerate(run.frames['native']):
-        if not start <= t <= end:
-            continue
-        phase = phases.at(t)
-        if only and phase != only:
-            continue
-        j = min((k for k in (bisect.bisect_left(shown_times, t) - 1, bisect.bisect_left(shown_times, t))
-                 if 0 <= k < len(shown_times)), key=lambda k: abs(shown_times[k] - t))
-        if abs(shown_times[j] - t) > PAIR_S:
-            unpaired += 1
-            continue
-        f = native[n]
-        captions = [] if phase == 'closed' else caption_boxes(f, finder.find(f), phases.limit(t, phase))
-        labels = label_boxes(f, shown[j], native_colour[n], shown_colour[j])
-        pointer = mc27.pointer_box(run, t)
-        pointer = pointer and [v / S for v in (pointer[0], pointer[2], pointer[1], pointer[3])]
-        frames.append(Frame(n, t, phase, captions, labels, *judge(captions, labels, pointer, tolerance)))
-    return frames, unpaired
-
-
-def judge(captions, labels, pointer, tolerance):
-    """The captions that show, each with how far it sticks out of the label touching it most (inf: none does), and
-    the labels over nothing: touching no caption, nor the pointer, which can hide one. Boxes in points."""
-    shows = []
-    for c in captions:
-        out = min((stick_out(c, label) for label in labels if overlap(c, label)), default=math.inf)
-        if out > tolerance:
-            shows.append((c, out))
-    nothing = [label for label in labels
-               if not any(overlap(label, c) for c in captions) and not (pointer and overlap(label, pointer))]
-    return shows, nothing
-
-
-def stretches(frames):
-    """Runs of failing frames, each the next frame of the film and in the same phase, as lists."""
-    out, current = [], []
-    for frame in frames:
-        if frame.failed and current and frame.n == current[-1].n + 1 and frame.phase == current[-1].phase:
-            current.append(frame)
-        elif frame.failed:
-            current = [frame]
-            out.append(current)
-        else:
-            current = []
+def refreshes(run, films, start=-math.inf, end=math.inf):
+    """(t, {film: frame index or -1}, judged) for each refresh in [start, end]: every time any film has a frame,
+    those within 1ms one refresh. Not judged where a film has no frame at or before it, dropped one since the
+    refresh before, or has stopped: film27 stops the films one after another, so for a moment the last keeps
+    filming alone. A run that doesn't log when it began to stop a film has it stopped after its last frame."""
+    times = sorted(t for f in films for t in run.frames[f] if start <= t <= end)
+    merged = [t for k, t in enumerate(times) if k == 0 or t - times[k - 1] > 0.001]
+    drops = sorted(t for t, film in run.dropped if film in films)
+    stopped = min(run.stopping.get(f, run.frames[f][-1] if run.frames[f] else -math.inf) for f in films)
+    out, previous = [], -math.inf
+    for t in merged:
+        frames = {f: run.frame_at(f, t + 0.001) for f in films}
+        dropped = bisect.bisect_right(drops, t + 0.001) > bisect.bisect_right(drops, previous + 0.001)
+        out.append((t, frames, min(frames.values()) >= 0 and not dropped and t <= stopped + 0.001))
+        previous = t
     return out
 
 
-def describe(frame):
-    """What failed in a frame: the bare captions as one span, the two that show furthest, the labels over nothing."""
-    bare = [c for c, out in frame.shows if out == math.inf]
-    out = sorted(((c, o) for c, o in frame.shows if o != math.inf), key=lambda co: -co[1])
+def check(run, words_found, start=-math.inf, end=math.inf, tolerance=1.0):
+    """Every refresh in [start, end], judged; and a warning when the run has no labels.mov."""
+    height = run.size.get('native', (mc27.W, mc27.H))[1]
+    if height / S < THUMBS_LIMIT_PT:
+        raise SystemExit(f'{run.name}: the films are {height / S:g}pt tall, short of the thumbnails\' band '
+                         f'({THUMBS_LIMIT_PT}pt): film it with --band {THUMBS_LIMIT_PT} or more')
+    native, shown = run.film('native'), run.film('shown')
+    filmed = bool(run.frames['labels'])
+    warning = None if filmed else (
+        'no labels.mov: labels found where the shown film differs from the native one, with no ink of Spaceman\'s '
+        'known, so a label drawing its caption\'s own text over it reads as showing it')
+    films = ('native', 'shown', 'labels') if filmed else ('native', 'shown')
+    find_labels = film_labels(run) if filmed else diff_labels(run)
+    finder = Words(words_found, native.shape[2], native.shape[1])
+    phases = Phases(run)
+    out, seen, last = [], {}, None
+    for t, frames, judged in refreshes(run, films, start, end):
+        phase = phases.at(t)
+        if not judged:
+            out.append(Refresh(t, phase, frames, judged=False))
+            continue
+        key = (phase,) + tuple(frames.values()) + (tuple(cursor_box(run, t) or ()),)
+        if key != last:
+            n, j = frames['native'], frames['shown']
+            limit = None if phase == 'closed' else phases.limit(t, phase)
+            if (n, limit) not in seen:
+                seen = {(n, limit): [] if limit is None else captions(native[n], finder.find(native[n]), limit)}
+            found = seen[n, limit]
+            labels, ink = find_labels(frames)
+            verdict = judge(native[n], shown[j], found, labels, ink, cursor_box(run, t), tolerance)
+            want = expected_captions(run.bar_at(t))
+            result = (found, labels, verdict, want is not None and len(found) < want)
+            last = key
+        found, labels, (shows, nothing, oversized), short = result
+        out.append(Refresh(t, phase, frames, True, found, [label.box for label in labels], shows, nothing, oversized,
+                           short))
+    return out, warning
+
+
+def film_labels(run):
+    """Labels from labels.mov, with Spaceman's ink."""
+    luma, colour = run.film('labels'), run.chroma('labels')
+    return lambda frames: drawn_labels(luma[frames['labels']], colour[frames['labels']])
+
+
+def diff_labels(run):
+    """Labels from where the shown film differs from the native one, with no ink known."""
+    native, shown = run.film('native'), run.film('shown')
+    native_colour, shown_colour = run.chroma('native'), run.chroma('shown')
+
+    def find(frames):
+        n, j = frames['native'], frames['shown']
+        return [Label(b) for b in label_boxes(native[n], shown[j], native_colour[n], shown_colour[j])], None
+    return find
+
+
+# -- runs of failures, and the verdict --
+
+def failure_runs(refreshes):
+    """Runs of failing refreshes, as lists in time order, whatever their phase: a run goes on through the refreshes
+    that can't be judged, and ends at the next that passes."""
+    out, current = [], None
+    for r in refreshes:
+        if r.failed or (current is not None and not r.judged):
+            if current is None:
+                current = []
+                out.append(current)
+            current.append(r)
+        else:
+            current = None
+    return out
+
+
+def run_length(run, refreshes, period):
+    """How long a run is on screen: from its first refresh to the next refresh after it, or one refresh at the end."""
+    times = [r.t for r in refreshes]
+    i = bisect.bisect_right(times, run[-1].t)
+    return (times[i] if i < len(times) else run[-1].t + period) - run[0].t
+
+
+def failing_phases(refreshes, hz):
+    """The phases that fail, each with why: a run longer than one refresh, or two failing refreshes within three,
+    charged to every phase the run (or both runs) touched."""
+    period = 1 / hz
+    runs = failure_runs(refreshes)
+    why = {}
+    for run in runs:
+        length = run_length(run, refreshes, period)
+        if length > 1.5 * period:
+            for phase in {r.phase for r in run}:
+                why.setdefault(phase, []).append(f'{length * 1000:.0f}ms from {run[0].t:.3f}')
+    for a, b in zip(runs, runs[1:]):
+        if b[0].t - a[-1].t <= 2.5 * period:
+            for phase in {r.phase for r in a + b}:
+                why.setdefault(phase, []).append(f'failing again at {b[0].t:.3f}, {(b[0].t - a[-1].t) * 1000:.0f}ms '
+                                                 f'after {a[-1].t:.3f}')
+    return why
+
+
+def describe(r):
+    """What failed at a refresh: the bare captions as one span, the two that show furthest, the labels over nothing
+    and the oversized ones."""
+    bare = [c.box for c, out in r.shows if out == math.inf]
+    out = sorted(((c.box, o) for c, o in r.shows if o != math.inf), key=lambda co: -co[1])
     parts = [f'{len(bare)} bare caption{"s" * (len(bare) != 1)} in {span(bare)}'] if bare else []
-    parts += [f'caption {span([c])} shows {o:.1f}pt' for c, o in out[:2]]
+    parts += [f'caption {span([c])} shows, {o:.1f}pt out of its label' for c, o in out[:2]]
     parts += [f'{len(out) - 2} more showing'] if len(out) > 2 else []
-    parts += [f'label {span([b])} over nothing' for b in frame.nothing[:2]]
-    parts += [f'{len(frame.nothing) - 2} more labels over nothing'] if len(frame.nothing) > 2 else []
+    parts += [f'label {span([b])} over nothing' for b in r.nothing[:2]]
+    parts += [f'{len(r.nothing) - 2} more labels over nothing'] if len(r.nothing) > 2 else []
+    parts += [f'label {span([b])} {o:.1f}pt too big' for b, o in r.oversized[:2]]
     return '; '.join(parts)
 
 
@@ -452,67 +812,98 @@ def span(boxes):
             f'y {min(b[1] for b in boxes):.1f}-{max(b[3] for b in boxes):.1f}')
 
 
-def report(run, frames, unpaired, notes, tolerance, worst):
+def report(run, refreshes, warning, notes, tolerance, worst, only=None):
+    hz = run.refresh_hz or DEFAULT_HZ
     print(f'# {run.name}: cover check\n')
-    print(f'{len(frames)} native frames checked, {unpaired} left out with no shown frame within '
-          f'{PAIR_S * 1000:.0f}ms; labels drawn in {sum(1 for f in frames if f.labels)} of them'
+    if warning:
+        print(f'WARNING: {warning}\n')
+    judged = [r for r in refreshes if r.judged]
+    print(f'{len(refreshes)} refreshes, {len(refreshes) - len(judged)} not judged (a film had no frame yet, had '
+          f'dropped one or had stopped); labels in {sum(1 for r in judged if r.labels)}'
           + (f'; {", ".join(notes)}' if notes else ''))
-    print(f'tolerance {tolerance:g}pt; a failure of one frame is allowed, of two or more frames fails the phase\n')
-    print('phase  | frames | with captions | captions | caption shows | bare | label over nothing | '
-          'one-frame | 2+ frames (longest) | worst shows | result')
-    print('-------|--------|---------------|----------|---------------|------|--------------------|'
-          '-----------|---------------------|-------------|-------')
-    failures = stretches(frames)
-    verdicts = [phase_row(phase, [f for f in frames if f.phase == phase],
-                          [s for s in failures if s[0].phase == phase]) for phase in PHASES]
-    offsets(frames)
-    failing = sorted((f for f in frames if f.failed), key=lambda f: (-len(f.shows) - len(f.nothing), -f.worst))
+    print(f'tolerance {tolerance:g}pt; a phase fails on a failure lasting longer than a refresh at '
+          f'{hz:g} Hz{"" if run.refresh_hz else " (not logged: assumed)"}, or two failing refreshes within three\n')
+    print('phase  | refreshes | with captions | captions | short | caption shows | bare | over nothing | too big | '
+          'failing | result')
+    print('-------|-----------|---------------|----------|-------|---------------|------|--------------|---------|'
+          '---------|-------')
+    why = failing_phases(refreshes, hz)
+    verdicts = []
+    for phase in PHASES if only is None else (only,):
+        mine = [r for r in judged if r.phase == phase]
+        if mine:
+            verdicts.append(phase_row(phase, mine, why.get(phase)))
+    offsets(judged)
+    for phase, reasons in why.items():
+        if only is None or phase == only:
+            print(f'\n{phase} fails: {len(reasons)} times, the first {"; ".join(reasons[:3])}')
+    failing = sorted((r for r in judged if r.failed),
+                     key=lambda r: (-len(r.shows) - len(r.nothing) - len(r.oversized), -r.worst))
+    failing = [r for r in failing if only is None or r.phase == only]
     if failing:
-        print('\nworst frames (most captions showing or labels over nothing, then furthest out):')
-        for f in failing[:worst]:
-            print(f'  native frame {f.n} at {f.t:.3f} ({f.phase}): {describe(f)}')
-    longest = max(failures, key=len, default=None)
-    if longest:
-        print(f'\nlongest failure: {len(longest)} frames ({longest[0].phase}), native frames {longest[0].n}-'
-              f'{longest[-1].n}, {longest[0].t:.3f}-{longest[-1].t:.3f}')
+        print('\nworst refreshes (most captions showing or labels failing, then furthest out):')
+        for r in failing[:worst]:
+            print(f'  {r.t:.3f} ({r.phase}, native frame {r.frames["native"]}): {describe(r)}')
     print(f'\n{run.name}: {"FAIL" if "FAIL" in verdicts else "PASS"}')
 
 
-def phase_row(phase, mine, failures):
-    """Prints a phase's line of the table; its verdict, or None with no frames in it."""
-    if not mine:
-        return None
-    long = [s for s in failures if len(s) >= 2]
-    bare = sum(1 for f in mine if any(out == math.inf for _, out in f.shows))
-    finite = [out for f in mine for _, out in f.shows if out != math.inf]
-    worst_out = 'bare' if bare else (f'{max(finite):.1f}pt' if finite else '-')
-    verdict = 'FAIL' if long else 'pass'
-    print(f'{phase:6s} | {len(mine):6d} | {sum(1 for f in mine if f.captions):13d} | '
-          f'{sum(len(f.captions) for f in mine):8d} | {sum(1 for f in mine if f.shows):13d} | {bare:4d} | '
-          f'{sum(1 for f in mine if f.nothing):18d} | {len(failures) - len(long):9d} | '
-          f'{len(long):9d} ({max((len(s) for s in long), default=0):3d}) | {worst_out:>11s} | {verdict}')
+def phase_row(phase, mine, why):
+    """Prints a phase's line of the table; its verdict."""
+    bare = sum(1 for r in mine if any(out == math.inf for _, out in r.shows))
+    verdict = 'FAIL' if why else 'pass'
+    print(f'{phase:6s} | {len(mine):9d} | {sum(1 for r in mine if r.captions):13d} | '
+          f'{sum(len(r.captions) for r in mine):8d} | {sum(1 for r in mine if r.short):5d} | '
+          f'{sum(1 for r in mine if r.shows):13d} | {bare:4d} | {sum(1 for r in mine if r.nothing):12d} | '
+          f'{sum(1 for r in mine if r.oversized):7d} | {sum(1 for r in mine if r.failed):7d} | {verdict}')
     return verdict
 
 
-def offsets(frames):
-    """Each phase's label against the caption it touches: the centres' offset, median and worst."""
+def offsets(judged):
+    """Each phase's labels against the captions they cover: the centres' offset, median and worst."""
     lines = []
     for phase in PHASES:
         dx, dy = [], []
-        for f in frames:
-            if f.phase != phase:
+        for r in judged:
+            if r.phase != phase:
                 continue
-            for c in f.captions:
-                for label in f.labels:
-                    if overlap(c, label):
-                        dx.append((label[0] + label[2] - c[0] - c[2]) / 2)
-                        dy.append((label[1] + label[3] - c[1] - c[3]) / 2)
+            for c, k in zip(r.captions, covers(r.captions, [Label(b) for b in r.labels])):
+                if k is not None:
+                    label = r.labels[k]
+                    dx.append((label[0] + label[2] - c.box[0] - c.box[2]) / 2)
+                    dy.append((label[1] + label[3] - c.box[1] - c.box[3]) / 2)
         if dx:
             far = int(np.argmax(np.hypot(dx, dy)))
             lines.append(f'  {phase}: {len(dx)} pairs, centre offset median x {np.median(dx):+.1f} y '
                          f'{np.median(dy):+.1f}, worst x {dx[far]:+.1f} y {dy[far]:+.1f}')
-    print('\nlabel centre minus caption centre, in points, where they touch:')
-    print('\n'.join(lines) if lines else '  no label touches a caption in any frame')
+    print('\nlabel centre minus its caption\'s centre, in points:')
+    print('\n'.join(lines) if lines else '  no label covers a caption in any refresh')
+
+
+def noise(run, found, tolerance):
+    """On the frames settled as the names row, each caption against the shown film's same refresh, as it is (no
+    label: the caption shows) and with its box erased as the app's plate erases it, 4pt past its ink (hidden): how
+    much inner ink each keeps, against `KEPT_NOISE_PX`."""
+    native, shown = run.film('native'), run.film('shown')
+    finder = Words(found, native.shape[2], native.shape[1])
+    showing, covered = [], []
+    for n, t, _ in resting_names(run, native):
+        j = run.frame_at('shown', t + 0.001)
+        if j < 0 or abs(run.frames['shown'][j] - t) > 0.001:
+            continue
+        cursor = cursor_box(run, t)
+        for c in captions(native[n], finder.find(native[n]), NAMES_LIMIT_PT):
+            strong, kept = kept_ink(native[n], shown[j], c, cursor=cursor, tolerance=tolerance)
+            if strong.sum():
+                showing.append((int(kept.sum()), kept.sum() / strong.sum()))
+                plate = [c.box[0] - 4, c.box[1] - 4, c.box[2] + 4, c.box[3] + 4]
+                covered.append(int(kept_ink(native[n], erased(shown[j], plate), c, cursor=cursor,
+                                            tolerance=tolerance)[1].sum()))
+    if not showing:
+        raise SystemExit(f'{run.name}: no resting names row to measure')
+    fewest = min(showing)
+    print(f'{run.name}: {len(showing)} resting captions. Showing, each keeps at least {fewest[0]} px of inner ink '
+          f'({min(s for _, s in showing):.1%} of it at worst); erased, at most {max(covered)} px '
+          f'(in {sum(1 for k in covered if k)} of them any); hidden allows {KEPT_NOISE_PX} px')
 
 
 def main():
@@ -523,11 +914,16 @@ def main():
     parser.add_argument('--phase', choices=PHASES)
     parser.add_argument('--worst', type=int, default=10)
     parser.add_argument('--tolerance', type=float, default=1.0)
+    parser.add_argument('--noise', action='store_true')
     args = parser.parse_args()
     run = mc27.Run(args.run)
     found, notes = words(run, run.film('native'))
-    frames, unpaired = check(run, found, args.start, args.end, args.phase, args.tolerance)
-    report(run, frames, unpaired, notes, args.tolerance, args.worst)
+    if args.noise:
+        return noise(run, found, args.tolerance)
+    checked, warning = check(run, found, args.start, args.end, args.tolerance)
+    if warning:
+        print(f'{run.name}: {warning}', file=sys.stderr)
+    report(run, checked, warning, notes, args.tolerance, args.worst, args.phase)
 
 
 if __name__ == '__main__':
