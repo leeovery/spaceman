@@ -470,7 +470,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// until the Dock shows the 15th.
     ///
     /// Known macOS 26 behaviour, pinned as it is: with no click on the add button seen, every label goes when a
-    /// periodic measure lands between macOS listing a space and the Dock showing it, `dockCaptions(_:screen:)`
+    /// periodic measure lands between macOS listing a space and the Dock showing it, `captions(_:screen:)`
     /// matching none on a count that differs. A click seen holds the labels on its predicted move instead, as in
     /// `testDesktopsAddedAndRemoved`.
     func testEveryLabelGoesWhenAMeasureLandsBeforeTheDockShowsANewDesktop() {

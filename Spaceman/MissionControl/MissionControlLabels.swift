@@ -584,9 +584,10 @@ final class MissionControlLabels {
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
         let storedNames = environment.storedNames()
-        let labelHeight = environment.textMetrics.labelHeight
+        let geometry = environment.geometry, labelHeight = environment.textMetrics.labelHeight
         let rematch = { (layout: BarLayout) in
-            layout.rematched(labelsUnnamed: labelsUnnamed, storedNames: storedNames, labelHeight: labelHeight)
+            layout.rematched(
+                labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
         }
         restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows).map(rematch)
     }
@@ -652,7 +653,8 @@ final class MissionControlLabels {
             // Where as many thumbnails went last time: the places, not the spaces, which may since have moved.
             let hovered = bar.buttons.firstIndex { $0.frame.minX <= point.x && point.x <= $0.frame.maxX }
             let dx = hovered.map { point.x - layout.buttons[$0].frame.midX } ?? 0
-            to = layout.offsetBy(dx: dx).placing(bar, labelHeight: environment.textMetrics.labelHeight)
+            to = layout.offsetBy(dx: dx).placing(
+                bar, geometry: environment.geometry, labelHeight: environment.textMetrics.labelHeight)
         } else {
             return
         }

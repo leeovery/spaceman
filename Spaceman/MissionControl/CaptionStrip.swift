@@ -107,13 +107,6 @@ struct CaptionStrip {
             size: name.size)
         return StripFace.Layout(size: CGSize(width: width, height: height - cut), nameFrame: nameFrame, cut: cut)
     }
-
-    static func plateCeiling(
-        underThumbnailWidth thumbnailWidth: CGFloat, barHeight: CGFloat, screen: CGSize, current: Bool
-    ) -> CGFloat {
-        DockGeometry().plateCeiling(
-            underThumbnailWidth: thumbnailWidth, barHeight: barHeight, screen: screen, current: current)
-    }
 }
 
 /// What a capture saw of a magnifying bar's hovered caption, whether or not it gave a strip: the bar's colour beside

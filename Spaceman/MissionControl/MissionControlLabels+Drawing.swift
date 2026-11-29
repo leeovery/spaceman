@@ -121,7 +121,7 @@ extension MissionControlLabels {
                 let inPill = Self.wearsPill(
                     current: current, source: source, at: frameTime, growReference: growing?.reference)
                 let plain = Self.label(for: caption, centre: centre, screen: bar.screen, look: nil)
-                let ceiling = bar.buttons.indices.contains(caption.index) ? CaptionStrip.plateCeiling(
+                let ceiling = bar.buttons.indices.contains(caption.index) ? environment.geometry.plateCeiling(
                     underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
                     screen: bar.screen.size, current: current) : 0
                 guard var label = dressed(

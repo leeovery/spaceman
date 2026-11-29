@@ -149,7 +149,7 @@ struct DockBar: CustomStringConvertible {
     /// How far below its screen's top the caption of the thumbnail or name at `place` sits, as `captionCentre`
     /// places it under the frame the Dock gives it.
     func captionY(at place: Int) -> CGFloat {
-        MissionControlLabels.captionCentre(below: frames[place], labelHeight: FakeText.labelHeight).y - frame.minY
+        DockGeometry().captionCentre(below: frames[place], labelHeight: FakeText.labelHeight).y - frame.minY
     }
 
     /// How far below `screen`'s top a capture's look of a names-row caption starts: 25pt tall about the caption.
@@ -198,7 +198,7 @@ struct DockBar: CustomStringConvertible {
 
     /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, macOS listing
     /// `spaces` on its display, its captions matched as a session labelling unnamed spaces or not matches them, and
-    /// why they match none, as `dockCaptions(_:screen:)` matches them: against every space of the display, none when
+    /// why they match none, as `captions(_:screen:)` matches them: against every space of the display, none when
     /// the Dock shows more or fewer. Each thumbnail is the element `element` gives the space at its place in the
     /// Dock's own list, `shows`, which is macOS's but while the Dock catches up with it, one past those the element
     /// of its place, so a reader can follow it as the Dock moves it.
@@ -213,8 +213,8 @@ struct DockBar: CustomStringConvertible {
             return (element(key), frame.offsetBy(dx: 0, dy: -lift),
                     untitled.contains(place) ? "" : "Desktop \(place + 1)")
         }
-        let matched = MissionControlLabels.dockCaptions(
-            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+        let matched = MissionControlLabels.captions(
+            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: DockGeometry(),
             labelHeight: FakeText.labelHeight)
         let layout = BarLayout(
             bar: nil, firstButton: found.first?.element,
@@ -496,7 +496,7 @@ final class FakeDockReader: BarReader {
             let frames = layout.buttons.map { Self.frame(of: $0.element, in: now) }
             guard let followed = layout.following(
                 count: now.buttons.count, frames: frames.contains(nil) ? nil : frames.compactMap { $0 },
-                labelHeight: FakeText.labelHeight)
+                geometry: DockGeometry(), labelHeight: FakeText.labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed

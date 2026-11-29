@@ -17,6 +17,8 @@ final class DockReader: BarReader {
     private let condition = NSCondition()
     /// The height of one label, which places each caption below its thumbnail.
     private let labelHeight: CGFloat
+    /// Where the Dock, whose bars it reads, puts their parts.
+    private let geometry: BarGeometry = DockGeometry()
 
     // Guarded by `condition`.
     private var reading = BarReading()
@@ -181,7 +183,7 @@ final class DockReader: BarReader {
             }
             guard let followed = layout.following(
                 count: layout.list.flatMap(AX.childCount), frames: AX.frames(of: layout.buttons.map(\.element)),
-                labelHeight: labelHeight)
+                geometry: geometry, labelHeight: labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -227,8 +229,8 @@ final class DockReader: BarReader {
             guard let screen = screens.first(where: { $0.frame.contains(foot) }) else { continue }
             let list = AX.list(in: bar)
             let found = list?.buttons ?? []
-            let result = MissionControlLabels.dockCaptions(
-                found, screen: screen, labelsUnnamed: labelsUnnamed, labelHeight: labelHeight)
+            let result = MissionControlLabels.captions(
+                found, screen: screen, labelsUnnamed: labelsUnnamed, geometry: geometry, labelHeight: labelHeight)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
                 bar: bar,

@@ -70,13 +70,13 @@ struct BarLayout {
             addButton: addButton?.offsetBy(dx: 0, dy: shift))
     }
 
-    /// `bar`'s labels at the places of this layout's thumbnails, for a bar with as many, a label being `labelHeight`
-    /// tall: each space's label goes to its thumbnail's place in `bar`, which may have been reordered since this was
-    /// seen.
-    func placing(_ bar: BarLayout, labelHeight: CGFloat) -> BarLayout {
+    /// `bar`'s labels at the places of this layout's thumbnails, for a bar with as many, placed by `geometry`, a label
+    /// being `labelHeight` tall: each space's label goes to its thumbnail's place in `bar`, which may have been
+    /// reordered since this was seen.
+    func placing(_ bar: BarLayout, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout {
         var placed = self
         placed.spaceIDs = bar.spaceIDs
-        let centres = buttons.map { MissionControlLabels.captionCentre(below: $0.frame, labelHeight: labelHeight) }
+        let centres = buttons.map { geometry.captionCentre(below: $0.frame, labelHeight: labelHeight) }
         placed.captions = bar.captions.compactMap { caption in
             guard centres.indices.contains(caption.index) else { return nil }
             var moved = caption
@@ -89,16 +89,16 @@ struct BarLayout {
     }
 
     /// This layout with its thumbnails at `frames`, re-read as magnified thumbnails resize, and their
-    /// captions, for a label `labelHeight` tall, moved under them, each as wide as its neighbours now leave room
-    /// for. Nil, to measure everything, when the frames couldn't be read or the bar's list now holds `count`
-    /// thumbnails, other than it did.
-    func following(count: Int?, frames: [CGRect]?, labelHeight: CGFloat) -> BarLayout? {
+    /// captions, placed by `geometry` for a label `labelHeight` tall, moved under them, each as wide as its neighbours
+    /// now leave room for. Nil, to measure everything, when the frames couldn't be read or the bar's list now holds
+    /// `count` thumbnails, other than it did.
+    func following(count: Int?, frames: [CGRect]?, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout? {
         guard count == buttons.count, let frames, frames.count == buttons.count else { return nil }
         var followed = self
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = frames.first?.minX
         followed.lastButtonX = frames.last?.minX
-        let centres = frames.map { MissionControlLabels.captionCentre(below: $0, labelHeight: labelHeight) }
+        let centres = frames.map { geometry.captionCentre(below: $0, labelHeight: labelHeight) }
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
@@ -142,12 +142,15 @@ struct BarLayout {
     }
 
     /// This layout with its captions matched afresh from its thumbnails, with the names stored now and
-    /// unnamed spaces labelled or not, as a session's style has it, for a label `labelHeight` tall.
-    func rematched(labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], labelHeight: CGFloat) -> BarLayout {
+    /// unnamed spaces labelled or not, as a session's style has it, placed by `geometry` for a label `labelHeight`
+    /// tall.
+    func rematched(
+        labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: BarGeometry, labelHeight: CGFloat
+    ) -> BarLayout {
         var layout = self
-        layout.captions = MissionControlLabels.dockCaptions(
+        layout.captions = MissionControlLabels.captions(
             buttons.map { ($0.element, $0.frame, $0.title) }, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed,
-            storedNames: storedNames, labelHeight: labelHeight
+            storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
         ).captions
         return layout
     }
