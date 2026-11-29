@@ -113,9 +113,12 @@ struct DockGeometry: BarGeometry {
     /// How far from a thumbnail's top-left corner a click counts as on its close button.
     static let closeCornerReach: CGFloat = 14
 
-    /// The close button the Dock shows at a hovered thumbnail's top-left corner.
-    func closesDesktop(clickedAt point: CGPoint, thumbnail: CGRect) -> Bool {
-        abs(point.x - thumbnail.minX) <= Self.closeCornerReach && abs(point.y - thumbnail.minY) <= Self.closeCornerReach
+    /// The close button the Dock shows at a hovered thumbnail's top-left corner, the first thumbnail's whose corner
+    /// is within `closeCornerReach`; none on a bar of names.
+    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
+        guard showsThumbnails(bar) else { return nil }
+        let reach = Self.closeCornerReach
+        return bar.buttons.firstIndex { abs(point.x - $0.frame.minX) <= reach && abs(point.y - $0.frame.minY) <= reach }
     }
 
     // MARK: Where the Dock puts the thumbnails

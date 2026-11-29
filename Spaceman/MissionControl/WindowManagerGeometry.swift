@@ -65,8 +65,8 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: Buttons on the thumbnails
 
-    func closesDesktop(clickedAt point: CGPoint, thumbnail: CGRect) -> Bool {
-        notYetMeasured(until: "E, desktops added and removed", answering: false)
+    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
+        notYetMeasured(until: "E, desktops added and removed", answering: nil)
     }
 
     // MARK: Where WindowManager puts the thumbnails

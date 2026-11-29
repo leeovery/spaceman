@@ -55,8 +55,8 @@ protocol BarGeometry {
 
     // MARK: Buttons on the thumbnails
 
-    /// Whether a click at `point` is on the close button of the thumbnail whose frame is `thumbnail`.
-    func closesDesktop(clickedAt point: CGPoint, thumbnail: CGRect) -> Bool
+    /// The place of the thumbnail of `bar`'s whose close button a click at `point` is on; nil for none.
+    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int?
 
     // MARK: Where the host puts the thumbnails
 

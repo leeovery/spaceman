@@ -83,9 +83,7 @@ extension MissionControlLabels {
     /// screen's corner, or a thumbnail's close button, where `geometry` has it.
     private static func desktopChange(bar: BarLayout, at point: CGPoint, geometry: BarGeometry) -> DesktopChange? {
         if bar.addButton?.contains(point) == true { return .add(screen: bar.screen) }
-        guard geometry.showsThumbnails(bar) else { return nil }
-        return bar.buttons.firstIndex { geometry.closesDesktop(clickedAt: point, thumbnail: $0.frame) }
-            .map { .remove(screen: bar.screen, index: $0) }
+        return geometry.closeButton(on: bar, clickedAt: point).map { .remove(screen: bar.screen, index: $0) }
     }
 
     /// A desktop added or removed: the Dock reports the thumbnails' new places some way into moving them

@@ -164,15 +164,20 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - The Dock: buttons on the thumbnails
 
-    /// A click within 14pt of a thumbnail's top-left corner, either way along each axis, is on its close button.
+    /// A click within 14pt of a thumbnail's top-left corner, either way along each axis, is on its close button. A bar
+    /// of names has none.
     func testTheDocksCloseButtonIsAtAThumbnailsTopLeftCorner() {
-        let thumbnail = sixteen[3]
-        let corner = thumbnail.origin
-        XCTAssertTrue(dock.closesDesktop(clickedAt: corner, thumbnail: thumbnail))
-        XCTAssertTrue(dock.closesDesktop(clickedAt: CGPoint(x: corner.x - 14, y: corner.y + 14), thumbnail: thumbnail))
-        XCTAssertFalse(dock.closesDesktop(clickedAt: CGPoint(x: corner.x + 14.5, y: corner.y), thumbnail: thumbnail))
-        XCTAssertFalse(dock.closesDesktop(clickedAt: CGPoint(x: corner.x, y: corner.y - 14.5), thumbnail: thumbnail))
-        XCTAssertFalse(dock.closesDesktop(clickedAt: CGPoint(x: thumbnail.midX, y: 40), thumbnail: thumbnail))
+        let thumbnails = bar(height: 146, frames: sixteen)
+        let corner = sixteen[3].origin
+        func closed(_ dx: CGFloat, _ dy: CGFloat) -> Int? {
+            dock.closeButton(on: thumbnails, clickedAt: CGPoint(x: corner.x + dx, y: corner.y + dy))
+        }
+        XCTAssertEqual(closed(0, 0), 3)
+        XCTAssertEqual(closed(-14, 14), 3)
+        XCTAssertNil(closed(14.5, 0))
+        XCTAssertNil(closed(0, -14.5))
+        XCTAssertNil(closed(sixteen[3].width / 2, 32))
+        XCTAssertNil(dock.closeButton(on: bar(height: 40, frames: sixteen), clickedAt: corner))
     }
 
     // MARK: - The Dock: where it puts the thumbnails
@@ -360,9 +365,11 @@ final class BarGeometryTests: XCTestCase {
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {
-        let (closes, reports) = failSafe { $0.closesDesktop(clickedAt: .zero, thumbnail: self.thumbnailsAt15[0]) }
-        XCTAssertFalse(closes)
-        XCTAssertEqual(reports, ["closesDesktop(clickedAt:thumbnail:) until E, desktops added and removed"])
+        let thumbnails = bar(height: 146, frames: thumbnailsAt15)
+        let corner = thumbnails.buttons[0].frame.origin
+        let (closed, reports) = failSafe { $0.closeButton(on: thumbnails, clickedAt: corner) }
+        XCTAssertNil(closed)
+        XCTAssertEqual(reports, ["closeButton(on:clickedAt:) until E, desktops added and removed"])
     }
 
     func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
