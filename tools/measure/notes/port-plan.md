@@ -24,7 +24,18 @@ references (add files one PR at a time).
   native look) recorded frame by frame; the 26 safety net from then on.
 - A4a host + feature seam (27 poll moved verbatim); A4b geometry seam; A4c motion seam. A5 split the 1,141-line
   MissionControlLabels into +Tracking/+Placement/+Grow, extract ReadingQueue/SpaceOrder/AXApps.
-- B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27).
+- A6 (from the phase review, 2026-11-29; Dock only, goldens byte-identical, before B1):
+  A6a readers = injected AX I/O + one shared read logic that the goldens run (FakeDock supplies AX and timing,
+  its hand copy of DockReader's logic goes); ReadingQueue on the environment's clock; readers take space order and
+  names from the environment; caption matching out of the tracker; AX to its own file.
+  A6b one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
+  showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host keys, 26's keys
+  byte-identical), reader cadence; the native-look gate applied once.
+  A6c motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens under per-frame
+  tracking, features only decide what can replay; gate covers all three.
+  A6d renames (dock -> reported, dockPID, barHeight -> travel) and stale Dock wording in shared code; dead code.
+  After B1, before B2: one Session struct reset by assignment (R37).
+- B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27). Before B1.
 - B1 27 source at rest, per frame, spaces' colours (15: all labels with x correction; 16: hovered label from live
   AX, picture-only hover rule); delete the 50ms poll path. B2 closes (names-row curve; thumbnails close visible
   part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves,
@@ -35,7 +46,8 @@ references (add files one PR at a time).
 ## Film still needed
 Events on 27 (any run); full thumbnails close (taller band or menu bar hidden); 15-desktop entry map + ends;
 more off-centre leaves at 15; opens x5 each (Ctrl+Up, open -a, hot corner, trackpad); E's interactions; a second
-display / another width.
+display / another width; 120fps edge crossings at 16, onto pictures from the side and from above (R19); AX's lead
+over the film while magnifying at 16 (about 20ms), for a per-host reading lag.
 
 ## Traps for later steps
 Left by A4a; each says the step that clears it.
