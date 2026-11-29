@@ -13,8 +13,13 @@ struct DockGeometry: BarGeometry {
 
     // MARK: Captions
 
-    /// Where the Dock's caption sits under a thumbnail with AX frame `frame`, top-left origin, for a label
-    /// `labelHeight` tall: about 15pt below a bar of names (~24pt high), 8pt below thumbnails (~77pt high).
+    /// Each caption under its own button, whatever the rest of the row.
+    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint] {
+        frames.map { captionCentre(below: $0, labelHeight: labelHeight) }
+    }
+
+    /// Where the Dock's caption sits under a thumbnail with frame `frame`, for a label `labelHeight` tall: 18pt below
+    /// a name (~24pt high), 8pt below a thumbnail (~77pt high), a button under 40pt tall being a name.
     func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint {
         let gapToCaption: CGFloat = frame.height < 40 ? 18 : 8
         return CGPoint(x: frame.midX, y: frame.maxY + gapToCaption + labelHeight / 2)

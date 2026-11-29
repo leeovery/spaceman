@@ -16,10 +16,11 @@ extension MissionControlLabels {
         mirrorToOtherScreens mirror: Bool,
         screens: [ScreenInfo]
     ) -> [Caption] {
-        let found = environment.barButtons(bar)
-        let centres = found.map {
-            environment.geometry.captionCentre(below: $0.frame, labelHeight: environment.textMetrics.labelHeight)
-        }
+        // WindowManager's Accessibility puts each button's centre at its frame's origin.
+        let found = environment.barButtons(bar).map { (element: $0.element, frame: $0.frame.centredOnOrigin(),
+                                                       title: $0.title) }
+        let centres = environment.geometry.captionCentres(
+            below: found.map(\.frame), labelHeight: environment.textMetrics.labelHeight)
         guard let first = centres.first, let last = centres.last else { return [] }
         let source = screens.first { $0.frame.contains(first) }
         let fallbackWidth = found.first?.frame.width ?? 0
@@ -83,7 +84,7 @@ extension MissionControlLabels {
         geometry: BarGeometry,
         labelHeight: CGFloat
     ) -> (captions: [Caption], mismatch: String?) {
-        let centres = found.map { geometry.captionCentre(below: $0.frame, labelHeight: labelHeight) }
+        let centres = geometry.captionCentres(below: found.map(\.frame), labelHeight: labelHeight)
         return match(found, centres: centres, fallbackWidth: found.first?.frame.width ?? 0, spaceIDs: spaceIDs,
                      labelsUnnamed: labelsUnnamed, storedNames: storedNames)
     }

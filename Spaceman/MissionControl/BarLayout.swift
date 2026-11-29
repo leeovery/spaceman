@@ -9,7 +9,8 @@
 import AppKit
 import ApplicationServices
 
-/// One Dock Spaces Bar's captions, measured once and then moved with the bar.
+/// One Spaces Bar's captions, measured once and then moved with the bar. Its frames are rects on screen whatever
+/// the host: the bar's its group's, never the union of its buttons, and each thumbnail's or name's its own.
 struct BarLayout {
     /// The bar and its first thumbnail; nil when carried over from an earlier session.
     let bar: AXUIElement?
@@ -72,7 +73,7 @@ struct BarLayout {
     func placing(_ bar: BarLayout, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout {
         var placed = self
         placed.spaceIDs = bar.spaceIDs
-        let centres = buttons.map { geometry.captionCentre(below: $0.frame, labelHeight: labelHeight) }
+        let centres = geometry.captionCentres(below: buttons.map(\.frame), labelHeight: labelHeight)
         placed.captions = bar.captions.compactMap { caption in
             guard centres.indices.contains(caption.index) else { return nil }
             var moved = caption
@@ -94,7 +95,7 @@ struct BarLayout {
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = frames.first?.minX
         followed.lastButtonX = frames.last?.minX
-        let centres = frames.map { geometry.captionCentre(below: $0, labelHeight: labelHeight) }
+        let centres = geometry.captionCentres(below: frames, labelHeight: labelHeight)
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption

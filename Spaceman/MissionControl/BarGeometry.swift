@@ -9,15 +9,24 @@
 import AppKit
 
 /// The Spaces Bar's geometry as its host lays it out, in AX coordinates: origin at the top-left of the primary display,
-/// y down. Where a caption sits, which bar shows thumbnails, how far the labels lift with the bar, which thumbnail the
-/// pointer hovers, where a thumbnail's close button is, and where the host puts its thumbnails. The tracker asks only
-/// this, so each host answers as it was measured on it, and an answer not yet measured on a host is said so in its own.
+/// y down. Where captions sit, which bar shows thumbnails, how far the labels lift with the bar, which thumbnail the
+/// pointer hovers, where a thumbnail's close button is, and where the host puts its thumbnails. The tracker asks these
+/// of the environment's geometry and of nothing else, and so does the reader of the host's bars; each host answers as
+/// it was measured on it, and an answer not yet measured on a host is said so in its own.
+///
+/// Every frame it is given is a rect on screen, as a `BarLayout` holds it on every host: a thumbnail's or a name's
+/// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its reader's
+/// business, which turns them into rects before anything else sees them, so the shared middles, hit tests and
+/// containment are right everywhere. So is any correction of where a host's Accessibility puts its thumbnails against
+/// where they show, such as WindowManager's at 15 desktops: there the film has them at AX − (0.25 + 0.5·n) for Desktop
+/// n, which its reader corrects in step B1.
 protocol BarGeometry {
 
     // MARK: Captions
 
-    /// Where the caption sits under the button whose Accessibility frame is `frame`, for a label `labelHeight` tall.
-    func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint
+    /// Where the captions sit under a row of buttons with frames `frames`, left to right, one each, for a label
+    /// `labelHeight` tall: the whole row, as a host can place a caption by the others.
+    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint]
 
     /// How far below a magnifying bar's top, the bar `barHeight` tall on a screen of `screen`'s size, a label's plate
     /// may start under a thumbnail `thumbnailWidth` wide without cutting into it, its space `current` or not.

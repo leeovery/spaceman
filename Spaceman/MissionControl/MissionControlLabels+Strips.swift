@@ -48,8 +48,8 @@ extension MissionControlLabels {
         // fully in isn't lifted twice.
         let hovered = CaptionToMatch(
             key: capture.key,
-            centre: environment.geometry.captionCentre(
-                below: thumbnail.frame, labelHeight: environment.textMetrics.labelHeight),
+            centre: environment.geometry.captionCentres(
+                below: bar.buttons.map(\.frame), labelHeight: environment.textMetrics.labelHeight)[capture.place],
             barTop: CaptionStrips.depthTop(of: bar, geometry: environment.geometry), barBottom: bar.frame.maxY,
             maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")

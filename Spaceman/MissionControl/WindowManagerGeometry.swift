@@ -7,11 +7,11 @@
 
 import AppKit
 
-/// WindowManager's Spaces Bar on macOS 27. Its Accessibility frames have each button's centre for their origin, not a
-/// corner. Only where the poll draws the labels of a bar at rest is answered yet. Every other answer is not yet
-/// measured: asked, it is reported, and a fail-safe answer comes back that hides labels rather than misplaces them.
-/// Only features off on WindowManager ask, and the step of the macOS 27 port that films each turns it on and answers
-/// it here.
+/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its reader turns them from Accessibility's,
+/// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
+/// Every other answer is not yet measured: asked, it is reported, and a fail-safe answer comes back that hides labels
+/// rather than misplaces them. Only features off on WindowManager ask, and the step of the macOS 27 port that films
+/// each turns it on and answers it here.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -24,10 +24,11 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: Captions
 
-    /// `captionDrop` below the button's centre, or as far as the tuning key says, read each time.
-    func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint {
+    /// `captionDrop` below each button's centre, or as far as the tuning key says, read each time a row is placed.
+    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint] {
         let offset = tuning.object(forKey: "missionControlCaptionOffset") as? Double
-        return CGPoint(x: frame.minX, y: frame.minY + (offset.map { CGFloat($0) } ?? Self.captionDrop))
+        let drop = offset.map { CGFloat($0) } ?? Self.captionDrop
+        return frames.map { CGPoint(x: $0.midX, y: $0.midY + drop) }
     }
 
     /// No ceiling: a plate starts at the bar's top, as where its thumbnail isn't known.

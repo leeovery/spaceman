@@ -48,8 +48,11 @@ final class BarGeometryTests: XCTestCase {
     // MARK: - The Dock: captions
 
     /// A name's caption sits 18pt below it and a thumbnail's 8pt, a button under 40pt tall being a name; each at its
-    /// button's middle, a label's half-height further down.
+    /// button's middle, a label's half-height further down, whatever the rest of the row.
     func testTheDocksCaptionSitsUnderItsButtonsMiddleFurtherBelowANameThanAThumbnail() {
+        let row = [CGRect(x: 600, y: 4, width: 80, height: 24), sixteen[0]]
+        XCTAssertEqual(dock.captionCentres(below: row, labelHeight: 20),
+                       row.map { dock.captionCentre(below: $0, labelHeight: 20) })
         let name = CGRect(x: 600, y: 4, width: 80, height: 24)
         XCTAssertEqual(dock.captionCentre(below: name, labelHeight: 20), CGPoint(x: 640, y: 28 + 18 + 10))
         let thumbnail = sixteen[0]
@@ -258,30 +261,48 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - WindowManager
 
-    /// The names row's buttons as measured at 15 desktops: 190x129, their frames' origins their centres, at y -32.5.
-    private let namesAt15 = [634.5, 1922].map { CGRect(x: $0, y: -32.5, width: 190, height: 129) }
-    /// The thumbnails' cells at 15, measured at rest: 160.27x108.81, centred at y 77.5.
-    private let thumbnailsAt15 = [144, 2416].map { CGRect(x: $0, y: 77.5, width: 160.27, height: 108.81) }
+    /// The names row's buttons as measured at 15 desktops: 190x129, centred at y -32.5, as Accessibility gives them,
+    /// their frames' origins their centres.
+    private let namesAt15AX = [634.5, 1922].map { CGRect(x: $0, y: -32.5, width: 190, height: 129) }
+    /// The thumbnails' cells at 15, measured at rest: 160.27x108.81, centred at y 77.5, as Accessibility gives them.
+    private let thumbnailsAt15AX = [144, 2416].map { CGRect(x: $0, y: 77.5, width: 160.27, height: 108.81) }
+    /// Both as the rects they cover on screen, as a reader hands them on.
+    private var namesAt15: [CGRect] { namesAt15AX.map { $0.centredOnOrigin() } }
+    private var thumbnailsAt15: [CGRect] { thumbnailsAt15AX.map { $0.centredOnOrigin() } }
 
-    /// The resting draw's rule: a caption 53pt below its button's centre, the frame's origin, however tall the label
-    /// and whether the button is a name or a thumbnail.
+    /// An Accessibility frame whose origin is its centre covers the rect of its size about that centre.
+    func testAFrameWhoseOriginIsItsCentreCoversTheRectAboutIt() {
+        XCTAssertEqual(namesAt15, [CGRect(x: 539.5, y: -97, width: 190, height: 129),
+                                   CGRect(x: 1827, y: -97, width: 190, height: 129)])
+        XCTAssertEqual(namesAt15.map(\.maxY), [32, 32])
+        XCTAssertEqual(thumbnailsAt15[0].midX, 144, accuracy: 1e-9)
+        XCTAssertEqual(thumbnailsAt15[0].midY, 77.5, accuracy: 1e-9)
+    }
+
+    /// The resting draw's rule: a caption 53pt below its button's centre, however tall the label and whether the
+    /// button is a name or a thumbnail. The old rule, pinned as it is, not a measurement: at 15 desktops the film puts
+    /// the thumbnails' captions about 120.7pt down, not 130.5.
     func testWindowManagersCaptionSits53PointsBelowItsButtonsCentre() {
         let windowManager = WindowManagerGeometry(tuning: defaults)
         for labelHeight: CGFloat in [0, 20] {
-            XCTAssertEqual(namesAt15.map { windowManager.captionCentre(below: $0, labelHeight: labelHeight) },
+            XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: labelHeight),
                            [CGPoint(x: 634.5, y: 20.5), CGPoint(x: 1922, y: 20.5)])
-            XCTAssertEqual(thumbnailsAt15.map { windowManager.captionCentre(below: $0, labelHeight: labelHeight) },
-                           [CGPoint(x: 144, y: 130.5), CGPoint(x: 2416, y: 130.5)])
+            let thumbnails = windowManager.captionCentres(below: thumbnailsAt15, labelHeight: labelHeight)
+            for (centre, expected) in zip(thumbnails, [CGPoint(x: 144, y: 130.5), CGPoint(x: 2416, y: 130.5)]) {
+                XCTAssertEqual(centre.x, expected.x, accuracy: 1e-9)
+                XCTAssertEqual(centre.y, expected.y, accuracy: 1e-9)
+            }
         }
     }
 
-    /// The hidden tuning key moves the captions, read each time one is placed.
+    /// The hidden tuning key moves the captions, read each time a row is placed.
     func testWindowManagersCaptionDropIsTunedEachTimeItIsAsked() {
         let windowManager = WindowManagerGeometry(tuning: defaults)
         defaults.set(40.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentre(below: namesAt15[0], labelHeight: 20), CGPoint(x: 634.5, y: 7.5))
+        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
         defaults.removeObject(forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentre(below: namesAt15[0], labelHeight: 20), CGPoint(x: 634.5, y: 20.5))
+        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first,
+                       CGPoint(x: 634.5, y: 20.5))
     }
 
     // MARK: - WindowManager: answers not yet measured
@@ -302,8 +323,8 @@ final class BarGeometryTests: XCTestCase {
     private var namesRow: BarLayout { bar(height: 40, frames: namesAt15) }
 
     func testTheRestingCaptionIsMeasuredAndReportsNothing() {
-        let (centre, reports) = failSafe { $0.captionCentre(below: self.namesAt15[0], labelHeight: 20) }
-        XCTAssertEqual(centre, CGPoint(x: 634.5, y: 20.5))
+        let (centres, reports) = failSafe { $0.captionCentres(below: self.namesAt15, labelHeight: 20) }
+        XCTAssertEqual(centres, [CGPoint(x: 634.5, y: 20.5), CGPoint(x: 1922, y: 20.5)])
         XCTAssertEqual(reports, [])
     }
 
@@ -396,6 +417,6 @@ final class BarGeometryTests: XCTestCase {
         let windowManager = SpacesBarHost.windowManager.geometry(tunedBy: defaults)
         XCTAssertTrue(windowManager is WindowManagerGeometry)
         defaults.set(60.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentre(below: namesAt15[0], labelHeight: 20).y, 27.5)
+        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first?.y, 27.5)
     }
 }

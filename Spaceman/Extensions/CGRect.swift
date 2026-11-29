@@ -2,7 +2,7 @@
 //  CGRect.swift
 //  Spaceman
 //
-//  Frames compared within a tolerance, as frames read from the Dock are.
+//  Frames compared within a tolerance, as frames read from the Dock are, and frames whose origins are centres.
 //
 
 import CoreGraphics
@@ -13,5 +13,10 @@ extension CGRect {
     func isWithin(_ tolerance: CGFloat, of other: CGRect) -> Bool {
         abs(minX - other.minX) <= tolerance && abs(minY - other.minY) <= tolerance
             && abs(width - other.width) <= tolerance && abs(height - other.height) <= tolerance
+    }
+
+    /// The rect this frame covers, its origin taken for its centre, as WindowManager's Accessibility gives a button's.
+    func centredOnOrigin() -> CGRect {
+        CGRect(x: minX - width / 2, y: minY - height / 2, width: width, height: height)
     }
 }
