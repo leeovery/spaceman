@@ -11,7 +11,9 @@ import Foundation
 /// How the labels answer one motion of the bar. They replay it on its timing, measured from the event the tracker
 /// sees it start by. Or they follow the reader's end state as it comes, safe only where that trails the screen, as
 /// the Dock's does, with why. Or, where the reader leads the screen, as WindowManager's does, they hide for `span`
-/// from what starts the motion, cut at once and never faded, then are drawn again from the latest reading.
+/// from what starts the motion, cut at once and never faded, on the moving bar's screen or, for the open and the
+/// reverse, on all of them; then, once a reading taken since is in hand, they are drawn again from it. A close or a
+/// zoom starting while they are hidden keeps them hidden until it ends.
 enum Disposition<Timing: Equatable>: Equatable {
     case replay(Timing)
     case follow(String)
@@ -27,15 +29,6 @@ enum Disposition<Timing: Equatable>: Equatable {
     var span: TimeInterval? {
         guard case .hide(let span, _) = self else { return nil }
         return span
-    }
-
-    /// The same answer, a replay's timing as `transform` makes it.
-    func map<Other>(_ transform: (Timing) -> Other) -> Disposition<Other> {
-        switch self {
-        case .replay(let timing): return .replay(transform(timing))
-        case .follow(let why): return .follow(why)
-        case .hide(let span, let why): return .hide(for: span, why)
-        }
     }
 }
 
@@ -89,7 +82,7 @@ struct BarMotion: Equatable {
     var dropSettle: Disposition<TimeInterval>?
 
     /// Each of the motions above, by name.
-    enum Replay: String, CaseIterable {
+    enum Kind: String, CaseIterable {
         case open, close, closeExpanded, clickClose, choose, reverse
         case shift, grow, add, remove, makeRoom, zoom, dropSettle
     }

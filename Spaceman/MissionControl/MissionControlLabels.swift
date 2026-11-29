@@ -67,8 +67,9 @@ final class MissionControlLabels {
     /// A motion of the bar the Dock reports only the end of, being replayed: opening and closing from
     /// the keyboard, a hot corner or a click.
     var slide: TimedSlide?
-    /// Until when the labels are drawn nowhere for a motion the host hides, the bar placed where the reader has it.
-    var hiddenUntil: TimeInterval?
+    /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
+    /// reader has it.
+    var hides: [Hide] = []
     /// When the window server last said Mission Control was starting (system uptime).
     var missionControlBeganAt: TimeInterval?
     /// Whether the window server's Mission Control events reach Spaceman.
@@ -79,6 +80,8 @@ final class MissionControlLabels {
     /// When the Dock reader's latest reading, and the one before it, were taken.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
+    /// When the latest reading was taken, which a hide waits to pass its trigger.
+    var latestReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
     /// The layouts last drawn from the Dock, to notice the hover-expanded thumbnails sliding sideways.

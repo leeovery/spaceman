@@ -49,6 +49,7 @@ extension MissionControlLabels {
                 slide = environment.source.motion.clickClose?.timing.map {
                     TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
                 }
+                if let slide { holdHides(until: slide.timing.end(from: time), from: time) }
                 record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
                 noteWindowsOverBars(at: "closing")
             }
@@ -66,6 +67,7 @@ extension MissionControlLabels {
             slide = environment.source.motion.choose?.timing.map {
                 TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
             }
+            if let slide { holdHides(until: slide.timing.end(from: time), from: time) }
             record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
             noteWindowsOverBars(at: "closing")
             return
@@ -73,6 +75,7 @@ extension MissionControlLabels {
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
         zoom = environment.source.motion.zoom?.timing.map { (bar.screen, button.frame, time, $0) }
+        if let zoom { holdHides(until: zoom.timing.end(from: time), from: time) }
         record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 
@@ -115,7 +118,7 @@ extension MissionControlLabels {
                    from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
         }
         shift = nil
-        hide(for: answer?.span, from: began ?? time)
+        hide(for: answer?.span, from: began ?? time, on: after.screen)
         record(Self.noted(added ? "desktop added" : "desktop removed", answer), at: began ?? time)
         return true
     }
@@ -128,20 +131,20 @@ extension MissionControlLabels {
         else { return }
         let count: Int
         let removed: Int?
-        let timing: MotionTiming?
+        let answer: Disposition<MotionTiming>?
         switch change {
         case .add:
             count = before.buttons.count + 1
             removed = nil
-            timing = environment.source.motion.add?.timing
+            answer = environment.source.motion.add
         case .remove(_, let index):
             guard before.buttons.indices.contains(index) else { return }
             count = before.buttons.count - 1
             removed = index
-            timing = environment.source.motion.remove?.timing
+            answer = environment.source.motion.remove
         }
-        guard let timing else {
-            record(Self.noted("\(change) from the click", replayed: false), at: time)
+        guard let timing = answer?.timing else {
+            record(Self.noted("\(change) from the click", answer), at: time)
             return
         }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)

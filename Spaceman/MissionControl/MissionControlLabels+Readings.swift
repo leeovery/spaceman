@@ -55,6 +55,7 @@ extension MissionControlLabels {
         guard reading.answered != latestReadingTime else { return }
         previousReadingTime = latestReadingTime
         latestReadingTime = reading.answered
+        latestReadingTaken = reading.time
         record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
                + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)
                + reading.layouts.filter(magnification.follows).map { ", " + Self.thumbnailFrames(of: $0) }.joined(),
@@ -85,11 +86,10 @@ extension MissionControlLabels {
     }
 
     /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, hidden motion, zoom, drag, desktop coming or going,
-    /// swipe, press, as for a window dragged onto the bar, or bar off its place.
+    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
+    /// press, as for a window dragged onto the bar, or bar off its place.
     func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, hiddenUntil == nil, zoom == nil, drag == nil,
-              reflow == nil,
+        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
               pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
         else {
             magnification.interrupt()
@@ -125,7 +125,7 @@ extension MissionControlLabels {
         shift = answer?.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        hide(for: answer?.span, from: time)
+        hide(for: answer?.span, from: time, on: after.screen)
         record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
     }
 

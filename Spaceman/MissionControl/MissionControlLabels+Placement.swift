@@ -54,11 +54,12 @@ extension MissionControlLabels {
         let confirmed = swipe.gesture == confirmedGesture
         switch swipe.state {
         case .swiping(let swipeRetraction):
-            // The swipe moves the bar, not a replayed or hidden motion.
+            // The swipe moves the bar, not a replayed open.
             slide = nil
-            hiddenUntil = nil
             if confirmed {
-                // Fingers down: the trackpad's progress is finer and more frequent than the Dock's.
+                // Fingers down: the trackpad's progress is finer and more frequent than the Dock's, and the bar is
+                // where the swipe has it, not where a hidden motion took it.
+                hides = []
                 return .at(swipeRetraction)
             }
             return swipe.gestureStart < 0.5 ? .at(dock ?? retraction) : .hidden
@@ -102,25 +103,14 @@ extension MissionControlLabels {
         return restingPlacement(reading: reading, dock: dock, now: now, frameTime: frameTime)
     }
 
-    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock, drawing nowhere
-    /// while a motion the host hides runs. A close or the bar gone still takes the labels as it would.
+    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock.
     private func restingPlacement(
         reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
-        let placement = slide.flatMap { timedPlacement($0, reading: reading, dock: dock, frameTime: frameTime) }
-            ?? followingPlacement(reading: reading, dock: dock, now: now)
-        guard case .at(let current) = placement, let until = hiddenUntil else { return placement }
-        guard frameTime < until else {
-            hiddenUntil = nil
+        if let timed = slide,
+           let placement = timedPlacement(timed, reading: reading, dock: dock, frameTime: frameTime) {
             return placement
         }
-        // Placed though not drawn, so what the bar does meanwhile, such as a close or a grow, starts as it would.
-        retraction = current
-        return .hidden
-    }
-
-    /// Where the reader has the bar, or a close it reports starting.
-    private func followingPlacement(reading: BarReading, dock: CGFloat?, now: TimeInterval) -> Placement {
         if let dock {
             // A close from the keyboard or a click: the Dock reports the bar fully up at once.
             if retraction <= Self.restSlack, dock >= 0.9 {
@@ -180,7 +170,7 @@ extension MissionControlLabels {
         guard let timing = (expanded ? motion.closeExpanded : motion.close)?.timing else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
-        hiddenUntil = nil
+        holdHides(until: timing.end(from: reference), from: reference)
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")
         return .slide(close)
@@ -197,11 +187,41 @@ extension MissionControlLabels {
         record(Self.noted("reverse", answer), at: time)
     }
 
-    /// Hides the labels for `span` from `time`, where a motion's answer hides it: a hide already running carries on
-    /// to whichever ends later.
-    func hide(for span: TimeInterval?, from time: TimeInterval) {
+    /// Labels drawn nowhere for a motion the host hides, on `screen`, or on every screen where nil: until `until`,
+    /// and until a reading taken after `trigger` is in hand, the reader having caught up with the motion.
+    struct Hide {
+        let screen: CGRect?
+        var trigger: TimeInterval
+        var until: TimeInterval
+
+        /// Whether it blanks the frame reaching the screen at `time`, the latest reading having been taken at `read`.
+        func isInForce(at time: TimeInterval, read: TimeInterval) -> Bool {
+            time < until || read <= trigger
+        }
+
+        func covers(_ screen: CGRect) -> Bool {
+            self.screen.map { $0 == screen } ?? true
+        }
+    }
+
+    /// Hides the labels on `screen`, or on every screen, for `span` from `time`, where a motion's answer hides it: a
+    /// hide already there carries on to whichever ends later, and waits for a reading taken after the later trigger.
+    func hide(for span: TimeInterval?, from time: TimeInterval, on screen: CGRect? = nil) {
         guard let span else { return }
-        hiddenUntil = max(hiddenUntil ?? time, time + span)
+        guard let index = hides.firstIndex(where: { $0.screen == screen }) else {
+            hides.append(Hide(screen: screen, trigger: time, until: time + span))
+            return
+        }
+        hides[index].trigger = max(hides[index].trigger, time)
+        hides[index].until = max(hides[index].until, time + span)
+    }
+
+    /// Runs each hide in force at `time` on to `end`, where a close or a zoom starts under it: the labels it blanks
+    /// were never drawn where that motion would take them from.
+    func holdHides(until end: TimeInterval, from time: TimeInterval) {
+        for index in hides.indices where hides[index].isInForce(at: time, read: latestReadingTaken) {
+            hides[index].until = max(hides[index].until, end)
+        }
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where

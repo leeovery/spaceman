@@ -706,11 +706,13 @@ class MotionOnFakesTestCase: XCTestCase {
     }
 
     /// Mission Control opened onto `bar`, at rest for long enough that the labels have settled on it.
-    func open(_ labels: MissionControlLabels, onto bar: BarLayout) {
+    func open(
+        _ labels: MissionControlLabels, onto bar: BarLayout, file: StaticString = #filePath, line: UInt = #line
+    ) {
         labels.missionControlBegan(at: system.now)
         frame(showing: [bar], measured: true)
         for _ in 0..<20 { frame(showing: [bar]) }
-        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0, file: file, line: line)
     }
 
     /// The pointer at `point`, in Accessibility's coordinates.
@@ -721,5 +723,16 @@ class MotionOnFakesTestCase: XCTestCase {
     /// Where the labels drawn last sit.
     var drawnCentres: [CGPoint]? {
         overlay.renders.last?.labels.map(\.centre)
+    }
+}
+
+extension Disposition {
+    /// The same answer, a replay's timing as `transform` makes it, for a test to change a host's.
+    func map<Other>(_ transform: (Timing) -> Other) -> Disposition<Other> {
+        switch self {
+        case .replay(let timing): return .replay(transform(timing))
+        case .follow(let why): return .follow(why)
+        case .hide(let span, let why): return .hide(for: span, why)
+        }
     }
 }

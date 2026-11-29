@@ -49,7 +49,7 @@ final class BarMotionTests: XCTestCase {
     /// end with the bar gone, each with why, and answers nothing else.
     func testWindowManagerFollowsOnlyItsClosesUntilEachMotionIsFilmed() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
-        let answered = BarMotion.Replay.allCases.filter { answer($0, in: motion) != nil }
+        let answered = BarMotion.Kind.allCases.filter { answer($0, in: motion) != nil }
         XCTAssertEqual(answered, [.close, .closeExpanded])
         guard case .follow(let why)? = motion.close else { return XCTFail("WindowManager's close isn't followed") }
         XCTAssertFalse(why.isEmpty)
@@ -71,7 +71,6 @@ final class BarMotionTests: XCTestCase {
         let hide = Disposition<TimeInterval>.hide(for: 0.4, "why")
         XCTAssertEqual([replay.timing, follow.timing, hide.timing], [0.25, nil, nil])
         XCTAssertEqual([replay.span, follow.span, hide.span], [nil, nil, 0.4])
-        XCTAssertEqual([replay, follow, hide].map { $0.map { $0 * 2 } }, [.replay(0.5), follow, hide])
     }
 
     // MARK: - The gate
@@ -86,7 +85,7 @@ final class BarMotionTests: XCTestCase {
         case askedBackWhileClosing
         /// The reader reporting the bar gone or fully up from rest: `restingPlacement`'s `startClose`.
         case closeReported
-        /// The reader reporting the bar back in while a replayed close from the keyboard runs: `timedPlacement`.
+        /// The reader reporting the bar back in while a close it reported is replayed: `timedPlacement`.
         case closeTurnedBack
         /// The pointer entering a bar of names, followed each frame: `pointerMoved`.
         case pointerIntoNames
@@ -104,7 +103,7 @@ final class BarMotionTests: XCTestCase {
 
     /// Each motion's triggers in the tracker as it is: those that start its replay, and those that start its hide,
     /// none where the tracker has no hide for it.
-    private let triggers: [BarMotion.Replay: (replay: [Trigger], hide: [Trigger])] = [
+    private let triggers: [BarMotion.Kind: (replay: [Trigger], hide: [Trigger])] = [
         .open: ([.windowServerBegan], [.trackingStart]),
         .close: ([.closeReported], []),
         .closeExpanded: ([.closeReported], []),
@@ -127,48 +126,56 @@ final class BarMotionTests: XCTestCase {
         case .trackingStart, .closeReported, .pointerIntoNames, .layoutChange: return true
         case .windowServerBegan: return features.contains(.windowServerEvents)
         case .askedBackWhileClosing:
-            let closes: [BarMotion.Replay] = [.close, .closeExpanded, .clickClose, .choose]
+            let closes: [BarMotion.Kind] = [.close, .closeExpanded, .clickClose, .choose]
             return features.contains(.windowServerEvents)
                 && closes.contains { replays($0, with: features, motion: motion) }
         case .closeTurnedBack:
-            let closes: [BarMotion.Replay] = [.close, .closeExpanded]
+            let closes: [BarMotion.Kind] = [.close, .closeExpanded]
             return closes.contains { replays($0, with: features, motion: motion) }
         case .click: return features.contains(.swipes)
         case .confirmedClick, .drag: return features.isSuperset(of: [.swipes, .windowServerEvents])
         }
     }
 
-    /// Whether the tracker replays `replay` with `features` on: `motion` has its timing, and something starts it.
-    private func replays(_ replay: BarMotion.Replay, with features: BarFeatures, motion: BarMotion) -> Bool {
-        guard case .replay? = answer(replay, in: motion) else { return false }
-        return triggers[replay]?.replay.contains { sees($0, with: features, motion: motion) } ?? false
+    /// Whether the tracker replays `kind` with `features` on: `motion` has its timing, and something starts it.
+    private func replays(_ kind: BarMotion.Kind, with features: BarFeatures, motion: BarMotion) -> Bool {
+        guard case .replay? = answer(kind, in: motion) else { return false }
+        return triggers[kind]?.replay.contains { sees($0, with: features, motion: motion) } ?? false
     }
 
-    /// Whether the tracker hides the labels for `replay` with `features` on: something it sees starts one of its hides
+    /// Whether the tracker hides the labels for `kind` with `features` on: something it sees starts one of its hides
     /// for it.
-    private func hides(_ replay: BarMotion.Replay, with features: BarFeatures, motion: BarMotion) -> Bool {
-        triggers[replay]?.hide.contains { sees($0, with: features, motion: motion) } ?? false
+    private func hides(_ kind: BarMotion.Kind, with features: BarFeatures, motion: BarMotion) -> Bool {
+        triggers[kind]?.hide.contains { sees($0, with: features, motion: motion) } ?? false
     }
 
     /// An answer, its timing left out.
     private enum Answer: Equatable {
         case replay
         case follow(String)
-        case hide(String)
+        case hide(TimeInterval, String)
+
+        /// Why it follows or hides, if it does.
+        var why: String? {
+            switch self {
+            case .replay: return nil
+            case .follow(let why), .hide(_, let why): return why
+            }
+        }
     }
 
     private func answer<Timing>(_ disposition: Disposition<Timing>?) -> Answer? {
         switch disposition {
         case .replay?: return .replay
         case .follow(let why)?: return .follow(why)
-        case .hide(_, let why)?: return .hide(why)
+        case .hide(let span, let why)?: return .hide(span, why)
         case nil: return nil
         }
     }
 
-    /// `motion`'s answer to `replay`.
-    private func answer(_ replay: BarMotion.Replay, in motion: BarMotion) -> Answer? {
-        switch replay {
+    /// `motion`'s answer to `kind`.
+    private func answer(_ kind: BarMotion.Kind, in motion: BarMotion) -> Answer? {
+        switch kind {
         case .open: return answer(motion.open)
         case .close: return answer(motion.close)
         case .closeExpanded: return answer(motion.closeExpanded)
@@ -193,22 +200,29 @@ final class BarMotionTests: XCTestCase {
         case unstarted
         /// It is followed or hidden with no reason why.
         case noReason
+        /// It is hidden for no time.
+        case noSpan
     }
 
     /// What is wrong with each of `motion`'s answers on a host with `features` on. Every motion happens on screen
     /// once the tracker follows the bar per frame, as the user causes it, whichever features are on: those decide
     /// only which triggers the tracker sees, and so which motions it can replay or hide.
-    private func faults(_ motion: BarMotion, features: BarFeatures) -> [BarMotion.Replay: Fault] {
-        var faults: [BarMotion.Replay: Fault] = [:]
-        for replay in BarMotion.Replay.allCases {
-            switch answer(replay, in: motion) {
-            case .follow("")?, .hide("")?: faults[replay] = .noReason
-            case _ where !features.contains(.perFrameTracking): break
-            case nil: faults[replay] = .unanswered
-            case .replay? where !replays(replay, with: features, motion: motion),
-                 .hide? where !hides(replay, with: features, motion: motion):
-                faults[replay] = .unstarted
-            default: break
+    private func faults(_ motion: BarMotion, features: BarFeatures) -> [BarMotion.Kind: Fault] {
+        var faults: [BarMotion.Kind: Fault] = [:]
+        for kind in BarMotion.Kind.allCases {
+            let given = answer(kind, in: motion)
+            if given?.why?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == true {
+                faults[kind] = .noReason
+            } else if case .hide(let span, _)? = given, span <= 0 {
+                faults[kind] = .noSpan
+            } else if features.contains(.perFrameTracking) {
+                switch given {
+                case nil: faults[kind] = .unanswered
+                case .replay? where !replays(kind, with: features, motion: motion),
+                     .hide? where !hides(kind, with: features, motion: motion):
+                    faults[kind] = .unstarted
+                default: break
+                }
             }
         }
         return faults
@@ -217,12 +231,13 @@ final class BarMotionTests: XCTestCase {
     /// Every motion is named, and has its triggers, so a new one can't slip past the gate.
     func testEveryMotionIsNamedWithTheTriggersThatStartIt() {
         let fields = Mirror(reflecting: BarMotion()).children.compactMap(\.label)
-        XCTAssertEqual(fields, BarMotion.Replay.allCases.map(\.rawValue))
-        XCTAssertEqual(Set(triggers.keys), Set(BarMotion.Replay.allCases))
+        XCTAssertEqual(fields, BarMotion.Kind.allCases.map(\.rawValue))
+        XCTAssertEqual(Set(triggers.keys), Set(BarMotion.Kind.allCases))
     }
 
-    /// Each host, under its own features, answers every motion that happens on screen, replays or hides only what
-    /// the tracker sees start, and follows with why.
+    /// The gate itself: each host, under its own features, answers every motion that happens on screen, replays or
+    /// hides only what the tracker sees start, and follows or hides with why. The tests after it pin the gate's
+    /// workings on today's answers, which B1 changes.
     func testEveryHostAnswersEveryMotionAsTheGateHasIt() {
         for host in [SpacesBarHost.dock, .windowManager] {
             let source = host.fakeSource()
@@ -234,7 +249,7 @@ final class BarMotionTests: XCTestCase {
     /// but its closes unanswered.
     func testWindowManagerTrackingPerFrameWithItsMotionsAsTheyAreIsCaught() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
-        let unanswered: [BarMotion.Replay: Fault] = [
+        let unanswered: [BarMotion.Kind: Fault] = [
             .open: .unanswered, .clickClose: .unanswered, .choose: .unanswered, .reverse: .unanswered,
             .shift: .unanswered, .grow: .unanswered, .add: .unanswered, .remove: .unanswered, .makeRoom: .unanswered,
             .zoom: .unanswered, .dropSettle: .unanswered,
@@ -262,9 +277,9 @@ final class BarMotionTests: XCTestCase {
         ])
     }
 
-    /// A reverse starts only from a replayed close: with the keyboard's closes followed, only the window server's
-    /// event asking Mission Control back during a click's replayed close starts it, and with those followed too,
-    /// nothing does.
+    /// A reverse starts only from a replayed close: with the closes the reader reports followed, only the window
+    /// server's event asking Mission Control back during a click's replayed close starts it, and with those followed
+    /// too, nothing does.
     func testAReverseIsStartedOnlyWhileAReplayedCloseRuns() {
         var motion = BarSource.dock().motion
         motion.close = .follow("why")
@@ -285,14 +300,14 @@ final class BarMotionTests: XCTestCase {
     /// replayed close, and none of what a click or a drag starts, even with the swipe tracker on.
     func testAHideNeedsATriggerTheTrackerSeesAndAHideOfItsOwn() {
         var motion = SpacesBarHost.windowManager.fakeSource().motion
-        let hideable: [BarMotion.Replay] = [.open, .shift, .grow, .add, .remove]
+        let hideable: [BarMotion.Kind] = [.open, .shift, .grow, .add, .remove]
         motion.open = .hide(for: 0.2, "why")
         motion.shift = .hide(for: 0.7, "why")
         motion.grow = .hide(for: 0.7, "why")
         motion.add = .hide(for: 1, "why")
         motion.remove = .hide(for: 0.3, "why")
-        for replay in [BarMotion.Replay.reverse, .clickClose, .choose, .makeRoom, .zoom, .dropSettle] {
-            XCTAssertEqual(faults(motion, features: .perFrameTracking)[replay], .unanswered, "\(replay)")
+        for kind in [BarMotion.Kind.reverse, .clickClose, .choose, .makeRoom, .zoom, .dropSettle] {
+            XCTAssertEqual(faults(motion, features: .perFrameTracking)[kind], .unanswered, "\(kind)")
         }
         XCTAssertTrue(hideable.allSatisfy { faults(motion, features: .perFrameTracking)[$0] == nil })
         motion.zoom = .hide(for: 0.2, "why")
@@ -305,14 +320,20 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(faults(motion, features: .perFrameTracking)[.close], .unstarted)
     }
 
-    /// A follow or a hide always gives why, whichever features are on.
-    func testAFollowOrAHideAlwaysGivesWhy() {
+    /// A follow or a hide always gives why, blank not counting, and a hide lasts some time, whichever features are
+    /// on.
+    func testAFollowOrAHideAlwaysGivesWhyAndAHideLasts() {
         var motion = SpacesBarHost.windowManager.fakeSource().motion
         motion.close = .follow("")
-        motion.closeExpanded = .hide(for: 0.2, "")
+        motion.closeExpanded = .hide(for: 0.2, " \n")
+        motion.grow = .hide(for: 0, "why")
+        motion.shift = .hide(for: -0.1, "why")
         for features in [BarFeatures(), .perFrameTracking, .all] {
-            XCTAssertEqual(faults(motion, features: features)[.close], .noReason, "\(features)")
-            XCTAssertEqual(faults(motion, features: features)[.closeExpanded], .noReason, "\(features)")
+            let found = faults(motion, features: features)
+            XCTAssertEqual(found[.close], .noReason, "\(features)")
+            XCTAssertEqual(found[.closeExpanded], .noReason, "\(features)")
+            XCTAssertEqual(found[.grow], .noSpan, "\(features)")
+            XCTAssertEqual(found[.shift], .noSpan, "\(features)")
         }
     }
 
