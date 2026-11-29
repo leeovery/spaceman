@@ -67,6 +67,10 @@ final class SpyGeometry: BarGeometry, @unchecked Sendable {
         noted { hoverPasses?(bar) ?? answering.hoverPasses(on: bar) }
     }
 
+    var hoverLag: HoverLag {
+        noted { answering.hoverLag }
+    }
+
     func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
         noted { answering.closeButton(on: bar, clickedAt: point) }
     }

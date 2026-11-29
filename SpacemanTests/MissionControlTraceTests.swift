@@ -197,8 +197,9 @@ final class MissionControlTraceTests: XCTestCase {
     /// click on a close button's, a drag's and a strip's questions, and their traces are as they were.
     func testEveryQuestionOfTheBarsGeometryIsAskedOfTheEnvironments() throws {
         XCTAssertTrue(asked(by: testGrowsOntoAMagnifyingBar).isSuperset(of: ["showsThumbnails(_:)", "centred(_:)"]))
-        XCTAssertTrue(
-            try asked(by: testHoverOnAMagnifyingBar).isSuperset(of: ["hover(on:pointer:)", "hoverPasses(on:)"]))
+        XCTAssertTrue(try asked(by: testHoverOnAMagnifyingBar).isSuperset(of: [
+            "hover(on:pointer:)", "hoverPasses(on:)", "hoverLag",
+        ]))
         XCTAssertTrue(asked(by: testDesktopsAddedAndRemoved).isSuperset(of: [
             "closeButton(on:clickedAt:)", "predictedCentres(count:shown:screenMinX:screenWidth:width:spacing:)",
         ]))

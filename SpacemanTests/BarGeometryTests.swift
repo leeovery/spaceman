@@ -365,6 +365,13 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(reports, ["hoverPasses(on:) until B1, the bar at rest, per frame"])
     }
 
+    /// Until filmed, no label is kept beside the hovered one: at 16 the caption changes in one frame.
+    func testAnUnmeasuredHoverLagKeepsNoLabelBesideTheHoveredOne() {
+        let (lag, reports) = failSafe { $0.hoverLag }
+        XCTAssertEqual(lag, .none)
+        XCTAssertEqual(reports, ["hoverLag until B1, the bar at rest, per frame"])
+    }
+
     func testAnUnmeasuredCloseButtonIsNeverClicked() {
         let thumbnails = bar(height: 146, frames: thumbnailsAt15)
         let corner = thumbnails.buttons[0].frame.origin

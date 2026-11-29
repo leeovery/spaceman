@@ -11,10 +11,10 @@ import AppKit
 /// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
 ///
 /// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
-/// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover` and
-/// `hoverPasses`, and `retraction` with `travel`. The rest would misplace them if reached: `showsThumbnails` false,
-/// `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls through to a thumbnail's click,
-/// and `predictedCentres`, whose none leaves the labels put with no reflow.
+/// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover`,
+/// `hoverPasses` and `hoverLag`, and `retraction` with `travel`. The rest would misplace them if reached:
+/// `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls through
+/// to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -66,6 +66,12 @@ struct WindowManagerGeometry: BarGeometry {
 
     func hoverPasses(on bar: BarLayout) -> [HoverPass] {
         notYetMeasured(until: "B1, the bar at rest, per frame", answering: [])
+    }
+
+    /// None: at 16 desktops the hovered caption changes in one frame, so a label kept beside it would sit over
+    /// nothing.
+    var hoverLag: HoverLag {
+        notYetMeasured(until: "B1, the bar at rest, per frame", answering: .none)
     }
 
     // MARK: Buttons on the thumbnails
