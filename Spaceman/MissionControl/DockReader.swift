@@ -13,7 +13,9 @@ import ApplicationServices
 /// but never stalls the drawing.
 final class DockReader: BarReader {
 
-    private let readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader")
+    private let readings: ReadingQueue
+    /// The environment's clock, which stamps each reading as it starts.
+    private let now: () -> TimeInterval
     private let ax = AX()
     /// The app that draws the bars it reads, which finds them in its app's element.
     private let host: SpacesBarHost
@@ -35,6 +37,8 @@ final class DockReader: BarReader {
     /// A reader of the bars `environment`'s host draws, placing captions below thumbnails as its geometry places them,
     /// for labels as tall as its text metrics, measured on the main thread, have them.
     init(environment: TrackerEnvironment) {
+        readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader", now: environment.now)
+        now = environment.now
         host = environment.host
         labelHeight = environment.textMetrics.labelHeight
         geometry = environment.geometry
@@ -73,7 +77,7 @@ final class DockReader: BarReader {
         session: Int, screens: [ScreenInfo], dockPID: pid_t, labelsUnnamed: Bool, remeasure: Bool,
         force: Bool, magnification: BarMagnification
     ) -> BarReading {
-        let now = ProcessInfo.processInfo.systemUptime
+        let now = self.now()
         if layoutsSession != session {
             layouts = []
             layoutsVersion = 0

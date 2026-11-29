@@ -12,7 +12,7 @@ import ApplicationServices
 
 struct TrackerEnvironment {
 
-    /// System uptime.
+    /// System uptime. Any thread: the reader stamps its readings by it on its queue.
     var now: () -> TimeInterval
     /// The pointer, in AppKit's screen coordinates.
     var mouseLocation: () -> NSPoint
