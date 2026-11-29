@@ -8,6 +8,9 @@
 import AppKit
 import ApplicationServices
 
+/// A Spaces Bar's thumbnail or name as Accessibility lists it: its element, its frame and its title.
+typealias AXButton = (element: AXUIElement, frame: CGRect, title: String)
+
 /// The Accessibility calls made of another app's elements to read its Spaces Bars: live, the system's, `AX`; in a
 /// test, a fake app's. A call that fails, as on an element gone or an app that doesn't answer in time, answers nil or
 /// no children.
@@ -43,14 +46,14 @@ extension AXClient {
         return found
     }
 
-    func buttons(in bar: AXUIElement) -> [AX.Button] {
+    func buttons(in bar: AXUIElement) -> [AXButton] {
         list(in: bar)?.buttons ?? []
     }
 
     /// The bar's list of thumbnails, and its buttons.
-    func list(in bar: AXUIElement) -> (element: AXUIElement, buttons: [AX.Button])? {
+    func list(in bar: AXUIElement) -> (element: AXUIElement, buttons: [AXButton])? {
         for list in children(of: bar) {
-            let found = children(of: list).compactMap { button -> AX.Button? in
+            let found = children(of: list).compactMap { button -> AXButton? in
                 guard let buttonFrame = frame(of: button) else { return nil }
                 return (button, buttonFrame, title(of: button) ?? "")
             }
@@ -62,8 +65,6 @@ extension AXClient {
 
 /// The system's Accessibility: stateless calls, safe from any thread.
 struct AX: AXClient {
-
-    typealias Button = (element: AXUIElement, frame: CGRect, title: String)
 
     func element(ofProcess pid: pid_t) -> AXUIElement {
         AXApps.element(ofProcess: pid)

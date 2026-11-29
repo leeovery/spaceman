@@ -17,7 +17,7 @@ import ApplicationServices
 struct BarFollower {
 
     /// What a read did beyond following the bars as measured.
-    enum Change: Equatable {
+    enum Change {
         /// Moved the first bar's layout `dx` across, its thumbnails having slid together.
         case shifted(dx: CGFloat)
         /// Moved the captions of thumbnails followed as they resized or slid.
@@ -34,6 +34,9 @@ struct BarFollower {
     private let host: SpacesBarHost
     /// How the captions are matched and placed: by the tracker's own geometry, so a reading and its drawing agree.
     private let matcher: CaptionMatcher
+    /// Where the captions of thumbnails followed go, as the matcher placed them when measured.
+    private let geometry: BarGeometry
+    private let labelHeight: CGFloat
 
     private var app: (pid: pid_t, element: AXUIElement)?
     private var layouts: [BarLayout] = []
@@ -49,6 +52,8 @@ struct BarFollower {
         self.ax = ax
         self.host = host
         self.matcher = matcher
+        geometry = matcher.geometry
+        labelHeight = matcher.labelHeight
     }
 
     /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them if `force` or, with
@@ -124,8 +129,7 @@ struct BarFollower {
             }
             guard let followed = layout.following(
                 count: layout.list.flatMap(ax.childCount(of:)),
-                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: matcher.geometry,
-                labelHeight: matcher.labelHeight)
+                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: geometry, labelHeight: labelHeight)
             else { return nil }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed

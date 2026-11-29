@@ -28,7 +28,7 @@ struct CaptionMatcher {
     /// The captions of one Spaces Bar on `screen`, and every thumbnail's space when they match; a caption can sit above
     /// its screen while the bar slides in or out.
     func captions(
-        _ found: [AX.Button], on screen: ScreenInfo, labelsUnnamed: Bool
+        _ found: [AXButton], on screen: ScreenInfo, labelsUnnamed: Bool
     ) -> (captions: [Caption], spaceIDs: [String], mismatch: String?) {
         let spaceIDs = spaceOrder(screen.uuid)
         let result = Self.captions(
@@ -40,7 +40,7 @@ struct CaptionMatcher {
     /// The captions of thumbnails `found` showing the spaces `spaceIDs`, placed by `geometry`, a label being
     /// `labelHeight` tall.
     static func captions(
-        _ found: [AX.Button],
+        _ found: [AXButton],
         spaceIDs: [String],
         labelsUnnamed: Bool,
         storedNames: [String: SpaceNameInfo],
@@ -64,7 +64,7 @@ struct CaptionMatcher {
     /// reading its caption's own title when `labelsUnnamed`; otherwise none, so the Dock's own caption
     /// shows. Safe off the main thread.
     static func match(
-        _ found: [AX.Button],
+        _ found: [AXButton],
         centres: [CGPoint],
         fallbackWidth: CGFloat,
         spaceIDs: [String],

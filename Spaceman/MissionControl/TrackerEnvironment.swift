@@ -43,7 +43,7 @@ struct TrackerEnvironment {
     /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
     var spacesBars: (AXUIElement) -> [AXUIElement]
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
-    var barButtons: (AXUIElement) -> [AX.Button]
+    var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style labels are drawn in now.

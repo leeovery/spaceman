@@ -895,7 +895,7 @@ final class MissionControlLabelsTests: XCTestCase {
                             colorHex: "00FF00"),
     ]
 
-    private func thumbnails(_ titles: [String], spacing: CGFloat = 100) -> [AX.Button] {
+    private func thumbnails(_ titles: [String], spacing: CGFloat = 100) -> [AXButton] {
         let element = AXUIElementCreateApplication(getpid())
         return titles.indices.map { index in
             (element, CGRect(x: CGFloat(index + 1) * spacing, y: 0, width: 80, height: 24), titles[index])
