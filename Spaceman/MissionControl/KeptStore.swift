@@ -23,6 +23,14 @@ struct KeptFolders: Equatable {
     /// longer has.
     static let windowManager = KeptFolders(
         strips: "WindowManager/CaptionStrips", looks: "WindowManager/CaptionLooks", magnification: "WindowManager/Bars")
+
+    /// `host`'s folders.
+    static func of(_ host: SpacesBarHost) -> KeptFolders {
+        switch host {
+        case .dock: return dock
+        case .windowManager: return windowManager
+        }
+    }
 }
 
 /// What earlier runs kept: magnifying bars' caption strips, by `BarKey.strip`; which bars magnify, by

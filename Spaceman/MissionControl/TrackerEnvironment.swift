@@ -151,7 +151,7 @@ extension TrackerEnvironment {
             captureLooks: MissionControlLabels.captureLooks,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
-            kept: .live(in: host == .dock ? .dock : .windowManager),
+            kept: .live(in: .of(host)),
             spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
