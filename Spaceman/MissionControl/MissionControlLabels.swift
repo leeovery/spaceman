@@ -34,7 +34,8 @@ final class MissionControlLabels {
 
     /// Stops the poll while the labels are on; nil while they are off.
     private var stopPolling: (() -> Void)?
-    private var apps: [String: (pid: pid_t, element: AXUIElement)] = [:]
+    /// The apps whose Accessibility the labels read, found through the environment.
+    var apps: AXApps
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
     let swipe: SwipeSource
@@ -215,9 +216,6 @@ final class MissionControlLabels {
     /// How often to read what the screens show behind their bars while Mission Control is closed.
     private static let backgroundsInterval: TimeInterval = 1
 
-    /// Timeout for AX calls, so a busy or hung process cannot stall Spaceman for long.
-    static let axMessagingTimeout: Float = 0.1
-
     /// Gap between neighbouring labels.
     static let labelGap: CGFloat = 4
 
@@ -230,6 +228,7 @@ final class MissionControlLabels {
         clock: FrameTicking
     ) {
         self.environment = environment
+        apps = AXApps(finding: environment.runningApp)
         self.overlay = overlay
         self.swipe = swipe
         self.reader = reader
@@ -351,7 +350,7 @@ final class MissionControlLabels {
 
     /// Forgets the cached Accessibility element of the app whose process `pid` has ended.
     func appTerminated(_ pid: pid_t) {
-        apps = apps.filter { $0.value.pid != pid }
+        apps.appTerminated(pid)
     }
 
     /// Takes in a switch of space: the current spaces, and with them where the pill goes and what the screens show.
@@ -413,7 +412,7 @@ final class MissionControlLabels {
         Self.log.log("Reset (\(reason, privacy: .public))")
         endTracking()
         overlay.close()
-        apps = [:]
+        apps.removeAll()
         restingLayouts = []
         namesRows = [:]
         closedBackgrounds = [:]
@@ -459,13 +458,13 @@ final class MissionControlLabels {
         if environment.features.contains(.swipes) { swipe.start() }
 
         let tracksPerFrame = environment.features.contains(.perFrameTracking)
-        if !tracksPerFrame, let app = appElement(environment.host.bundleID), drawRestingBars(in: app) { return }
+        if !tracksPerFrame, let app = apps.appElement(environment.host.bundleID), drawRestingBars(in: app) { return }
         if showingRestingLabels {
             showingRestingLabels = false
             overlay.hide()
         }
 
-        if tracksPerFrame, let app = appElement(environment.host.bundleID), environment.showsMissionControl(app) {
+        if tracksPerFrame, let app = apps.appElement(environment.host.bundleID), environment.showsMissionControl(app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
@@ -528,7 +527,7 @@ final class MissionControlLabels {
     func beginTracking() {
         let bundleID = environment.host.bundleID
         guard !isTracking, environment.features.contains(.perFrameTracking), environment.isTrusted(),
-              appElement(bundleID) != nil, let pid = apps[bundleID]?.pid
+              apps.appElement(bundleID) != nil, let pid = apps.keptPID(of: bundleID)
         else { return }
         isTracking = true
         trackingStarted = environment.now()
@@ -559,7 +558,8 @@ final class MissionControlLabels {
     /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
     /// window server.
     func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps[environment.host.bundleID]?.pid else { return }
+        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.host.bundleID)
+        else { return }
         let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(
                 width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
@@ -1168,17 +1168,5 @@ final class MissionControlLabels {
         if direction > 0 { return max(dockRetraction, released) }
         if direction < 0 { return min(dockRetraction, released) }
         return dockRetraction
-    }
-
-    /// The running app's process, cached as `appElement` caches its element.
-    func pid(of bundleID: String) -> pid_t? {
-        appElement(bundleID).flatMap { _ in apps[bundleID]?.pid }
-    }
-
-    private func appElement(_ bundleID: String) -> AXUIElement? {
-        if let cached = apps[bundleID] { return cached.element }
-        let app = environment.runningApp(bundleID)
-        apps[bundleID] = app
-        return app?.element
     }
 }

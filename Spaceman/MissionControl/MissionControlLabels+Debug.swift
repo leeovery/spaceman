@@ -74,9 +74,9 @@ extension MissionControlLabels {
     /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
     func recordBars() {
         guard environment.isRecording() else { return }
-        if let pid = pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
+        if let pid = apps.pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
         if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
-           let pid = pid(of: SpacesBarHost.dock.bundleID) {
+           let pid = apps.pid(of: SpacesBarHost.dock.bundleID) {
             dockProbe.request(pid: pid)
         }
     }

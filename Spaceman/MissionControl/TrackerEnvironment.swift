@@ -125,7 +125,7 @@ extension TrackerEnvironment {
             mouseLocation: { NSEvent.mouseLocation },
             axPoint: MissionControlLabels.axPoint,
             isTrusted: { AXIsProcessTrusted() },
-            runningApp: findRunningApp,
+            runningApp: AXApps.findRunningApp,
             screens: ScreenInfo.current,
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
@@ -167,16 +167,6 @@ extension TrackerEnvironment {
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },
             showsMissionControl: host.showsMissionControl(in:),
             textMetrics: .system)
-    }
-
-    /// The running app's process, and its element, answering within `MissionControlLabels.axMessagingTimeout`.
-    private static func findRunningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {
-        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else {
-            return nil
-        }
-        let element = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(element, MissionControlLabels.axMessagingTimeout)
-        return (app.processIdentifier, element)
     }
 }
 

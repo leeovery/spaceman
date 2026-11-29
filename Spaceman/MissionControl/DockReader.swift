@@ -158,9 +158,7 @@ final class DockReader: BarReader {
     ) -> String? {
         lastMeasured = now
         if dock?.pid != dockPID {
-            let element = AXUIElementCreateApplication(dockPID)
-            AXUIElementSetMessagingTimeout(element, MissionControlLabels.axMessagingTimeout)
-            dock = (dockPID, element)
+            dock = (dockPID, AXApps.element(ofProcess: dockPID))
         }
         guard let dock,
               let missionControl = AX.children(of: dock.element).first(where: {
