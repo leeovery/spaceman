@@ -598,20 +598,19 @@ final class MissionControlTrackerTests: XCTestCase {
         let windowManager = SpacesBarHost.windowManager.bundleID
         system.runningApps[windowManager] = 4343
         system.spaceOrder = [try XCTUnwrap(FakeSystem.screen.uuid): ["1", "2"]]
-        let bar = FakeSystem.element(4343)
-        var bars = [bar]
+        let accessibility = FakeWindowManagerAccessibility()
+        accessibility.shown.bars = [.names(2)]
         var asked: [String] = []
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.finding.bars = { _, _ in
+            let finding = environment.source.finding
+            environment.source.ax = accessibility
+            environment.source.finding.bars = { app, ax in
                 asked.append("bars")
-                return bars
+                return finding.bars(app, ax)
             }
-            environment.source.finding.list = { found, _ in
-                asked.append(found === bar ? "buttons of the bar" : "buttons of another")
-                return (FakeSystem.element(4343), [
-                    (bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1"),
-                    (bar, CGRect(x: 1092, y: -32.5, width: 190, height: 129), "Desktop 2"),
-                ])
+            environment.source.finding.list = { bar, ax in
+                asked.append(accessibility.place(ofBar: bar) == 0 ? "buttons of the bar" : "buttons of another")
+                return finding.list(bar, ax)
             }
         }
         labels.start()
@@ -620,9 +619,10 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(asked, ["bars", "buttons of the bar"])
         XCTAssertEqual(system.appsAsked, [windowManager])
         XCTAssertEqual(overlay.renders.last?.labels.map(\.name), ["Desktop 1", "Desktop 2"])
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre.x), [1000, 1092])
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre.x),
+                       WindowManagerBar.names(2).buttonFrames.map(\.minX))
 
-        bars = []
+        accessibility.shown.bars = []
         system.polls.first?.poll()
         XCTAssertEqual(asked, ["bars", "buttons of the bar", "bars"])
         XCTAssertEqual(overlay.renders.count, 1)
@@ -636,16 +636,14 @@ final class MissionControlTrackerTests: XCTestCase {
         let windowManager = SpacesBarHost.windowManager.bundleID
         system.runningApps[windowManager] = 4343
         system.spaceOrder = [try XCTUnwrap(FakeSystem.screen.uuid): ["1"]]
-        let bar = FakeSystem.element(4343)
+        let accessibility = FakeWindowManagerAccessibility()
+        accessibility.shown.bars = [.names(1)]
         let tuningSuite = suiteName + ".geometry"
         let tuning = try XCTUnwrap(UserDefaults(suiteName: tuningSuite))
         defer { tuning.removePersistentDomain(forName: tuningSuite) }
         tuning.set(40.0, forKey: "missionControlCaptionOffset")
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.finding.bars = { _, _ in [bar] }
-            environment.source.finding.list = { _, _ in
-                (FakeSystem.element(4343), [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")])
-            }
+            environment.source.ax = accessibility
             environment.source.geometry = WindowManagerGeometry(tuning: tuning) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             }
@@ -653,7 +651,8 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.start()
 
         system.polls.first?.poll()
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre), [CGPoint(x: 1000, y: 7.5)])
+        let name = try XCTUnwrap(WindowManagerBar.names(1).buttonFrames.first)
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre), [CGPoint(x: name.minX, y: name.minY + 40)])
     }
 
     /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them: the very one
@@ -684,8 +683,8 @@ final class MissionControlTrackerTests: XCTestCase {
     func testAnUnmeasuredAnswerAskedOfTheFakesFailsOnlyItsTest() {
         system.host = .windowManager
         let geometry = system.environment().source.geometry
-        XCTExpectFailure("WindowManager's travel is not yet measured") {
-            XCTAssertEqual(geometry.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)), 146)
+        XCTExpectFailure("WindowManager's grab is not yet measured") {
+            XCTAssertEqual(geometry.grabOffset(pointerX: 200, thumbnailMidX: 144), 0)
         }
     }
 

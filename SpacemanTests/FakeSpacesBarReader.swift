@@ -14,6 +14,13 @@ import XCTest
 /// call made while the host hangs waits for it, or times out first. The host answers the read `latency` after it began
 /// answering, once it is no longer busy and the calls are done; or, the last call having timed out, at once.
 struct HostCalls: Equatable {
+    /// How long a call on the host's application element waits: the AX timeout the reader's app element is given.
+    static let appTimeout = TimeInterval(AXApps.axMessagingTimeout)
+
+    /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
+    /// by Apple's documentation of `AXUIElementSetMessagingTimeout`.
+    static let defaultTimeout: TimeInterval = 6
+
     private let hungUntil: TimeInterval
     /// When the next call is made.
     private var clock: TimeInterval

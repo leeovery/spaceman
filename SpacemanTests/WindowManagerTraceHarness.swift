@@ -11,12 +11,13 @@ import XCTest
 @testable import Spaceman
 
 /// The tracker on fakes, turned on as on macOS 27, driven as `TraceRun` drives it. With none of the tracker's features
-/// on yet, each poll draws the bars where they rest, read from `FakeWindowManager` through the bar source's finding as
-/// the live one reads WindowManager's Accessibility, and nothing else reads the bars: the reader's calls are traced, to
-/// show there are none. The trace also shows which app the tracker asks for.
+/// on yet, each poll draws the bars where they rest, read by the bar source's own finding through its Accessibility,
+/// `FakeWindowManagerAccessibility`'s, as the live one reads WindowManager's, and what it found is traced. Nothing else
+/// reads the bars: the reader's calls are traced, to show there are none. The trace also shows which app the tracker
+/// asks for.
 final class WindowManagerTraceHarness: TraceRun {
 
-    let windowManager = FakeWindowManager()
+    let windowManager = FakeWindowManagerAccessibility()
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
     /// them, or with the displays `sharingSpaces`, the first's on every one; the labels turned on when the trace starts
@@ -27,7 +28,7 @@ final class WindowManagerTraceHarness: TraceRun {
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.host = .windowManager
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManager.pid
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         system.storedNames = Self.storedNames
         system.displaysShareSpaces = sharingSpaces
         let own = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
@@ -38,9 +39,22 @@ final class WindowManagerTraceHarness: TraceRun {
         }
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
         super.init(system: system, frameRate: 60)
-        windowManager.onRead = { [log] in log.call($0) }
-        environment.source.finding.bars = { [windowManager] app, _ in windowManager.spacesBars(in: app) }
-        environment.source.finding.list = { [windowManager] bar, _ in windowManager.list(in: bar) }
+        environment.source.ax = windowManager
+        let finding = environment.source.finding
+        environment.source.finding.bars = { [log] app, ax in
+            let bars = finding.bars(app, ax)
+            log.call(bars.isEmpty ? "finds no bar" : bars.count == 1 ? "finds a bar" : "finds \(bars.count) bars")
+            return bars
+        }
+        environment.source.finding.list = { [log, windowManager] bar, ax in
+            let list = finding.list(bar, ax)
+            if let list, let place = windowManager.place(ofBar: bar) {
+                log.call("reads bar \(place + 1)'s \(list.buttons.count) buttons")
+            } else {
+                log.call("reads a bar no longer shown")
+            }
+            return list
+        }
         environment.runningApp = { [log, runningApp = environment.runningApp] bundleID in
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
@@ -56,13 +70,15 @@ final class WindowManagerTraceHarness: TraceRun {
     /// WindowManager showing Mission Control's `bars`.
     func windowManagerShows(_ bars: [WindowManagerBar], at ms: Double) {
         wait(until: ms)
-        step("window manager shows " + bars.map(\.description).joined(separator: ", ")) { windowManager.show(bars) }
+        step("window manager shows " + bars.map(\.description).joined(separator: ", ")) {
+            windowManager.shown.bars = bars
+        }
     }
 
     /// WindowManager with Mission Control gone from it.
     func windowManagerShowsNoBar(at ms: Double) {
         wait(until: ms)
-        step("window manager shows no bar") { windowManager.show([]) }
+        step("window manager shows no bar") { windowManager.shown.bars = [] }
     }
 }
 
