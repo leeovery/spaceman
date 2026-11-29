@@ -2,69 +2,91 @@
 //  BarMotion.swift
 //  Spaceman
 //
-//  How the host of Mission Control's Spaces Bar moves it where it reports only where the bar ends up, for the labels
-//  to replay.
+//  How the labels answer each motion of Mission Control's Spaces Bar, as its host runs it: replayed where the host
+//  reports only where the bar ends up, hidden while it moves, or left to the reader.
 //
 
 import Foundation
 
-/// The motions of the Spaces Bar the tracker replays, as its host runs them: each one's timing, from the event the
-/// tracker sees it start by, or nil where it isn't measured on the host. The tracker asks these of the environment's
-/// motion and of nothing else.
-///
-/// A motion with no timing isn't replayed: the labels follow the reader's end state as it comes, as each one says.
-/// That is safe only where the reader's end state trails the screen, as the Dock's does. Where it leads, as
-/// WindowManager's does, following it puts labels over nothing: a host may leave a motion it has a feature for to the
-/// reader only by listing it in `followed`, with why.
+/// How the labels answer one motion of the bar. They replay it on its timing, measured from the event the tracker
+/// sees it start by. Or they follow the reader's end state as it comes, safe only where that trails the screen, as
+/// the Dock's does, with why. Or, where the reader leads the screen, as WindowManager's does, they hide for `span`
+/// from what starts the motion, cut at once and never faded, then are drawn again from the latest reading.
+enum Disposition<Timing: Equatable>: Equatable {
+    case replay(Timing)
+    case follow(String)
+    case hide(for: TimeInterval, String)
+
+    /// The timing it replays the motion on, if it does.
+    var timing: Timing? {
+        guard case .replay(let timing) = self else { return nil }
+        return timing
+    }
+
+    /// How long it hides the labels for from the motion's start, if it does.
+    var span: TimeInterval? {
+        guard case .hide(let span, _) = self else { return nil }
+        return span
+    }
+
+    /// The same answer, a replay's timing as `transform` makes it.
+    func map<Other>(_ transform: (Timing) -> Other) -> Disposition<Other> {
+        switch self {
+        case .replay(let timing): return .replay(transform(timing))
+        case .follow(let why): return .follow(why)
+        case .hide(let span, let why): return .hide(for: span, why)
+        }
+    }
+}
+
+/// The motions of the Spaces Bar, as its host runs them, each with the labels' answer to it, or nil where the host has
+/// none yet, which the tracker follows. Every one happens on screen whenever the tracker follows the bar per frame, as
+/// the user causes them. The tracker asks these of the environment's motion and of nothing else.
 struct BarMotion: Equatable {
 
     // MARK: Opening and closing
 
-    /// Opening, timed from the window server's "Mission Control began" event. Without it, the labels wait for the
-    /// reader's first bar.
-    var open: MotionTiming?
-    /// Closing the bar of names, timed from the reader reporting the bar gone or fully up. Without it, the labels go
-    /// with the bar as the reader reports it, and once it is gone, go.
-    var close: MotionTiming?
-    /// Closing the bar of thumbnails, timed the same way, and followed the same way without it.
-    var closeExpanded: MotionTiming?
-    /// Closing the bar of thumbnails by a click off the bars, timed from the click. Without it, the labels stay until
+    /// Opening, replayed from the window server's "Mission Control began" event, or hidden from tracking's start.
+    /// Followed, the labels wait for the reader's first bar.
+    var open: Disposition<MotionTiming>?
+    /// Closing the bar of names, timed from the reader reporting the bar gone or fully up. Followed, the labels go with
+    /// the bar as the reader reports it, and once it is gone, go.
+    var close: Disposition<MotionTiming>?
+    /// Closing the bar of thumbnails, timed the same way, and followed the same way.
+    var closeExpanded: Disposition<MotionTiming>?
+    /// Closing the bar of thumbnails by a click off the bars, timed from the click. Followed, the labels stay until
     /// the reader reports the close.
-    var clickClose: MotionTiming?
-    /// Closing into the current desktop by a click on its thumbnail, timed from the click. Without it, the labels stay
+    var clickClose: Disposition<MotionTiming>?
+    /// Closing into the current desktop by a click on its thumbnail, timed from the click. Followed, the labels stay
     /// until the reader reports the close.
-    var choose: MotionTiming?
-    /// Mission Control asked back while closing, the bar turned around from where it is, timed from the window server's
-    /// event or the reader reporting the bar coming back in. Without it, the labels follow the reader.
-    var reverse: MotionTiming?
+    var choose: Disposition<MotionTiming>?
+    /// Mission Control asked back while a replayed close runs, the bar turned around from where it is, timed from the
+    /// window server's event or the reader reporting the bar coming back in. Followed, the labels follow the reader.
+    var reverse: Disposition<MotionTiming>?
 
     // MARK: The thumbnails moving
 
-    /// The thumbnails of a bar sliding sideways, timed from the reader reporting them at their new places. Without it,
+    /// The thumbnails of a bar sliding sideways, timed from the reader reporting them at their new places. Followed,
     /// the labels go straight there.
-    var shift: MotionTiming?
-    /// The bar of names growing into thumbnails, timed from the pointer entering it. Without it, the labels stay on the
+    var shift: Disposition<MotionTiming>?
+    /// The bar of names growing into thumbnails, timed from the pointer entering it. Followed, the labels stay on the
     /// names until the reader reports the thumbnails.
-    var grow: GrowMotion?
-    /// A desktop added, the thumbnails gliding to make room, timed from the window server's "Mission Control began".
-    /// Without it, the labels go straight to where the reader reports the thumbnails.
-    var add: MotionTiming?
-    /// A desktop removed, the others closing the gap, timed the same way, and followed the same way without it.
-    var remove: MotionTiming?
-    /// A thumbnail moving aside, one place along, for one dragged over its place. Without it, the labels move aside at
+    var grow: Disposition<GrowMotion>?
+    /// A desktop added, the thumbnails gliding to make room, timed from the window server's "Mission Control began",
+    /// or from the reader reporting them without it. Followed, the labels go straight to where the reader reports the
+    /// thumbnails.
+    var add: Disposition<MotionTiming>?
+    /// A desktop removed, the others closing the gap, timed the same way, and followed the same way.
+    var remove: Disposition<MotionTiming>?
+    /// A thumbnail moving aside, one place along, for one dragged over its place. Followed, the labels move aside at
     /// once.
-    var makeRoom: MotionTiming?
+    var makeRoom: Disposition<MotionTiming>?
     /// Another desktop chosen by clicking its thumbnail, zooming out of it to fill the screen, timed from the click.
-    /// Without it, the labels stay until the reader reports the close.
-    var zoom: MotionTiming?
-    /// How long after a dragged thumbnail is let go it has settled in its place and shows its caption. Without it, its
+    /// Followed, the labels stay until the reader reports the close.
+    var zoom: Disposition<MotionTiming>?
+    /// How long after a dragged thumbnail is let go it has settled in its place and shows its caption. Followed, its
     /// label shows once the drag is over.
-    var dropSettle: TimeInterval?
-
-    // MARK: Left to the reader
-
-    /// The motions with no timing the host leaves to the reader on purpose, each with why following it is safe there.
-    var followed: [Replay: String] = [:]
+    var dropSettle: Disposition<TimeInterval>?
 
     /// Each of the motions above, by name.
     enum Replay: String, CaseIterable {

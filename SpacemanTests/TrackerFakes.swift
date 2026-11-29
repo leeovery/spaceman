@@ -649,3 +649,77 @@ final class FakeText {
                          baseline: size.height - 1 - style.fontSize / 4)
     }
 }
+
+/// A test of the tracker on fakes, on the Dock but for its motion, answered as each test has it: a tracker, the
+/// frames it is drawn on, the reader answering each with the bars given, and the pointer, all as the test drives them,
+/// with the debug recording on.
+class MotionOnFakesTestCase: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    var system: FakeSystem!
+    let overlay = FakeLabelDrawing()
+    let swipe = FakeSwipeSource()
+    let reader = FakeBarReader()
+    let clock = FakeFrameClock()
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "\(type(of: self)).\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+        system = FakeSystem(defaults: defaults)
+        system.isRecording = true
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    /// Whether the debug recording noted `text`.
+    func noted(_ text: String) -> Bool {
+        system.notes.contains { $0.text == text }
+    }
+
+    /// A tracker on the Dock, its motion as `adjust` leaves it.
+    func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
+        var environment = system.environment()
+        adjust(&environment.source.motion)
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    /// `bar` showing spaces 1 on, `retraction` of the way off its screen.
+    func layout(_ bar: DockBar, retraction: CGFloat = 0) throws -> BarLayout {
+        try bar.layout(
+            spaces: (1...bar.count).map(String.init), retraction: retraction, labelsUnnamed: true, storedNames: [:])
+    }
+
+    /// A frame, the reader answering with `bars`, the first thumbnail of each selected, or with no bar; a new
+    /// measurement of them if `measured`.
+    func frame(showing bars: [BarLayout], measured: Bool = false) {
+        system.now += clock.frameDuration
+        reader.answer(layouts: bars, barFrame: bars.first?.frame, selected: bars.map { _ in 0 }, at: system.now,
+                      measured: measured)
+        clock.frame(target: system.now + clock.frameDuration)
+    }
+
+    /// Mission Control opened onto `bar`, at rest for long enough that the labels have settled on it.
+    func open(_ labels: MissionControlLabels, onto bar: BarLayout) {
+        labels.missionControlBegan(at: system.now)
+        frame(showing: [bar], measured: true)
+        for _ in 0..<20 { frame(showing: [bar]) }
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    /// The pointer at `point`, in Accessibility's coordinates.
+    func movePointer(to point: CGPoint) {
+        system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+    }
+
+    /// Where the labels drawn last sit.
+    var drawnCentres: [CGPoint]? {
+        overlay.renders.last?.labels.map(\.centre)
+    }
+}

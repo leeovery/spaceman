@@ -90,10 +90,11 @@ enum DockMotion {
 
     /// The Dock's motion, every one replayed.
     static let motion = BarMotion(
-        open: open, close: close, closeExpanded: closeExpanded, clickClose: clickClose, choose: choose,
-        reverse: reverse, shift: shift,
-        grow: GrowMotion(
+        open: .replay(open), close: .replay(close), closeExpanded: .replay(closeExpanded),
+        clickClose: .replay(clickClose), choose: .replay(choose), reverse: .replay(reverse), shift: .replay(shift),
+        grow: .replay(GrowMotion(
             thumbnails: .both(expand), captions: .both(growCaptions), captionsGone: growCaptionsGone,
-            pillGone: ridePillGone, rideSpread: rideSpread),
-        add: add, remove: remove, makeRoom: makeRoom, zoom: zoom, dropSettle: dropSettle)
+            pillGone: ridePillGone, rideSpread: rideSpread)),
+        add: .replay(add), remove: .replay(remove), makeRoom: .replay(makeRoom), zoom: .replay(zoom),
+        dropSettle: .replay(dropSettle))
 }

@@ -60,13 +60,15 @@ final class MissionControlLabels {
     var namesRows: [CGDirectDisplayID: BarLayout] = [:]
     /// The Dock reader's measurement last seen, to notice a new one.
     var layoutsVersion = 0
-    /// The bar's retraction as last drawn.
+    /// The bar's retraction as last drawn, or placed while a motion hides the labels.
     var retraction: CGFloat = 1
     /// The last swipe the Dock was seen to act on.
     var confirmedGesture: Int?
     /// A motion of the bar the Dock reports only the end of, being replayed: opening and closing from
     /// the keyboard, a hot corner or a click.
     var slide: TimedSlide?
+    /// Until when the labels are drawn nowhere for a motion the host hides, the bar placed where the reader has it.
+    var hiddenUntil: TimeInterval?
     /// When the window server last said Mission Control was starting (system uptime).
     var missionControlBeganAt: TimeInterval?
     /// Whether the window server's Mission Control events reach Spaceman.

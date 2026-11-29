@@ -85,10 +85,11 @@ extension MissionControlLabels {
     }
 
     /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
-    /// press, as for a window dragged onto the bar, or bar off its place.
+    /// but the pointer moves their thumbnails: no grow, slide, hidden motion, zoom, drag, desktop coming or going,
+    /// swipe, press, as for a window dragged onto the bar, or bar off its place.
     func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
+        guard grow == nil, pendingGrow == nil, slide == nil, hiddenUntil == nil, zoom == nil, drag == nil,
+              reflow == nil,
               pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
         else {
             magnification.interrupt()
@@ -108,7 +109,8 @@ extension MissionControlLabels {
     }
 
     /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
+    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed, or
+    /// hide them for it where it is hidden.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         guard let before = old.first, let after = new.first,
               let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
@@ -119,10 +121,12 @@ extension MissionControlLabels {
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = environment.source.motion.shift.map { timing in
+        let answer = environment.source.motion.shift
+        shift = answer?.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
+        hide(for: answer?.span, from: time)
+        record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
     }
 
     /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil

@@ -147,6 +147,10 @@ extension MissionControlLabels {
         else { return }
         isTracking = true
         trackingStarted = environment.now()
+        if let span = environment.source.motion.open?.span {
+            hide(for: span, from: trackingStarted)
+            record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
+        }
         let screens = environment.screens()
         overlay.prepare(screens: screens.map(\.frame))
         beginLookSession(screens: screens)
@@ -196,6 +200,7 @@ extension MissionControlLabels {
         guard isTracking else { return }
         isTracking = false
         slide = nil
+        hiddenUntil = nil
         shift = nil
         grow = nil
         pendingGrow = nil

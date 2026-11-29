@@ -54,8 +54,9 @@ extension MissionControlLabels {
         let confirmed = swipe.gesture == confirmedGesture
         switch swipe.state {
         case .swiping(let swipeRetraction):
-            // The swipe moves the bar, not a replayed open.
+            // The swipe moves the bar, not a replayed or hidden motion.
             slide = nil
+            hiddenUntil = nil
             if confirmed {
                 // Fingers down: the trackpad's progress is finer and more frequent than the Dock's.
                 return .at(swipeRetraction)
@@ -101,14 +102,25 @@ extension MissionControlLabels {
         return restingPlacement(reading: reading, dock: dock, now: now, frameTime: frameTime)
     }
 
-    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock.
+    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock, drawing nowhere
+    /// while a motion the host hides runs. A close or the bar gone still takes the labels as it would.
     private func restingPlacement(
         reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
-        if let timed = slide,
-           let placement = timedPlacement(timed, reading: reading, dock: dock, frameTime: frameTime) {
+        let placement = slide.flatMap { timedPlacement($0, reading: reading, dock: dock, frameTime: frameTime) }
+            ?? followingPlacement(reading: reading, dock: dock, now: now)
+        guard case .at(let current) = placement, let until = hiddenUntil else { return placement }
+        guard frameTime < until else {
+            hiddenUntil = nil
             return placement
         }
+        // Placed though not drawn, so what the bar does meanwhile, such as a close or a grow, starts as it would.
+        retraction = current
+        return .hidden
+    }
+
+    /// Where the reader has the bar, or a close it reports starting.
+    private func followingPlacement(reading: BarReading, dock: CGFloat?, now: TimeInterval) -> Placement {
         if let dock {
             // A close from the keyboard or a click: the Dock reports the bar fully up at once.
             if retraction <= Self.restSlack, dock >= 0.9 {
@@ -142,11 +154,7 @@ extension MissionControlLabels {
             // A close turned back: the Dock reports the bar coming back in.
             if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
-                slide = environment.source.motion.reverse.map {
-                    TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
-                               to: 0)
-                }
-                record(Self.noted("reverse", replayed: slide != nil), at: readingChangedAt)
+                turnBack(timed, at: readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(dock)
             }
             return .slide(timed)
@@ -169,12 +177,31 @@ extension MissionControlLabels {
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
         let motion = environment.source.motion
-        guard let timing = expanded ? motion.closeExpanded : motion.close else { return nil }
+        guard let timing = (expanded ? motion.closeExpanded : motion.close)?.timing else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
+        hiddenUntil = nil
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")
         return .slide(close)
+    }
+
+    /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close
+    /// has the labels, hidden, or followed.
+    func turnBack(_ timed: TimedSlide, at time: TimeInterval) {
+        let answer = environment.source.motion.reverse
+        slide = answer?.timing.map {
+            TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
+        }
+        hide(for: answer?.span, from: time)
+        record(Self.noted("reverse", answer), at: time)
+    }
+
+    /// Hides the labels for `span` from `time`, where a motion's answer hides it: a hide already running carries on
+    /// to whichever ends later.
+    func hide(for span: TimeInterval?, from time: TimeInterval) {
+        guard let span else { return }
+        hiddenUntil = max(hiddenUntil ?? time, time + span)
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where
