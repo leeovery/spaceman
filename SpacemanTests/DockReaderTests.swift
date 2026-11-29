@@ -51,4 +51,25 @@ final class DockReaderTests: XCTestCase {
         XCTAssertEqual(reading.layouts.first?.captions.map(\.name), ["Mail", "Code", "Music"])
         XCTAssertEqual(reading.selected, [2])
     }
+
+    /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from
+    /// the environment, so a test's stand in for the window server's, the store's and the uptime: nowhere in the app
+    /// but where the live environment is made, and the few that keep the time of what they draw or record, are they
+    /// asked of the system.
+    func testNoReaderAsksTheSystemForTheSpacesTheNamesOrTheTime() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"SpaceOrder\.orderedSpaceIDs\b"#], outside: ["TrackerEnvironment.swift", "SpaceOrder.swift"]),
+            [], "the spaces' order")
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"SpaceNameStore\.shared\b"#],
+            outside: ["TrackerEnvironment.swift", "SpaceNameStore.swift", "StatusBar.swift"]), [], "the names stored")
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"ProcessInfo\.processInfo\.systemUptime\b"#],
+            outside: [
+                "TrackerEnvironment.swift", "FrameClock.swift", "WindowServerEvents.swift", "SpacesBarProbe.swift",
+                "MissionControlCaptionLook.swift", "MissionControlCaptionWatcher.swift",
+                "MissionControlLabelOverlay.swift", "MissionControlMotionRecorder.swift",
+                "MissionControlSwipeTracker.swift",
+            ]), [], "the time")
+    }
 }
