@@ -36,3 +36,20 @@ references (add files one PR at a time).
 Events on 27 (any run); full thumbnails close (taller band or menu bar hidden); 15-desktop entry map + ends;
 more off-centre leaves at 15; opens x5 each (Ctrl+Up, open -a, hot corner, trackpad); E's interactions; a second
 display / another width.
+
+## Traps for later steps
+Left by A4a; each says the step that clears it.
+- R1. The poll asks the host's `showsMissionControl`; WindowManager's always says no. It needs its own before B1 turns
+  `.perFrameTracking` on.
+- R2. The convenience init always builds a `DockReader`, and `beginTracking` hands it the host's pid as `dockPID`.
+  B1 chooses the reader by host.
+- R3. `BarMagnificationStore`, `CaptionStripStore` and `CaptionLookStore` are keyed with no host: an upgraded Mac would
+  load 26's data on 27. Key or file them per host, 26's keys byte-identical; magnification loads by policy (learned on
+  26, live on 27).
+- R4. `noteWindowsOverBars` → `MissionControlLabelOverlay.level(windows:over:dockPID:)` assumes the Dock's windows.
+- R5. `drawRestingBars` has a WindowManager-only body (centres + 53pt). B1 deletes it.
+- R6. `missionControlBegan` starts `DockMotion.open` slides once tracking is on; 27's open is unfilmed (B5).
+- R7. The tick's grow, shift, reflow and zoom replays run on `DockMotion` with no feature check; A4c's `BarMotion`
+  lands first.
+- R8. `PreferencesView` (~511, 521) says the native look "works only on macOS 26"; update it at D1.
+- R9. The `dockPID` parameters now carry the host's pid; rename them with the `BarReader` seam.
