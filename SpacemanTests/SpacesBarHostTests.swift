@@ -7,7 +7,7 @@ import ApplicationServices
 import XCTest
 @testable import Spaceman
 
-/// The app drawing the Spaces Bar on each macOS, and the tracker's features it has on.
+/// The app drawing the Spaces Bar on each macOS, and where it keeps its bars. Its other facts are its `BarSource`'s.
 final class SpacesBarHostTests: XCTestCase {
 
     func testTheDockHostsTheBarUpToMacOS26AndWindowManagerFrom27() {
@@ -28,23 +28,6 @@ final class SpacesBarHostTests: XCTestCase {
         XCTAssertEqual(SpacesBarHost.windowManager.bundleID, "com.apple.WindowManager")
     }
 
-    func testTheDockHasEveryFeatureOn() {
-        XCTAssertEqual(SpacesBarHost.dock.features, .all)
-        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook] {
-            XCTAssertTrue(SpacesBarHost.dock.features.contains(feature), "\(feature.rawValue) is off on the Dock")
-        }
-    }
-
-    func testWindowManagerHasNoFeatureOnUntilEachIsFilmed() {
-        XCTAssertEqual(SpacesBarHost.windowManager.features, [])
-    }
-
-    /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
-    func testNoHostHasAFeatureOnWithoutPerFrameTracking() {
-        for host in [SpacesBarHost.dock, .windowManager] where !host.features.isEmpty {
-            XCTAssertTrue(host.features.contains(.perFrameTracking), "\(host) has features on without tracking")
-        }
-    }
 
     func testWindowManagerNeverSaysItShowsMissionControl() {
         let tree = AXTree()

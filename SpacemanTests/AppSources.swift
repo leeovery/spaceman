@@ -7,6 +7,7 @@
 
 import XCTest
 
+/// The scans read every line, comments too: a doc comment that names a type or a call is found as its use is.
 enum AppSources {
 
     /// Each line of the app's sources, outside the files `homes`, that makes one of `types` or asks one of its statics,

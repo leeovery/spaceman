@@ -21,7 +21,7 @@ final class BarMotionTests: XCTestCase {
 
     /// The Dock's motions, every one replayed on its timing as measured on macOS 26.7.
     func testTheDockReplaysEveryMotionOnItsMeasuredTiming() {
-        let motion = SpacesBarHost.dock.motion
+        let motion = BarSource.dock().motion
         XCTAssertEqual(motion.open, timing(0.008, 0.265, 0.488, 0.040, 0.587, 1.003))
         XCTAssertEqual(motion.close, timing(0.060, 0.240, 0.411, 0.457, 0.337, 1.132))
         XCTAssertEqual(motion.closeExpanded, timing(0.060, 0.236, 0.436, 0.241, 0.514, 1.046))
@@ -39,7 +39,7 @@ final class BarMotionTests: XCTestCase {
     /// The Dock grows its bar of names on one timing across and down alike, and its captions ride the grow onto a
     /// magnifying bar on another.
     func testTheDockGrowsTheNamesOnOneTimingAcrossAndDownAlike() {
-        XCTAssertEqual(SpacesBarHost.dock.motion.grow, GrowMotion(
+        XCTAssertEqual(BarSource.dock().motion.grow, GrowMotion(
             thumbnails: .both(timing(0.092, 0.200, 0.1, 0.4, 0.6, 1.05)),
             captions: .both(timing(0.044, 0.197, 0.778, 0.857, 0.59, 0.898)),
             captionsGone: 0.25, pillGone: 0.5, rideSpread: 0.02))
@@ -47,31 +47,23 @@ final class BarMotionTests: XCTestCase {
 
     /// The Dock leaves no motion to its reader.
     func testTheDockFollowsNoMotion() {
-        XCTAssertEqual(SpacesBarHost.dock.motion.followed, [:])
+        XCTAssertEqual(BarSource.dock().motion.followed, [:])
     }
 
     /// No film of WindowManager has measured a motion the labels replay yet: none is, and only its closes, which end
     /// with the bar gone, are left to the reader on purpose.
     func testWindowManagerReplaysNoMotionUntilEachIsFilmedAndFollowsOnlyItsCloses() {
-        let motion = SpacesBarHost.windowManager.motion
+        let motion = SpacesBarHost.windowManager.fakeSource().motion
         XCTAssertEqual(motion, BarMotion(followed: motion.followed))
         XCTAssertEqual(Set(motion.followed.keys), [.close, .closeExpanded])
     }
 
-    /// Only the host makes its motion: nowhere else in the app is the Dock's or WindowManager's asked, so every motion
-    /// replayed is the one the environment hands on.
-    func testNothingInTheAppButTheHostAsksForAHostsMotion() throws {
+    /// Only the host's bar source asks for its motion: nowhere else in the app is the Dock's or WindowManager's asked,
+    /// so every motion replayed is the one the environment hands on, which a test may change.
+    func testNothingInTheAppButTheBarSourceAsksForAHostsMotion() throws {
         XCTAssertEqual(try AppSources.lines(
             using: ["DockMotion", "WindowManagerMotion"],
-            outside: ["SpacesBarHost.swift", "DockMotion.swift", "WindowManagerMotion.swift"]), [])
-    }
-
-    /// Nor is a host asked for its motion anywhere but where its bar source is made: the tracker replays the
-    /// environment's, which a test may change.
-    func testNothingInTheAppButTheBarSourceAsksAHostForItsMotion() throws {
-        XCTAssertEqual(try AppSources.lines(
-            matching: [#"\bhost\.motion\b"#, #"SpacesBarHost\.\w+\.motion\b"#],
-            outside: ["BarSource.swift", "SpacesBarHost.swift"]), [])
+            outside: ["BarSource.swift", "DockMotion.swift", "WindowManagerMotion.swift"]), [])
     }
 
     // MARK: - The motions each feature reaches
@@ -131,20 +123,22 @@ final class BarMotionTests: XCTestCase {
     /// every motion that feature reaches, or lists it as followed with why.
     func testNoHostHasAFeatureOnWhoseMotionsItNeitherReplaysNorFollows() {
         for host in [SpacesBarHost.dock, .windowManager] {
-            XCTAssertEqual(unanswered(host.motion, features: host.features), [], "\(host)")
+            let source = host.fakeSource()
+            XCTAssertEqual(unanswered(source.motion, features: source.features), [], "\(host)")
         }
     }
 
     func testAHostFollowsOnlyMotionsItDoesntReplay() {
         for host in [SpacesBarHost.dock, .windowManager] {
-            XCTAssertEqual(host.motion.followed.keys.filter { replays($0, in: host.motion) }, [], "\(host)")
+            let motion = host.fakeSource().motion
+            XCTAssertEqual(motion.followed.keys.filter { replays($0, in: motion) }, [], "\(host)")
         }
     }
 
     /// Turning a feature on WindowManager calls for its motions: per-frame tracking alone for the reverse, the shift,
     /// the grow and desktops added and removed, its closes being followed; every feature for all but those.
     func testAFeatureTurnedOnWithItsMotionsUnansweredIsCaught() {
-        let motion = SpacesBarHost.windowManager.motion
+        let motion = SpacesBarHost.windowManager.fakeSource().motion
         XCTAssertEqual(unanswered(motion, features: .perFrameTracking), [.reverse, .shift, .grow, .add, .remove])
         XCTAssertEqual(unanswered(motion, features: .all), [
             .open, .clickClose, .choose, .reverse, .shift, .grow, .add, .remove, .makeRoom, .zoom, .dropSettle,
@@ -155,13 +149,13 @@ final class BarMotionTests: XCTestCase {
     }
 
     func testTheEnvironmentCarriesItsHostsMotionLiveAndOnFakes() {
-        XCTAssertEqual(TrackerEnvironment.live(on: .dock).bar.motion, SpacesBarHost.dock.motion)
-        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).bar.motion, SpacesBarHost.windowManager.motion)
+        XCTAssertEqual(TrackerEnvironment.live(on: .dock).source.motion, DockMotion.motion)
+        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.motion, WindowManagerMotion.motion)
         let defaults = UserDefaults(suiteName: "BarMotionTests.\(UUID().uuidString)")!
         let system = FakeSystem(defaults: defaults)
-        XCTAssertEqual(system.environment().bar.motion, SpacesBarHost.dock.motion)
+        XCTAssertEqual(system.environment().source.motion, DockMotion.motion)
         system.host = .windowManager
-        XCTAssertEqual(system.environment().bar.motion, SpacesBarHost.windowManager.motion)
+        XCTAssertEqual(system.environment().source.motion, WindowManagerMotion.motion)
     }
 
     // MARK: - A move on each axis
@@ -261,7 +255,7 @@ final class MotionNotReplayedTests: XCTestCase {
     /// A tracker on the Dock, its motion as `adjust` leaves it.
     private func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
         var environment = system.environment()
-        adjust(&environment.bar.motion)
+        adjust(&environment.source.motion)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }

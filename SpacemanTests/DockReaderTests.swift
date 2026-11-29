@@ -42,7 +42,7 @@ final class DockReaderTests: XCTestCase {
         let reader = DockReader(environment: environment, ax: dock)
 
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
-        reader.request(remeasure: true, follows: BarMagnification(geometry: environment.bar.geometry).follows)
+        reader.request(remeasure: true, follows: BarMagnification(geometry: environment.source.geometry).follows)
         let reading = reader.latest(waitingUpTo: 5)
 
         XCTAssertEqual(reading.session, 1)
@@ -60,7 +60,7 @@ final class DockReaderTests: XCTestCase {
         environment.now = clock.now
         environment.spaceOrder = { _ in ["101", "102", "103"] }
         environment.storedNames = { TraceRun.storedNames }
-        environment.bar.measureInterval = 4
+        environment.source.measureInterval = 4
         let dock = FakeDockAccessibility { _ in [] }
         dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
         let reader = DockReader(environment: environment, ax: dock)

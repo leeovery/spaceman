@@ -10,7 +10,8 @@ import AppKit
 
 /// How a host's expanded bars are known to magnify the hovered thumbnail, which decides both the thumbnails its reader
 /// follows as they resize and the labels shown: macOS draws a magnifying bar's caption only under the hovered
-/// thumbnail. Each host's is its `SpacesBarHost.magnification(tellingBarsBy:)`.
+/// thumbnail. Each host's is its `BarSource.makeMagnification`. A value type: the reader asks a copy taken at its
+/// request, on its own queue, while the tracker goes on learning on the main thread.
 protocol MagnificationPolicy {
     /// What has been learned of bars on displays known by UUID, to keep on disk.
     var kept: [String: BarMagnification.Learned] { get }

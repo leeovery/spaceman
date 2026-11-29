@@ -195,7 +195,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-        magnification = environment.bar.makeMagnification(environment.bar.geometry)
+        magnification = environment.source.makeMagnification(environment.source.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -212,7 +212,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: environment.bar.makeReader?(environment), clock: FrameClock())
+            reader: environment.source.makeReader?(environment), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -302,7 +302,7 @@ final class MissionControlLabels {
     /// Reads back what earlier runs kept, from the environment's store, for the features on.
     func readKept() {
         let store = environment.kept
-        for kept in Self.kept(toReadWith: environment.bar.features) {
+        for kept in Self.kept(toReadWith: environment.source.features) {
             switch kept {
             case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
             case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }

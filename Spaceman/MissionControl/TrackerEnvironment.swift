@@ -32,7 +32,7 @@ struct TrackerEnvironment {
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
     /// The app that draws the Spaces Bar, as the tracker asks it.
-    var bar: BarSource
+    var source: BarSource
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
     var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
@@ -101,7 +101,7 @@ struct TrackerEnvironment {
     /// Whether the host lets the labels take the native look: decided here alone, for both the labels' style and the
     /// Screen Recording they ask for.
     var allowsNativeLook: Bool {
-        bar.features.contains(.nativeLook)
+        source.features.contains(.nativeLook)
     }
 
     /// The style labels are drawn in now: the one chosen and granted, the native look only where the host allows it.
@@ -109,9 +109,19 @@ struct TrackerEnvironment {
         allowsNativeLook ? grantedStyle() : .spaceColors
     }
 
-    /// Whether to ask for the Screen Recording the native look needs: only where the host allows it.
+    /// Whether to ask for the Screen Recording the native look needs now: only where the host allows it.
     func needsScreenRecording() -> Bool {
         allowsNativeLook && lacksScreenRecording()
+    }
+
+    /// Whether to ask for the Screen Recording the native look needs, with the labels shown or not as `namesShown`
+    /// says, in the style `chosen`, Screen Recording granted or not: only where the host allows it. For settings not
+    /// yet read back, as Preferences holds them.
+    func needsScreenRecording(
+        namesShown: Bool, chosen: MissionControlLabelStyle, screenRecordingGranted: Bool
+    ) -> Bool {
+        allowsNativeLook && MissionControlLabelStyle.lacksScreenRecording(
+            namesShown: namesShown, chosen: chosen, screenRecordingGranted: screenRecordingGranted)
     }
 }
 
@@ -122,7 +132,6 @@ extension TrackerEnvironment {
     /// The system's, its Spaces Bar drawn by `host`, with the host's features on.
     static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
         let defaults = UserDefaults.standard
-        let bar = BarSource(host: host, tunedBy: defaults)
         return TrackerEnvironment(
             now: { ProcessInfo.processInfo.systemUptime },
             mouseLocation: { NSEvent.mouseLocation },
@@ -133,7 +142,7 @@ extension TrackerEnvironment {
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             displaysShareSpaces: SpaceOrder.displaysShareSpaces,
-            bar: bar,
+            source: host.source(tunedBy: defaults),
             barButtons: AX().buttons(in:),
             defaults: defaults,
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
@@ -142,7 +151,7 @@ extension TrackerEnvironment {
             captureLooks: MissionControlLabels.captureLooks,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
-            kept: .live(in: bar.keptFolders),
+            kept: .live(in: host == .dock ? .dock : .windowManager),
             spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },

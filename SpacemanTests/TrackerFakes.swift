@@ -89,7 +89,7 @@ final class FakeSystem {
     var currentSpaceIDs: Set<String> = []
     var spaceOrder: [String: [String]] = [:]
     /// The style chosen and granted, which the host may not allow.
-    var labelStyle = MissionControlLabelStyle.spaceColors
+    var grantedStyle = MissionControlLabelStyle.spaceColors
     var storedNames: [String: SpaceNameInfo] = [:]
     var backgrounds: [String: String] = [:]
     var windows: [ListedWindow]? = []
@@ -101,7 +101,7 @@ final class FakeSystem {
     var dockShowsMissionControl = false
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
-    var needsScreenRecording = false
+    var lacksScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
 
@@ -159,10 +159,10 @@ final class FakeSystem {
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
-            bar: bar,
+            source: source,
             barButtons: { _ in [] },
             defaults: defaults,
-            grantedStyle: { [unowned self] in self.labelStyle },
+            grantedStyle: { [unowned self] in self.grantedStyle },
             storedNames: { [unowned self] in self.storedNames },
             backgrounds: { [unowned self] in
                 self.backgroundReads += 1
@@ -200,7 +200,7 @@ final class FakeSystem {
                 self.windowServerHandler = handler
                 return self.takesWindowServerEvents
             },
-            lacksScreenRecording: { [unowned self] in self.needsScreenRecording },
+            lacksScreenRecording: { [unowned self] in self.lacksScreenRecording },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
@@ -228,15 +228,13 @@ final class FakeSystem {
             saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) })
     }
 
-    /// The host's bar source, its geometry failing the test asking an answer not yet measured, no bar found, and
-    /// Mission Control shown as `dockShowsMissionControl` says.
-    private var bar: BarSource {
-        var bar = BarSource(host: host, tunedBy: defaults) {
-            XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-        }
-        bar.bars = { _ in [] }
-        bar.showsMissionControl = { [unowned self] _ in self.dockShowsMissionControl }
-        return bar
+    /// The host's bar source as `fakeSource` makes it, no bar found, and Mission Control shown as
+    /// `dockShowsMissionControl` says.
+    private var source: BarSource {
+        var source = host.fakeSource(tunedBy: defaults)
+        source.bars = { _ in [] }
+        source.showsMissionControl = { [unowned self] _ in self.dockShowsMissionControl }
+        return source
     }
 
     /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'
@@ -248,17 +246,38 @@ final class FakeSystem {
     }
 }
 
+extension SpacesBarHost {
+
+    /// The host's bar source as the fakes make it: its geometry tuned by `defaults`, the standard ones unless given,
+    /// which only its answers read, and failing the test that asks one not yet measured.
+    func fakeSource(tunedBy defaults: UserDefaults = .standard) -> BarSource {
+        switch self {
+        case .dock: return .dock()
+        case .windowManager:
+            return .windowManager(tunedBy: defaults) {
+                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+            }
+        }
+    }
+}
+
 /// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
 /// as `DockReader` does.
 final class FakeBarReader: BarReader {
+    /// A request: whether it allowed a remeasure, and which bars' thumbnails it has followed, as the reader's queue
+    /// would ask.
+    struct Request {
+        let remeasure: Bool
+        let follows: (BarLayout) -> Bool
+    }
+
     private(set) var reading = BarReading()
     private var session = 0
     /// This session's measurements so far.
     private var version = 0
     private(set) var begins: [ReadingQueue.Subject] = []
     private(set) var ends = 0
-    /// Whether each request allowed a remeasure.
-    private(set) var requests: [Bool] = []
+    private(set) var requests: [Request] = []
     private(set) var remeasuresSoon = 0
     /// How long each call for the latest reading would have waited.
     private(set) var waits: [TimeInterval] = []
@@ -298,7 +317,7 @@ final class FakeBarReader: BarReader {
     }
 
     func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
-        requests.append(remeasure)
+        requests.append(Request(remeasure: remeasure, follows: follows))
     }
 
     func remeasureSoon() {

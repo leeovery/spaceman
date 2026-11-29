@@ -29,8 +29,8 @@ references (add files one PR at a time).
   AX and timing, its hand copy of DockReader's logic goes); ReadingQueue on the environment's clock; readers take
   space order and names from the environment; caption matching out of the tracker; AX to its own file.
   A6b (done 2026-11-29) one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
-  showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host keys, 26's keys
-  byte-identical), reader cadence; the native-look gate applied once.
+  showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host folders, 26's
+  folders byte-identical), reader cadence; the native-look gate applied once.
   A6c motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens under per-frame
   tracking, features only decide what can replay; gate covers all three.
   A6d renames (dock -> reported, dockPID, barHeight -> travel) and stale Dock wording in shared code; dead code.
@@ -55,7 +55,8 @@ Left by A4a; each says the step that clears it.
   `.perFrameTracking` on.
 - R2. Cleared by A6b. ~~The convenience init always builds a `DockReader`, and `beginTracking` hands it the host's pid
   as `dockPID`.~~ The convenience init asks the environment's `BarSource.makeReader`, nil on WindowManager, and
-  `begin` takes a `ReadingQueue.Subject`. B1 gives WindowManager its reader in `SpacesBarHost.readerFactory`.
+  `begin` takes a `ReadingQueue.Subject`. B1 gives WindowManager its reader in `BarSource.windowManager`'s
+  `makeReader`.
 - R3. Filing cleared by A6b. ~~The stores are keyed with no host: an upgraded Mac would load 26's data on 27.~~
   `KeptStore.live` files them in the host's `KeptFolders`: the Dock's the folders every run used, WindowManager's under
   `WindowManager/`. Left for B1: 27's `MagnificationPolicy`. A6b gives WindowManager the Dock's learned one, never asked
@@ -168,19 +169,17 @@ Left by A6a.
 
 Left by A6b.
 - R44. Tracking never begins without a reader (`beginTracking` guards it), so a host with `.perFrameTracking` on and no
-  `readerFactory` would silently never track. `BarSourceTests.testEveryHostThatTracksPerFrameHasAReader` fails first:
+  `makeReader` would silently never track. `BarSourceTests.testEveryHostThatTracksPerFrameHasAReader` fails first:
   B1 adds WindowManager's reader in the same step that turns tracking on.
 - R45. `DockReader` stays pinned to the Dock: its `BarFollower` finds bars by `SpacesBarHost.dock.bars`, not the
-  environment's `bar.bars`, so a test that changes `bar.bars` moves the poll's finding but not the reader's. B1's reader
-  takes the environment's finding (as R11 has it take the geometry), or R38's add-button find moves with it.
+  environment's `source.bars`, so a test that changes `source.bars` moves the poll's finding but not the reader's. B1's
+  reader takes the environment's finding (as R11 has it take the geometry), or R38's add-button find moves with it.
 - R46. `MagnificationPolicy` asks for `kept`, `adopt` and `learn` in `BarMagnification.Learned`, the learned policy's
   shape. A policy reported live (R3) would answer them emptily; if B1 picks one, slim the protocol rather than fake
   the learning.
-- R47. Preferences decides its Screen Recording note and its "native look works only on macOS 26" note from its own
-  settings with `TrackerEnvironment.live.allowsNativeLook`, not through `needsScreenRecording()`, which reads the
-  stored defaults. Whoever changes the gate (D1, a per-feature native look) changes those two uses with it; R8's
-  wording goes with them.
-- R48. The fakes' `labelStyle` and `needsScreenRecording` are independent: the goldens draw the native look while
+- R47. Preferences' "native look works only on macOS 26" note asks `TrackerEnvironment.live.allowsNativeLook` itself;
+  whoever changes the gate (D1, a per-feature native look) checks it, and R8's wording, with it.
+- R48. The fakes' `grantedStyle` and `lacksScreenRecording` are independent: the goldens draw the native look while
   asking for Screen Recording, which live can't both be. A test that infers one from the other, or a fake that makes
   them agree, changes the goldens.
 - R49. What 26 kept stays in its folders on a Mac upgraded to 27, unread and never cleared. Harmless while 27 keeps
@@ -188,5 +187,13 @@ Left by A6b.
 - R50. `MissionControlLabels.Kept.feature` still decides what is read back by features (`.nativeLook` for strips and
   looks, `.perFrameTracking` for magnification), apart from the environment's native-look gate. If D1 splits the
   native look into captures and strips, `.strips` moves to the feature that carries strips.
-- R51. WindowManager's reader cadence is the Dock's half second (`SpacesBarHost.measureInterval`), unmeasured on 27:
-  B1 sets it from how fast WindowManager answers a full measure.
+- R51. WindowManager's reader cadence is the Dock's half second (`BarSource.windowManager`'s `measureInterval`),
+  unmeasured on 27: B1 sets it from how fast WindowManager answers a full measure.
+- R52. The reader follows the policy copied at each request (`let policy = magnification`), which holds only while
+  every `MagnificationPolicy` is a value type; on Swift 5 the `follows` closure isn't `@Sendable`, so nothing checks
+  it. B1's policy, if a class or one holding shared state, must hand the reader a snapshot of its own.
+- R53. `BarSource.makeReader`, `makeMagnification` and `measureInterval` are read only as the tracker and its reader
+  are made: changed after, they do nothing. A test that wants another reader, policy or cadence sets it first.
+- R54. On 27 the environment's gate short-circuits: `labelStyle()` and `needsScreenRecording()` never call
+  `CGPreflightScreenCaptureAccess`, nor does the launch's permission check, where before A6b each preflighted. Harmless
+  now; D1 checks nothing it adds relies on the preflight having run. Preferences still preflights, as its argument.
