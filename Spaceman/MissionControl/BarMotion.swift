@@ -62,8 +62,8 @@ struct BarMotion: Equatable {
     /// The thumbnails of a bar sliding sideways, timed from the reader reporting them at their new places. Followed,
     /// the labels go straight there.
     var shift: Disposition<MotionTiming>?
-    /// The bar of names growing into thumbnails, timed from the pointer entering it. Followed, the labels stay on the
-    /// names until the reader reports the thumbnails.
+    /// The bar of names growing into thumbnails, timed from the pointer entering it, or hidden from the reader
+    /// reporting the thumbnails. Followed, the labels stay on the names until the reader reports the thumbnails.
     var grow: Disposition<GrowMotion>?
     /// A desktop added, the thumbnails gliding to make room, timed from the window server's "Mission Control began",
     /// or from the reader reporting them without it. Followed, the labels go straight to where the reader reports the

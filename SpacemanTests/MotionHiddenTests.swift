@@ -115,21 +115,19 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
     /// Past its span, a hide waits for a reading taken after its trigger: the reader stalled, the labels stay empty
     /// until one lands.
     func testAHideOutlastsItsSpanUntilAReadingTakenSinceIsInHand() throws {
-        let labels = makeLabels { $0.grow = .hide(for: self.span, Self.why) }
-        let names = try layout(.names(3)), thumbnails = try layout(.thumbnails(3))
-        open(labels, onto: names)
-        movePointer(to: DockBar.names(3).point(at: 1))
-        frame(showing: [names])
-        let entered = system.now
+        let labels = makeLabels { $0.open = .hide(for: self.span, Self.why) }
+        let names = try layout(.names(3))
+        labels.missionControlBegan(at: system.now)
+        let opened = labels.trackingStarted
 
-        while system.now < entered + span + 0.2 {
+        while system.now < opened + span + 0.2 {
             stalledFrame()
             XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         }
         XCTAssertEqual(labels.hides.all.count, 1)
-        frame(showing: [thumbnails], measured: true)
+        frame(showing: [names], measured: true)
         XCTAssertEqual(labels.hides.all.count, 0)
-        assertDrawnAtRest(on: thumbnails)
+        assertDrawnAtRest(on: names)
     }
 
     // MARK: The thumbnails moving
@@ -176,25 +174,28 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         assertDrawnAtRest(on: middle)
     }
 
-    /// Hidden as the pointer enters the names, for the span from then: the labels ride no grow and wait on no
-    /// report of the thumbnails, then are drawn on them.
-    func testAHiddenGrowCutsTheLabelsAsThePointerEntersTheNames() throws {
+    /// The pointer entering the names hides nothing: the labels stay on them until the reading that shows the names
+    /// grown into thumbnails, which cuts them for the span from when the reader noticed; they ride no grow, then are
+    /// drawn on the thumbnails.
+    func testAHiddenGrowCutsTheLabelsAtTheReadingThatShowsTheNamesGrown() throws {
         let labels = makeLabels { $0.grow = .hide(for: self.span, Self.why) }
         let names = try layout(.names(3)), thumbnails = try layout(.thumbnails(3))
         open(labels, onto: names)
 
-        let entry = DockBar.names(3).point(at: 1)
-        movePointer(to: entry)
+        movePointer(to: DockBar.names(3).point(at: 1))
         frame(showing: [names])
-        let entered = system.now
-        XCTAssertEqual(overlay.renders.last?.labels.count, 0)
+        XCTAssertEqual(overlay.renders.last?.labels.count, names.captions.count)
         XCTAssertNil(labels.pendingGrow)
-        XCTAssertTrue(noted(String(format: "pointer into the bar at x %.0f (hidden)", entry.x)))
-        XCTAssertEqual(labels.hides.all.map(\.until), [entered + span])
+        XCTAssertTrue(labels.hides.isEmpty)
 
-        let shown = frames(until: system.now + 2 * clock.frameDuration, showing: [names])
-            + frames(until: entered + span + 0.1, showing: [thumbnails], measured: true)
-        assertHidden(until: entered + span, in: shown)
+        frame(showing: [thumbnails], measured: true)
+        XCTAssertEqual(overlay.renders.last?.labels.count, 0)
+        XCTAssertTrue(noted("grow (hidden)"))
+        XCTAssertEqual(labels.hides.all.first?.screen, thumbnails.screen)
+        let until = try until(of: labels)
+        XCTAssertEqual(until, readingChangedAt + span, accuracy: 1e-9)
+
+        assertHidden(until: until, in: frames(until: until + 0.1, showing: [thumbnails]))
         XCTAssertNil(labels.grow)
         assertDrawnAtRest(on: thumbnails)
     }
@@ -209,14 +210,15 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertEqual(Set(overlay.renders.last?.labels.map(\.screen) ?? []), [names.screen, other.screen])
 
         movePointer(to: DockBar.names(3).point(at: 1))
-        frame(showing: [names, other])
-        let entered = system.now
-        XCTAssertEqual(labels.hides.all.map(\.screen), [names.screen])
-        while system.now < entered + span + 0.1 {
-            frame(showing: [names, other])
+        let thumbnails = try layout(.thumbnails(3))
+        frame(showing: [thumbnails, other], measured: true)
+        let grown = readingChangedAt
+        XCTAssertEqual(labels.hides.all.map(\.screen), [thumbnails.screen])
+        while system.now < grown + span + 0.1 {
+            frame(showing: [thumbnails, other])
             let drawnOn = Set(overlay.renders.last?.labels.map(\.screen) ?? [])
-            let hidden = try XCTUnwrap(clock.targetTime) < entered + span
-            XCTAssertEqual(drawnOn, hidden ? [other.screen] : [names.screen, other.screen])
+            let hidden = try XCTUnwrap(clock.targetTime) < grown + span
+            XCTAssertEqual(drawnOn, hidden ? [other.screen] : [thumbnails.screen, other.screen])
         }
     }
 

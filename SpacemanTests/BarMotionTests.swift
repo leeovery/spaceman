@@ -89,6 +89,8 @@ final class BarMotionTests: XCTestCase {
         case closeTurnedBack
         /// The pointer entering a bar of names, followed each frame: `pointerMoved`.
         case pointerIntoNames
+        /// A reading showing a bar of names grown into thumbnails: `take`'s `noticeHiddenGrow`.
+        case growReported
         /// A reading laying the bar out afresh: thumbnails slid, or a desktop more or fewer, by `take`'s
         /// `noticeShift` and `noticeDesktopsChange`.
         case layoutChange
@@ -111,7 +113,7 @@ final class BarMotionTests: XCTestCase {
         .choose: ([.click], []),
         .reverse: ([.askedBackWhileClosing, .closeTurnedBack], [.askedBackWhileClosing, .closeTurnedBack]),
         .shift: ([.layoutChange], [.layoutChange]),
-        .grow: ([.pointerIntoNames], [.pointerIntoNames]),
+        .grow: ([.pointerIntoNames], [.growReported]),
         .add: ([.layoutChange, .confirmedClick], [.layoutChange]),
         .remove: ([.layoutChange, .confirmedClick], [.layoutChange]),
         .makeRoom: ([.drag], []),
@@ -123,7 +125,7 @@ final class BarMotionTests: XCTestCase {
     private func sees(_ trigger: Trigger, with features: BarFeatures, motion: BarMotion) -> Bool {
         guard features.contains(.perFrameTracking) else { return false }
         switch trigger {
-        case .trackingStart, .closeReported, .pointerIntoNames, .layoutChange: return true
+        case .trackingStart, .closeReported, .pointerIntoNames, .growReported, .layoutChange: return true
         case .windowServerBegan: return features.contains(.windowServerEvents)
         case .askedBackWhileClosing:
             let closes: [BarMotion.Kind] = [.close, .closeExpanded, .clickClose, .choose]

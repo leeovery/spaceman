@@ -43,6 +43,7 @@ extension MissionControlLabels {
                 } else {
                     // The reader noticed the change as it began this reading.
                     let changedAt = latestReadingTime > 0 ? (latestReadingTime + reading.time) / 2 : reading.time
+                    noticeHiddenGrow(from: shownLayouts, to: reading.layouts, at: changedAt)
                     if !noticeDesktopsChange(from: shownLayouts, to: reading.layouts, at: changedAt) {
                         noticeShift(from: shownLayouts, to: reading.layouts, at: changedAt)
                     }
@@ -127,6 +128,20 @@ extension MissionControlLabels {
         }
         hides.add(for: answer?.span, from: time, on: after.screen)
         record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
+    }
+
+    /// The host reports a bar of names grown into thumbnails: where its grow is hidden, hide that bar's screen's labels
+    /// for it from when the reader noticed. WindowManager's Accessibility switches in one step 27-41ms after the
+    /// pointer enters, before anything moves on screen, so the labels stay on the names until then.
+    private func noticeHiddenGrow(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
+        let answer = environment.source.motion.grow, geometry = environment.source.geometry
+        guard let span = answer?.span else { return }
+        for bar in new where geometry.showsThumbnails(bar) {
+            guard let before = old.first(where: { $0.screen == bar.screen }), !geometry.showsThumbnails(before)
+            else { continue }
+            hides.add(for: span, from: time, on: bar.screen)
+            record(Self.noted("grow", answer), at: time)
+        }
     }
 
     /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
