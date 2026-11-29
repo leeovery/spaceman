@@ -7,8 +7,9 @@
 
 import AppKit
 
-/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its reader turns them from Accessibility's,
-/// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
+/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its row normaliser is to turn them from
+/// Accessibility's, whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is
+/// answered yet.
 ///
 /// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
 /// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover`,
