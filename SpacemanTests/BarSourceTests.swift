@@ -237,7 +237,7 @@ final class BarSourceTests: XCTestCase {
     func testNothingInTheAppButTheBarSourceAndTheDebugProbesMakeTheSystemsAccessibility() throws {
         XCTAssertEqual(try AppSources.lines(
             matching: [#"\bAX\(\)"#],
-            outside: ["BarSource.swift", "SpacesBarProbe.swift", "MissionControlLabels.swift"]), [])
+            outside: ["BarSource.swift", "SpacesBarProbe.swift"]), [])
     }
 }
 

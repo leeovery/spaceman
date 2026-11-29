@@ -30,6 +30,18 @@ final class SpacesBarProbe {
     private var app: (pid: pid_t, element: AXUIElement)?
     private var bars: [AXUIElement] = []
 
+    /// A probe of WindowManager's bars, found as it keeps them through the system's Accessibility, its lines tagged
+    /// "wm".
+    static func windowManager() -> SpacesBarProbe {
+        SpacesBarProbe(tag: "wm") { SpacesBarHost.windowManager.bars(in: $0, through: AX()) }
+    }
+
+    /// A probe of the Dock's bars, found as it keeps them through the system's Accessibility, its lines tagged
+    /// "dockbuttons".
+    static func dock() -> SpacesBarProbe {
+        SpacesBarProbe(tag: "dockbuttons") { SpacesBarHost.dock.bars(in: $0, through: AX()) }
+    }
+
     /// A probe whose lines start with `tag`.
     init(tag: String, findBars: @escaping FindBars) {
         self.tag = tag

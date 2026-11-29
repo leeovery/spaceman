@@ -189,8 +189,8 @@ final class MissionControlLabels {
     /// For the debug recording: which labels each bar last showed, to note only changes.
     var lastShownRecord: String?
     /// For the debug recording: what WindowManager and the Dock report of their Spaces Bars' buttons.
-    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm") { SpacesBarHost.windowManager.bars(in: $0, through: AX()) }
-    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons") { SpacesBarHost.dock.bars(in: $0, through: AX()) }
+    lazy var windowManagerProbe = SpacesBarProbe.windowManager()
+    lazy var dockProbe = SpacesBarProbe.dock()
 
     var isEnabled: Bool {
         environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)

@@ -110,11 +110,12 @@ extension BarSource {
 
 extension SpacesBarHost {
 
-    /// The host's bar source, its geometry tuned by `defaults` where it has tuning, its bars read through `ax`.
-    func source(tunedBy defaults: UserDefaults, through ax: AXClient = AX()) -> BarSource {
+    /// The host's bar source, its geometry tuned by `defaults` where it has tuning, its bars read through the system's
+    /// Accessibility.
+    func source(tunedBy defaults: UserDefaults) -> BarSource {
         switch self {
-        case .dock: return .dock(through: ax)
-        case .windowManager: return .windowManager(tunedBy: defaults, through: ax)
+        case .dock: return .dock()
+        case .windowManager: return .windowManager(tunedBy: defaults)
         }
     }
 }
