@@ -219,7 +219,7 @@ struct DockBar: CustomStringConvertible {
 /// The calls of one read of a Dock hung until `hungUntil`, made one after another from when the read was asked for:
 /// a call made while the Dock hangs waits for it, or times out first. The Dock answers the read `latency` after it
 /// began answering, once it is no longer busy and the calls are done; or, the last call having timed out, at once.
-struct DockCalls {
+struct DockCalls: Equatable {
     private let hungUntil: TimeInterval
     /// When the next call is made.
     private var clock: TimeInterval
@@ -493,7 +493,8 @@ final class FakeDockReader: BarReader {
     private var reading = BarReading()
     private var session = 0
     private var subject = ReadingQueue.Subject()
-    private var inFlight: (read: Read, answers: TimeInterval)?
+    /// The read under way, its calls as made when it was asked for, and when it answers.
+    private var inFlight: (read: Read, calls: DockCalls, answers: TimeInterval)?
     private var measureRequested = false
     private var lastLag: TimeInterval?
 
@@ -577,7 +578,7 @@ final class FakeDockReader: BarReader {
         // the follower makes as it lands.
         var probe = follower
         let calls = run(read, on: &probe).calls
-        inFlight = (read, calls.answer(latency: latency, busyUntil: busyUntil))
+        inFlight = (read, calls, calls.answer(latency: latency, busyUntil: busyUntil))
     }
 
     func remeasureSoon() {
@@ -590,9 +591,10 @@ final class FakeDockReader: BarReader {
     private func land(before time: TimeInterval, including: Bool = false) {
         guard let flight = inFlight, flight.answers < time || including && flight.answers <= time else { return }
         inFlight = nil
-        let (read, answers) = flight
+        let read = flight.read, answers = flight.answers
         if answers > now() { answeredAhead = max(answeredAhead, answers) }
         let ran = run(read, on: &follower)
+        XCTAssertEqual(ran.calls, flight.calls, "a read's calls hang on what the Dock shows")
         var fresh = ran.reading
         fresh.answered = answers
         fresh.requested = read.asked
