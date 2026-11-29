@@ -1739,9 +1739,10 @@ final class MissionControlLabelsTests: XCTestCase {
     /// The overlay draws the labels with the bar's top lifted by the bar's retraction, so depths measured from the
     /// screen's top would lift a bar resting a little short of fully in twice.
     func testAStripsDepthsAreMeasuredFromTheBarsTopWhereTheOverlayPutsIt() throws {
-        XCTAssertEqual(CaptionStrips.depthTop(of: thumbnailBar()), primary.minY)
+        XCTAssertEqual(CaptionStrips.depthTop(of: thumbnailBar(), geometry: geometry), primary.minY)
         let short = bar(primary, height: 146, retraction: 0.03, [caption(3, "Docs")])
-        XCTAssertEqual(CaptionStrips.depthTop(of: short), primary.minY - 0.03 * 146, accuracy: 0.001)
+        XCTAssertEqual(
+            CaptionStrips.depthTop(of: short, geometry: geometry), primary.minY - 0.03 * 146, accuracy: 0.001)
         let strip = try stripOfRow(try magnifyingRow(), hovered: hoveredInRow(barTop: -4))
         XCTAssertEqual(strip.top, 36, accuracy: 0.01)
     }

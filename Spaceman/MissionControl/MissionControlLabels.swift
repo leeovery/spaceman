@@ -826,7 +826,7 @@ final class MissionControlLabels {
             return
         }
         let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
-            layouts.first.map { Self.retraction(bar: barFrame, screen: $0.screen) }
+            layouts.first.map { environment.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
         if dock != nil, !sawBar {
             sawBar = true
@@ -1158,14 +1158,6 @@ final class MissionControlLabels {
         let maxX = from.maxX + (to.maxX - from.maxX) * progress
         let maxY = from.maxY + (to.maxY - from.maxY) * progress
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-    }
-
-    static func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        DockGeometry().retraction(bar: bar, screen: screen)
-    }
-
-    static func retraction(bar: CGRect, screens: [CGRect]) -> CGFloat? {
-        DockGeometry().retraction(bar: bar, screens: screens)
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where

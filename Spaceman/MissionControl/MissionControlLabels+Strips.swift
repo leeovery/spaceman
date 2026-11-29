@@ -26,7 +26,7 @@ extension MissionControlLabels {
               let steadySince = CaptionStrips.steadySince(stillSince: stillSince, resizedAt: thumbnailsResizedAt)
         else { return }
         for bar in measured where magnification.magnifies(bar) {
-            guard Self.retraction(bar: bar.frame, screen: bar.screen) <= Self.restSlack,
+            guard environment.geometry.retraction(bar: bar.frame, screen: bar.screen) <= Self.restSlack,
                   let place = shownLabels(on: bar, at: now).hovered, bar.buttons.indices.contains(place),
                   let key = captionStrips.key(for: bar),
                   var capture = captionStrips.capture(
@@ -50,7 +50,8 @@ extension MissionControlLabels {
             key: capture.key,
             centre: environment.geometry.captionCentre(
                 below: thumbnail.frame, labelHeight: environment.textMetrics.labelHeight),
-            barTop: CaptionStrips.depthTop(of: bar), barBottom: bar.frame.maxY, maxWidth: 2 * thumbnail.frame.width,
+            barTop: CaptionStrips.depthTop(of: bar, geometry: environment.geometry), barBottom: bar.frame.maxY,
+            maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")
         let motion = barMotionCount
         let screen = bar.screen

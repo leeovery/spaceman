@@ -127,7 +127,7 @@ extension MissionControlLabels {
                 guard var label = dressed(
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
-                label.barHeight = bar.frame.height
+                label.barHeight = environment.geometry.travel(ofBar: bar.frame)
                 label.shift = sliding
                 label.grow = dragged ?? reflowing ?? growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)

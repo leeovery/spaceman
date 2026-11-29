@@ -136,7 +136,7 @@ extension MissionControlLabels {
             }
             let look = label.strip != nil ? "strip" : label.look == nil ? "box"
                 : captionLooks.look(for: caption, on: bar)?.exact == true ? "exact" : "borrowed"
-            let lift = retraction * bar.frame.height
+            let lift = retraction * environment.geometry.travel(ofBar: bar.frame)
             let drawn = label.lookOrigin.map { "\(Int($0.x.rounded())),\(Int(($0.y - lift).rounded()))" } ?? "centred"
             return "\(caption.covers) at x \(Int(caption.centre.x.rounded())) drawn \(drawn) \(look)"
         }
