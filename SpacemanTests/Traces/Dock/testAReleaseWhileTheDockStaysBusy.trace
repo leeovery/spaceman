@@ -1,0 +1,148 @@
+0.0000 labels on: listens to the window server, polls every 1.000s, swipes start, recorder starts
+0.0000 dock busy until 0.2800
+0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
+  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 4ms, hide
+0.0050 window server 1327, Mission Control began
+0.0167 frame: request, hide
+0.0333 frame: request, hide
+0.0500 frame: request, hide
+0.0667 frame: request, hide
+0.0833 frame: request, hide
+0.1000 frame: request, hide
+0.1167 frame: request, hide
+0.1333 frame: request, hide
+0.1500 frame: request, hide
+0.1667 frame: request, hide
+0.1833 frame: request, hide
+0.2000 frame: request, hide
+0.2167 frame: request, hide
+0.2333 frame: request, hide
+0.2500 frame: request, hide
+0.2667 frame: request, hide
+0.2800 dock shows names row of 15
+0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms
+  render r0.0000:
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 912.00,20.00 max 88.00 bar 40.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 1004.00,20.00 max 88.00 bar 40.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1096.00,20.00 max 88.00 bar 40.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1188.00,20.00 max 88.00 bar 40.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1280.00,20.00 max 88.00 bar 40.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1372.00,20.00 max 88.00 bar 40.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1464.00,20.00 max 88.00 bar 40.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1556.00,20.00 max 88.00 bar 40.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1648.00,20.00 max 88.00 bar 40.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1740.00,20.00 max 88.00 bar 40.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1832.00,20.00 max 88.00 bar 40.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1924.00,20.00 max 88.00 bar 40.00 colour none
+    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
+      107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
+      113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00
+  on this desktop only
+0.3000 frame: request remeasure, render r0.0000, same labels
+0.3167 frame: request remeasure, render r0.0000, same labels
+0.3333 frame: request remeasure, render r0.0000, same labels
+0.3500 frame: request remeasure, render r0.0000, same labels
+0.3667 frame: request remeasure, render r0.0000, same labels
+0.3833 frame: request remeasure, render r0.0000, same labels
+0.4000 frame: request remeasure, render r0.0000, same labels
+0.4167 frame: request remeasure, render r0.0000, same labels
+0.4333 frame: request remeasure, render r0.0000, same labels
+0.4500 frame: request remeasure, render r0.0000, same labels
+0.4667 frame: request remeasure, render r0.0000, same labels
+0.4833 frame: request remeasure, render r0.0000, same labels
+0.5000 frame: request remeasure, dock measures, render r0.0000, same labels
+0.5167 frame: request remeasure, render r0.0000, same labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 fingers down
+0.6000 frame: request remeasure, render r0.0000, same labels
+0.6080 swipe to r0.02
+0.6120 dock has the bars at r0.00
+0.6167 frame: request, render r0.0000, same labels
+0.6240 swipe to r0.07
+0.6280 dock has the bars at r0.03
+0.6333 frame: request
+  render r0.0668, same labels:
+    drawn 101 636.00,17.33 102 728.00,17.33 103 820.00,17.33 104 912.00,17.33 105 1004.00,17.33 106 1096.00,17.33
+      107 1188.00,17.33 108 1280.00,17.33 109 1372.00,17.33 110 1464.00,17.33 111 1556.00,17.33 112 1648.00,17.33
+      113 1740.00,17.33 114 1832.00,17.33 115 1924.00,17.33
+0.6400 swipe to r0.11
+0.6440 dock has the bars at r0.08
+0.6500 frame: request
+  render r0.1113, same labels:
+    drawn 101 636.00,15.55 102 728.00,15.55 103 820.00,15.55 104 912.00,15.55 105 1004.00,15.55 106 1096.00,15.55
+      107 1188.00,15.55 108 1280.00,15.55 109 1372.00,15.55 110 1464.00,15.55 111 1556.00,15.55 112 1648.00,15.55
+      113 1740.00,15.55 114 1832.00,15.55 115 1924.00,15.55
+0.6560 swipe to r0.16
+0.6600 dock has the bars at r0.12
+0.6667 frame: request
+  render r0.1558, same labels:
+    drawn 101 636.00,13.77 102 728.00,13.77 103 820.00,13.77 104 912.00,13.77 105 1004.00,13.77 106 1096.00,13.77
+      107 1188.00,13.77 108 1280.00,13.77 109 1372.00,13.77 110 1464.00,13.77 111 1556.00,13.77 112 1648.00,13.77
+      113 1740.00,13.77 114 1832.00,13.77 115 1924.00,13.77
+0.6720 swipe to r0.20
+0.6760 dock has the bars at r0.17
+0.6833 frame: request
+  render r0.2003, same labels:
+    drawn 101 636.00,11.99 102 728.00,11.99 103 820.00,11.99 104 912.00,11.99 105 1004.00,11.99 106 1096.00,11.99
+      107 1188.00,11.99 108 1280.00,11.99 109 1372.00,11.99 110 1464.00,11.99 111 1556.00,11.99 112 1648.00,11.99
+      113 1740.00,11.99 114 1832.00,11.99 115 1924.00,11.99
+0.6880 swipe to r0.24
+0.6920 dock has the bars at r0.21
+0.7000 frame: request
+  render r0.2448, same labels:
+    drawn 101 636.00,10.21 102 728.00,10.21 103 820.00,10.21 104 912.00,10.21 105 1004.00,10.21 106 1096.00,10.21
+      107 1188.00,10.21 108 1280.00,10.21 109 1372.00,10.21 110 1464.00,10.21 111 1556.00,10.21 112 1648.00,10.21
+      113 1740.00,10.21 114 1832.00,10.21 115 1924.00,10.21
+0.7040 swipe to r0.29
+0.7080 dock has the bars at r0.26
+0.7120 dock busy until 1.2200
+0.7120 fingers lift at r0.31
+0.7167 frame: request
+  render r0.3116, same labels:
+    drawn 101 636.00,7.54 102 728.00,7.54 103 820.00,7.54 104 912.00,7.54 105 1004.00,7.54 106 1096.00,7.54
+      107 1188.00,7.54 108 1280.00,7.54 109 1372.00,7.54 110 1464.00,7.54 111 1556.00,7.54 112 1648.00,7.54
+      113 1740.00,7.54 114 1832.00,7.54 115 1924.00,7.54
+0.7333 frame: request, render r0.3116, same labels
+0.7500 frame: request, render r0.3116, same labels
+0.7667 frame: request, render r0.3116, same labels
+0.7833 frame: request, swipes settle
+  render r0.2115, same labels:
+    drawn 101 636.00,11.54 102 728.00,11.54 103 820.00,11.54 104 912.00,11.54 105 1004.00,11.54 106 1096.00,11.54
+      107 1188.00,11.54 108 1280.00,11.54 109 1372.00,11.54 110 1464.00,11.54 111 1556.00,11.54 112 1648.00,11.54
+      113 1740.00,11.54 114 1832.00,11.54 115 1924.00,11.54
+0.8000 frame: request, render r0.2115, same labels
+0.8167 frame: request, render r0.2115, same labels
+0.8333 frame: request, render r0.2115, same labels
+0.8500 frame: request, render r0.2115, same labels
+0.8667 frame: request, render r0.2115, same labels
+0.8833 frame: request, render r0.2115, same labels
+0.9000 dock shows no Mission Control
+0.9000 frame: request, render r0.2115, same labels
+0.9167 frame: request, render r0.2115, same labels
+0.9333 frame: request, render r0.2115, same labels
+0.9500 window server 1328, Mission Control ended
+0.9500 frame: request, render r0.2115, same labels
+0.9667 frame: request, render r0.2115, same labels
+0.9833 frame: request, render r0.2115, same labels
+1.0000 frame: request, render r0.2115, same labels
+1.0030 poll
+1.0167 frame: request, render r0.2115, same labels
+1.0333 frame: request, render r0.2115, same labels
+1.0500 frame: request, render r0.2115, same labels
+1.0667 frame: request, render r0.2115, same labels
+1.0833 frame: request, render r0.2115, same labels
+1.1000 frame: request, render r0.2115, same labels
+1.1167 frame: request, render r0.2115, same labels
+1.1333 frame: request, render r0.2115, same labels
+1.1500 frame: request, render r0.2115, same labels
+1.1667 frame: request, render r0.2115, same labels
+1.1833 frame: request, render r0.2115, same labels
+1.2000 frame: request, render r0.2115, same labels
+1.2167 frame: request, dock measures no bar, dock answers in 503ms, on every desktop, reader ends, hide
+  swipes settle

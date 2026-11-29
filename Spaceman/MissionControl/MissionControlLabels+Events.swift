@@ -14,7 +14,7 @@ extension MissionControlLabels {
     private static let repeatedEventWindow: TimeInterval = 0.1
 
     /// How far from a thumbnail's top-left corner a click counts as on its close button.
-    private static let closeCornerReach: CGFloat = 14
+    static let closeCornerReach: CGFloat = 14
     /// How long after the window server's event a change of desktops is still timed from it.
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
