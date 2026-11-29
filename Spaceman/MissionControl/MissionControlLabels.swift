@@ -56,7 +56,7 @@ final class MissionControlLabels {
     var restingLayouts: [BarLayout] = []
     /// Each display's bar of names as the Dock last reported it, moved to rest: Mission Control opens on these,
     /// though a session may have ended with a bar grown into thumbnails.
-    private var namesRows: [CGDirectDisplayID: BarLayout] = [:]
+    var namesRows: [CGDirectDisplayID: BarLayout] = [:]
     /// The Dock reader's measurement last seen, to notice a new one.
     var layoutsVersion = 0
     /// The bar's retraction as last drawn.
@@ -79,7 +79,7 @@ final class MissionControlLabels {
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
     /// The layouts last drawn from the Dock, to notice the hover-expanded thumbnails sliding sideways.
-    private var shownLayouts: [BarLayout] = []
+    var shownLayouts: [BarLayout] = []
     /// The first bar's thumbnails sliding sideways, which the Dock reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
     /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
@@ -417,7 +417,7 @@ final class MissionControlLabels {
     }
 
     /// Logs the outcome only when it changes, to avoid flooding the log on every frame.
-    private func logOutcome(_ outcome: String) {
+    func logOutcome(_ outcome: String) {
         guard outcome != lastOutcome else { return }
         lastOutcome = outcome
         Self.log.log("\(outcome, privacy: .public)")
@@ -733,139 +733,6 @@ final class MissionControlLabels {
             draw(reading.layouts, retraction: current, selected: reading.selected, slide: slide, at: frameTime)
         }
         record(String(format: "drawn %.4f", current), at: frameTime)
-    }
-
-    /// Takes in what the Dock reader last learned: a new measurement of the bars, and when it read.
-    private func take(_ reading: BarReading) {
-        if reading.layoutsVersion != layoutsVersion {
-            layoutsVersion = reading.layoutsVersion
-            logMismatch(reading.mismatch)
-            if !reading.layouts.isEmpty {
-                record("layout v\(reading.layoutsVersion): " + reading.layouts.map { bar in
-                    String(format: "%d thumbnails h %.0f, first at %.0f, labels ", bar.buttons.count, bar.frame.height,
-                           bar.buttons.first?.frame.midX ?? -1)
-                        + bar.captions.map { "\($0.spaceID)@\(Int($0.centre.x.rounded()))" }.joined(separator: " ")
-                }.joined(separator: " | "), at: reading.answered)
-                restingLayouts = reading.layouts.map { $0.atRest() }
-                settleDrop(reading.layouts, answered: reading.answered)
-                logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
-                for layout in reading.layouts {
-                    if environment.geometry.showsThumbnails(layout) {
-                        let centred = environment.geometry.centred(layout.atRest())
-                        let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
-                        expandedLayoutsByCount[key] = centred
-                    } else {
-                        namesRows[layout.displayID] = layout.atRest()
-                    }
-                }
-                if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && environment.geometry.showsThumbnails($0)
-                }) {
-                    // The Dock reports the thumbnails it is growing: take their places from it.
-                    var to = reported.atRest()
-                    to.captions = running.to.captions.count == to.captions.count ? to.captions : running.to.captions
-                    grow?.to = to
-                } else {
-                    // The reader noticed the change as it began this reading.
-                    let changedAt = latestReadingTime > 0 ? (latestReadingTime + reading.time) / 2 : reading.time
-                    if !noticeDesktopsChange(from: shownLayouts, to: reading.layouts, at: changedAt) {
-                        noticeShift(from: shownLayouts, to: reading.layouts, at: changedAt)
-                    }
-                }
-                noteThumbnailsResizing(from: shownLayouts, to: reading.layouts)
-                noteBarsMoving(from: shownLayouts, to: reading.layouts)
-                shownLayouts = reading.layouts
-            }
-        }
-        guard reading.answered != latestReadingTime else { return }
-        previousReadingTime = latestReadingTime
-        latestReadingTime = reading.answered
-        record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
-               + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)
-               + reading.layouts.filter(magnification.follows).map { ", " + Self.thumbnailFrames(of: $0) }.joined(),
-               at: reading.answered)
-    }
-
-    /// Thumbnails still resizing under the pointer, as followed: a capture waits for them to settle, or the
-    /// plate it takes lands off the caption, and a strip's capture, or the line it measures does.
-    private func noteThumbnailsResizing(from old: [BarLayout], to new: [BarLayout]) {
-        let resizing = new.contains { bar in
-            magnification.follows(bar)
-                && old.first { $0.screen == bar.screen }.map { bar.thumbnailsMoved(since: $0) } == true
-        }
-        guard resizing else { return }
-        noteMotion()
-        thumbnailsResizedAt = environment.now()
-    }
-
-    /// Bars reported away from where they were last, as when the Dock moves one a little within `restSlack` of fully
-    /// in: a strip's capture under way may have caught them moving, and the next waits for them to be still again.
-    private func noteBarsMoving(from old: [BarLayout], to new: [BarLayout]) {
-        let moving = new.contains { bar in
-            old.first { $0.screen == bar.screen }.map { !$0.isWhereMeasured(now: bar.frame) } == true
-        }
-        guard moving else { return }
-        barMotionCount &+= 1
-        stillSince = nil
-    }
-
-    /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
-    /// press, as for a window dragged onto the bar, or bar off its place.
-    private func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
-              pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
-        else {
-            magnification.interrupt()
-            return
-        }
-        for layout in reading.layouts {
-            guard let learned = magnification.learn(
-                from: layout, read: reading.time, pointer: pointer?.point, at: time)
-            else { continue }
-            let found = "Spaces Bar on display \(layout.displayID) with \(layout.buttons.count) thumbnails "
-                + (learned == .magnifies ? "magnifies" : "doesn't magnify")
-            let labelling = learned == .magnifies ? "only the hovered one" : "every thumbnail"
-            Self.log.log("\(found, privacy: .public): labelling \(labelling, privacy: .public)")
-            record(found, at: time)
-            environment.saveMagnification(magnification.kept)
-        }
-    }
-
-    /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
-    private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
-        guard let before = old.first, let after = new.first,
-              let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
-              abs(dx) > 0.5
-        else {
-            if let before = old.first, let after = new.first, before.frame != after.frame { shift = nil }
-            return
-        }
-        // A slide still running leaves the labels short of the places it was taking them to.
-        let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = environment.motion.shift.map { timing in
-            (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
-        }
-        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
-    }
-
-    /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
-    /// if they didn't all move together.
-    static func uniformShift(from old: [CGPoint], to new: [CGPoint]) -> CGFloat? {
-        guard !old.isEmpty, old.count == new.count else { return nil }
-        let dx = new[0].x - old[0].x
-        let together = zip(old, new).allSatisfy { abs(($1.x - $0.x) - dx) <= 1 && abs($1.y - $0.y) <= 1 }
-        return together ? dx : nil
-    }
-
-    /// How far a bar's thumbnails slid sideways together between two measurements of it, or nil. Judged on
-    /// the thumbnails themselves `byThumbnails`, for a bar whose thumbnails resize under the pointer: there a
-    /// lone caption moving tells nothing. Otherwise on the captions.
-    static func sidewaysShift(from old: BarLayout, to new: BarLayout, byThumbnails: Bool) -> CGFloat? {
-        if byThumbnails { return new.thumbnailShift(since: old) }
-        guard old.frame == new.frame else { return nil }
-        return uniformShift(from: old.captions.map(\.centre), to: new.captions.map(\.centre))
     }
 
     private static func interpolate(_ from: CGRect, _ to: CGRect, _ progress: CGFloat) -> CGRect {
