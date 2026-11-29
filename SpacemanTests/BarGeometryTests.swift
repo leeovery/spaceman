@@ -284,6 +284,111 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(windowManager.captionCentre(below: namesAt15[0], labelHeight: 20), CGPoint(x: 634.5, y: 20.5))
     }
 
+    // MARK: - WindowManager: answers not yet measured
+
+    /// WindowManager's geometry with each answer not yet measured noted in `reports`, in place of the assertion that
+    /// would stop the test.
+    private func unmeasured(_ reports: @escaping (String, String) -> Void) -> WindowManagerGeometry {
+        WindowManagerGeometry(tuning: defaults, reportUnmeasured: reports)
+    }
+
+    /// `answer` from WindowManager's geometry, and what was reported asking it: each answer once, with its step.
+    private func failSafe<Answer>(_ answer: (WindowManagerGeometry) -> Answer) -> (Answer, [String]) {
+        var reports: [String] = []
+        let value = answer(unmeasured { reports.append("\($0) until \($1)") })
+        return (value, reports)
+    }
+
+    private var namesRow: BarLayout { bar(height: 40, frames: namesAt15) }
+
+    func testTheRestingCaptionIsMeasuredAndReportsNothing() {
+        let (centre, reports) = failSafe { $0.captionCentre(below: self.namesAt15[0], labelHeight: 20) }
+        XCTAssertEqual(centre, CGPoint(x: 634.5, y: 20.5))
+        XCTAssertEqual(reports, [])
+    }
+
+    func testUnmeasuredThumbnailsAreTakenForTheNamesRow() {
+        let (shows, reports) = failSafe { $0.showsThumbnails(self.bar(height: 146, frames: self.thumbnailsAt15)) }
+        XCTAssertFalse(shows)
+        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1, the bar at rest, per frame"])
+    }
+
+    func testAnUnmeasuredRetractionHasTheBarGone() {
+        let (retraction, reports) = failSafe { $0.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40),
+                                                             screen: self.primary) }
+        XCTAssertEqual(retraction, 1)
+        XCTAssertEqual(reports, ["retraction(bar:screen:) until B2, the closes"])
+    }
+
+    func testAnUnmeasuredTravelIsTheBarsHeight() {
+        let (travel, reports) = failSafe { $0.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)) }
+        XCTAssertEqual(travel, 146)
+        XCTAssertEqual(reports, ["travel(ofBar:) until B2, the closes"])
+    }
+
+    func testAnUnmeasuredHoverHoversNothing() {
+        let (hovered, reports) = failSafe { $0.hoveredThumbnail(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
+        XCTAssertNil(hovered)
+        XCTAssertEqual(reports, ["hoveredThumbnail(on:pointer:) until B1, the bar at rest, per frame"])
+    }
+
+    func testUnmeasuredHoverBoundariesAreNone() {
+        let (boundaries, reports) = failSafe { $0.hoverBoundaries(on: self.namesRow) }
+        XCTAssertEqual(boundaries, [])
+        XCTAssertEqual(reports, ["hoverBoundaries(on:) until B1, the bar at rest, per frame"])
+    }
+
+    func testAnUnmeasuredCloseButtonIsNeverClicked() {
+        let (closes, reports) = failSafe { $0.closesDesktop(clickedAt: .zero, thumbnail: self.thumbnailsAt15[0]) }
+        XCTAssertFalse(closes)
+        XCTAssertEqual(reports, ["closesDesktop(clickedAt:thumbnail:) until E, desktops added and removed"])
+    }
+
+    func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
+        let (centred, reports) = failSafe { $0.centred(self.bar(height: 146, frames: [self.thumbnailsAt15[0]])) }
+        XCTAssertEqual(centred.buttons.map(\.frame), [thumbnailsAt15[0]])
+        XCTAssertEqual(reports, ["centred(_:) until B4, the grow and slide-back at 15"])
+    }
+
+    func testUnmeasuredPredictedCentresPredictNothing() {
+        let (centres, reports) = failSafe {
+            $0.predictedCentres(count: 16, shown: 15, screenMinX: 0, screenWidth: 2560, width: 160, spacing: 162)
+        }
+        XCTAssertEqual(centres, [])
+        XCTAssertEqual(
+            reports,
+            ["predictedCentres(count:shown:screenMinX:screenWidth:width:spacing:) until E, desktops added and removed"])
+    }
+
+    func testAnUnmeasuredGrabHoldsNothing() {
+        let (offset, reports) = failSafe { $0.grabOffset(pointerX: 200, thumbnailMidX: 144) }
+        XCTAssertEqual(offset, 0)
+        XCTAssertEqual(reports, ["grabOffset(pointerX:thumbnailMidX:) until E, drags"])
+    }
+
+    func testAnUnmeasuredDragKeepsItsPlace() {
+        let (gap, reports) = failSafe { $0.dragGap(from: 3, centres: [144, 306.5, 468.5, 630.5, 792.5], middleX: 2000) }
+        XCTAssertEqual(gap, 3)
+        XCTAssertEqual(reports, ["dragGap(from:centres:middleX:) until E, drags"])
+    }
+
+    func testAnUnmeasuredPlateHasNoCeiling() {
+        let (ceiling, reports) = failSafe {
+            $0.plateCeiling(underThumbnailWidth: 134.5, barHeight: 146, screen: self.primary.size, current: true)
+        }
+        XCTAssertEqual(ceiling, 0)
+        XCTAssertEqual(
+            reports, ["plateCeiling(underThumbnailWidth:barHeight:screen:current:) until D1, the native look"])
+    }
+
+    /// The log notes each answer not yet measured the first time it is asked for in a run, not every time.
+    func testEachUnmeasuredAnswerIsLoggedOnlyTheFirstTimeItIsAsked() {
+        let asked = WindowManagerGeometry.AskedOnce()
+        XCTAssertTrue(asked.isFirst("showsThumbnails(_:)"))
+        XCTAssertFalse(asked.isFirst("showsThumbnails(_:)"))
+        XCTAssertTrue(asked.isFirst("travel(ofBar:)"))
+    }
+
     // MARK: - Each host's
 
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {
