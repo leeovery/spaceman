@@ -90,7 +90,7 @@ final class MissionControlLabels {
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
-    var magnification = BarMagnification()
+    var magnification: BarMagnification
     /// When the window server last said Mission Control was starting while it was already open, as it
     /// does as a desktop is added or removed.
     var spaceChangeBeganAt: TimeInterval?
@@ -206,7 +206,6 @@ final class MissionControlLabels {
     /// How far off rest, as a fraction of the bar's height, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    static let expandedBarHeight = DockGeometry.expandedBarHeight
     /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
     private static let growAnswerLimit: TimeInterval = 1.0
 
@@ -238,6 +237,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
+        magnification = BarMagnification(geometry: environment.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -589,14 +589,17 @@ final class MissionControlLabels {
             layout.rematched(
                 labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
         }
-        restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows).map(rematch)
+        restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows, geometry: geometry)
+            .map(rematch)
     }
 
-    /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails as
-    /// it ended back to its bar of names, as `namesRows` last had it, where that is known.
-    static func openingLayouts(kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout]) -> [BarLayout] {
+    /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails, as
+    /// `geometry` tells them, as it ended back to its bar of names, as `namesRows` last had it, where that is known.
+    static func openingLayouts(
+        kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout], geometry: BarGeometry
+    ) -> [BarLayout] {
         kept.map { layout in
-            layout.frame.height > expandedBarHeight ? namesRows[layout.displayID] ?? layout : layout
+            geometry.showsThumbnails(layout) ? namesRows[layout.displayID] ?? layout : layout
         }
     }
 
@@ -624,7 +627,7 @@ final class MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              bar.frame.height <= Self.expandedBarHeight
+              !environment.geometry.showsThumbnails(bar)
         else { return }
         pendingGrow = (time, bar)
         record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
@@ -637,7 +640,7 @@ final class MissionControlLabels {
                                 frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
-            $0.screen == bar.screen && $0.frame.height > Self.expandedBarHeight
+            $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
         }
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
@@ -714,7 +717,7 @@ final class MissionControlLabels {
     private func growIsOver(_ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout),
                             reading: BarReading, frameTime: TimeInterval) -> Bool {
         let reported = reading.layouts.contains {
-            $0.screen == running.screen && $0.frame.height > Self.expandedBarHeight
+            $0.screen == running.screen && environment.geometry.showsThumbnails($0)
         }
         if reported, frameTime >= DockMotion.expand.end(from: running.reference) { return true }
         return frameTime >= running.reference + Self.growAnswerLimit
@@ -889,7 +892,7 @@ final class MissionControlLabels {
                 settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
-                    if layout.frame.height > Self.expandedBarHeight {
+                    if environment.geometry.showsThumbnails(layout) {
                         let centred = layout.atRest().centred()
                         let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
                         expandedLayoutsByCount[key] = centred
@@ -898,7 +901,7 @@ final class MissionControlLabels {
                     }
                 }
                 if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && $0.frame.height > Self.expandedBarHeight
+                    $0.screen == running.screen && environment.geometry.showsThumbnails($0)
                 }) {
                     // The Dock reports the thumbnails it is growing: take their places from it.
                     var to = reported.atRest()
@@ -1140,7 +1143,7 @@ final class MissionControlLabels {
 
     /// Starts replaying the close the Dock has just begun, timed from `reference`.
     private func startClose(reference: TimeInterval, frameTime: TimeInterval) -> Placement {
-        let expanded = (restingLayouts.first?.frame.height ?? 0) > Self.expandedBarHeight
+        let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
         let close = TimedSlide(timing: expanded ? DockMotion.closeExpanded : DockMotion.close,
                                reference: reference, from: retraction, to: 1)
         slide = close

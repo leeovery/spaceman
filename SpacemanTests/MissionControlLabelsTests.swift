@@ -694,10 +694,11 @@ final class MissionControlLabelsTests: XCTestCase {
     func testAClickOffTheBarsClosesABarOfThumbnailsFromTheClick() {
         let thumbnails = thumbnailBar(), names = thumbnailBar(height: 40)
         let window = CGPoint(x: 1259, y: 623)
-        XCTAssertTrue(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [thumbnails]))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: CGPoint(x: 600, y: 140), bars: [thumbnails]))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [names]))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: []))
+        XCTAssertTrue(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [thumbnails], geometry: geometry))
+        XCTAssertFalse(MissionControlLabels.closesThumbnails(
+            clickedAt: CGPoint(x: 600, y: 140), bars: [thumbnails], geometry: geometry))
+        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [names], geometry: geometry))
+        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [], geometry: geometry))
         XCTAssertTrue(MissionControlLabels.clickTimings.contains(DockMotion.clickClose))
     }
 
@@ -1102,7 +1103,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let buttons = (0..<count).map { index -> (element: AXUIElement, title: String, frame: CGRect) in
             let width = widths[index] ?? 127
             let midX = screen.minX + 100 + CGFloat(index) * 152
-            let thumbnailHeight: CGFloat = height > MissionControlLabels.expandedBarHeight ? 77 : 24
+            let thumbnailHeight: CGFloat = height > DockGeometry.expandedBarHeight ? 77 : 24
             return (element, "Desktop \(index + 1)",
                     CGRect(x: midX - width / 2, y: screen.minY + 8, width: width, height: thumbnailHeight))
         }
@@ -1144,25 +1145,30 @@ final class MissionControlLabelsTests: XCTestCase {
         let grownElsewhere = thumbnailBar(on: builtIn)
         let opening = MissionControlLabels.openingLayouts(
             kept: [thumbnailBar(), grownElsewhere, thumbnailBar(count: 3, height: 40, on: builtIn)],
-            namesRows: [names.displayID: names])
+            namesRows: [names.displayID: names], geometry: geometry)
         XCTAssertEqual(opening.map(\.frame.height), [40, 146, 40])
         XCTAssertEqual(opening.map(\.buttons.count), [16, 16, 3])
     }
 
+    /// Whether `bar` shows thumbnails differing in width, as `BarMagnification` tells it on the Dock.
+    private func showsMagnification(_ bar: BarLayout) -> Bool {
+        BarMagnification(geometry: geometry).showsMagnification(bar)
+    }
+
     func testThumbnailsOfOneWidthDoNotMagnify() {
-        XCTAssertFalse(BarMagnification.showsMagnification(thumbnailBar()))
+        XCTAssertFalse(showsMagnification(thumbnailBar()))
         let withinTolerance = thumbnailBar(widths: [5: 127 + BarMagnification.widthTolerance])
-        XCTAssertFalse(BarMagnification.showsMagnification(withinTolerance))
+        XCTAssertFalse(showsMagnification(withinTolerance))
     }
 
     func testThumbnailsDifferingInWidthBeyondTheToleranceMagnify() {
-        XCTAssertTrue(BarMagnification.showsMagnification(magnifiedBar))
+        XCTAssertTrue(showsMagnification(magnifiedBar))
         let justBeyond = thumbnailBar(widths: [5: 127 + BarMagnification.widthTolerance + 0.5])
-        XCTAssertTrue(BarMagnification.showsMagnification(justBeyond))
+        XCTAssertTrue(showsMagnification(justBeyond))
     }
 
     func testABarOfNamesNeverMagnifies() {
-        XCTAssertFalse(BarMagnification.showsMagnification(thumbnailBar(height: 40, widths: magnifiedWidths)))
+        XCTAssertFalse(showsMagnification(thumbnailBar(height: 40, widths: magnifiedWidths)))
     }
 
     /// Over the sixth thumbnail, the one `magnifiedBar` has grown.
@@ -1170,14 +1176,14 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// Learning that magnifies from `magnifiedBar`, hovered, at time 10.
     private func learnedToMagnify() -> BarMagnification {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
         return magnification
     }
 
     /// A later session's bar, with no thumbnail yet magnified, is known to magnify from its first report.
     func testABarFoundToMagnifyIsRememberedByScreenAndCount() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         XCTAssertNil(magnification.learn(from: thumbnailBar(), read: 10, pointer: overSixth, at: 10))
         XCTAssertFalse(magnification.magnifies(thumbnailBar()))
         XCTAssertEqual(magnification.learn(from: magnifiedBar, read: 10.02, pointer: overSixth, at: 10.02), .magnifies)
@@ -1190,7 +1196,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// A thumbnail grown for some other reason, such as a window dragged onto it, tells nothing with the
     /// pointer off the bar.
     func testWidthsTellNothingWithThePointerOffTheBar() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         let below = CGPoint(x: overSixth.x, y: 400)
         XCTAssertNil(magnification.learn(from: magnifiedBar, read: 10, pointer: below, at: 10))
         XCTAssertNil(magnification.learn(from: magnifiedBar, read: 10, pointer: nil, at: 10))
@@ -1199,7 +1205,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// The bar's top margin and caption row may not magnify: only the pointer on a thumbnail itself tells.
     func testEvenWidthsTellNothingWithThePointerOffTheThumbnailsThemselves() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         let even = thumbnailBar()
         let thumbnail = even.buttons[5].frame
         for pointer in [CGPoint(x: thumbnail.midX, y: thumbnail.maxY + 5), CGPoint(x: thumbnail.midX, y: 2)] {
@@ -1212,7 +1218,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// A Dock slow to answer leaves a reading from before the pointer came onto the thumbnail: only a
     /// reading taken long enough after tells.
     func testEvenWidthsCountOnlyInReadingsTakenAfterThePointerArrived() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         let even = thumbnailBar()
         XCTAssertNil(magnification.learn(from: even, read: 9.9, pointer: overSixth, at: 10))
         XCTAssertNil(magnification.learn(from: even, read: 9.9, pointer: overSixth, at: 10.5))
@@ -1232,7 +1238,7 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testThumbnailsOfOneWidthUnderThePointerForAWhileDoNotMagnify() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         let even = thumbnailBar()
         let settled = 10 + BarMagnification.evenWidthsTime
         XCTAssertNil(magnification.learn(from: even, read: 10, pointer: overSixth, at: 10))
@@ -1247,7 +1253,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// A run of even widths counts only unbroken, with the pointer over a thumbnail and nothing else moving
     /// them.
     func testARunOfEvenWidthsStartsAgainWhenBroken() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         let even = thumbnailBar()
         let frames = even.buttons.map(\.frame)
         let inGap = CGPoint(x: (frames[5].maxX + frames[6].minX) / 2, y: 60)
@@ -1271,7 +1277,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// Thumbnails not yet known are followed one by one, so one reading tells; those known not to magnify,
     /// and bars of names, never are.
     func testOnlyThumbnailsThatMagnifyOrAreNotYetKnownAreFollowed() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         XCTAssertTrue(magnification.follows(thumbnailBar()))
         XCTAssertFalse(magnification.follows(thumbnailBar(height: 40)))
         _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
@@ -2720,7 +2726,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// What a run learns of the magnified bar, on the primary display known by its UUID.
     private func magnificationLearned() -> BarMagnification {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         magnification.know([primaryInfo])
         _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
         return magnification
@@ -2740,7 +2746,7 @@ final class MissionControlLabelsTests: XCTestCase {
     func testABarKnownToMagnifyBeforeALaunchShowsOnlyTheHoveredLabelFromItsFirstFrame() throws {
         let stored = try XCTUnwrap(BarMagnificationStore.decode(
             try XCTUnwrap(BarMagnificationStore.encode(magnificationLearned().kept))))
-        var launched = BarMagnification()
+        var launched = BarMagnification(geometry: geometry)
         launched.know([primaryInfo])
         XCTAssertEqual(ShownLabels.on(magnifiedBar, magnifies: launched.magnifies(magnifiedBar), pointer: overSixth),
                        .all)
@@ -2760,7 +2766,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// A display's ID can change from one launch to the next: a bar on a display with no known UUID is kept for the
     /// run only.
     func testABarOnADisplayWithNoKnownUUIDIsKeptOnlyForTheRun() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         _ = magnification.learn(from: magnifiedBar, read: 10, pointer: overSixth, at: 10)
         XCTAssertTrue(magnification.magnifies(magnifiedBar))
         XCTAssertTrue(magnification.kept.isEmpty)
@@ -2775,7 +2781,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// What is learned of bars is kept on disk by these keys, letter for letter: one changed loses all that was kept.
     func testWhatIsLearnedOfABarIsKeptByDisplayUUIDScreenWidthAndNumberOfThumbnails() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         magnification.know([primaryInfo, fractionalInfo])
         let fractionalBar = thumbnailBar(count: 9, widths: [4: 160], on: fractionalInfo.frame)
         let overFifth = CGPoint(x: middle(of: 4, on: fractionalBar), y: 60)
@@ -2786,7 +2792,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     /// What is learned of bars on a display whose UUID isn't known is kept by its ID, marked to keep it off disk.
     func testWhatIsLearnedOfABarOnADisplayWithNoKnownUUIDIsKeptByItsMarkedID() {
-        var magnification = BarMagnification()
+        var magnification = BarMagnification(geometry: geometry)
         magnification.adopt(["1|2560|16": .magnifies])
         XCTAssertFalse(magnification.magnifies(magnifiedBar))
         magnification.adopt(["#1|2560|16": .magnifies])

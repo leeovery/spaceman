@@ -28,11 +28,18 @@ struct BarMagnification {
     /// magnify: a magnifying bar always has the one under the pointer grown.
     static let evenWidthsTime: TimeInterval = 0.3
 
+    /// Where the bars' host puts their parts, which tells a bar of thumbnails from its bar of names.
+    let geometry: BarGeometry
+
     private var learned: [String: Learned] = [:]
     /// Since when the pointer has been on one of each bar's thumbnails, all one width, without a break.
     private var evenSince: [String: TimeInterval] = [:]
     /// Each display's UUID, which, unlike its ID, stays the same from one launch to the next.
     private var displays: [CGDirectDisplayID: String] = [:]
+
+    init(geometry: BarGeometry) {
+        self.geometry = geometry
+    }
 
     /// `bar`'s key in what is learned, as `BarKey.magnification` makes it from the display UUIDs known.
     private func learnedKey(of bar: BarLayout) -> String {
@@ -57,23 +64,23 @@ struct BarMagnification {
     }
 
     /// Whether `bar` shows thumbnails that differ in width, as only magnified ones do.
-    static func showsMagnification(_ bar: BarLayout) -> Bool {
+    func showsMagnification(_ bar: BarLayout) -> Bool {
         let widths = bar.buttons.map(\.frame.width)
-        guard bar.frame.height > MissionControlLabels.expandedBarHeight, let widest = widths.max(),
+        guard geometry.showsThumbnails(bar), let widest = widths.max(),
               let narrowest = widths.min()
         else { return false }
-        return widest - narrowest > widthTolerance
+        return widest - narrowest > Self.widthTolerance
     }
 
     /// Whether `bar` shows thumbnails known to magnify: never a bar of names.
     func magnifies(_ bar: BarLayout) -> Bool {
-        bar.frame.height > MissionControlLabels.expandedBarHeight && learned[learnedKey(of: bar)] == .magnifies
+        geometry.showsThumbnails(bar) && learned[learnedKey(of: bar)] == .magnifies
     }
 
     /// Whether `bar`'s thumbnails are read one by one as they resize: thumbnails known to magnify, or not
     /// known yet. Never a bar of names, nor thumbnails known not to magnify.
     func follows(_ bar: BarLayout) -> Bool {
-        bar.frame.height > MissionControlLabels.expandedBarHeight && learned[learnedKey(of: bar)] != .doesNotMagnify
+        geometry.showsThumbnails(bar) && learned[learnedKey(of: bar)] != .doesNotMagnify
     }
 
     /// Learns from `bar` as the Dock reported it in a reading taken at `read`, with the pointer at `pointer`
@@ -86,14 +93,14 @@ struct BarMagnification {
         -> Learned? {
         let key = learnedKey(of: bar)
         let top = bar.screen.minY
-        guard bar.frame.height > MissionControlLabels.expandedBarHeight, let pointer,
+        guard geometry.showsThumbnails(bar), let pointer,
               (top...(top + bar.frame.height)).contains(pointer.y),
               (bar.frame.minX...bar.frame.maxX).contains(pointer.x)
         else {
             evenSince[key] = nil
             return nil
         }
-        if Self.showsMagnification(bar) {
+        if showsMagnification(bar) {
             evenSince[key] = nil
             return settle(key, as: .magnifies)
         }

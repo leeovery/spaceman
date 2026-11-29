@@ -34,7 +34,8 @@ extension MissionControlLabels {
     /// window server to confirm it.
     func handleClick(at point: CGPoint) {
         let time = environment.now()
-        let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point) }.first
+        let geometry = environment.geometry
+        let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point, geometry: geometry) }.first
         record(String(format: "click at %.0f,%.0f", point.x, point.y) + (change.map { " (\($0))" } ?? ""), at: time)
         guard isTracking, retraction <= 0, swipe.state == .idle, slide == nil else { return }
         if let change {
@@ -44,7 +45,7 @@ extension MissionControlLabels {
         guard let bar = restingLayouts.first(where: { bar in bar.buttons.contains { $0.frame.contains(point) } }),
               let place = bar.buttons.firstIndex(where: { $0.frame.contains(point) })
         else {
-            if Self.closesThumbnails(clickedAt: point, bars: restingLayouts) {
+            if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
                 slide = TimedSlide(timing: DockMotion.clickClose, reference: time, from: 0, to: 1)
                 record("close expanded from a click", at: time)
@@ -73,17 +74,17 @@ extension MissionControlLabels {
     }
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
-    /// a bar of thumbnails sliding up: off every bar, with one of them showing thumbnails. A bar of names closes as
-    /// the Dock reports it, soon after such a click.
-    static func closesThumbnails(clickedAt point: CGPoint, bars: [BarLayout]) -> Bool {
-        bars.contains { $0.frame.height > expandedBarHeight } && !bars.contains { $0.frame.contains(point) }
+    /// a bar of thumbnails sliding up: off every bar, with one of them showing thumbnails, as `geometry` tells them. A
+    /// bar of names closes as the Dock reports it, soon after such a click.
+    static func closesThumbnails(clickedAt point: CGPoint, bars: [BarLayout], geometry: BarGeometry) -> Bool {
+        bars.contains(where: geometry.showsThumbnails) && !bars.contains { $0.frame.contains(point) }
     }
 
     /// What a click at `point` on `bar` does to its desktops, if anything: the add button in the
     /// screen's corner, or the close button the Dock shows at a hovered thumbnail's top-left corner.
-    private static func desktopChange(bar: BarLayout, at point: CGPoint) -> DesktopChange? {
+    private static func desktopChange(bar: BarLayout, at point: CGPoint, geometry: BarGeometry) -> DesktopChange? {
         if bar.addButton?.contains(point) == true { return .add(screen: bar.screen) }
-        guard bar.frame.height > expandedBarHeight else { return nil }
+        guard geometry.showsThumbnails(bar) else { return nil }
         return bar.buttons.firstIndex {
             abs(point.x - $0.frame.minX) <= closeCornerReach && abs(point.y - $0.frame.minY) <= closeCornerReach
         }.map { .remove(screen: bar.screen, index: $0) }
