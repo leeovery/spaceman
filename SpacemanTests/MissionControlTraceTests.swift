@@ -198,8 +198,10 @@ final class MissionControlTraceTests: XCTestCase {
     func testEveryQuestionOfTheBarsGeometryIsAskedOfTheEnvironments() throws {
         XCTAssertTrue(asked(by: testGrowsOntoAMagnifyingBar).isSuperset(of: ["showsThumbnails(_:)", "centred(_:)"]))
         XCTAssertTrue(try asked(by: testHoverOnAMagnifyingBar).isSuperset(of: [
-            "hover(on:pointer:)", "hoverPasses(on:)", "hoverLag",
+            "hover(on:pointer:)", "hoverPasses(on:)", "hoverCaptionDelay",
         ]))
+        XCTAssertFalse(asked(by: testKeyboardOpenThenEscapeClose).contains("hoverCaptionDelay"),
+                       "the caption's delay asked of a bar that doesn't magnify")
         XCTAssertTrue(asked(by: testDesktopsAddedAndRemoved).isSuperset(of: [
             "closeButton(on:clickedAt:)", "predictedCentres(count:shown:screenMinX:screenWidth:width:spacing:)",
         ]))

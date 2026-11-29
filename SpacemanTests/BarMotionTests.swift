@@ -237,7 +237,7 @@ final class BarMotionTests: XCTestCase {
 
     /// The gate itself: each host, under its own features, answers every motion that happens on screen, replays or
     /// hides only what the tracker sees start, and follows or hides with why. The tests after it pin the gate's
-    /// workings on today's answers, which B1 changes.
+    /// workings on today's answers, which B1b changes.
     func testEveryHostAnswersEveryMotionAsTheGateHasIt() {
         for host in [SpacesBarHost.dock, .windowManager] {
             let source = host.fakeSource()

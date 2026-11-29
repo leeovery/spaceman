@@ -92,7 +92,7 @@ final class BarSourceTests: XCTestCase {
         }
     }
 
-    /// The Dock's source makes the reader; WindowManager's makes none until B1 gives it one.
+    /// The Dock's source makes the reader; WindowManager's makes none until B1a gives it one.
     func testTheDocksSourceMakesAReaderAndWindowManagersNone() throws {
         let make = try XCTUnwrap(BarSource.dock().makeReader)
         XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is SpacesBarReader)
@@ -100,7 +100,7 @@ final class BarSourceTests: XCTestCase {
     }
 
     /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
-    /// B1 gives WindowManager its reader before it turns tracking on.
+    /// B1a gives WindowManager its reader before B1b turns tracking on.
     func testEveryHostThatTracksPerFrameHasAReader() {
         for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
             XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")

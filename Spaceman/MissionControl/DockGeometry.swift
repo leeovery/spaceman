@@ -84,11 +84,9 @@ struct DockGeometry: BarGeometry {
         }
     }
 
-    /// macOS moves its caption the instant the pointer crosses where the hover passes on, and a label drawn from the
-    /// pointer reaches the screen up to two frames later: so the pointer is two frames ahead, a moving one shows both
-    /// thumbnails' labels at least 3 points either side, and the label the hover left stays two frames more.
-    var hoverLag: HoverLag {
-        HoverLag(framesBehind: 2, leastReach: 3, keptFrames: 2)
+    /// None: the Dock moves its caption the instant the pointer crosses where the hover passes on.
+    var hoverCaptionDelay: Int? {
+        0
     }
 
     /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side

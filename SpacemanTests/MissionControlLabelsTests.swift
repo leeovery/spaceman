@@ -1542,7 +1542,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     private let frameDuration: TimeInterval = 1.0 / 60
     /// How far the Dock's caption runs ahead of the labels as the hover passes on.
-    private let lag = DockGeometry().hoverLag
+    private let lag = HoverLag.over(captionDelay: DockGeometry().hoverCaptionDelay)
     private var gapMiddleAfterSixth: CGFloat {
         let frames = magnifiedBar.buttons.map(\.frame)
         return (frames[5].maxX + frames[6].minX) / 2
@@ -1553,10 +1553,20 @@ final class MissionControlLabelsTests: XCTestCase {
         trail.kept(at: time, frameDuration: frameDuration, keptFrames: lag.keptFrames)
     }
 
-    /// The Dock's caption runs two frames ahead of a label drawn from the pointer, and the labels reach at least
-    /// three points either side of where the hover passes on.
+    /// The Dock moves its caption at the crossing, so the caption runs ahead of the labels by Spaceman's whole
+    /// drawing, two frames, and the labels reach at least three points either side of where the hover passes on.
     func testTheDocksHoverRunsTwoFramesAheadOfTheLabels() {
+        XCTAssertEqual(DockGeometry().hoverCaptionDelay, 0)
         XCTAssertEqual(lag, HoverLag(framesBehind: 2, leastReach: 3, keptFrames: 2))
+    }
+
+    /// The caption is ahead of the labels by Spaceman's drawing less the host's own delay, never by less than none;
+    /// with the host's delay unknown, no label is drawn beside the hovered one.
+    func testTheLagIsSpacemansDrawingLessTheHostsCaptionDelay() {
+        XCTAssertEqual(HoverLag.drawFrames, 2)
+        XCTAssertEqual(HoverLag.over(captionDelay: 1), HoverLag(framesBehind: 1, leastReach: 3, keptFrames: 1))
+        XCTAssertEqual(HoverLag.over(captionDelay: 3), HoverLag(framesBehind: 0, leastReach: 3, keptFrames: 0))
+        XCTAssertEqual(HoverLag.over(captionDelay: nil), .none)
     }
 
     /// The least lag shows no label but the hovered one's however fast the pointer, and keeps the one the hover left

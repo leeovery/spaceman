@@ -290,13 +290,15 @@ extension MissionControlLabels {
 
     /// Which of `bar`'s labels are drawn in the frame reaching the screen at `time`: on a bar of thumbnails that
     /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left,
-    /// as far as the host's caption runs ahead of the labels.
+    /// as far as the host's caption runs ahead of the labels. Every label on any other bar, whose host isn't asked.
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
-        let geometry = environment.source.geometry, lag = geometry.hoverLag
+        guard magnification.magnifies(bar) else { return .all }
+        let geometry = environment.source.geometry
+        let lag = HoverLag.over(captionDelay: geometry.hoverCaptionDelay)
         let kept = hoverTrails[BarKey.Hover(bar)]?.kept(
             at: time, frameDuration: clock.frameDuration, keptFrames: lag.keptFrames)
         return ShownLabels.on(
-            bar, geometry: geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
+            bar, geometry: geometry, magnifies: true, pointer: pointer?.point,
             reach: lag.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 

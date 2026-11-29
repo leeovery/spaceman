@@ -53,9 +53,9 @@ protocol BarGeometry: Sendable {
     /// Every point across `bar` where the hover passes on, one entry each, left to right, with the places either side.
     func hoverPasses(on bar: BarLayout) -> [HoverPass]
 
-    /// How far the host's caption runs ahead of the labels as the hover passes on a magnifying bar, for the labels
-    /// beside the hovered one to cover it.
-    var hoverLag: HoverLag { get }
+    /// How many frames after the pointer crosses where the hover passes on a magnifying bar the host moves its caption;
+    /// nil while not known, when no label is drawn beside the hovered one. `HoverLag.over` adds Spaceman's part.
+    var hoverCaptionDelay: Int? { get }
 
     // MARK: Buttons on the thumbnails
 
