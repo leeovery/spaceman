@@ -35,7 +35,7 @@ extension MissionControlLabels {
     }
 
     /// About when the host made the change its latest reading shows: between that answer and the one before.
-    private var readingChangedAt: TimeInterval {
+    var readingChangedAt: TimeInterval {
         previousReadingTime > 0 ? (previousReadingTime + latestReadingTime) / 2 : latestReadingTime
     }
 

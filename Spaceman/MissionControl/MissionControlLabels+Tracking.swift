@@ -271,6 +271,9 @@ extension MissionControlLabels {
         }
         if reported != nil, !sawBar {
             sawBar = true
+            // A hidden open is hidden from the bar's first reading too, where its span was measured from: a session
+            // begun by a stray event may already have outlasted its own hide as Mission Control really opens.
+            hides.add(for: environment.source.motion.open?.span, from: readingChangedAt, on: nil)
             noteWindowsOverBars(at: "bar in")
         }
         if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {

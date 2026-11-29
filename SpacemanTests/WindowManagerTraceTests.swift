@@ -124,6 +124,17 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// A stray 1508, or a close's later than the window allows, starts a session that finds no bar; Mission Control
+    /// opened 200ms on, inside its wait for one, has its event taken for a close. The open is hidden all the same,
+    /// from the session's first reading of the bar, and the labels wait for the names row to land.
+    func testAnOpenInsideASessionAStrayEventBeganIsHiddenFromItsFirstBar() {
+        let trace = harness(desktops: 15)
+        trace.windowServerAnnounces(at: 110)
+        open(trace, onto: [.names(15)], at: 310)
+        trace.wait(until: 520)
+        assertTrace(trace)
+    }
+
     /// The screens changing while tracked: the reset ends tracking, closes the labels' windows and forgets
     /// WindowManager, which the next poll asks for again, starting tracking afresh.
     func testAResetWhileTrackedEndsItAndTheNextPollTracksAfresh() {
@@ -155,6 +166,18 @@ final class WindowManagerTraceTests: XCTestCase {
         trace.movePointer(to: intoTheNames(at: 1280), at: 500)
         trace.windowManagerShows([.thumbnails(15)], at: 541)
         trace.wait(until: 1300)
+        assertTrace(trace)
+    }
+
+    /// Mission Control opened with the pointer already in the names' band, at the screen's top, as a hot corner or
+    /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, so the grow is
+    /// hidden from that reading too, for 670ms, past the open's 135ms, and the labels wait for the captions to ride
+    /// down under the thumbnails (invented: the open of a bar grown at once is unfilmed).
+    func testABarFirstSeenGrownIsHiddenForTheGrow() {
+        let trace = harness(desktops: 15)
+        trace.movePointer(to: CGPoint(x: 1280, y: 0), at: 50)
+        open(trace, onto: [.thumbnails(15)], at: 110)
+        trace.wait(until: 900)
         assertTrace(trace)
     }
 

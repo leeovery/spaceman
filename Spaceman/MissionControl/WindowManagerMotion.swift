@@ -13,13 +13,15 @@ import Foundation
 /// `tools/measure/notes/macos27-bar.md`, until each is filmed well enough to replay.
 enum WindowManagerMotion {
 
-    /// Opening, hidden from the window server's event, or from the poll's start of tracking without it. The event
-    /// comes within 5ms of Accessibility first reporting the bar (B0's probe), and the names row, sliding down from
-    /// above the screen, is at rest 129ms after that, in r1's one `open -a` warm-up: unfilmed from the keyboard (B5).
+    /// Opening, hidden from the window server's event, or from the poll's start of tracking without it, and from the
+    /// session's first reading of the bar, whichever ends later. The event comes within 5ms of Accessibility first
+    /// reporting the bar (B0's probe), and the names row, sliding down from above the screen, is at rest 129ms after
+    /// that, in r1's one `open -a` warm-up: unfilmed from the keyboard (B5).
     static let openSpan: TimeInterval = 0.135
-    /// The names growing into thumbnails, hidden from the reading that shows the thumbnails. Accessibility switches
-    /// 27-41ms after the pointer enters; at 15 the captions settle 650-700ms after the pointer, at 16 the band about
-    /// 525ms after, so about 670ms after the switch covers both.
+    /// The names growing into thumbnails, hidden from the reading that shows the thumbnails, or that first shows a
+    /// bar already grown, the pointer in the names' band as Mission Control opened. Accessibility switches 27-41ms
+    /// after the pointer enters; at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms
+    /// after, so about 670ms after the switch covers both.
     static let growSpan: TimeInterval = 0.67
     /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, hidden from the reading
     /// that shows them centred. Accessibility reports it 23ms after the pointer leaves, and the film settles about
