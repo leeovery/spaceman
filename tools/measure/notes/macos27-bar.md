@@ -19,7 +19,8 @@ The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "
   - The first frame throws them **11pt up**.
   - Motion starts 41–55ms after the pointer reaches y 40, and settles about 650ms after it.
 - **The grow at 16:** the names captions **cut out in one frame**, with no fade, 35-68ms after the pointer reaches
-  y 40. Nothing takes their place.
+  y 40. With the pointer still at y 15 over a desktop, that desktop's caption then rides in with the band and rests
+  under its picture (corrected on 2026-11-29; this said nothing takes their place: section 2).
 - **AX at 16** leads the film by about **20ms** while the bar magnifies. At that lag, the AX centres match the film to
   0.28pt rms.
 - **AX at 15** puts the thumbnails too far apart. The error grows by 0.5pt a desktop, reaching 7.5pt at Desktop 15.
@@ -121,7 +122,8 @@ Measured on 14 resting frames from r2, and on 2752 frames of the sweeps (section
 - **Ring:** the same 4pt as at 15, so 135 wide around a 127 picture.
 - **No "+" button.**
 - **Captions:** none, except under the thumbnail the pointer is over. That caption shows only while the pointer is
-  on the picture itself: resting at x 40, left of Desktop 1's picture, Desktop 1 magnifies but has no caption.
+  on the picture itself: resting at x 40, left of Desktop 1's picture, Desktop 1 magnifies but has no caption. The
+  grow is an exception: there it shows with the pointer at y 15, above the picture (section 2).
 
 The hovered thumbnail's caption, measured on 1979 captions:
 
@@ -240,7 +242,34 @@ and the top of the caption ink keep a 3.5pt gap throughout (4.5pt to the incomin
 - **The strip's ends:**
   - left: delay 153ms, duration 334ms, (0.185, 1.052, 0.347, 0.979), rms 0.32, worst 2.37 on 100 of 119;
   - right: 154ms, 336ms, (0.168, 1.056, 0.343, 0.981), rms 0.33, worst 2.21 on 99 of 119.
-- **No caption appears during the grow.** The pointer stays at y 15, above the pictures.
+- **The hovered caption rides in with the grow** (corrected on 2026-11-29; this said no caption appears). The pointer
+  stays at y 15, above the pictures, yet in e2 the caption of the desktop under the pointer's x showed in 6 of the 7
+  grows: entries 300, 600, 900, 1700, 2000 and 2300. It didn't at 1280, whose x falls between two AX cells.
+  - **Checked by eye** at entry 300, with AX switching at 7871.071 (`sheet.py` and `crop.py` on the native film):
+    - Frame 63 (+57ms) has nothing below the band.
+    - "Desktop 2" first shows in frame 64 (+74ms). It is drawn twice, two copies a few points apart fading across
+      each other, and rides down with the band.
+    - It rests under Desktop 2's picture by frame 90 (7871.595).
+  - **Measured on the same grow** with `mc27.find_text`, it grows from about 10pt to the hovered caption's 12pt
+    (cap height 8.47) as it comes down:
+
+    | frame | time | left | cap height | baseline |
+    |---|---|---|---|---|
+    | 66 | 7871.178 | 348.0 | 7.1 | 100.0 |
+    | 68 | 7871.211 | 307.0 | 7.6 | 116.5 |
+    | 70 | 7871.245 | 284.6 | 8.0 | 125.5 |
+    | 72 | 7871.278 | 269.6 | 8.2 | 131.7 |
+    | 76 | 7871.345 | 263.5 | 8.4 | 134.2 |
+    | 90 | 7871.595 | 261.5 | 8.5 | 135.0 |
+
+  - **At all six entries**, `cover.py`'s detector first finds it 91–108ms after AX switches, at y 92–111 and 24–86pt
+    to the side of where it rests. That misses the crossfaded first frames the eye sees at entry 300. It
+    settles to an ink box at y 126–137 under the hovered picture, and is found in 30–31 of the 39–42 frames the
+    pointer holds y 15.
+  - **r2's grows at entries 600 and 2000 show it too**, found by the same detector, so this note was wrong for r2 as
+    well. Both also show it in one stray frame at x 63–133, y 110–125, over the desktop below the still-closed names
+    band: frames 1408 (7816.929, +25ms) and 2670 (7839.045, +41ms). Frames 1406–1430 were checked by eye. r2's three
+    grows at 1280 show none.
 
 ## 3. Magnification at 16, while hovering
 
@@ -378,7 +407,8 @@ Measured on 3 leaves a run.
 
 - **What to cover:**
   - At 16, there is nothing to cover under the thumbnails except the hovered caption. It cuts in and out with the
-    pointer, from frame to frame, and follows the picture's bottom edge as the picture magnifies.
+    pointer, from frame to frame, and follows the picture's bottom edge as the picture magnifies. During the grow it
+    rides in with the band, growing to 12pt; at e2's entry 300 it was drawn twice as it rode, crossfading (section 2).
   - The names row at 16 cuts out in one frame at the grow, so a label there has to vanish in the same frame. Holding
     on would show a label over nothing.
 - **Covering the crossfade at 15:** a label must cover the union of both captions.
