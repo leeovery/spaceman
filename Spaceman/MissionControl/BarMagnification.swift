@@ -129,52 +129,42 @@ struct BarMagnification {
 enum ShownLabels: Equatable {
     case all
     /// Only the label of the thumbnail at this place, the hovered one on a magnifying bar, and those at the places
-    /// `also`: either side of a gap the pointer is about to cross, and the one it has just left, so whichever macOS
+    /// `also`: either side of where the hover is about to pass on, and the one it has just left, so whichever macOS
     /// captions in the frames the pointer is ahead of the labels is covered.
     case only(Int, also: Set<Int> = [])
     /// None: the pointer is off a magnifying bar.
     case none
 
     /// How many frames the pointer is ahead of the labels: macOS moves its caption the instant the pointer crosses
-    /// the middle of a gap, and a label drawn from the pointer reaches the screen up to two frames later.
+    /// where the hover passes on, and a label drawn from the pointer reaches the screen up to two frames later.
     static let framesBehind = 2
-    /// The least distance either side of a gap's middle in which a moving pointer shows both thumbnails' labels.
+    /// The least distance either side of where the hover passes on in which a moving pointer shows both thumbnails'
+    /// labels.
     static let leastReach: CGFloat = 3
 
-    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then the hovered thumbnail's, while
-    /// `pointer` (AX coordinates) is within the bar's height; with both thumbnails beside each gap whose middle is
-    /// within `reach` of the pointer, and the one at `kept`, which the hover has just left.
+    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then the thumbnail `geometry` has `pointer` (AX
+    /// coordinates) hover; with both thumbnails beside each place the hover passes on within `reach` of the pointer,
+    /// and the one at `kept`, which the hover has just left.
     static func on(
-        _ bar: BarLayout, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0, keeping kept: Int? = nil
+        _ bar: BarLayout, geometry: BarGeometry, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0,
+        keeping kept: Int? = nil
     ) -> ShownLabels {
         guard magnifies else { return .all }
-        let top = bar.screen.minY
-        let frames = bar.buttons.map(\.frame)
-        guard let pointer, (top...(top + bar.frame.height)).contains(pointer.y),
-              let place = hoveredThumbnail(frames, at: pointer.x)
-        else { return .none }
-        let near = frames.indices.dropLast().filter { abs(gapMiddle(after: $0, in: frames) - pointer.x) < reach }
+        guard let pointer, let place = geometry.hoveredThumbnail(on: bar, pointer: pointer) else { return .none }
+        let boundaries = geometry.hoverBoundaries(on: bar)
+        let near = boundaries.indices.filter { abs(boundaries[$0] - pointer.x) < reach }
         var also = Set(near.flatMap { [$0, $0 + 1] })
-        if let kept, frames.indices.contains(kept) { also.insert(kept) }
+        if let kept, bar.buttons.indices.contains(kept) { also.insert(kept) }
         also.remove(place)
         return .only(place, also: also)
     }
 
-    /// How far either side of a gap's middle a pointer moving at `speed` (points a second) shows both thumbnails'
-    /// labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`. None for a
-    /// pointer at rest, which shows only the hovered thumbnail's.
+    /// How far either side of where the hover passes on a pointer moving at `speed` (points a second) shows both
+    /// thumbnails' labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`.
+    /// None for a pointer at rest, which shows only the hovered thumbnail's.
     static func reach(speed: CGFloat, frameDuration: TimeInterval) -> CGFloat {
         guard speed > 0 else { return 0 }
         return max(leastReach, speed * CGFloat(frameDuration) * CGFloat(framesBehind))
-    }
-
-    static func hoveredThumbnail(_ frames: [CGRect], at x: CGFloat) -> Int? {
-        DockGeometry.hoveredThumbnail(frames, at: x)
-    }
-
-    /// The middle of the gap between the thumbnail at `index` of `frames` and the next.
-    private static func gapMiddle(after index: Int, in frames: [CGRect]) -> CGFloat {
-        (frames[index].maxX + frames[index + 1].minX) / 2
     }
 
     /// The hovered thumbnail's place, on a magnifying bar.

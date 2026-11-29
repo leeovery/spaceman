@@ -294,13 +294,15 @@ extension MissionControlLabels {
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
         let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
         return ShownLabels.on(
-            bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
+            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
             reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
-        let hovered = ShownLabels.on(bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point).hovered
+        let hovered = ShownLabels.on(
+            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point
+        ).hovered
         hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(hovered, at: time)
     }
 
