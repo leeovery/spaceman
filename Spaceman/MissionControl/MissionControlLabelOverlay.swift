@@ -8,7 +8,7 @@
 //  labels where the bar had been for up to seconds, while Spaceman had already moved them.
 //
 //  The labels sit at their resting places in one layer that moves them all up and down. A slide
-//  replayed on the Dock's timing runs as an animation of that layer, which the window server works
+//  replayed on the host's timing runs as an animation of that layer, which the window server works
 //  out for the frame it draws. Moved by Spaceman each frame instead, the labels reached the screen
 //  one to two frames after the bar, 4-9pt behind it at full speed.
 //

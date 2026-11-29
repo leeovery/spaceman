@@ -9,7 +9,8 @@
 //  ActiveSpace itself credits MacSpaceLabeler (github.com/JohnSparham/MacSpaceLabeler)
 //  for showing this approach on macOS 26.
 //
-//  On macOS 27+ the Spaces Bar lives in WindowManager (com.apple.WindowManager):
+//  The Spaces Bar's host, the app that draws it, is the Dock up to macOS 26 and WindowManager
+//  (com.apple.WindowManager) from macOS 27, each described to the tracker by its `BarSource`. WindowManager's:
 //
 //      AXApplication "WindowManager"
 //        AXGroup id=mc.display              one per display
@@ -17,10 +18,10 @@
 //            AXList id=mc.spaces.list
 //              AXButton "Desktop 1" desc="exit to Desktop 1"   one per space
 //
-//  The Dock path is kept for macOS 26 and earlier. There the labels follow the Spaces Bar as it
-//  slides: the trackpad's swipe progress while the fingers are down, then the Dock's own reports
-//  of the bar's position. The Dock is read on a background queue, so drawing, once per display
-//  frame, never waits on it, even when a busy Dock answers slowly.
+//  Where the host's features track the bar per frame, the labels follow the Spaces Bar as it slides: the
+//  trackpad's swipe progress while the fingers are down, then the host's own reports of the bar's position, as
+//  its reader has them. The host is read on a background queue, so drawing, once per display frame, never waits
+//  on it, even when a busy host answers slowly.
 //
 
 import AppKit
@@ -48,23 +49,23 @@ final class MissionControlLabels {
     /// Whether the poll has the bars' labels drawn at rest.
     var showingRestingLabels = false
 
-    // Dock tracking: from when Mission Control appears until it is gone, the labels are drawn every
+    // Tracking: from when Mission Control appears until it is gone, the labels are drawn every
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
-    /// The last session's bars, moved to rest, for a swipe that starts before the Dock reports
+    /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
     var restingLayouts: [BarLayout] = []
-    /// Each display's bar of names as the Dock last reported it, moved to rest: Mission Control opens on these,
+    /// Each display's bar of names as the host last reported it, moved to rest: Mission Control opens on these,
     /// though a session may have ended with a bar grown into thumbnails.
     var namesRows: [CGDirectDisplayID: BarLayout] = [:]
-    /// The Dock reader's measurement last seen, to notice a new one.
+    /// The reader's measurement last seen, to notice a new one.
     var layoutsVersion = 0
     /// The bar's retraction as last drawn, or placed while a motion hides the labels.
     var retraction: CGFloat = 1
-    /// The last swipe the Dock was seen to act on.
+    /// The last swipe the host was seen to act on.
     var confirmedGesture: Int?
-    /// A motion of the bar the Dock reports only the end of, being replayed: opening and closing from
+    /// A motion of the bar the host reports only the end of, being replayed: opening and closing from
     /// the keyboard, a hot corner or a click. Moving every bar, one starting under a hide holds it until it ends.
     var slide: TimedSlide? {
         didSet {
@@ -80,25 +81,25 @@ final class MissionControlLabels {
     /// Whether the window server's Mission Control events reach Spaceman.
     var seesMissionControlBegin = false
     var registeredWindowServerEvents = false
-    /// Whether the Dock has reported a bar this session.
+    /// Whether the host has reported a bar this session.
     var sawBar = false
-    /// When the Dock reader's latest reading, and the one before it, were answered.
+    /// When the reader's latest reading, and the one before it, were answered.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
     /// When the latest reading was taken, which a hide waits to pass its trigger.
     var latestReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
-    /// The layouts last drawn from the Dock, to notice the hover-expanded thumbnails sliding sideways.
+    /// The layouts last drawn from the reader's, to notice the hover-expanded thumbnails sliding sideways.
     var shownLayouts: [BarLayout] = []
-    /// The first bar's thumbnails sliding sideways, which the Dock reports only the end of.
+    /// The first bar's thumbnails sliding sideways, which the host reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
-    /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
+    /// The bar of names growing into thumbnails, which the host reports only once it is well under way:
     /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
     var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
-    /// The pointer has entered a bar of names, and the Dock is about to grow it, on `motion`.
+    /// The pointer has entered a bar of names, and the host is about to grow it, on `motion`.
     var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
-    /// Each display's thumbnails as the Dock last laid them out, moved to the middle of the screen, by
+    /// Each display's thumbnails as the host last laid them out, moved to the middle of the screen, by
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
@@ -132,8 +133,8 @@ final class MissionControlLabels {
     }
     /// How far that desktop has zoomed over its screen, for this frame.
     var zoomCover: CGRect?
-    /// A desktop added or removed: the labels move from where each space's thumbnail was, on the Dock's
-    /// timing, to where the Dock puts it.
+    /// A desktop added or removed: the labels move from where each space's thumbnail was, on the host's
+    /// timing, to where the host puts it.
     var reflow: Reflow?
     /// The pointer's last place, in Accessibility coordinates, and when it moved there.
     var pointer: (time: TimeInterval, point: CGPoint)?

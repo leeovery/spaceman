@@ -97,7 +97,7 @@ final class FakeSystem {
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
-    /// Whether the Dock shows Mission Control, as a poll finds it.
+    /// Whether the host shows Mission Control, as a poll finds it.
     var showsMissionControl = false
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.

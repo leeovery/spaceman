@@ -13,7 +13,7 @@ struct BarReading {
     var session = 0
     /// System uptime when read; 0 before the first reading of a session.
     var time: TimeInterval = 0
-    /// When the Dock answered, which can be long after `time` while it is busy, as while it
+    /// When the host answered, which can be long after `time` while it is busy, as the Dock is while it
     /// animates Mission Control open.
     var answered: TimeInterval = 0
     /// When the reading was asked for, for the debug recorder.
@@ -21,10 +21,10 @@ struct BarReading {
     var layouts: [BarLayout] = []
     /// Counts the session's measurements, so a new one can be noticed.
     var layoutsVersion = 0
-    /// The first bar's frame now, or nil when the Dock has no bar.
+    /// The first bar's frame now, or nil when the host has no bar.
     var barFrame: CGRect?
     var mismatch: String?
-    /// Each bar's selected thumbnail's place: the Dock's current space, which has its pill.
+    /// Each bar's selected thumbnail's place: the host's current space, which has its pill.
     var selected: [Int?] = []
 }
 

@@ -2,8 +2,8 @@
 //  MissionControlLabels+Placement.swift
 //  Spaceman
 //
-//  Where the labels go each frame: with the fingers while a swipe moves the bar, with the Dock's reports
-//  once they lift, or on a replayed slide the Dock reports only the end of, as Mission Control opens and closes.
+//  Where the labels go each frame: with the fingers while a swipe moves the bar, with the host's reports
+//  once they lift, or on a replayed slide the host reports only the end of, as Mission Control opens and closes.
 //
 
 import AppKit
@@ -11,22 +11,22 @@ import AppKit
 extension MissionControlLabels {
 
     /// For this long after the fingers lift, the labels do not move back against the swipe while
-    /// the Dock's reports, a few milliseconds behind the trackpad, catch up.
+    /// the host's reports, a few milliseconds behind the trackpad, catch up.
     static let handOffWindow: TimeInterval = 0.06
 
-    /// How long after the fingers lift to keep waiting for the Dock to report the bar.
+    /// How long after the fingers lift to keep waiting for the host to report the bar.
     private static let releaseGrace: TimeInterval = 0.4
 
-    /// How long to wait for the Dock to report a bar once Mission Control has appeared.
+    /// How long to wait for the host to report a bar once Mission Control has appeared.
     private static let appearGrace: TimeInterval = 0.3
 
-    /// How long after a replayed open ends to hold the labels in place for the Dock's first answer.
+    /// How long after a replayed open ends to hold the labels in place for the host's first answer.
     private static let openAnswerLimit: TimeInterval = 0.3
 
     /// Where the labels go on a frame.
     enum Placement {
         case at(CGFloat)
-        /// Replaying a slide on the Dock's timing, which the render server runs.
+        /// Replaying a slide on the host's timing, which the render server runs.
         case slide(TimedSlide)
         /// Nowhere for now, while tracking carries on.
         case hidden
@@ -34,14 +34,14 @@ extension MissionControlLabels {
         case gone
     }
 
-    /// About when the Dock made the change its latest reading shows: between that answer and the one before.
+    /// About when the host made the change its latest reading shows: between that answer and the one before.
     private var readingChangedAt: TimeInterval {
         previousReadingTime > 0 ? (previousReadingTime + latestReadingTime) / 2 : latestReadingTime
     }
 
-    /// Whether the Dock is moving the bar with the current swipe. It doesn't with some: pulling down
-    /// after pushing the open Mission Control up arrives as a fresh closing swipe, which it ignores.
-    /// Closing shows within a point of travel. Opening shows once the Dock reports the bar: for the
+    /// Whether the host is moving the bar with the current swipe, `reported` where the reader has it. It doesn't with
+    /// some: pulling down after pushing the open Mission Control up arrives as a fresh closing swipe, which it ignores.
+    /// Closing shows within a point of travel. Opening shows once the host reports the bar: for the
     /// first 140-300ms of an opening swipe the Dock is busy setting Mission Control up, and the bar on
     /// screen doesn't follow the fingers, so neither do the labels.
     func hostTookSwipe(reported: CGFloat?) -> Bool {
@@ -57,12 +57,12 @@ extension MissionControlLabels {
             // The swipe moves the bar, not a replayed open.
             slide = nil
             if confirmed {
-                // Fingers down: the trackpad's progress is finer and more frequent than the Dock's.
+                // Fingers down: the trackpad's progress is finer and more frequent than the host's.
                 return .at(swipeRetraction)
             }
             return swipe.gestureStart < 0.5 ? .at(reported ?? retraction) : .hidden
         case .released where !confirmed:
-            // The Dock never acted on this swipe: carry on as before it.
+            // The host never acted on this swipe: carry on as before it.
             swipe.settle()
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
         case let .released(time, released, direction, _):
@@ -80,7 +80,7 @@ extension MissionControlLabels {
         let direction: CGFloat
     }
 
-    /// Once the fingers lift, the Dock finishes the swipe and reports the bar as it goes, within about
+    /// Once the fingers lift, the host finishes the swipe and reports the bar as it goes, the Dock within about
     /// a frame of the bar on screen: follow its reports.
     private func releasedPlacement(
         _ release: SwipeRelease, reading: BarReading, reported: CGFloat?, now: TimeInterval,
@@ -95,13 +95,13 @@ extension MissionControlLabels {
             swipe.settle()
             return .at(reported)
         }
-        // Still waiting for the Dock's report: hidden, as the bar may already be elsewhere.
+        // Still waiting for the host's report: hidden, as the bar may already be elsewhere.
         if now - release.time < Self.releaseGrace { return .hidden }
         swipe.settle()
         return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
     }
 
-    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock.
+    /// No fingers on the trackpad: replay a slide the host reports only the end of, or follow its reports.
     private func restingPlacement(
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
@@ -126,7 +126,7 @@ extension MissionControlLabels {
         return .gone
     }
 
-    /// Where a replayed slide puts the labels, or nil once it is over and the Dock has the bar.
+    /// Where a replayed slide puts the labels, or nil once it is over and the host has the bar.
     private func timedPlacement(
         _ timed: TimedSlide, reading: BarReading, reported: CGFloat?, frameTime: TimeInterval
     ) -> Placement? {
@@ -139,7 +139,7 @@ extension MissionControlLabels {
             return .gone
         }
         if !timed.isFinished(at: frameTime) {
-            // A close turned back: the Dock reports the bar coming back in.
+            // A close turned back: the host reports the bar coming back in.
             if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
                 turnBack(timed, at: readingChangedAt)
@@ -161,7 +161,7 @@ extension MissionControlLabels {
         return .gone
     }
 
-    /// Starts replaying the close the Dock has just begun, timed from `reference`; nil when the host's isn't replayed.
+    /// Starts replaying the close the host has just begun, timed from `reference`; nil when its close isn't replayed.
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
         let motion = environment.source.motion
@@ -231,8 +231,8 @@ extension MissionControlLabels {
         return held
     }
 
-    /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where
-    /// they are (`released`) until a report passes them stops them stepping back against the swipe.
+    /// After the fingers lift, the host's reports (`reportedRetraction`) can trail the bar on screen; holding the
+    /// labels where they are (`released`) until a report passes them stops them stepping back against the swipe.
     static func handOff(reportedRetraction: CGFloat, released: CGFloat, direction: CGFloat) -> CGFloat {
         if direction > 0 { return max(reportedRetraction, released) }
         if direction < 0 { return min(reportedRetraction, released) }

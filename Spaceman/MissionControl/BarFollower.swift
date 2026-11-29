@@ -82,9 +82,9 @@ struct BarFollower {
             if !follows(layout), let button = layout.firstButton,
                let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
                 shifted = abs(buttonX - measuredX) > 0.5
-                // The thumbnails sliding together, as the Dock moves them back to the middle: move the
-                // layout with them rather than measure it all again, which takes many calls to a Dock
-                // that is slow to answer as it starts the slide.
+                // The thumbnails sliding together, as the host moves them back to the middle: move the
+                // layout with them rather than measure it all again, which takes many calls to a host
+                // slow to answer as it starts the slide, as the Dock is.
                 let dx = buttonX - measuredX
                 if shifted, !reshaped, let last = layout.lastButton, let lastX = layout.lastButtonX,
                    let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
@@ -139,8 +139,8 @@ struct BarFollower {
         return changed
     }
 
-    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes,
-    /// before macOS announces the new space.
+    /// Each bar's selected thumbnail, as its host has it, which moves the pill the moment it changes, as the Dock
+    /// does, before macOS announces the new space.
     private func selected() -> [Int?] {
         layouts.map { layout in
             guard let list = layout.list, let chosen = ax.selectedChild(of: list) else { return nil }

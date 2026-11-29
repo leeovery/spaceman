@@ -40,7 +40,7 @@ extension MissionControlLabels {
 
     /// Draws every bar's labels with the bar `retraction` of the way off its screen, or moving with
     /// `slide`. The labels stay opaque all the way: a fading label would show the native caption
-    /// through it. `selected` gives each bar's current space, as the Dock has it; without it, macOS's
+    /// through it. `selected` gives each bar's current space, as the host has it; without it, macOS's
     /// current spaces, which it announces only after switching.
     func draw(
         _ bars: [BarLayout], retraction: CGFloat, selected: [Int?], slide: TimedSlide?, at frameTime: TimeInterval
@@ -54,7 +54,7 @@ extension MissionControlLabels {
             // from its name; one about to grow stays as it was until it starts.
             let growing = grow.flatMap { $0.screen == measured.screen ? $0 : nil }
             let held = pendingGrow.flatMap { $0.bar.screen == measured.screen ? $0.bar : nil }
-            // A desktop coming or going: where the Dock will put the thumbnails, until it reports them.
+            // A desktop coming or going: where the host will put the thumbnails, until it reports them.
             let predicted = reflow.flatMap { $0.screen == measured.screen ? $0.predicted : nil }
             let bar = growing?.to ?? held ?? predicted ?? measured
             // Placed as with the bar in; the overlay moves them all up by the retraction.
@@ -75,7 +75,7 @@ extension MissionControlLabels {
                 // macOS's captions under the thumbnails not hovered have gone.
                 guard shown.shows(caption) || (phase ?? .over) != .over else { continue }
                 var centre = CGPoint(x: caption.centre.x, y: caption.centre.y + offset)
-                // Covered by the zoom to another desktop, as the Dock's caption is.
+                // Covered by the zoom to another desktop, as the host's caption is.
                 if let cover = zoomCover, zoom?.screen == bar.screen, cover.contains(centre) { continue }
                 let leaving = phase == .riding ? growing.flatMap { running in
                     running.from.captions.first { $0.spaceID == caption.spaceID }.map { (running.from, $0) }
@@ -91,7 +91,7 @@ extension MissionControlLabels {
                         guard let settles = drag.settlesAt, frameTime + clock.frameDuration / 2 >= settles,
                               let slot = drag.gapCentre(in: bar)
                         else { continue }
-                        // Once the Dock reports the drop, where it says.
+                        // Once the host reports the drop, where it says.
                         if !drag.reported { centre.x = slot }
                     } else {
                         // The others move aside to make room.
@@ -182,8 +182,8 @@ extension MissionControlLabels {
     }
 
     /// Where a label riding the grow in `look`, the look of the caption at `leaving` on the names, lands over the
-    /// caption the Dock puts at `centre`: its name where a strip draws it, `landing` (its ink's middle across and
-    /// its baseline below the bar's top), when there is one; else as far from where it started as the Dock's
+    /// caption the host puts at `centre`: its name where a strip draws it, `landing` (its ink's middle across and
+    /// its baseline below the bar's top), when there is one; else as far from where it started as the host's
     /// captions are apart.
     static func rideEnd(
         of look: NativeCaptionLook.Variant, leaving: CGPoint, centre: CGPoint, landing: CGPoint?, barTop: CGFloat
@@ -307,7 +307,7 @@ extension MissionControlLabels {
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the
-    /// space of the thumbnail the Dock has selected on `measured`, the bar as it reported it, or without a
+    /// space of the thumbnail the host has selected on `measured`, the bar as it reported it, or without a
     /// selection macOS's current spaces. Told by space, as a bar drawn where a desktop is being removed has its
     /// places renumbered. A selection whose space isn't known has no pill.
     static func isCurrent(

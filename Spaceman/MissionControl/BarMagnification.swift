@@ -105,11 +105,11 @@ struct BarMagnification: MagnificationPolicy {
         geometry.showsThumbnails(bar) && learned[learnedKey(of: bar)] != .doesNotMagnify
     }
 
-    /// Learns from `bar` as the Dock reported it in a reading taken at `read`, with the pointer at `pointer`
+    /// Learns from `bar` as the host reported it in a reading taken at `read`, with the pointer at `pointer`
     /// (AX coordinates) at `time` and nothing else moving its thumbnails. Thumbnails of different widths with
     /// the pointer over the bar show that it magnifies. Thumbnails of one width with the pointer on one show
     /// that it doesn't, once a reading taken `evenWidthsTime` after the pointer came onto it still has them
-    /// so: a reading older than that, from a Dock slow to answer, may predate the pointer. That undoes a
+    /// so: a reading older than that, from a host slow to answer, may predate the pointer. That undoes a
     /// wrong guess. Returns what it learned, when that changed.
     mutating func learn(from bar: BarLayout, read: TimeInterval, pointer: CGPoint?, at time: TimeInterval)
         -> Learned? {

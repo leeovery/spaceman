@@ -66,7 +66,7 @@ extension MissionControlLabels {
         return "display \(bar.displayID) \(which)"
     }
 
-    /// "display <id> thumbnails <x>,<width> ...": each thumbnail's left edge and width as the Dock last reported
+    /// "display <id> thumbnails <x>,<width> ...": each thumbnail's left edge and width as the host last reported
     /// them, in points, to check a magnifying bar's against the film.
     static func thumbnailFrames(of bar: BarLayout) -> String {
         "display \(bar.displayID) thumbnails " + bar.buttons.map {

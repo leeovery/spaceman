@@ -43,7 +43,7 @@ extension MissionControlLabels {
                       started.spaceID ?? "none", started.grabOffset), at: time)
     }
 
-    /// The dragged thumbnail reaching another's place: the Dock moves that one, and any between, one
+    /// The dragged thumbnail reaching another's place: the host moves that one, and any between, one
     /// place along to make room.
     func dragMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking, var running = drag, !running.dropped, !(running.watched && watcherIsLive),
@@ -83,13 +83,13 @@ extension MissionControlLabels {
         }
     }
 
-    /// Once the Dock reports the bars after a drop, puts the labels where it put the thumbnails, if they
-    /// were reckoned elsewhere: dropped where it was picked up from, the Dock keeps the order.
+    /// Once the host reports the bars after a drop, puts the labels where it put the thumbnails, if they
+    /// were reckoned elsewhere: dropped where it was picked up from, the host keeps the order.
     func settleDrop(_ layouts: [BarLayout], answered: TimeInterval) {
         guard var running = drag, running.dropped, !running.reported, let dropped = running.droppedAt,
               let bar = layouts.first(where: { $0.screen == running.screen })
         else { return }
-        // A reading taken as the thumbnail was let go can predate the Dock's reordering: ask again.
+        // A reading taken as the thumbnail was let go can predate the host's reordering: ask again.
         guard answered > dropped + Self.dropReorderTime else {
             reader?.remeasureSoon()
             return
@@ -146,7 +146,7 @@ extension MissionControlLabels {
     }
 
     /// A frame of the captions showing a change has arrived, usually after this display frame's labels
-    /// were drawn: if it shows the Dock making room, draw them again now, so they move a frame sooner.
+    /// were drawn: if it shows the host making room, draw them again now, so they move a frame sooner.
     private func captionsChanged() {
         guard isTracking, let reader, drag != nil, zoom == nil, slide == nil else { return }
         let now = environment.now()
@@ -158,7 +158,7 @@ extension MissionControlLabels {
     }
 
     /// A frame of Mission Control's own captions, shown at `shown`, during a drag: once a thumbnail's
-    /// caption leaves its place, the Dock has started moving it aside, so the labels go too, from then.
+    /// caption leaves its place, the host has started moving it aside, so the labels go too, from then.
     private func captionsSeen(_ middles: [CGFloat], shownAt shown: TimeInterval) {
         guard isTracking, var running = drag, !running.dropped, shift == nil,
               shown > running.startedAt + Self.watchAfter,
@@ -271,20 +271,20 @@ struct ThumbnailDrag {
     /// Where it was picked up from, and where it would go if let go now.
     let origin: Int
     var gap: Int
-    /// How far the pointer is across from where the Dock reckons the dragged thumbnail's middle.
+    /// How far the pointer is across from where the host reckons the dragged thumbnail's middle.
     let grabOffset: CGFloat
     /// The labels moving aside, by space.
     var moves: [String: TimedMove] = [:]
     /// When it was picked up (system uptime).
     let startedAt: TimeInterval
-    /// Whether Mission Control's own captions are being watched to tell where the Dock moves the others.
+    /// Whether Mission Control's own captions are being watched to tell where the host moves the others.
     var watched = false
     /// Until when each thumbnail, by its place as picked up, is moving aside.
     var movingUntil: [Int: TimeInterval] = [:]
     var dropped = false
     /// When the dragged thumbnail, let go, has settled in its place and shows its caption.
     var settlesAt: TimeInterval?
-    /// When it was let go, and whether the Dock has reported the bars since.
+    /// When it was let go, and whether the host has reported the bars since.
     var droppedAt: TimeInterval?
     var reported = false
 
@@ -299,7 +299,7 @@ struct ThumbnailDrag {
         self.grabOffset = grabOffset
     }
 
-    /// The middle of the place the dragged thumbnail goes, worked out from the others': the Dock may
+    /// The middle of the place the dragged thumbnail goes, worked out from the others': the host may
     /// report the dragged one where it is on its way there.
     func gapCentre(in bar: BarLayout) -> CGFloat? {
         let others = bar.buttons.indices.filter { $0 != gap }
@@ -311,7 +311,7 @@ struct ThumbnailDrag {
     }
 
     /// Where the thumbnail of `spaceID` is with the dragged one's place at `gap`, while `bar` still
-    /// shows the thumbnails in the order they were picked up in. Once the Dock reports them reordered,
+    /// shows the thumbnails in the order they were picked up in. Once the host reports them reordered,
     /// they are where it reports them.
     func place(of spaceID: String, in bar: BarLayout) -> Int? {
         guard keepsOrder(of: bar), let place = places[spaceID] else { return nil }
