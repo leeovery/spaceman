@@ -82,10 +82,10 @@ extension BarSource {
 
     /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
     /// that isn't yet measured told to `report` with the step that films it; its bars read through `ax` where it keeps
-    /// them. Its frames are taken as they are until it has a reader: they are to be turned from centres into rects,
-    /// the bar's own frame apart, and its thumbnails at 15 desktops moved to where the film has them. Which bars
-    /// magnify is learned as on the Dock, never asked on 27 without per-frame tracking, and undecided; its cadence is
-    /// the Dock's, unmeasured on 27; what is kept is filed apart from the Dock's.
+    /// them, by a `SpacesBarReader` once tracking is on. Its frames are taken as they are: they are to be turned from
+    /// centres into rects, the bar's own frame apart, and its thumbnails at 15 desktops moved to where the film has
+    /// them. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer leaves, so no
+    /// reading alone tells. Its cadence is the Dock's, unmeasured on 27; what is kept is filed apart from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
@@ -101,7 +101,7 @@ extension BarSource {
             ax: ax,
             finding: windowManager.finding,
             normaliser: .identity,
-            makeReader: nil,
+            makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
             keptFolders: .windowManager)

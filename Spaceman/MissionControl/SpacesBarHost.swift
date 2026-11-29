@@ -49,12 +49,13 @@ enum SpacesBarHost {
         }
     }
 
-    /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it. WindowManager
-    /// never says so, as the poll never started tracking it before: it needs its own check before it is tracked.
+    /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it: the Dock while
+    /// its app holds Mission Control, WindowManager while it shows a Spaces Bar, of which B0's probe found none before
+    /// Mission Control opened.
     func showsMissionControl(in app: AXUIElement, through ax: AXClient) -> Bool {
         switch self {
         case .dock: return Self.dockMissionControl(in: app, through: ax) != nil
-        case .windowManager: return false
+        case .windowManager: return !bars(in: app, through: ax).isEmpty
         }
     }
 
@@ -64,10 +65,14 @@ enum SpacesBarHost {
         ax.list(in: bar)
     }
 
-    /// A bar's button that adds a desktop, read through `ax`: the bar's child identified `mc.spaces.add`, the Dock's,
-    /// and taken to be WindowManager's until its tree is checked.
+    /// A bar's button that adds a desktop, read through `ax`: the Dock's is the bar's child identified `mc.spaces.add`.
+    /// WindowManager's Accessibility has none, on the names row or the thumbnails: its bar holds its list alone, and
+    /// the list nothing but desktops.
     func addButton(on bar: AXUIElement, through ax: AXClient) -> AXUIElement? {
-        ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
+        switch self {
+        case .dock: return ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
+        case .windowManager: return nil
+        }
     }
 
     /// The Dock's Mission Control, by its app's element: the first of the app's children of that title.
