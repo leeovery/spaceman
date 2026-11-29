@@ -222,11 +222,10 @@ extension MissionControlLabelOverlay {
     static let menuBarDepth: CGFloat = 50
 
     /// The level the label windows would take, noted in the debug recording only, from the `windows` on screen and
-    /// the bars' `areas`: just above the highest window there of the host, the process `pid`, which holds the Spaces
-    /// Bar and what Mission Control draws, and below the menu bar's windows, or the main menu's level where none
-    /// shows. As Mission Control closes, macOS brings the menu bar back over its captions; there, it would cover the
-    /// labels too. `defaultLevel` with no list, no host window there or no room. The reasons, which the debug
-    /// recording notes, still name the Dock.
+    /// the bars' `areas`: just above the highest window there of the host, the process `pid`, as the Dock's holds the
+    /// Spaces Bar and what Mission Control draws, and below the menu bar's windows, or the main menu's level where
+    /// none shows. As Mission Control closes, macOS brings the menu bar back over its captions; there, it would cover
+    /// the labels too. `defaultLevel` with no list, no host window there or no room.
     static func level(
         windows: [ListedWindow]?, over areas: [CGRect], pid: pid_t
     ) -> (level: Int, reason: String) {

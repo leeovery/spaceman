@@ -28,7 +28,7 @@ extension MissionControlLabels {
     }
 
     /// A click on a thumbnail closes Mission Control into that desktop, the bar sliding up as it goes,
-    /// which the host reports only some way in: slide the labels up with it from the click. So does a click off the
+    /// which the Dock reports only some way in: slide the labels up with it from the click. So does a click off the
     /// bars while one shows thumbnails. A click on the add button, or on a thumbnail's close button, waits for the
     /// window server to confirm it.
     func handleClick(at point: CGPoint) {
@@ -90,7 +90,7 @@ extension MissionControlLabels {
         return geometry.closeButton(on: bar, clickedAt: point).map { .remove(screen: bar.screen, index: $0) }
     }
 
-    /// A desktop added or removed: the host reports the thumbnails' new places some way into moving them
+    /// A desktop added or removed: the Dock reports the thumbnails' new places some way into moving them
     /// there, so replay the move from the window server's event, or from now without one.
     func noticeDesktopsChange(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) -> Bool {
         guard let after = new.first(where: { bar in
@@ -121,7 +121,7 @@ extension MissionControlLabels {
     }
 
     /// A click to add or remove a desktop, confirmed by the window server at `time`: the host starts
-    /// moving the thumbnails on its timing, and reports where it puts them only some way in, so move
+    /// moving the thumbnails on its timing, and the Dock reports where it puts them only some way in, so move
     /// the labels towards where it will put them.
     private func startReflow(_ change: DesktopChange, at time: TimeInterval) {
         guard let before = restingLayouts.first(where: { $0.screen == change.screen }), !before.buttons.isEmpty
@@ -220,7 +220,7 @@ extension MissionControlLabels {
             endTracking()
         }
         if isTracking {
-            // Asked back while closing: the host turns the bar around from where it is.
+            // Asked back while closing: the Dock turns the bar around from where it is.
             if let timed = slide, timed.to > timed.from {
                 turnBack(timed, at: time)
             } else if slide == nil {

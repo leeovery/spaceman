@@ -43,7 +43,7 @@ extension MissionControlLabels {
                       started.spaceID ?? "none", started.grabOffset), at: time)
     }
 
-    /// The dragged thumbnail reaching another's place: the host moves that one, and any between, one
+    /// The dragged thumbnail reaching another's place: the Dock moves that one, and any between, one
     /// place along to make room.
     func dragMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking, var running = drag, !running.dropped, !(running.watched && watcherIsLive),
@@ -299,7 +299,7 @@ struct ThumbnailDrag {
         self.grabOffset = grabOffset
     }
 
-    /// The middle of the place the dragged thumbnail goes, worked out from the others': the host may
+    /// The middle of the place the dragged thumbnail goes, worked out from the others': the Dock may
     /// report the dragged one where it is on its way there.
     func gapCentre(in bar: BarLayout) -> CGFloat? {
         let others = bar.buttons.indices.filter { $0 != gap }

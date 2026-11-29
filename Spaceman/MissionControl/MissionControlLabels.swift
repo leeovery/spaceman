@@ -18,10 +18,10 @@
 //            AXList id=mc.spaces.list
 //              AXButton "Desktop 1" desc="exit to Desktop 1"   one per space
 //
-//  Where the host's features track the bar per frame, the labels follow the Spaces Bar as it slides: the
-//  trackpad's swipe progress while the fingers are down, then the host's own reports of the bar's position, as
-//  its reader has them. The host is read on a background queue, so drawing, once per display frame, never waits
-//  on it, even when a busy host answers slowly.
+//  Where the host's features track the bar per frame, the labels follow the Spaces Bar as it slides. On the Dock
+//  that is the trackpad's swipe progress while the fingers are down, then the Dock's own reports of the bar's
+//  position, as its reader has them. The host is read on a background queue, so drawing, once per display frame,
+//  never waits on it, even when it answers slowly, as a busy Dock does.
 //
 
 import AppKit
@@ -90,11 +90,12 @@ final class MissionControlLabels {
     var latestReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
-    /// The layouts last drawn from the reader's, to notice the hover-expanded thumbnails sliding sideways.
+    /// The layouts last drawn, as the reader last reported them, to notice the hover-expanded thumbnails sliding
+    /// sideways.
     var shownLayouts: [BarLayout] = []
     /// The first bar's thumbnails sliding sideways, which the host reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
-    /// The bar of names growing into thumbnails, which the host reports only once it is well under way:
+    /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
     /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
     var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
     /// The pointer has entered a bar of names, and the host is about to grow it, on `motion`.

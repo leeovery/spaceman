@@ -11,7 +11,7 @@ import AppKit
 extension MissionControlLabels {
 
     /// For this long after the fingers lift, the labels do not move back against the swipe while
-    /// the host's reports, a few milliseconds behind the trackpad, catch up.
+    /// the Dock's reports, a few milliseconds behind the trackpad, catch up.
     static let handOffWindow: TimeInterval = 0.06
 
     /// How long after the fingers lift to keep waiting for the host to report the bar.
@@ -39,8 +39,9 @@ extension MissionControlLabels {
         previousReadingTime > 0 ? (previousReadingTime + latestReadingTime) / 2 : latestReadingTime
     }
 
-    /// Whether the host is moving the bar with the current swipe, `reported` where the reader has it. It doesn't with
-    /// some: pulling down after pushing the open Mission Control up arrives as a fresh closing swipe, which it ignores.
+    /// Whether the host is moving the bar with the current swipe, the reader having the bar's retraction at
+    /// `reported`. The Dock doesn't with some: pulling down after pushing the open Mission Control up arrives as a
+    /// fresh closing swipe, which it ignores.
     /// Closing shows within a point of travel. Opening shows once the host reports the bar: for the
     /// first 140-300ms of an opening swipe the Dock is busy setting Mission Control up, and the bar on
     /// screen doesn't follow the fingers, so neither do the labels.
@@ -80,7 +81,7 @@ extension MissionControlLabels {
         let direction: CGFloat
     }
 
-    /// Once the fingers lift, the host finishes the swipe and reports the bar as it goes, the Dock within about
+    /// Once the fingers lift, the host finishes the swipe, and the Dock reports the bar as it goes, within about
     /// a frame of the bar on screen: follow its reports.
     private func releasedPlacement(
         _ release: SwipeRelease, reading: BarReading, reported: CGFloat?, now: TimeInterval,
@@ -139,7 +140,7 @@ extension MissionControlLabels {
             return .gone
         }
         if !timed.isFinished(at: frameTime) {
-            // A close turned back: the host reports the bar coming back in.
+            // A close turned back: the Dock reports the bar coming back in.
             if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
                 turnBack(timed, at: readingChangedAt)
@@ -231,7 +232,7 @@ extension MissionControlLabels {
         return held
     }
 
-    /// After the fingers lift, the host's reports (`reportedRetraction`) can trail the bar on screen; holding the
+    /// After the fingers lift, the Dock's reports (`reportedRetraction`) can trail the bar on screen; holding the
     /// labels where they are (`released`) until a report passes them stops them stepping back against the swipe.
     static func handOff(reportedRetraction: CGFloat, released: CGFloat, direction: CGFloat) -> CGFloat {
         if direction > 0 { return max(reportedRetraction, released) }

@@ -108,7 +108,7 @@ extension MissionControlLabels {
         }
     }
 
-    /// The host reports the hover-expanded thumbnails at their new places as they start sliding
+    /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
     /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed, or
     /// hide them for it where it is hidden.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {

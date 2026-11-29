@@ -2,7 +2,7 @@
 //  MissionControlLabels+Grow.swift
 //  Spaceman
 //
-//  The pointer, followed each frame, and the bar of names it enters growing into thumbnails, which the host
+//  The pointer, followed each frame, and the bar of names it enters growing into thumbnails, which the Dock
 //  reports only once well under way: when the labels' replay starts, where it takes them, and when it is over.
 //
 

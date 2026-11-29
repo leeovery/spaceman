@@ -139,8 +139,8 @@ struct BarFollower {
         return changed
     }
 
-    /// Each bar's selected thumbnail, as its host has it, which moves the pill the moment it changes, as the Dock
-    /// does, before macOS announces the new space.
+    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes, before macOS
+    /// announces the new space.
     private func selected() -> [Int?] {
         layouts.map { layout in
             guard let list = layout.list, let chosen = ax.selectedChild(of: list) else { return nil }
