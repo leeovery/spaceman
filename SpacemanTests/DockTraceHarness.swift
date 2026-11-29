@@ -15,6 +15,15 @@ import XCTest
 /// it, by `FakeDockReader`. Every moment driven, and all the tracker draws and asks then, is written to `log`. The
 /// debug recording stays off, as it is but while debugging: with it on, the tracker has the Spaces Bars read by probes
 /// no fake stands in for.
+///
+/// A step scripted at a frame's instant runs before that frame. While a frame waits on the Dock reader the main
+/// thread is blocked, so no step may fall inside a read the wait landed ahead of the time; one that does fails its
+/// test. A Dock change scripted on a frame's instant is dated, by the reading that shows it, from the answer of the
+/// read before: the worst case of that dating window.
+///
+/// The inputs a script hands the fake Dock are checked against its geometry: a thumbnail magnified must be the one
+/// under the pointer, a click on a thumbnail or its close button must land on it as the Dock shows it, and a look or
+/// strip a capture hands back must take in the caption it covers.
 final class TraceHarness {
 
     let system: FakeSystem
@@ -113,7 +122,7 @@ final class TraceHarness {
             if let poll, poll.time < frameAt - 1e-9, poll.time < target - 1e-9 {
                 system.now = poll.time
                 nextPolls[poll.index] = poll.time + system.polls[poll.index].interval
-                step("poll") { system.polls[poll.index].poll() }
+                step("poll", scripted: false) { system.polls[poll.index].poll() }
             } else if frameAt < target - 1e-9 {
                 system.now = frameAt
                 frames += 1
@@ -138,12 +147,17 @@ final class TraceHarness {
     /// One display frame, if the tracker's clock is running, reaching the screen a frame from now.
     private func frame() {
         guard clock.isRunning else { return }
-        step("frame") { clock.frame(target: system.now + frameDuration, duration: frameDuration) }
+        step("frame", scripted: false) { clock.frame(target: system.now + frameDuration, duration: frameDuration) }
     }
 
     /// A moment: written to the trace, acted, and the work it handed the queues run, and what that work hands on,
     /// until neither has any left, as the run loop would.
-    private func step(_ what: String, _ action: () -> Void) {
+    private func step(_ what: String, scripted: Bool = true, _ action: () -> Void) {
+        if system.now <= dock.answeredAhead + 1e-9 {
+            let fix = scripted ? "move it off the wait" : "the harness runs it while the main thread is still blocked"
+            XCTFail("\(what) at \(log.seconds(system.now)) falls inside a frame's wait, which landed a read answered "
+                    + "at \(log.seconds(dock.answeredAhead)): " + fix)
+        }
         log.moment(system.now, what)
         action()
         repeat {
@@ -182,6 +196,7 @@ final class TraceHarness {
     func named(_ id: String, _ name: String, at ms: Double) {
         wait(until: ms)
         step("space \(id) named \(name)") {
+            dock.changing()
             let was = system.storedNames[id]
             system.storedNames[id] = SpaceNameInfo(
                 spaceNum: was?.spaceNum ?? 0, spaceName: name, spaceLabel: was?.spaceLabel ?? "",
@@ -233,6 +248,51 @@ final class TraceHarness {
         release(at: ms + hold)
     }
 
+    /// The bar the Dock shows now on `screen`.
+    func shownBar(on screen: ScreenInfo = FakeSystem.screen) -> DockBar? {
+        dock.shown.bars.first { $0.screen.displayID == screen.displayID }
+    }
+
+    /// Where to click the close button of the thumbnail at `place` on `screen`, as the Dock shows it now: 4pt into its
+    /// top-left corner.
+    func closeButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen) -> CGPoint {
+        guard let corner = shownBar(on: screen)?.frames[place].origin else { return .zero }
+        return CGPoint(x: corner.x + 4, y: corner.y + 4)
+    }
+
+    /// A click on the close button of the thumbnail at `place` on `screen`: fails the test unless the pointer is
+    /// within `closeCornerReach` of that thumbnail's corner, as the Dock shows it.
+    func clickCloseButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
+        wait(until: ms)
+        let reach = MissionControlLabels.closeCornerReach
+        guard let bar = shownBar(on: screen), bar.expanded, bar.frames.indices.contains(place),
+              abs(pointer.x - bar.frames[place].minX) <= reach, abs(pointer.y - bar.frames[place].minY) <= reach
+        else {
+            return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on thumbnail \(place + 1)'s close button")
+        }
+        click(at: ms)
+    }
+
+    /// A click on the thumbnail at `place` on `screen`, held `hold` milliseconds if given: fails the test unless the
+    /// pointer is on it, as the Dock shows it.
+    func clickThumbnail(_ place: Int, on screen: ScreenInfo = FakeSystem.screen, holding hold: Double? = nil,
+                        at ms: Double) {
+        wait(until: ms)
+        guard let bar = shownBar(on: screen), bar.expanded, bar.frames.indices.contains(place),
+              bar.frames[place].contains(pointer)
+        else { return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on thumbnail \(place + 1)") }
+        if let hold { click(at: ms, holding: hold) } else { click(at: ms) }
+    }
+
+    /// A click on the add button of `screen`'s bar: fails the test unless the pointer is on it.
+    func clickAddButton(on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
+        wait(until: ms)
+        guard let bar = shownBar(on: screen), bar.addButton.contains(pointer) else {
+            return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on the add button")
+        }
+        click(at: ms)
+    }
+
     func press(at ms: Double) {
         wait(until: ms)
         step("press") { swipe.fake.press(at: pointer) }
@@ -274,18 +334,38 @@ final class TraceHarness {
 
     // MARK: The Dock
 
-    /// The Dock showing Mission Control's `bars`, `retraction` of their height off their screens.
+    /// The Dock showing Mission Control's `bars`, `retraction` of their height off their screens. Fails the test if
+    /// one magnifies a thumbnail other than the one under the pointer.
     func dockShows(_ bars: [DockBar], retraction: CGFloat = 0, at ms: Double) {
         wait(until: ms)
+        for bar in bars where bar.magnified != nil && bar.magnified != magnifiedPlace(of: bar) {
+            XCTFail("\(bar) at \(ms)ms, but the pointer at \(TraceLog.point(pointer)) is on "
+                    + (magnifiedPlace(of: bar).map { "thumbnail \($0 + 1)" } ?? "none"))
+        }
         let lifted = retraction == 0 ? "" : " at r\(TraceLog.number(retraction, 2))"
         step("dock shows " + bars.map(\.description).joined(separator: ", ") + lifted) {
             dock.show { shown in
                 shown.bars = bars
                 shown.retraction = retraction
                 shown.missionControl = true
-                shown.lists = spaces
+                for bar in bars { shown.lists[bar.screen.displayID] = spaces[bar.screen.displayID] }
             }
         }
+    }
+
+    /// `bar` with the thumbnail under the pointer magnified, as the Dock magnifies it.
+    func magnifying(_ bar: DockBar) -> DockBar {
+        var magnified = bar
+        magnified.magnified = magnifiedPlace(of: bar)
+        return magnified
+    }
+
+    /// The thumbnail the Dock magnifies on `bar` under the pointer: the one whose frame, as the Dock shows that bar
+    /// now, holds it, else, none holding it, the one whose middle is nearest it with none magnified.
+    private func magnifiedPlace(of bar: DockBar) -> Int? {
+        let x = pointer.x
+        let showing = shownBar(on: bar.screen).flatMap { $0.expanded && $0.count == bar.count ? $0 : nil }
+        return (showing ?? bar.unmagnified).place(holding: x) ?? bar.unmagnified.hovered(at: x)
     }
 
     /// The Dock's bars moved to `retraction` of their height off their screens.
@@ -332,7 +412,7 @@ final class TraceHarness {
     func addSpace(_ id: String, on display: CGDirectDisplayID = FakeSystem.screen.displayID, at ms: Double) {
         wait(until: ms)
         step("space \(id) added") {
-            dock.changing("the spaces")
+            dock.changing()
             spaces[display, default: []].append(id)
         }
     }
@@ -340,7 +420,7 @@ final class TraceHarness {
     func removeSpace(at place: Int, on display: CGDirectDisplayID = FakeSystem.screen.displayID, at ms: Double) {
         wait(until: ms)
         step("space \(spaces[display]?[place] ?? "?") removed") {
-            dock.changing("the spaces")
+            dock.changing()
             spaces[display]?.remove(at: place)
         }
     }
@@ -407,6 +487,9 @@ final class TraceHarness {
             .layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
         let entries = looks.sorted { $0.key < $1.key }.compactMap { name, look -> CaptionLooks.ScreenLooks.Entry? in
             guard let caption = names.captions.first(where: { $0.name == name }) else { return nil }
+            FakeCaptures.checkLook(look, for: CaptionToMatch(
+                key: caption.spaceID, centre: caption.centre, barTop: screen.frame.minY, barBottom: names.frame.maxY,
+                maxWidth: caption.maxWidth, covers: caption.covers, name: caption.name))
             let keys = CaptionLooks.keys(bar: names, caption: caption)
             let prefix = keys.screen.count + 1
             return CaptionLooks.ScreenLooks.Entry(
@@ -419,7 +502,13 @@ final class TraceHarness {
         })
         let background = system.backgrounds[CaptionLooks.screenKey(screen.frame)] ?? ""
         let keptStrips = Dictionary(uniqueKeysWithValues: strips.map { bar, strip in
-            (BarKey.strip(display: bar.screen.uuid ?? "", screen: bar.screen.frame.size, barHeight: bar.height), strip)
+            let screen = bar.screen.frame
+            let centre = CGPoint(x: 0, y: screen.minY + DockBar.thumbnails(bar.count, on: bar.screen, magnified: 0)
+                .captionY(at: 0))
+            FakeCaptures.checkStrip(strip, for: CaptionToMatch(
+                key: "", centre: centre, barTop: screen.minY, barBottom: screen.minY + bar.height, maxWidth: 0,
+                covers: "", name: ""), on: screen)
+            return (BarKey.strip(display: bar.screen.uuid ?? "", screen: screen.size, barHeight: bar.height), strip)
         })
         let kept = (entries.isEmpty ? [] : ["looks for " + looks.keys.sorted().joined(separator: ", ")])
             + keptStrips.keys.sorted().map { "strip \($0)" }
@@ -448,7 +537,12 @@ final class TraceHarness {
         step("look capture \(place + 1) finds " + looks.keys.sorted().joined(separator: ", ") + failed) {
             capture.finish(with: capture.jobs.map { job in
                 guard !failing.contains(where: { $0.frame == job.screen }) else { return nil }
-                let found = job.captions.compactMap { caption in looks[caption.name].map { (caption.key, $0) } }
+                let found = job.captions.compactMap { caption in
+                    looks[caption.name].map { look -> (String, NativeCaptionLook) in
+                        FakeCaptures.checkLook(look, for: caption)
+                        return (caption.key, look)
+                    }
+                }
                 return (looks: Dictionary(found) { first, _ in first }, report: nil, taken: taken)
             })
         }
@@ -466,6 +560,7 @@ final class TraceHarness {
     func stripCaptureBrings(_ strip: CaptionStrip, shotAfter: Double = 50, at ms: Double) {
         wait(until: ms)
         guard let capture = newestStripCapture(at: ms) else { return }
+        FakeCaptures.checkStrip(strip, for: capture.hovered, on: capture.screen)
         let taken = capture.asked + shotAfter / 1000
         step("strip capture brings a strip over \(strip.background) \(TraceLog.number(strip.top, 2)) down") {
             capture.done(MissionControlCaptionLook.StripShot(captured: .strip(strip), taken: taken))

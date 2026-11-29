@@ -171,14 +171,14 @@
 2.2500 frame: request remeasure, render r0.0000, same labels
 2.2667 frame: request remeasure, render r0.0000, same labels
 2.2833 frame: request remeasure, render r0.0000, same labels
-2.3000 strip capture brings a strip over hills 112.00 down
+2.3000 strip capture brings a strip over hills 122.13 down
 2.3000 frame: request remeasure
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 102 253.00,119.50
+      strip 79.50x30.00 cut 0.00 from 253.00,122.13
+        crop 0.0988,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 102 253.00,122.13
 2.3167 frame: request remeasure, render r0.0000, same labels
 2.3333 frame: request remeasure, render r0.0000, same labels
 2.3500 frame: request remeasure, dock measures, render r0.0000, same labels
@@ -204,61 +204,61 @@
 2.6000 frame: request remeasure, dock follows the thumbnails
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 298.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 259.00,119.50
-        crop 0.1012,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+      strip 79.50x30.00 cut 0.00 from 259.00,122.13
+        crop 0.1012,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
       shift -6.00 at 2.5838 [0.040+0.220 c0.000,0.600,0.600,1.050]
-    drawn 102 253.00,119.50
+    drawn 102 253.00,122.13
 2.6167 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 254.66,119.50
+    drawn 102 254.66,122.13
 2.6333 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 255.72,119.50
-2.6500 strip capture brings a strip over hills 112.00 down
+    drawn 102 255.72,122.13
+2.6500 strip capture brings a strip over hills 122.13 down
 2.6500 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 256.43,119.50
+    drawn 102 256.43,122.13
 2.6667 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 256.99,119.50
+    drawn 102 256.99,122.13
 2.6833 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 257.44,119.50
+    drawn 102 257.44,122.13
 2.7000 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 257.82,119.50
+    drawn 102 257.82,122.13
 2.7167 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 258.14,119.50
+    drawn 102 258.14,122.13
 2.7333 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 258.41,119.50
+    drawn 102 258.41,122.13
 2.7500 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 258.63,119.50
+    drawn 102 258.63,122.13
 2.7667 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 258.80,119.50
+    drawn 102 258.80,122.13
 2.7833 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 258.93,119.50
+    drawn 102 258.93,122.13
 2.8000 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 259.00,119.50
+    drawn 102 259.00,122.13
 2.8167 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 259.02,119.50
+    drawn 102 259.02,122.13
 2.8333 frame: request remeasure
   render r0.0000, same labels:
-    drawn 102 259.00,119.50
+    drawn 102 259.00,122.13
 2.8500 frame: request remeasure, dock measures
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 298.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 259.00,119.50
-        crop 0.1012,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 102 259.00,119.50
+      strip 79.50x30.00 cut 0.00 from 259.00,122.13
+        crop 0.1012,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 102 259.00,122.13
 2.8667 frame: request remeasure, render r0.0000, same labels
 2.8833 frame: request remeasure, render r0.0000, same labels
 2.9000 frame: request remeasure, render r0.0000, same labels
@@ -284,8 +284,8 @@
 3.1500 frame: request remeasure, render r0.0000, same labels
 3.1667 frame: request remeasure, render r0.0000, same labels
 3.1833 frame: request remeasure, render r0.0000, same labels
-3.2000 strip capture brings a strip over hills 112.00 down
-3.2000 frame: request remeasure, keep strip FAKE-SCREEN-2560x1440-146 over hills 112.00 down
+3.2000 strip capture brings a strip over hills 122.13 down
+3.2000 frame: request remeasure, keep strip FAKE-SCREEN-2560x1440-146 over hills 122.13 down
   render r0.0000, same labels
 3.2167 frame: request remeasure, render r0.0000, same labels
 3.2333 frame: request remeasure, render r0.0000, same labels
@@ -316,49 +316,49 @@
 3.6167 frame: request, latest waits 0, render r0.0000, same slide, same labels
 3.6333 frame: dock measures, request
   render r0.0000, same slide, same labels:
-    drawn 102 259.00,117.45
+    drawn 102 259.00,120.07
 3.6500 frame: request
   render r0.0377, same slide, same labels:
-    drawn 102 259.00,110.01
+    drawn 102 259.00,112.63
 3.6667 frame: request
   render r0.0963, same slide, same labels:
-    drawn 102 259.00,100.28
+    drawn 102 259.00,102.90
 3.6833 frame: request
   render r0.1713, same slide, same labels:
-    drawn 102 259.00,88.07
+    drawn 102 259.00,90.70
 3.7000 frame: request
   render r0.2635, same slide, same labels:
-    drawn 102 259.00,73.42
+    drawn 102 259.00,76.04
 3.7167 frame: request
   render r0.3713, same slide, same labels:
-    drawn 102 259.00,56.75
+    drawn 102 259.00,59.37
 3.7333 frame: request
   render r0.4900, same slide, same labels:
-    drawn 102 259.00,39.09
+    drawn 102 259.00,41.72
 3.7500 frame: request
   render r0.6106, same slide, same labels:
-    drawn 102 259.00,21.92
+    drawn 102 259.00,24.55
 3.7667 frame: request
   render r0.7227, same slide, same labels:
-    drawn 102 259.00,6.67
+    drawn 102 259.00,9.30
 3.7833 frame: request
   render r0.8180, same slide, same labels:
-    drawn 102 259.00,-5.75
+    drawn 102 259.00,-3.13
 3.8000 frame: request
   render r0.8925, same slide, same labels:
-    drawn 102 259.00,-15.08
+    drawn 102 259.00,-12.46
 3.8167 frame: request
   render r0.9460, same slide, same labels:
-    drawn 102 259.00,-21.46
+    drawn 102 259.00,-18.83
 3.8333 frame: request
   render r0.9804, same slide, same labels:
-    drawn 102 259.00,-25.21
+    drawn 102 259.00,-22.59
 3.8500 frame: request
   render r0.9981, same slide, same labels:
-    drawn 102 259.00,-26.71
+    drawn 102 259.00,-24.09
 3.8667 frame: request
   render r1.0015, same slide, same labels:
-    drawn 102 259.00,-26.50
+    drawn 102 259.00,-23.88
 3.8833 frame: request, on every desktop, reader ends, hide, swipes settle
 3.9000 dock shows no Mission Control: an earlier session's read, answered at 3.8843, discarded
 3.9300 window server 1328, Mission Control ended

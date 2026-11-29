@@ -109,12 +109,12 @@
 1.3000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
-      look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
+      look -37.00,-12.50 74.00x25.00 top 116.47 base 17.50 from 271.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
-    drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 419.00,116.47
+    drawn 101 111.00,116.47 102 271.00,116.47 103 419.00,116.47
 1.3167 frame: request remeasure, render r0.0000, same labels
 1.3333 frame: request remeasure, render r0.0000, same labels
 1.3500 frame: request remeasure, render r0.0000, same labels
@@ -137,10 +137,10 @@
 1.5833 frame: request remeasure
   render r0.0000, redrawing:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
-    drawn 101 111.00,116.00 103 419.00,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 419.00,116.47
+    drawn 101 111.00,116.47 103 419.00,116.47
 1.6000 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 1.6000 frame: request remeasure, render r0.0000, redrawing, same labels
 1.6167 frame: request remeasure, render r0.0000, redrawing, same labels
@@ -175,58 +175,58 @@
 1.9500 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 1.9500 frame: request remeasure, render r0.0000, redrawing, same labels
 1.9667 frame: request remeasure, render r0.0000, redrawing, same labels
-1.9670 captions at 146 454 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
+1.9700 captions at 146 454 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 257.00,116.00
-      move 162.00,0.00 at 1.9588 [0.000+0.215 c0.244,0.674,0.621,1.000]
-    drawn 101 111.00,116.00 103 375.04,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 257.00,116.47
+      move 162.00,0.00 at 1.9618 [0.000+0.215 c0.244,0.674,0.621,1.000]
+    drawn 101 111.00,116.47 103 379.75,116.47
 1.9833 frame: request remeasure, latest waits 4ms
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 351.50,116.00
+    drawn 101 111.00,116.47 103 355.44,116.47
 2.0000 captions at 146 389 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0000 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 331.76,116.00
+    drawn 101 111.00,116.47 103 335.07,116.47
 2.0030 poll
 2.0167 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 315.11,116.00
+    drawn 101 111.00,116.47 103 317.90,116.47
 2.0333 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 301.09,116.00
+    drawn 101 111.00,116.47 103 303.44,116.47
 2.0500 captions at 146 308 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.0500 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 289.37,116.00
+    drawn 101 111.00,116.47 103 291.33,116.47
 2.0667 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 279.70,116.00
+    drawn 101 111.00,116.47 103 281.30,116.47
 2.0833 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 271.90,116.00
+    drawn 101 111.00,116.47 103 273.17,116.47
 2.1000 pointer to 453,73
 2.1000 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 265.83,116.00
+    drawn 101 111.00,116.47 103 266.80,116.47
 2.1167 pointer to 436,73
 2.1167 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 261.39,116.00
+    drawn 101 111.00,116.47 103 262.07,116.47
 2.1333 pointer to 419,73
 2.1333 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 258.51,116.00
+    drawn 101 111.00,116.47 103 258.92,116.47
 2.1500 pointer to 402,73
 2.1500 frame: request remeasure, dock measures
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 257.13,116.00
+    drawn 101 111.00,116.47 103 257.27,116.47
 2.1667 pointer to 385,73
 2.1667 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 257.00,116.00
+    drawn 101 111.00,116.47 103 257.00,116.47
 2.1833 pointer to 368,73
 2.1833 frame: request remeasure, render r0.0000, redrawing, same labels
 2.2000 pointer to 351,73
@@ -241,46 +241,46 @@
 2.3000 captions at 146 373 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414: latest waits 0
   render r0.0000, redrawing:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 419.00,116.47
       move -162.00,0.00 at 2.2609 [0.000+0.215 c0.244,0.674,0.621,1.000]
-    drawn 101 111.00,116.00 103 321.80,116.00
+    drawn 101 111.00,116.47 103 321.80,116.47
 2.3000 frame: request remeasure, latest waits 4ms
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 341.97,116.00
+    drawn 101 111.00,116.47 103 341.97,116.47
 2.3167 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 358.98,116.00
+    drawn 101 111.00,116.47 103 358.98,116.47
 2.3333 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 373.30,116.00
+    drawn 101 111.00,116.47 103 373.30,116.47
 2.3500 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 385.29,116.00
+    drawn 101 111.00,116.47 103 385.29,116.47
 2.3667 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 395.20,116.00
+    drawn 101 111.00,116.47 103 395.20,116.47
 2.3833 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 403.23,116.00
+    drawn 101 111.00,116.47 103 403.23,116.47
 2.4000 captions at 146 470 632 794 956 1118 1280 1442 1604 1766 1928 2090 2252 2414
 2.4000 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 409.51,116.00
+    drawn 101 111.00,116.47 103 409.51,116.47
 2.4167 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 414.14,116.00
+    drawn 101 111.00,116.47 103 414.14,116.47
 2.4333 frame: request remeasure
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 417.22,116.00
+    drawn 101 111.00,116.47 103 417.22,116.47
 2.4500 release: remeasure soon
 2.4500 frame: request remeasure, dock measures, remeasure soon
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 418.78,116.00
+    drawn 101 111.00,116.47 103 418.78,116.47
 2.4667 frame: request remeasure, dock measures, remeasure soon
   render r0.0000, redrawing, same labels:
-    drawn 101 111.00,116.00 103 419.00,116.00
+    drawn 101 111.00,116.47 103 419.00,116.47
 2.4833 frame: request remeasure, dock measures, remeasure soon, render r0.0000, redrawing, same labels
 2.5000 frame: request remeasure, dock measures, remeasure soon, render r0.0000, redrawing, same labels
 2.5167 frame: request remeasure, dock measures, remeasure soon, render r0.0000, redrawing, same labels
@@ -296,25 +296,25 @@
 2.6833 frame: request remeasure
   render r0.0000, redrawing:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
-      look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
+      look -37.00,-12.50 74.00x25.00 top 116.47 base 17.50 from 271.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 419.00,116.47
       move -162.00,0.00 at 2.2609 [0.000+0.215 c0.244,0.674,0.621,1.000]
-    drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
+    drawn 101 111.00,116.47 102 271.00,116.47 103 419.00,116.47
 2.7000 frame: request remeasure, render r0.0000, redrawing, same labels
 2.7167 frame: request remeasure, render r0.0000, redrawing, same labels
 2.7200 window server 1328, Mission Control ended: remeasure soon, names keep the spaces' new places
 2.7333 frame: request remeasure, dock measures
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 146.00,128.97 max 158.00 bar 146.00
-      look -35.00,-12.50 70.00x25.00 top 116.00 base 17.50 from 111.00,116.00
+      look -35.00,-12.50 70.00x25.00 top 116.47 base 17.50 from 111.00,116.47
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 308.00,128.97 max 158.00 bar 146.00
-      look -37.00,-12.50 74.00x25.00 top 116.00 base 17.50 from 271.00,116.00
+      look -37.00,-12.50 74.00x25.00 top 116.47 base 17.50 from 271.00,116.47
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 470.00,128.97 max 158.00 bar 146.00
-      look -51.00,-12.50 102.00x25.00 top 116.00 base 17.50 from 419.00,116.00
-    drawn 101 111.00,116.00 102 271.00,116.00 103 419.00,116.00
+      look -51.00,-12.50 102.00x25.00 top 116.47 base 17.50 from 419.00,116.47
+    drawn 101 111.00,116.47 102 271.00,116.47 103 419.00,116.47
 2.7500 frame: request remeasure, render r0.0000, same labels
 2.7667 frame: request remeasure, render r0.0000, same labels
 2.7833 frame: request remeasure, render r0.0000, same labels
@@ -330,50 +330,50 @@
 2.9167 frame: request, latest waits 0, render r0.0000, same slide, same labels
 2.9333 frame: request
   render r0.0000, same slide, same labels:
-    drawn 101 111.00,113.95 102 271.00,113.95 103 419.00,113.95
+    drawn 101 111.00,114.42 102 271.00,114.42 103 419.00,114.42
 2.9500 frame: request
   render r0.0377, same slide, same labels:
-    drawn 101 111.00,106.51 102 271.00,106.51 103 419.00,106.51
+    drawn 101 111.00,106.98 102 271.00,106.98 103 419.00,106.98
 2.9667 frame: request
   render r0.0963, same slide, same labels:
-    drawn 101 111.00,96.78 102 271.00,96.78 103 419.00,96.78
+    drawn 101 111.00,97.25 102 271.00,97.25 103 419.00,97.25
 2.9833 frame: request
   render r0.1713, same slide, same labels:
-    drawn 101 111.00,84.57 102 271.00,84.57 103 419.00,84.57
+    drawn 101 111.00,85.04 102 271.00,85.04 103 419.00,85.04
 3.0000 frame: request
   render r0.2635, same slide, same labels:
-    drawn 101 111.00,69.92 102 271.00,69.92 103 419.00,69.92
+    drawn 101 111.00,70.38 102 271.00,70.38 103 419.00,70.38
 3.0030 poll
 3.0167 frame: request
   render r0.3713, same slide, same labels:
-    drawn 101 111.00,53.25 102 271.00,53.25 103 419.00,53.25
+    drawn 101 111.00,53.72 102 271.00,53.72 103 419.00,53.72
 3.0333 frame: request
   render r0.4900, same slide, same labels:
-    drawn 101 111.00,35.59 102 271.00,35.59 103 419.00,35.59
+    drawn 101 111.00,36.06 102 271.00,36.06 103 419.00,36.06
 3.0500 frame: request
   render r0.6106, same slide, same labels:
-    drawn 101 111.00,18.42 102 271.00,18.42 103 419.00,18.42
+    drawn 101 111.00,18.89 102 271.00,18.89 103 419.00,18.89
 3.0667 frame: request
   render r0.7227, same slide, same labels:
-    drawn 101 111.00,3.17 102 271.00,3.17 103 419.00,3.17
+    drawn 101 111.00,3.64 102 271.00,3.64 103 419.00,3.64
 3.0833 frame: request
   render r0.8180, same slide, same labels:
-    drawn 101 111.00,-9.25 102 271.00,-9.25 103 419.00,-9.25
+    drawn 101 111.00,-8.78 102 271.00,-8.78 103 419.00,-8.78
 3.1000 frame: request
   render r0.8925, same slide, same labels:
-    drawn 101 111.00,-18.58 102 271.00,-18.58 103 419.00,-18.58
+    drawn 101 111.00,-18.11 102 271.00,-18.11 103 419.00,-18.11
 3.1167 frame: request
   render r0.9460, same slide, same labels:
-    drawn 101 111.00,-24.96 102 271.00,-24.96 103 419.00,-24.96
+    drawn 101 111.00,-24.49 102 271.00,-24.49 103 419.00,-24.49
 3.1333 frame: request
   render r0.9804, same slide, same labels:
-    drawn 101 111.00,-28.71 102 271.00,-28.71 103 419.00,-28.71
+    drawn 101 111.00,-28.24 102 271.00,-28.24 103 419.00,-28.24
 3.1500 frame: request
   render r0.9981, same slide, same labels:
-    drawn 101 111.00,-30.21 102 271.00,-30.21 103 419.00,-30.21
+    drawn 101 111.00,-29.74 102 271.00,-29.74 103 419.00,-29.74
 3.1667 frame: request
   render r1.0015, same slide, same labels:
-    drawn 101 111.00,-30.00 102 271.00,-30.00 103 419.00,-30.00
+    drawn 101 111.00,-29.53 102 271.00,-29.53 103 419.00,-29.53
 3.1833 frame: request, on every desktop, reader ends, hide, swipes settle
 3.2000 dock shows no Mission Control: an earlier session's read, answered at 3.1843, discarded
 3.2300 window server 1328, Mission Control ended

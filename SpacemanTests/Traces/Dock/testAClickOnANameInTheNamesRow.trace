@@ -74,6 +74,7 @@
 0.7833 frame: request remeasure, render r0.0000, same labels
 0.8000 click
 0.8000 dock selects 105
+0.8000 dock shows no Mission Control
 0.8000 dock busy until 0.9500
 0.8000 frame: request remeasure, render r0.0000, same labels
 0.8167 frame: request remeasure, render r0.0000, same labels
@@ -84,7 +85,6 @@
 0.9000 frame: request remeasure, render r0.0000, same labels
 0.9167 frame: request remeasure, render r0.0000, same labels
 0.9333 frame: request remeasure, render r0.0000, same labels
-0.9500 dock shows no Mission Control
 0.9500 frame: dock measures no bar, dock answers in 150ms, request remeasure, dock measures no bar
   dock answers in 1ms
   render r0.2275, slide 0.0000>1.0000 at 0.8593 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels:

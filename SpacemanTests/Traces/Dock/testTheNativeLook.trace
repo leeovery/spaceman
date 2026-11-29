@@ -117,10 +117,10 @@
 1.3500 frame: request remeasure, dock measures
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 102 253.00,119.50
+      strip 79.50x30.00 cut 0.00 from 253.00,122.13
+        crop 0.0988,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 102 253.00,122.13
 1.3667 frame: request remeasure, following the thumbnails of display 1's 16, render r0.0000, same labels
 1.3833 frame: request remeasure, render r0.0000, same labels
 1.4000 frame: request remeasure, render r0.0000, same labels
@@ -257,96 +257,96 @@
 3.0167 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 134.25,120.25 max 148.00 bar 146.00
-      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,113.50
+      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,123.63
       padded 10.00 in 0.110,0.080,0.570,1.000
-      move 455.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 455.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 286.25,137.13 max 148.00 bar 146.00
-      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,113.50
+      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,123.63
       padded 8.00 in 0.110,0.080,0.570,1.000
-      move 395.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 395.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 438.25,120.25 max 148.00 bar 146.00
-      look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 392.96,113.50
+      look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 392.96,123.63
       padded 7.00 in 0.110,0.080,0.570,1.000
-      move 335.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 335.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     drawn 101 550.00,7.50 102 642.00,7.50 103 721.00,7.50
 3.0333 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 534.68,11.07 102 628.70,11.07 103 709.72,11.07
+    drawn 101 534.68,11.41 102 628.70,11.41 103 709.72,11.41
 3.0500 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 491.45,21.14 102 591.17,21.14 103 677.89,21.14
+    drawn 101 491.45,22.44 102 591.17,22.44 103 677.89,22.44
 3.0667 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 447.11,31.47 102 552.68,31.47 103 645.25,31.47
+    drawn 101 447.11,33.76 102 552.68,33.76 103 645.25,33.76
 3.0833 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 401.47,42.10 102 513.06,42.10 103 611.64,42.10
+    drawn 101 401.47,45.40 102 513.06,45.40 103 611.64,45.40
 3.1000 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 354.28,53.09 102 472.09,53.09 103 576.89,53.09
+    drawn 101 354.28,57.45 102 472.09,57.45 103 576.89,57.45
 3.1167 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 134.25,120.25 max 148.00 bar 146.00
-      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,113.50
+      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 104.96,123.63
       padded 10.00 in 0.110,0.080,0.570,1.000
-      move 455.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 455.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 286.25,137.13 max 148.00 bar 146.00
-      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,113.50
+      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 254.96,123.63
       padded 8.00 in 0.110,0.080,0.570,1.000
-      move 395.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 395.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 438.25,120.25 max 148.00 bar 146.00
-      look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 404.96,113.50
+      look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 404.96,123.63
       padded 7.00 in 0.110,0.080,0.570,1.000
-      move 335.04,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    drawn 101 305.25,64.51 102 429.52,64.51 103 552.80,64.51
+      move 335.04,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    drawn 101 305.25,69.96 102 429.52,69.96 103 552.80,69.96
 3.1333 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 254.31,76.38 102 385.30,76.38 103 515.29,76.38
+    drawn 101 254.31,82.96 102 385.30,82.96 103 515.29,82.96
 3.1500 dock shows 16 thumbnails, 2 magnified
 3.1500 frame: request remeasure, dock measures
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 140.00,120.25 max 148.00 bar 146.00
-      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 110.71,113.50
+      look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 110.71,123.63
       padded 9.00 in 0.110,0.080,0.570,1.000
-      move 449.29,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 449.29,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
-      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 260.71,113.50
+      look -32.00,-12.50 64.00x25.00 top 7.50 base 17.50 from 260.71,123.63
       padded 8.00 in 0.110,0.080,0.570,1.000
-      move 389.29,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+      move 389.29,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 444.00,120.25 max 148.00 bar 146.00
-      look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 410.71,113.50
+      look -34.00,-12.50 68.00x25.00 top 7.50 base 17.50 from 410.71,123.63
       padded 7.00 in 0.110,0.080,0.570,1.000
-      move 329.29,-106.00 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    drawn 101 208.09,88.40 102 344.88,88.40 103 481.68,88.40
+      move 329.29,-116.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
+    drawn 101 208.09,96.13 102 344.88,96.13 103 481.68,96.13
 3.1667 frame: request remeasure, following the thumbnails of display 1's 16
   render r0.0000, same labels:
-    drawn 101 163.06,99.03 102 305.87,99.03 103 448.67,99.03
+    drawn 101 163.06,107.77 102 305.87,107.77 103 448.67,107.77
 3.1833 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 134.05,105.87 102 280.73,105.87 103 427.42,105.87
+    drawn 101 134.05,115.27 102 280.73,115.27 103 427.42,115.27
 3.2000 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 117.56,109.76 102 266.45,109.76 103 415.33,109.76
+    drawn 101 117.56,119.53 102 266.45,119.53 103 415.33,119.53
 3.2167 frame: request remeasure
   render r0.0000, same labels:
-    drawn 101 106.20,112.44 102 256.60,112.44 103 407.00,112.44
+    drawn 101 106.20,122.46 102 256.60,122.46 103 407.00,122.46
 3.2333 frame: request remeasure
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+      strip 79.50x30.00 cut 0.00 from 253.00,122.13
+        crop 0.0988,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
       move 390.00,-117.13 at 3.0000 [0.044+0.197 c0.778,0.857,0.590,0.898]
-    drawn 102 253.00,119.50
+    drawn 102 253.00,122.13
 3.2500 frame: request remeasure, render r0.0000, same labels
 3.2667 frame: request remeasure, render r0.0000, same labels
 3.2833 frame: request remeasure
   render r0.0000:
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 292.00,137.13 max 148.00 bar 146.00
-      strip 79.50x22.50 cut 7.50 from 253.00,119.50
-        crop 0.0988,0.2500,0.0311,0.7500 of the strip over hills 112.00 down
-        name at 27.00,-1.50 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 102 253.00,119.50
+      strip 79.50x30.00 cut 0.00 from 253.00,122.13
+        crop 0.0988,0.0000,0.0311,1.0000 of the strip over hills 122.13 down
+        name at 27.00,6.00 26.00x17.00 "Code" in 12.00pt 1.000,1.000,1.000,1.000
+    drawn 102 253.00,122.13
 3.3000 pointer to 292,73
 3.3000 frame: request remeasure, render r0.0000, same labels
 3.3167 frame: request remeasure, render r0.0000, same labels

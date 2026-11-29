@@ -7,6 +7,7 @@
 //
 
 import AppKit
+import XCTest
 @testable import Spaceman
 
 /// Work handed to a queue, run only when the test drains it, in the order it was handed over.
@@ -464,6 +465,26 @@ enum FakeCaptures {
         strips.first { $0.image === image }
     }
 
+    /// Fails the test unless `look`, handed back for `caption`, takes in the caption's centre, as a capture's would.
+    static func checkLook(_ look: NativeCaptionLook, for caption: CaptionToMatch) {
+        for variant in [look.plain, look.current].compactMap({ $0 }) {
+            let top = caption.barTop + variant.top
+            guard top <= caption.centre.y, caption.centre.y <= top + variant.frame.height else {
+                return XCTFail("A look \(variant.top) down doesn't take in \(caption.key)'s caption at "
+                               + "\(caption.centre.y): give it the top its screen's captions have")
+            }
+        }
+    }
+
+    /// Fails the test unless `strip`, handed back for `caption` on `screen`, takes in the caption's centre.
+    static func checkStrip(_ strip: CaptionStrip, for caption: CaptionToMatch, on screen: CGRect) {
+        let top = screen.minY + strip.top
+        guard top <= caption.centre.y, caption.centre.y <= top + strip.height else {
+            return XCTFail("A strip \(strip.top) down doesn't take in the hovered caption at \(caption.centre.y): "
+                           + "give it the top its screen's captions have")
+        }
+    }
+
     /// A plain image `width` by `height` pixels.
     static func image(width: Int = 1, height: Int = 1) -> CGImage? {
         CGContext(
@@ -492,7 +513,7 @@ enum FakeCaptures {
         top: CGFloat? = nil, background: String, on screen: ScreenInfo = FakeSystem.screen,
         color: CGColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     ) -> CaptionStrip? {
-        let top = top ?? DockGeometry.of(screen).stripTop
+        let top = top ?? DockBar.stripTop(on: screen)
         guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
         else { return nil }
         let strip = CaptionStrip(

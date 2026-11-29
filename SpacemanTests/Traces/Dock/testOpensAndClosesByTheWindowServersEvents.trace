@@ -290,8 +290,9 @@
     drawn 101 636.00,5.66 102 728.00,5.66 103 820.00,5.66 104 912.00,5.66 105 1004.00,5.66 106 1096.00,5.66
       107 1188.00,5.66 108 1280.00,5.66 109 1372.00,5.66 110 1464.00,5.66 111 1556.00,5.66 112 1648.00,5.66
       113 1740.00,5.66 114 1832.00,5.66 115 1924.00,5.66
-1.6000 dock busy until 1.8550
 1.6000 window server 1327, Mission Control began
+1.6000 dock has the bars at r0.00
+1.6000 dock busy until 1.8000
 1.6000 frame: request
   render r0.2899, slide 0.2904>0.0000 at 1.5917 [0.010+0.245 c0.420,0.000,0.580,1.000], same labels:
     drawn 101 636.00,8.47 102 728.00,8.47 103 820.00,8.47 104 912.00,8.47 105 1004.00,8.47 106 1096.00,8.47
@@ -352,12 +353,12 @@
     drawn 101 636.00,19.14 102 728.00,19.14 103 820.00,19.14 104 912.00,19.14 105 1004.00,19.14 106 1096.00,19.14
       107 1188.00,19.14 108 1280.00,19.14 109 1372.00,19.14 110 1464.00,19.14 111 1556.00,19.14 112 1648.00,19.14
       113 1740.00,19.14 114 1832.00,19.14 115 1924.00,19.14
-1.8000 frame: request
+1.8000 frame: dock answers in 200ms, request
   render r0.0143, same slide, same labels:
     drawn 101 636.00,19.65 102 728.00,19.65 103 820.00,19.65 104 912.00,19.65 105 1004.00,19.65 106 1096.00,19.65
       107 1188.00,19.65 108 1280.00,19.65 109 1372.00,19.65 110 1464.00,19.65 111 1556.00,19.65 112 1648.00,19.65
       113 1740.00,19.65 114 1832.00,19.65 115 1924.00,19.65
-1.8167 frame: request
+1.8167 frame: dock answers in 1ms, request
   render r0.0045, same slide, same labels:
     drawn 101 636.00,19.93 102 728.00,19.93 103 820.00,19.93 104 912.00,19.93 105 1004.00,19.93 106 1096.00,19.93
       107 1188.00,19.93 108 1280.00,19.93 109 1372.00,19.93 110 1464.00,19.93 111 1556.00,19.93 112 1648.00,19.93
@@ -367,36 +368,17 @@
     drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
       107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
       113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00
-1.8500 frame: request
-  render r1.0070, slide 0.0002>1.0000 at 1.5677 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels:
-    drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 104 912.00,-20.03 105 1004.00,-20.03
-      106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
-      111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
-1.8550 dock has the bars at r0.00
-1.8667 frame: dock answers in 255ms, request, on every desktop, reader ends, hide, swipes settle
-2.0030 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces
-  an earlier session's read, answered at 1.8677, discarded, request, latest waits 4ms, dock measures
-  dock answers in 1ms
-  render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 2560x1440 at 912.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 2560x1440 at 1004.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 2560x1440 at 1096.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 2560x1440 at 1188.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 2560x1440 at 1280.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 2560x1440 at 1372.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 2560x1440 at 1464.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 2560x1440 at 1556.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 2560x1440 at 1648.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 2560x1440 at 1740.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 2560x1440 at 1832.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 2560x1440 at 1924.00,20.00 max 88.00 bar 40.00 colour none
-    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
-      107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
-      113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00
-  on this desktop only
+1.8500 frame: request, render r0.0000, same labels
+1.8667 frame: request remeasure, latest waits 4ms, render r0.0000, same labels
+1.8833 frame: request remeasure, render r0.0000, same labels
+1.9000 frame: request remeasure, dock measures, render r0.0000, same labels
+1.9167 frame: request remeasure, render r0.0000, same labels
+1.9333 frame: request remeasure, render r0.0000, same labels
+1.9500 frame: request remeasure, render r0.0000, same labels
+1.9667 frame: request remeasure, render r0.0000, same labels
+1.9833 frame: request remeasure, render r0.0000, same labels
+2.0000 frame: request remeasure, render r0.0000, same labels
+2.0030 poll
 2.0167 frame: request remeasure, render r0.0000, same labels
 2.0333 frame: request remeasure, render r0.0000, same labels
 2.0500 frame: request remeasure, render r0.0000, same labels
@@ -409,113 +391,88 @@
 2.1667 frame: request remeasure, render r0.0000, same labels
 2.1833 frame: request remeasure, render r0.0000, same labels
 2.2000 dock shows no Mission Control
-2.2000 frame: request remeasure, dock measures no bar, hide
-2.2167 frame: request remeasure, dock measures no bar, hide
-2.2333 frame: request remeasure, dock measures no bar, hide
-2.2500 frame: request remeasure, dock measures no bar, hide
-2.2667 frame: request remeasure, dock measures no bar, hide
-2.2833 frame: request remeasure, dock measures no bar, hide
-2.3000 frame: request remeasure, dock measures no bar, hide
-2.3167 frame: request remeasure, dock measures no bar
-  render r0.0000, slide 0.0000>1.0000 at 2.3010 [0.060+0.240 c0.411,0.457,0.337,1.132]:
-    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 colour 30A46C
-    104 "Desktop 4" on 0,0 2560x1440 at 912.00,20.00 max 88.00 bar 40.00 colour none
-    105 "Desktop 5" on 0,0 2560x1440 at 1004.00,20.00 max 88.00 bar 40.00 colour none
-    106 "Desktop 6" on 0,0 2560x1440 at 1096.00,20.00 max 88.00 bar 40.00 colour none
-    107 "Desktop 7" on 0,0 2560x1440 at 1188.00,20.00 max 88.00 bar 40.00 colour none
-    108 "Desktop 8" on 0,0 2560x1440 at 1280.00,20.00 max 88.00 bar 40.00 colour none
-    109 "Desktop 9" on 0,0 2560x1440 at 1372.00,20.00 max 88.00 bar 40.00 colour none
-    110 "Desktop 10" on 0,0 2560x1440 at 1464.00,20.00 max 88.00 bar 40.00 colour none
-    111 "Desktop 11" on 0,0 2560x1440 at 1556.00,20.00 max 88.00 bar 40.00 colour none
-    112 "Desktop 12" on 0,0 2560x1440 at 1648.00,20.00 max 88.00 bar 40.00 colour none
-    113 "Desktop 13" on 0,0 2560x1440 at 1740.00,20.00 max 88.00 bar 40.00 colour none
-    114 "Desktop 14" on 0,0 2560x1440 at 1832.00,20.00 max 88.00 bar 40.00 colour none
-    115 "Desktop 15" on 0,0 2560x1440 at 1924.00,20.00 max 88.00 bar 40.00 colour none
-    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 104 912.00,20.00 105 1004.00,20.00 106 1096.00,20.00
-      107 1188.00,20.00 108 1280.00,20.00 109 1372.00,20.00 110 1464.00,20.00 111 1556.00,20.00 112 1648.00,20.00
-      113 1740.00,20.00 114 1832.00,20.00 115 1924.00,20.00
-2.3333 frame: request, latest waits 0, render r0.0000, same slide, same labels
-2.3500 frame: dock measures no bar, request
+2.2000 frame: request remeasure, dock measures no bar
+  render r0.0000, slide 0.0000>1.0000 at 2.1843 [0.060+0.240 c0.411,0.457,0.337,1.132], same labels
+2.2167 frame: request, latest waits 0, render r0.0000, same slide, same labels
+2.2333 frame: dock measures no bar, request
   render r0.0000, same slide, same labels:
     drawn 101 636.00,18.92 102 728.00,18.92 103 820.00,18.92 104 912.00,18.92 105 1004.00,18.92 106 1096.00,18.92
       107 1188.00,18.92 108 1280.00,18.92 109 1372.00,18.92 110 1464.00,18.92 111 1556.00,18.92 112 1648.00,18.92
       113 1740.00,18.92 114 1832.00,18.92 115 1924.00,18.92
-2.3667 frame: dock measures no bar, request
+2.2500 frame: dock measures no bar, request
   render r0.0703, same slide, same labels:
     drawn 101 636.00,15.29 102 728.00,15.29 103 820.00,15.29 104 912.00,15.29 105 1004.00,15.29 106 1096.00,15.29
       107 1188.00,15.29 108 1280.00,15.29 109 1372.00,15.29 110 1464.00,15.29 111 1556.00,15.29 112 1648.00,15.29
       113 1740.00,15.29 114 1832.00,15.29 115 1924.00,15.29
-2.3833 frame: dock measures no bar, request
+2.2667 frame: dock measures no bar, request
   render r0.1700, same slide, same labels:
     drawn 101 636.00,10.90 102 728.00,10.90 103 820.00,10.90 104 912.00,10.90 105 1004.00,10.90 106 1096.00,10.90
       107 1188.00,10.90 108 1280.00,10.90 109 1372.00,10.90 110 1464.00,10.90 111 1556.00,10.90 112 1648.00,10.90
       113 1740.00,10.90 114 1832.00,10.90 115 1924.00,10.90
-2.4000 frame: dock measures no bar, request
+2.2833 frame: dock measures no bar, request
   render r0.2904, same slide, same labels:
     drawn 101 636.00,5.66 102 728.00,5.66 103 820.00,5.66 104 912.00,5.66 105 1004.00,5.66 106 1096.00,5.66
       107 1188.00,5.66 108 1280.00,5.66 109 1372.00,5.66 110 1464.00,5.66 111 1556.00,5.66 112 1648.00,5.66
       113 1740.00,5.66 114 1832.00,5.66 115 1924.00,5.66
-2.4167 frame: dock measures no bar, request
+2.3000 frame: dock measures no bar, request
   render r0.4311, same slide, same labels:
     drawn 101 636.00,-0.26 102 728.00,-0.26 103 820.00,-0.26 104 912.00,-0.26 105 1004.00,-0.26 106 1096.00,-0.26
       107 1188.00,-0.26 108 1280.00,-0.26 109 1372.00,-0.26 110 1464.00,-0.26 111 1556.00,-0.26 112 1648.00,-0.26
       113 1740.00,-0.26 114 1832.00,-0.26 115 1924.00,-0.26
-2.4333 frame: dock measures no bar, request
+2.3167 frame: dock measures no bar, request
   render r0.5821, same slide, same labels:
     drawn 101 636.00,-6.18 102 728.00,-6.18 103 820.00,-6.18 104 912.00,-6.18 105 1004.00,-6.18 106 1096.00,-6.18
       107 1188.00,-6.18 108 1280.00,-6.18 109 1372.00,-6.18 110 1464.00,-6.18 111 1556.00,-6.18 112 1648.00,-6.18
       113 1740.00,-6.18 114 1832.00,-6.18 115 1924.00,-6.18
-2.4500 frame: dock measures no bar, request
+2.3333 frame: dock measures no bar, request
   render r0.7210, same slide, same labels:
     drawn 101 636.00,-11.19 102 728.00,-11.19 103 820.00,-11.19 104 912.00,-11.19 105 1004.00,-11.19
       106 1096.00,-11.19 107 1188.00,-11.19 108 1280.00,-11.19 109 1372.00,-11.19 110 1464.00,-11.19
       111 1556.00,-11.19 112 1648.00,-11.19 113 1740.00,-11.19 114 1832.00,-11.19 115 1924.00,-11.19
-2.4667 frame: dock measures no bar, request
+2.3500 frame: dock measures no bar, request
   render r0.8301, same slide, same labels:
     drawn 101 636.00,-14.90 102 728.00,-14.90 103 820.00,-14.90 104 912.00,-14.90 105 1004.00,-14.90
       106 1096.00,-14.90 107 1188.00,-14.90 108 1280.00,-14.90 109 1372.00,-14.90 110 1464.00,-14.90
       111 1556.00,-14.90 112 1648.00,-14.90 113 1740.00,-14.90 114 1832.00,-14.90 115 1924.00,-14.90
-2.4833 frame: dock measures no bar, request
+2.3667 frame: dock measures no bar, request
   render r0.9075, same slide, same labels:
     drawn 101 636.00,-17.44 102 728.00,-17.44 103 820.00,-17.44 104 912.00,-17.44 105 1004.00,-17.44
       106 1096.00,-17.44 107 1188.00,-17.44 108 1280.00,-17.44 109 1372.00,-17.44 110 1464.00,-17.44
       111 1556.00,-17.44 112 1648.00,-17.44 113 1740.00,-17.44 114 1832.00,-17.44 115 1924.00,-17.44
-2.5000 window server 1328, Mission Control ended
-2.5000 frame: dock measures no bar, request
+2.3833 frame: dock measures no bar, request
   render r0.9591, same slide, same labels:
     drawn 101 636.00,-19.09 102 728.00,-19.09 103 820.00,-19.09 104 912.00,-19.09 105 1004.00,-19.09
       106 1096.00,-19.09 107 1188.00,-19.09 108 1280.00,-19.09 109 1372.00,-19.09 110 1464.00,-19.09
       111 1556.00,-19.09 112 1648.00,-19.09 113 1740.00,-19.09 114 1832.00,-19.09 115 1924.00,-19.09
-2.5167 frame: dock measures no bar, request
+2.4000 frame: dock measures no bar, request
   render r0.9914, same slide, same labels:
     drawn 101 636.00,-20.08 102 728.00,-20.08 103 820.00,-20.08 104 912.00,-20.08 105 1004.00,-20.08
       106 1096.00,-20.08 107 1188.00,-20.08 108 1280.00,-20.08 109 1372.00,-20.08 110 1464.00,-20.08
       111 1556.00,-20.08 112 1648.00,-20.08 113 1740.00,-20.08 114 1832.00,-20.08 115 1924.00,-20.08
-2.5333 frame: dock measures no bar, request
+2.4167 frame: dock measures no bar, request
   render r1.0094, same slide, same labels:
     drawn 101 636.00,-20.56 102 728.00,-20.56 103 820.00,-20.56 104 912.00,-20.56 105 1004.00,-20.56
       106 1096.00,-20.56 107 1188.00,-20.56 108 1280.00,-20.56 109 1372.00,-20.56 110 1464.00,-20.56
       111 1556.00,-20.56 112 1648.00,-20.56 113 1740.00,-20.56 114 1832.00,-20.56 115 1924.00,-20.56
-2.5500 frame: dock measures no bar, request
+2.4333 frame: dock measures no bar, request
   render r1.0164, same slide, same labels:
     drawn 101 636.00,-20.67 102 728.00,-20.67 103 820.00,-20.67 104 912.00,-20.67 105 1004.00,-20.67
       106 1096.00,-20.67 107 1188.00,-20.67 108 1280.00,-20.67 109 1372.00,-20.67 110 1464.00,-20.67
       111 1556.00,-20.67 112 1648.00,-20.67 113 1740.00,-20.67 114 1832.00,-20.67 115 1924.00,-20.67
-2.5667 frame: dock measures no bar, request
+2.4500 frame: dock measures no bar, request
   render r1.0150, same slide, same labels:
     drawn 101 636.00,-20.47 102 728.00,-20.47 103 820.00,-20.47 104 912.00,-20.47 105 1004.00,-20.47
       106 1096.00,-20.47 107 1188.00,-20.47 108 1280.00,-20.47 109 1372.00,-20.47 110 1464.00,-20.47
       111 1556.00,-20.47 112 1648.00,-20.47 113 1740.00,-20.47 114 1832.00,-20.47 115 1924.00,-20.47
-2.5833 frame: dock measures no bar, request
+2.4667 frame: dock measures no bar, request
   render r1.0070, same slide, same labels:
     drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 104 912.00,-20.03 105 1004.00,-20.03
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
-2.6000 frame: dock measures no bar, request, on every desktop, reader ends, hide, swipes settle
+2.4833 frame: dock measures no bar, request, on every desktop, reader ends, hide, swipes settle
+2.5000 window server 1328, Mission Control ended
 3.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
-  reader begins labelling unnamed spaces, an earlier session's read, answered at 2.6010, discarded, request
+  reader begins labelling unnamed spaces, an earlier session's read, answered at 2.4843, discarded, request
   render r1.0000, slide 1.0000>0.0000 at 2.9917 [0.008+0.265 c0.488,0.040,0.587,1.003]:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 colour 3E63DD

@@ -111,15 +111,15 @@
   render r0.0000, redrawing:
     106 "Desktop 6" on 0,0 2560x1440 at 900.00,120.25 max 148.00 bar 146.00 colour none
     drawn 106 900.00,120.25
-1.1413 dock shows 16 thumbnails, 6 magnified
+1.1413 dock shows 16 thumbnails, 5 magnified
 1.1500 pointer to 852,73
-1.1500 frame: request remeasure, dock measures
+1.1500 frame: request remeasure, dock measures, render r0.0000, redrawing, same labels
+1.1580 dock shows 16 thumbnails, 6 magnified
+1.1667 pointer to 878,73
+1.1667 frame: request remeasure, dock follows the thumbnails
   render r0.0000, redrawing:
     106 "Desktop 6" on 0,0 2560x1440 at 900.00,137.13 max 148.00 bar 146.00 colour none
     drawn 106 900.00,137.13
-1.1580 dock shows 16 thumbnails, 6 magnified
-1.1667 pointer to 878,73
-1.1667 frame: request remeasure, render r0.0000, redrawing, same labels
 1.1747 dock shows 16 thumbnails, 6 magnified
 1.1833 pointer to 904,73
 1.1833 frame: request remeasure, render r0.0000, redrawing, same labels

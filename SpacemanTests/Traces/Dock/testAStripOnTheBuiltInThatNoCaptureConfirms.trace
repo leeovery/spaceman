@@ -150,17 +150,17 @@
 1.8500 frame: request remeasure, render r0.0000, same labels
 1.8667 frame: request remeasure, render r0.0000, same labels
 1.8833 frame: request remeasure, render r0.0000, same labels
-1.9000 strip capture brings a strip over sea 138.00 down
+1.9000 strip capture brings a strip over sea 138.01 down
 1.9000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
     203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
-      strip 79.50x30.00 cut 0.00 from 2835.00,1042.00
-        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.00 down
+      strip 79.50x30.00 cut 0.00 from 2835.00,1042.01
+        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.01 down
         name at 21.00,6.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2835.00,1042.00
+    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2835.00,1042.01
 1.9167 frame: request remeasure, render r0.0000, same labels
 1.9333 frame: request remeasure, render r0.0000, same labels
 1.9500 frame: request remeasure, render r0.0000, same labels
@@ -201,7 +201,7 @@
 2.4500 frame: request remeasure, render r0.0000, same labels
 2.4667 frame: request remeasure, render r0.0000, same labels
 2.4833 frame: request remeasure, render r0.0000, same labels
-2.5000 strip capture brings a strip over sea 138.00 down
+2.5000 strip capture brings a strip over sea 138.01 down
 2.5000 frame: request remeasure, render r0.0000, same labels
 2.5167 frame: request remeasure, render r0.0000, same labels
 2.5333 frame: request remeasure, render r0.0000, same labels
@@ -230,47 +230,47 @@
 2.8167 frame: request, latest waits 0, render r0.0000, same slide, same labels
 2.8333 frame: dock measures, request
   render r0.0000, same slide, same labels:
-    drawn 101 636.00,18.92 102 728.00,18.92 103 820.00,18.92 203 2835.00,1037.55
+    drawn 101 636.00,18.92 102 728.00,18.92 103 820.00,18.92 203 2835.00,1037.56
 2.8500 frame: request
   render r0.0703, same slide, same labels:
     drawn 101 636.00,15.29 102 728.00,15.29 103 820.00,15.29 203 2835.00,1022.69
 2.8667 frame: request
   render r0.1700, same slide, same labels:
-    drawn 101 636.00,10.90 102 728.00,10.90 103 820.00,10.90 203 2835.00,1004.69
+    drawn 101 636.00,10.90 102 728.00,10.90 103 820.00,10.90 203 2835.00,1004.70
 2.8833 frame: request
   render r0.2904, same slide, same labels:
     drawn 101 636.00,5.66 102 728.00,5.66 103 820.00,5.66 203 2835.00,983.21
 2.9000 frame: request
   render r0.4311, same slide, same labels:
-    drawn 101 636.00,-0.26 102 728.00,-0.26 103 820.00,-0.26 203 2835.00,958.92
+    drawn 101 636.00,-0.26 102 728.00,-0.26 103 820.00,-0.26 203 2835.00,958.93
 2.9167 frame: request
   render r0.5821, same slide, same labels:
-    drawn 101 636.00,-6.18 102 728.00,-6.18 103 820.00,-6.18 203 2835.00,934.66
+    drawn 101 636.00,-6.18 102 728.00,-6.18 103 820.00,-6.18 203 2835.00,934.67
 2.9333 frame: request
   render r0.7210, same slide, same labels:
     drawn 101 636.00,-11.19 102 728.00,-11.19 103 820.00,-11.19 203 2835.00,914.13
 2.9500 frame: request
   render r0.8301, same slide, same labels:
-    drawn 101 636.00,-14.90 102 728.00,-14.90 103 820.00,-14.90 203 2835.00,898.91
+    drawn 101 636.00,-14.90 102 728.00,-14.90 103 820.00,-14.90 203 2835.00,898.92
 2.9667 frame: request
   render r0.9075, same slide, same labels:
     drawn 101 636.00,-17.44 102 728.00,-17.44 103 820.00,-17.44 203 2835.00,888.48
 2.9833 frame: request
   render r0.9591, same slide, same labels:
-    drawn 101 636.00,-19.09 102 728.00,-19.09 103 820.00,-19.09 203 2835.00,881.71
+    drawn 101 636.00,-19.09 102 728.00,-19.09 103 820.00,-19.09 203 2835.00,881.72
 3.0000 frame: request
   render r0.9914, same slide, same labels:
-    drawn 101 636.00,-20.08 102 728.00,-20.08 103 820.00,-20.08 203 2835.00,877.68
+    drawn 101 636.00,-20.08 102 728.00,-20.08 103 820.00,-20.08 203 2835.00,877.69
 3.0030 poll
 3.0167 frame: request
   render r1.0094, same slide, same labels:
-    drawn 101 636.00,-20.56 102 728.00,-20.56 103 820.00,-20.56 203 2835.00,875.69
+    drawn 101 636.00,-20.56 102 728.00,-20.56 103 820.00,-20.56 203 2835.00,875.70
 3.0333 frame: request
   render r1.0164, same slide, same labels:
     drawn 101 636.00,-20.67 102 728.00,-20.67 103 820.00,-20.67 203 2835.00,875.27
 3.0500 frame: request
   render r1.0150, same slide, same labels:
-    drawn 101 636.00,-20.47 102 728.00,-20.47 103 820.00,-20.47 203 2835.00,876.07
+    drawn 101 636.00,-20.47 102 728.00,-20.47 103 820.00,-20.47 203 2835.00,876.08
 3.0667 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 203 2835.00,877.87
