@@ -65,8 +65,13 @@ final class MissionControlLabels {
     /// The last swipe the Dock was seen to act on.
     var confirmedGesture: Int?
     /// A motion of the bar the Dock reports only the end of, being replayed: opening and closing from
-    /// the keyboard, a hot corner or a click.
-    var slide: TimedSlide?
+    /// the keyboard, a hot corner or a click. Moving every bar, one starting under a hide holds it until it ends.
+    var slide: TimedSlide? {
+        didSet {
+            guard let slide, slide != oldValue else { return }
+            holdHides(until: slide.timing.end(from: slide.reference), on: nil)
+        }
+    }
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
     /// reader has it.
     var hides: [Hide] = []
@@ -77,7 +82,7 @@ final class MissionControlLabels {
     var registeredWindowServerEvents = false
     /// Whether the Dock has reported a bar this session.
     var sawBar = false
-    /// When the Dock reader's latest reading, and the one before it, were taken.
+    /// When the Dock reader's latest reading, and the one before it, were answered.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
     /// When the latest reading was taken, which a hide waits to pass its trigger.
@@ -118,7 +123,13 @@ final class MissionControlLabels {
     /// gives no warning, so they are kept to this one from when the bar is in.
     var keptToThisDesktop = false
     /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen, on `timing`.
-    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)?
+    /// One starting under a hide of its screen's labels holds it until it ends.
+    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)? {
+        didSet {
+            guard let zoom else { return }
+            holdHides(until: zoom.timing.end(from: zoom.reference), on: zoom.screen)
+        }
+    }
     /// How far that desktop has zoomed over its screen, for this frame.
     var zoomCover: CGRect?
     /// A desktop added or removed: the labels move from where each space's thumbnail was, on the Dock's

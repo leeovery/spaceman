@@ -49,7 +49,6 @@ extension MissionControlLabels {
                 slide = environment.source.motion.clickClose?.timing.map {
                     TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
                 }
-                if let slide { holdHides(until: slide.timing.end(from: time), from: time) }
                 record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
                 noteWindowsOverBars(at: "closing")
             }
@@ -67,7 +66,6 @@ extension MissionControlLabels {
             slide = environment.source.motion.choose?.timing.map {
                 TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
             }
-            if let slide { holdHides(until: slide.timing.end(from: time), from: time) }
             record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
             noteWindowsOverBars(at: "closing")
             return
@@ -75,7 +73,6 @@ extension MissionControlLabels {
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
         zoom = environment.source.motion.zoom?.timing.map { (bar.screen, button.frame, time, $0) }
-        if let zoom { holdHides(until: zoom.timing.end(from: time), from: time) }
         record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 

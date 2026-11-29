@@ -140,7 +140,9 @@ Left by A4c.
   while magnifying, a reading lag for the reader rather than a motion to answer; and 16's draw-in after the pointer
   leaves, the ends drawing in 28pt, where nothing is labelled.
 - R27. B5: `timedPlacement`'s "not Mission Control" assumes the Dock answers an open only once the bar is in;
-  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking.
+  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking. B1 also sizes
+  the open's hide to outlast the reader's first bar: a hide ended while the tracker still waits for the bar (the
+  `.hidden` wait) orders the windows out, and the labels then arrive about 3 frames late.
 - R28. B2: `dock >= 0.9` is the Dock's "fully up at once"; decide what 27's "bar closed" means.
 - R29. B2: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
   returns; suppress it until the reader reports the bar in.
@@ -236,17 +238,25 @@ Left by A6c.
   frame's `now` the pointer is first seen in the names; the shift, and an add or remove without the window server,
   from when the reader noticed the change (halfway between its last two readings); an add or remove with it from
   its "began"; the reverse from the window server's event or when the reader noticed the bar coming back in.
-- R57. A hide draws its screens empty, their windows kept in (`render([])`, never `hide()`'s `orderOut`): a window
-  ordered back in reaches the screen about 3 frames late. While hidden the tracker still places the bar where the
-  reader has it (`retraction`), undrawn, so a close, a grow or a remeasure starts as it would; magnification is still
-  learned (R3), and a hidden frame counts as motion, so no capture or strip is taken.
+- R57. A hide draws its screens empty, their windows kept in: `render`'s `held` screens, never `hide()`'s
+  `orderOut`, as a window ordered back in reaches the screen about 3 frames late. The overlay shows a held screen's
+  window empty, orders it back in if it is out (a hide starting after the `.hidden` wait ordered the windows out), and
+  raises it with the labelled ones, so Mission Control reordering its windows can't bury it. A frame waiting on the
+  reader under a hide renders held too. While hidden the tracker still places the bar where the reader has it
+  (`retraction`), undrawn, so a close, a grow or a remeasure starts as it would; magnification is still learned (R3),
+  and a hidden frame counts as motion, so no capture or strip is taken. The real overlay's raise and order-in of held
+  windows are reviewed, not tested: the fakes record `held`, not windows.
 - R58. A hide ends once past its span and once a reading taken after its trigger is in hand: a stalled reader keeps
-  the labels empty. Hides never shorten one another: a trigger inside a span runs the hide on to whichever ends
-  later. The open's and the reverse's cover every screen; the grow's, the shift's and a desktop added or removed
-  cover only their bar's. A close, a click close, a choice or a zoom starting under a hide is replayed as it would
-  be, but runs the hide on to its own end, so labels never drawn there never slide or zoom from there; a followed
-  close leaves the labels hidden as the bar goes. A swipe the host has taken ends every hide; one it hasn't, or its
-  release, doesn't. Tracking's end clears them.
+  the labels empty. Hides on the same screen merge: the later trigger and the later end. The open's and the
+  reverse's cover every screen (`on: nil`, passed explicitly); the grow's, the shift's and a desktop added or removed
+  cover only their bar's. A replayed motion starting under a hide is replayed as it would be, but holds the hides of
+  the screens it moves until it ends, so labels never drawn there never move from there. That happens in one place,
+  the `didSet` of `slide` and of `zoom`: a slide (the open, the closes, the click close, the choice, the reverse)
+  moves every bar and holds every hide; the zoom holds its screen's and every screen's. B4's grow and shift replays,
+  once they start under hides, go through the same site (a `didSet` on `grow` and `shift`, holding their screen's). A
+  followed close leaves the labels hidden as the bar goes. A swipe the host has taken, whether while the fingers are
+  down or as they lift, ends the hides of every screen, its motion being up and down; a bar's sideways hides stay. One
+  it hasn't taken ends none. Tracking's end clears them.
 - R59. `BarMotionTests.triggers` copies by hand where the tracker starts each replay and hide. A new trigger, or a
   hide at a new site, needs its row there and a `MotionHiddenTests` test. The add and remove hides time their span
   from the window server's "began" where it came, as R56 has it, even when the reading shows them later. A hidden add

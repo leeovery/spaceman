@@ -133,7 +133,7 @@ extension MissionControlLabels {
             }
         }
         logOutcome("Spaces Bar found, \(labels.count) labels shown")
-        overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
+        overlay.render(labels, retraction: 0, slide: nil, redrawing: false, held: [])
         showingRestingLabels = true
         return true
     }
@@ -148,7 +148,7 @@ extension MissionControlLabels {
         isTracking = true
         trackingStarted = environment.now()
         if let span = environment.source.motion.open?.span {
-            hide(for: span, from: trackingStarted)
+            hide(for: span, from: trackingStarted, on: nil)
             record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
         }
         let screens = environment.screens()
@@ -300,16 +300,18 @@ extension MissionControlLabels {
         }
         if swipe.gesture != confirmedGesture, swipe.state != .idle, dockTookSwipe(dock: dock) {
             confirmedGesture = swipe.gesture
+            // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
+            hides.removeAll { $0.screen == nil }
         }
         recordSwipe()
 
         switch placement(reading: reading, dock: dock, now: now, frameTime: frameTime) {
         case .hidden:
-            // Under a motion's hide the windows stay in, empty, so the labels come back on time.
             if hides.isEmpty {
                 overlay.hide()
             } else {
-                overlay.render([], retraction: retraction, slide: nil, redrawing: false)
+                overlay.render([], retraction: retraction, slide: nil, redrawing: false,
+                               held: heldScreens(of: layouts.isEmpty ? restingLayouts : layouts))
             }
             recordDrawn(at: frameTime)
         case .gone:

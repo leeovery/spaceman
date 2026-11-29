@@ -47,7 +47,9 @@ protocol BarReader: AnyObject {
 protocol LabelDrawing: AnyObject {
     var isShowing: Bool { get }
     var debugState: String { get }
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool)
+    /// Draws `labels`, the windows of the `held` screens, which a hidden motion keeps empty, kept in and on top.
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect])
     func prepare(screens: [CGRect])
     func hide()
     func close()

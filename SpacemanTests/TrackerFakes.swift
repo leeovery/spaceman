@@ -354,6 +354,8 @@ final class FakeLabelDrawing: LabelDrawing {
         let retraction: CGFloat
         let slide: TimedSlide?
         let redrawing: Bool
+        /// The screens a hidden motion keeps empty, their windows kept in.
+        let held: [CGRect]
     }
 
     private(set) var renders: [Render] = []
@@ -365,9 +367,11 @@ final class FakeLabelDrawing: LabelDrawing {
 
     var debugState: String { "" }
 
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool) {
-        renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing))
-        if !labels.isEmpty { isShowing = true }
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+    ) {
+        renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
+        if !labels.isEmpty || !held.isEmpty { isShowing = true }
     }
 
     func prepare(screens: [CGRect]) {
