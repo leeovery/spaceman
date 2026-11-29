@@ -180,9 +180,6 @@ final class MissionControlLabels {
     /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
-    static let growAnswerLimit: TimeInterval = 1.0
-
     /// Gap between neighbouring labels.
     static let labelGap: CGFloat = 4
 

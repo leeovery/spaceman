@@ -2,9 +2,9 @@
 //  MissionControlLabels+Tracking.swift
 //  Spaceman
 //
-//  Turning the labels on and off, the poll that looks for Mission Control while it is closed, and tracking it
-//  from when it appears until it is gone: each display frame, the bar's place taken from the latest reading
-//  and the labels drawn there.
+//  Turning the labels on and off and resetting them; the poll that looks for Mission Control while it is closed,
+//  drawing the bars at rest where tracking is off; and tracking from when Mission Control appears until it is gone:
+//  each display frame's tick, and the labels drawn where it puts them.
 //
 
 import AppKit
@@ -27,9 +27,6 @@ extension MissionControlLabels {
 
     /// Fraction of interval the poll may be late.
     private static let pollToleranceFraction = 0.2
-
-    /// How often to read what the screens show behind their bars while Mission Control is closed.
-    private static let backgroundsInterval: TimeInterval = 1
 
     /// Whether the labels are on: looking for Mission Control, and following it once it opens.
     var isRunning: Bool { stopPolling != nil }
@@ -140,35 +137,7 @@ extension MissionControlLabels {
         return true
     }
 
-    // MARK: - Dock tracking
-
-    /// Reads what the screens show behind their bars, at most every `backgroundsInterval`, for the native look.
-    /// Never as Mission Control opens: each read asks another process, 1.5-5ms at rest and maybe much longer while
-    /// the system is busy opening it, and nothing should hold up the labels' first frame.
-    private func readBackgroundsIfDue() {
-        let now = environment.now()
-        guard environment.features.contains(.nativeLook),
-              Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
-              environment.labelStyle() == .nativeLook
-        else { return }
-        closedBackgroundsReadAt = now
-        closedBackgrounds = environment.backgrounds()
-    }
-
-    /// Reads what the screens show once this turn of the run loop is done, if it is due then and the labels are on: a
-    /// turn that ends tracking can begin it again straight away, as a fresh open does.
-    func readBackgroundsSoon() {
-        environment.onMain { [weak self] in
-            guard let self, self.isRunning else { return }
-            self.readBackgroundsIfDue()
-        }
-    }
-
-    /// Whether what the screens show is due to be read at `now`, last read at `readAt`, or not since a Space switch,
-    /// nor ever (nil): every `backgroundsInterval`, and never while Mission Control is being tracked.
-    static func backgroundsDue(at now: TimeInterval, readAt: TimeInterval?, tracking: Bool) -> Bool {
-        !tracking && now - (readAt ?? -.infinity) >= backgroundsInterval
-    }
+    // MARK: - Tracking, from Mission Control appearing until it is gone
 
     func beginTracking() {
         let bundleID = environment.host.bundleID
@@ -196,31 +165,6 @@ extension MissionControlLabels {
         record(String(format: "tracking began in %.1fms", (environment.now() - trackingStarted) * 1000))
         noteWindowsOverBars(at: "tracking began", dockPID: pid, screens: screens)
         tick()
-    }
-
-    /// Lists the windows over the bars off the main thread and notes them in the recording, as at `moment`, with the
-    /// level they would give the label windows. Only noted: under the menu bar's level macOS moves a window below
-    /// the menu bar, and the list at tracking start lacks Mission Control's windows, so applying it put the labels
-    /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
-    /// window server.
-    func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.host.bundleID)
-        else { return }
-        let areas = (screens ?? environment.screens()).map { screen in
-            CGRect(origin: screen.frame.origin, size: CGSize(
-                width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
-        }
-        let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
-        environment.offMain { [weak self] in
-            let windows = windowsOnScreen()
-            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, dockPID: pid)
-            onMain {
-                guard let self else { return }
-                self.record("windows over the bar (\(moment)): "
-                            + (windows.map { MissionControlLabelOverlay.describe($0, over: areas) } ?? "no list"))
-                self.record("overlay level \(chosen.level) would be: \(chosen.reason)")
-            }
-        }
     }
 
     /// Matches the layouts kept from earlier sessions afresh, in this session's style and with the names

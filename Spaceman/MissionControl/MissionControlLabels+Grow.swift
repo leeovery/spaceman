@@ -10,6 +10,9 @@ import AppKit
 
 extension MissionControlLabels {
 
+    /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
+    static let growAnswerLimit: TimeInterval = 1.0
+
     /// Where the pointer is, each frame: global event monitors hear nothing while Mission Control is up.
     func followPointer(at time: TimeInterval) {
         let point = environment.axMouseLocation()
