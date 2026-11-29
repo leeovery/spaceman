@@ -179,9 +179,9 @@ final class MissionControlTraceTests: XCTestCase {
         return Set(spy.asked)
     }
 
-    /// The tracker and its reader ask where the Dock puts the bars' parts of the environment's geometry and of
-    /// nothing else: a spy wrapping the Dock's, noting each question and changing no answer, hears a grow's, a
-    /// hover's, a click on a close button's, a drag's and a strip's questions, and their traces are as they were.
+    /// Each question of where the Dock puts the bars' parts is asked through the environment's geometry: a spy given
+    /// in its place, wrapping the Dock's, noting each question and changing no answer, hears a grow's, a hover's, a
+    /// click on a close button's, a drag's and a strip's questions, and their traces are as they were.
     func testEveryQuestionOfTheBarsGeometryIsAskedOfTheEnvironments() throws {
         XCTAssertTrue(asked(by: testGrowsOntoAMagnifyingBar).isSuperset(of: ["showsThumbnails(_:)", "centred(_:)"]))
         XCTAssertTrue(asked(by: testHoverOnAMagnifyingBar).isSuperset(of: ["hover(on:pointer:)", "hoverPasses(on:)"]))

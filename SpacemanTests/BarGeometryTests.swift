@@ -435,6 +435,28 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - Each host's
 
+    /// Only the host makes its geometry: nowhere else in the app is the Dock's or WindowManager's made, or a static of
+    /// either asked, so every question of the bar's geometry goes to the one the environment hands on.
+    func testNothingInTheAppButTheHostMakesAGeometryOrAsksItsStatics() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Spaceman")
+        let homes: Set = ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]
+        let uses = ["DockGeometry", "WindowManagerGeometry"].flatMap { [$0 + "(", $0 + "."] }
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+        var read = 0
+        var strays: [String] = []
+        for case let file as URL in files where file.pathExtension == "swift" {
+            if homes.contains(file.lastPathComponent) { continue }
+            read += 1
+            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            for (number, line) in lines.enumerated() where uses.contains(where: line.contains) {
+                strays.append("\(file.lastPathComponent):\(number + 1)")
+            }
+        }
+        XCTAssertGreaterThan(read, 50, "the app's sources weren't found at \(app.path)")
+        XCTAssertEqual(strays, [])
+    }
+
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {
         XCTAssertTrue(SpacesBarHost.dock.geometry(tunedBy: defaults) is DockGeometry)
         let windowManager = SpacesBarHost.windowManager.geometry(tunedBy: defaults)
