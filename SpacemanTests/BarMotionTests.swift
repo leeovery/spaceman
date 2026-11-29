@@ -127,3 +127,164 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(keyframes.last?.dy ?? .nan, 0, accuracy: 1e-9)
     }
 }
+
+/// The tracker on fakes, on the Dock but for a motion of the bar its host doesn't replay: the labels follow the
+/// reader's end state as it comes instead.
+final class MotionNotReplayedTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    private var system: FakeSystem!
+    private let overlay = FakeLabelDrawing()
+    private let swipe = FakeSwipeSource()
+    private let reader = FakeBarReader()
+    private let clock = FakeFrameClock()
+    private let offTheBars = CGPoint(x: 1259, y: 623)
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "MotionNotReplayedTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+        system = FakeSystem(defaults: defaults)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    /// A tracker on the Dock, its motion as `adjust` leaves it.
+    private func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
+        var environment = system.environment()
+        adjust(&environment.motion)
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    /// `bar` showing spaces 1 on, `retraction` of the way off its screen.
+    private func layout(_ bar: DockBar, retraction: CGFloat = 0) -> BarLayout {
+        bar.layout(
+            spaces: (1...bar.count).map(String.init), retraction: retraction, labelsUnnamed: true, storedNames: [:])
+    }
+
+    /// A frame, the reader answering with `bars`, the first thumbnail of each selected, or with no bar; a new
+    /// measurement of them if `measured`.
+    private func frame(showing bars: [BarLayout], measured: Bool = false) {
+        system.now += clock.frameDuration
+        reader.answer(layouts: bars, barFrame: bars.first?.frame, selected: bars.map { _ in 0 }, at: system.now,
+                      measured: measured)
+        clock.frame(target: system.now + clock.frameDuration)
+    }
+
+    /// Mission Control opened onto `bar`, at rest for long enough that the labels have settled on it.
+    private func open(_ labels: MissionControlLabels, onto bar: BarLayout) {
+        labels.missionControlBegan(at: system.now)
+        frame(showing: [bar], measured: true)
+        for _ in 0..<20 { frame(showing: [bar]) }
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    // MARK: Opening and closing
+
+    func testWithoutAnOpenTheLabelsWaitForTheReadersFirstBar() {
+        let labels = makeLabels { $0.open = nil }
+        let names = layout(.names(3))
+        labels.restingLayouts = [names]
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.count, 0)
+
+        frame(showing: [names], measured: true)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertNil(overlay.renders.last?.slide)
+    }
+
+    func testWithoutACloseTheLabelsGoUpWithTheBarAsReportedAndGoWithIt() {
+        let labels = makeLabels { $0.close = nil }
+        open(labels, onto: layout(.names(3)))
+
+        frame(showing: [layout(.names(3), retraction: 1)])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 1)
+        XCTAssertTrue(labels.isTracking)
+
+        frame(showing: [])
+        XCTAssertFalse(labels.isTracking)
+    }
+
+    /// As Ctrl+Up has it: Mission Control gone from the reader with the bar at rest.
+    func testWithoutACloseABarGoneFromRestTakesTheLabelsWithIt() {
+        let labels = makeLabels { $0.close = nil }
+        open(labels, onto: layout(.names(3)))
+
+        frame(showing: [])
+        XCTAssertNil(labels.slide)
+        XCTAssertFalse(labels.isTracking)
+    }
+
+    func testWithoutAnExpandedCloseTheLabelsGoUpWithTheThumbnailsAsReported() {
+        let labels = makeLabels { $0.closeExpanded = nil }
+        open(labels, onto: layout(.thumbnails(3)))
+
+        frame(showing: [layout(.thumbnails(3), retraction: 1)])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 1)
+    }
+
+    func testWithoutAClickCloseAClickOffTheBarsLeavesTheLabelsWithTheBar() {
+        let labels = makeLabels { $0.clickClose = nil }
+        let thumbnails = layout(.thumbnails(3))
+        open(labels, onto: thumbnails)
+
+        labels.handleClick(at: offTheBars)
+        XCTAssertNil(labels.slide)
+        frame(showing: [thumbnails])
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    func testWithoutAChoiceAClickOnTheCurrentDesktopLeavesTheLabelsWithTheBar() {
+        let labels = makeLabels { $0.choose = nil }
+        let thumbnails = layout(.thumbnails(3))
+        open(labels, onto: thumbnails)
+
+        labels.handleClick(at: DockBar.thumbnails(3).point(at: 0))
+        XCTAssertNil(labels.slide)
+        XCTAssertNil(labels.zoom)
+        frame(showing: [thumbnails])
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    /// A replayed close turned back, the reader reporting the bar coming back in: the labels go back with it at once.
+    func testWithoutAReverseAReplayedCloseTurnedBackFollowsTheReader() {
+        let labels = makeLabels { $0.reverse = nil }
+        let names = layout(.names(3))
+        open(labels, onto: names)
+        frame(showing: [layout(.names(3), retraction: 1)])
+        XCTAssertNotNil(labels.slide)
+
+        frame(showing: [names])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertNil(overlay.renders.last?.slide)
+    }
+
+    /// Mission Control asked back while closing, as the window server says: the replayed close stops, and the labels
+    /// follow the reader.
+    func testWithoutAReverseMissionControlAskedBackStopsTheReplayedClose() {
+        let labels = makeLabels { $0.reverse = nil }
+        let names = layout(.names(3))
+        open(labels, onto: names)
+        frame(showing: [layout(.names(3), retraction: 1)])
+        XCTAssertNotNil(labels.slide)
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertNil(labels.slide)
+        XCTAssertTrue(labels.isTracking)
+        frame(showing: [names])
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+}

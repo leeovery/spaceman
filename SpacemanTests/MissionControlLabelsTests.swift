@@ -699,7 +699,7 @@ final class MissionControlLabelsTests: XCTestCase {
             clickedAt: CGPoint(x: 600, y: 140), bars: [thumbnails], geometry: geometry))
         XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [names], geometry: geometry))
         XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [], geometry: geometry))
-        XCTAssertTrue(MissionControlLabels.clickTimings.contains(DockMotion.clickClose))
+        XCTAssertTrue(SpacesBarHost.dock.motion.clickTimings.contains(DockMotion.clickClose))
     }
 
     /// As Mission Control closes, macOS brings the menu bar back over its captions: the label windows sit just above

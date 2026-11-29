@@ -1087,7 +1087,7 @@ final class MissionControlLabels {
         if let dock {
             // A close from the keyboard or a click: the Dock reports the bar fully up at once.
             if retraction <= Self.restSlack, dock >= 0.9 {
-                return startClose(reference: readingChangedAt, frameTime: frameTime)
+                return startClose(reference: readingChangedAt) ?? .at(dock)
             }
             return .at(dock)
         }
@@ -1096,7 +1096,7 @@ final class MissionControlLabels {
         // The bar has gone. From rest, a close is starting: Ctrl+Up drops Mission Control from the
         // Dock's Accessibility as the bar starts up. From off the screen, one has ended.
         if sawBar, retraction <= Self.restSlack, !restingLayouts.isEmpty {
-            return startClose(reference: readingChangedAt, frameTime: frameTime)
+            return startClose(reference: readingChangedAt) ?? .gone
         }
         return .gone
     }
@@ -1115,13 +1115,14 @@ final class MissionControlLabels {
         }
         if !timed.isFinished(at: frameTime) {
             // A close turned back: the Dock reports the bar coming back in.
-            if closing, !Self.clickTimings.contains(timed.timing), let dock, dock <= Self.restSlack,
+            if closing, !environment.motion.clickTimings.contains(timed.timing), let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
-                let reverse = TimedSlide(timing: DockMotion.reverse, reference: readingChangedAt,
-                                         from: timed.retraction(at: readingChangedAt), to: 0)
-                slide = reverse
+                slide = environment.motion.reverse.map {
+                    TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
+                               to: 0)
+                }
                 record("reverse", at: readingChangedAt)
-                return .slide(reverse)
+                return slide.map(Placement.slide) ?? .at(dock)
             }
             return .slide(timed)
         }
@@ -1139,14 +1140,11 @@ final class MissionControlLabels {
         return .gone
     }
 
-    /// Closes timed from a click, which the Dock may still report at rest just after: never turned back.
-    static let clickTimings = [DockMotion.choose, DockMotion.clickClose]
-
-    /// Starts replaying the close the Dock has just begun, timed from `reference`.
-    private func startClose(reference: TimeInterval, frameTime: TimeInterval) -> Placement {
+    /// Starts replaying the close the Dock has just begun, timed from `reference`; nil when the host's isn't replayed.
+    private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
-        let close = TimedSlide(timing: expanded ? DockMotion.closeExpanded : DockMotion.close,
-                               reference: reference, from: retraction, to: 1)
+        guard let timing = expanded ? environment.motion.closeExpanded : environment.motion.close else { return nil }
+        let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")

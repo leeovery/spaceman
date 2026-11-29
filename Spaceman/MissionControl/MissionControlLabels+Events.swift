@@ -46,7 +46,7 @@ extension MissionControlLabels {
         else {
             if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
-                slide = TimedSlide(timing: DockMotion.clickClose, reference: time, from: 0, to: 1)
+                slide = environment.motion.clickClose.map { TimedSlide(timing: $0, reference: time, from: 0, to: 1) }
                 record("close expanded from a click", at: time)
                 noteWindowsOverBars(at: "closing")
             }
@@ -61,7 +61,7 @@ extension MissionControlLabels {
         noteMotion()
         if current {
             // This desktop: Mission Control closes, the bar sliding up.
-            slide = TimedSlide(timing: DockMotion.choose, reference: time, from: 0, to: 1)
+            slide = environment.motion.choose.map { TimedSlide(timing: $0, reference: time, from: 0, to: 1) }
             record("chose this desktop", at: time)
             noteWindowsOverBars(at: "closing")
             return
@@ -210,7 +210,9 @@ extension MissionControlLabels {
         if isTracking {
             // Asked back while closing: the Dock turns the bar around from where it is.
             if let timed = slide, timed.to > timed.from {
-                slide = TimedSlide(timing: DockMotion.reverse, reference: time, from: timed.retraction(at: time), to: 0)
+                slide = environment.motion.reverse.map {
+                    TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
+                }
                 record("reverse", at: time)
             } else if slide == nil {
                 // Open already: a desktop is being added or removed, or a thumbnail dragged.
@@ -224,9 +226,10 @@ extension MissionControlLabels {
             }
             return
         }
-        // Without an earlier session's layout there is nothing to slide in: wait for the Dock.
-        if !restingLayouts.isEmpty {
-            slide = TimedSlide(timing: DockMotion.open, reference: time, from: 1, to: 0)
+        // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
+        // the Dock.
+        if !restingLayouts.isEmpty, let open = environment.motion.open {
+            slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }
         beginTracking()
