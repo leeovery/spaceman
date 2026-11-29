@@ -315,6 +315,7 @@ struct FrameInfo {
 nonisolated(unsafe) var filmHeight = 200.0
 let filmRate = 60
 let spacemanID = "com.leeovery.Spaceman"
+let windowManagerID = "com.apple.WindowManager"
 nonisolated(unsafe) var films: [Film] = []
 
 func startFilms(in dir: URL) throws {
@@ -1069,6 +1070,7 @@ struct Driver {
 func runProbe(_ probe: Probe) {
     let opener = Driver(expected: 0)
     pointer.jump(to: Driver.clickPoint)
+    probe.recordWindows("before opening")
     opener.openMissionControl()
     guard let state = waitFor("names row", within: 2, { $0.open && BarShape.namesRow($0.buttons) }) else {
         abortRun("probe: no names row; bar is \(opener.current().logLine)")
@@ -1093,15 +1095,23 @@ func runProbe(_ probe: Probe) {
 
 // MARK: - Probe
 
-/// B0's read-only checks, each line `probe <layout>: ...`: the displays, then every Spaces Bar WindowManager has, on
-/// any display: its group's frame, the attributes its group, list and buttons offer, its list's AXSelectedChildren,
-/// every element under it, and the buttons outside its list, one of which is the add button.
+/// B0's read-only checks, each line `probe <layout>: ...`: the windows over the bar (`WindowCensus`), the displays,
+/// then every Spaces Bar WindowManager has, on any display: its group's frame, the attributes its group, list and
+/// buttons offer, its list's AXSelectedChildren, every element under it, and the buttons outside its list, one of
+/// which is the add button.
 struct Probe {
     let windowManager: AXUIElement
+
+    /// The windows alone, as before Mission Control opens.
+    func recordWindows(_ point: String) {
+        log.mark("probe \(point)")
+        WindowCensus.record { log.line("probe \(point): \($0)") }
+    }
 
     func record(_ layout: String) {
         log.mark("probe \(layout)")
         let say = { (text: String) in log.line("probe \(layout): \(text)") }
+        WindowCensus.record(say)
         for display in activeDisplays() {
             let main = display == CGMainDisplayID() ? ", main" : ""
             say("display \(display) at \(numbers(CGDisplayBounds(display)))\(main)")
@@ -1171,6 +1181,94 @@ func activeDisplays() -> [CGDirectDisplayID] {
     var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
     guard CGGetActiveDisplayList(count, &displays, &count) == .success else { return [] }
     return Array(displays.prefix(Int(count)))
+}
+
+// MARK: - Windows over the bar
+
+/// One window from the window server's list.
+struct ListedWindow {
+    let id: Int
+    let layer: Int
+    let owner: String
+    let pid: pid_t
+    let alpha: Double
+    let bounds: CGRect
+    let onScreen: Bool
+
+    init?(_ entry: [String: Any]) {
+        guard let layer = entry[kCGWindowLayer as String] as? Int, let pid = entry[kCGWindowOwnerPID as String] as? Int,
+              let box = entry[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation: box)
+        else { return nil }
+        id = entry[kCGWindowNumber as String] as? Int ?? 0
+        self.layer = layer
+        owner = entry[kCGWindowOwnerName as String] as? String ?? "?"
+        self.pid = pid_t(pid)
+        alpha = entry[kCGWindowAlpha as String] as? Double ?? 1
+        self.bounds = bounds
+        onScreen = entry[kCGWindowIsOnscreen as String] as? Bool ?? false
+    }
+
+    var logField: String {
+        "#\(id) layer \(layer) \"\(owner)\" pid \(pid) alpha \(number(CGFloat(alpha))) at \(numbers(bounds)) "
+            + (onScreen ? "on screen" : "off screen")
+    }
+}
+
+/// Whether Spaceman's labels can show over the bar: Spaceman's own state, every window on screen over the bar's band,
+/// Spaceman's windows wherever they are, and a verdict line. The shown films have never held a label, and this tells
+/// a Spaceman that drew nothing from labels that WindowManager's windows cover.
+enum WindowCensus {
+    /// The level the overlay's label windows take (`MissionControlLabelOverlay.defaultLevel`).
+    static let labelLevel = Int(CGWindowLevelForKey(.screenSaverWindow)) + 1
+    /// The thumbnails' band, the bar at its tallest, on the main display.
+    static var band: CGRect {
+        let main = CGDisplayBounds(CGMainDisplayID())
+        return CGRect(x: main.minX, y: main.minY, width: main.width, height: 147)
+    }
+
+    static func record(_ say: (String) -> Void) {
+        let spaceman = NSRunningApplication.runningApplications(withBundleIdentifier: spacemanID)
+        if spaceman.isEmpty { say("Spaceman (\(spacemanID)) isn't running") }
+        for app in spaceman {
+            let version = app.bundleURL.flatMap { Bundle(url: $0) }?
+                .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+            say("Spaceman running: pid \(app.processIdentifier), version \(version), "
+                + "at \(app.bundleURL?.path ?? "?")")
+        }
+        let spacemanPIDs = Set(spaceman.map(\.processIdentifier))
+        let all = windows()
+        let over = all.filter { $0.onScreen && $0.bounds.intersects(band) }
+        say("\(over.count) windows on screen over the bar's band \(numbers(band)); the labels' level is \(labelLevel)")
+        for window in over { say("window over the bar: \(window.logField)") }
+        let own = all.filter { spacemanPIDs.contains($0.pid) }
+        for window in own { say("Spaceman window: \(window.logField)") }
+        say(verdict(over: over, spaceman: spacemanPIDs, ownCount: own.count))
+    }
+
+    /// Plainly, whether Spaceman has a window over the bar and at what level, against WindowManager's highest there.
+    static func verdict(over: [ListedWindow], spaceman: Set<pid_t>, ownCount: Int) -> String {
+        let windowManager = Set(NSRunningApplication.runningApplications(withBundleIdentifier: windowManagerID)
+            .map(\.processIdentifier))
+        let top = over.filter { windowManager.contains($0.pid) }.map(\.layer).max()
+        let theirs = top.map { "WindowManager's highest window over the bar is at level \($0)" }
+            ?? "WindowManager has no window over the bar"
+        guard !spaceman.isEmpty else { return "verdict: Spaceman isn't running; \(theirs)" }
+        let mine = over.filter { spaceman.contains($0.pid) }.map(\.layer)
+        guard let highest = mine.max() else {
+            return "verdict: Spaceman has no window on screen over the bar (\(ownCount) windows in all); \(theirs)"
+        }
+        let levels = Set(mine).sorted().map(String.init).joined(separator: ", ")
+        let against = top.map { highest > $0 ? "above" : highest == $0 ? "level with" : "below" }
+        return "verdict: Spaceman has \(mine.count) windows over the bar, at level \(levels); \(theirs)"
+            + (against.map { "; Spaceman's highest is \($0) it" } ?? "")
+    }
+
+    /// Every window the window server lists, on screen or not, at any level.
+    static func windows() -> [ListedWindow] {
+        let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap(ListedWindow.init)
+    }
 }
 
 // MARK: - Main
@@ -1260,7 +1358,7 @@ func prepare(_ dir: URL) {
     if CGDisplayIsAsleep(main) != 0 || session["CGSSessionScreenIsLocked"] as? Bool == true {
         abortRun("the screen is asleep or locked: there's nothing to film")
     }
-    guard let wm = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.WindowManager").first
+    guard let wm = NSRunningApplication.runningApplications(withBundleIdentifier: windowManagerID).first
     else { abortRun("WindowManager isn't running") }
     WindowServer.listen()
     WindowServer.checkDelivery()
