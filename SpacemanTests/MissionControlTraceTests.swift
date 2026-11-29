@@ -21,6 +21,8 @@ final class MissionControlTraceTests: XCTestCase {
 
     private var suiteName: String!
     private var defaults: UserDefaults!
+    /// The geometry each harness is given, if any, in place of its host's.
+    private var geometry: BarGeometry?
 
     private let began = WindowServerEvents.missionControlBegan
     private let ended = WindowServerEvents.missionControlEnded
@@ -30,6 +32,11 @@ final class MissionControlTraceTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        useFreshDefaults()
+    }
+
+    /// Defaults of a suite of their own, with each key the tracker reads set.
+    private func useFreshDefaults() {
         suiteName = "MissionControlTraceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
         // Each key the tracker reads, set here, so no value in the app's or the global domain reaches it.
@@ -49,7 +56,8 @@ final class MissionControlTraceTests: XCTestCase {
         otherDesktops: Int = 4, frameRate: Double = 60, windowServerTells: Bool = true
     ) -> DockTraceHarness {
         DockTraceHarness(defaults: defaults, desktops: desktops, style: style, screens: screens,
-                         otherDesktops: otherDesktops, frameRate: frameRate, windowServerTells: windowServerTells)
+                         otherDesktops: otherDesktops, frameRate: frameRate, windowServerTells: windowServerTells,
+                         geometry: geometry)
     }
 
     // MARK: Script
@@ -155,6 +163,38 @@ final class MissionControlTraceTests: XCTestCase {
         }
         XCTAssertFalse(tests.isEmpty)
         XCTAssertEqual(GoldenTraces.dock.orphans(among: tests), [])
+    }
+
+    // MARK: The environment's geometry
+
+    /// The questions `scenario`, a test of a golden trace, asks of a spy wrapping the Dock's geometry, given to its
+    /// harness in place of the Dock's own, in defaults of its own; its trace checked against its golden as ever.
+    private func asked(by scenario: () throws -> Void) rethrows -> Set<String> {
+        defaults.removePersistentDomain(forName: suiteName)
+        useFreshDefaults()
+        let spy = SpyGeometry()
+        geometry = spy
+        defer { geometry = nil }
+        try scenario()
+        return Set(spy.asked)
+    }
+
+    /// The tracker and its reader ask where the Dock puts the bars' parts of the environment's geometry and of
+    /// nothing else: a spy wrapping the Dock's, noting each question and changing no answer, hears a grow's, a
+    /// hover's, a click on a close button's, a drag's and a strip's questions, and their traces are as they were.
+    func testEveryQuestionOfTheBarsGeometryIsAskedOfTheEnvironments() throws {
+        XCTAssertTrue(asked(by: testGrowsOntoAMagnifyingBar).isSuperset(of: ["showsThumbnails(_:)", "centred(_:)"]))
+        XCTAssertTrue(asked(by: testHoverOnAMagnifyingBar).isSuperset(of: ["hover(on:pointer:)", "hoverPasses(on:)"]))
+        XCTAssertTrue(asked(by: testDesktopsAddedAndRemoved).isSuperset(of: [
+            "closeButton(on:clickedAt:)", "predictedCentres(count:shown:screenMinX:screenWidth:width:spacing:)",
+        ]))
+        XCTAssertTrue(asked(by: testADragReordersTheDesktops).isSuperset(of: [
+            "grabOffset(pointerX:thumbnailMidX:)", "dragGap(from:centres:middleX:)",
+        ]))
+        XCTAssertTrue(try asked(by: testTheNativeLook).isSuperset(of: [
+            "captionCentres(below:labelHeight:)", "plateCeiling(underThumbnailWidth:barHeight:screen:current:)",
+            "retraction(bar:screen:)", "travel(ofBar:)",
+        ]))
     }
 
     // MARK: Opening and closing

@@ -204,7 +204,7 @@ struct DockBar: CustomStringConvertible {
     /// of its place, so a reader can follow it as the Dock moves it.
     func measured(
         spaces: [String], shows: [String]? = nil, retraction: CGFloat = 0, labelsUnnamed: Bool,
-        storedNames: [String: SpaceNameInfo], element: (String) -> AXUIElement
+        storedNames: [String: SpaceNameInfo], geometry: BarGeometry = DockGeometry(), element: (String) -> AXUIElement
     ) -> (layout: BarLayout, mismatch: String?) {
         let lift = retraction * height
         let shown = shows ?? spaces
@@ -214,7 +214,7 @@ struct DockBar: CustomStringConvertible {
                     untitled.contains(place) ? "" : "Desktop \(place + 1)")
         }
         let matched = MissionControlLabels.captions(
-            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: DockGeometry(),
+            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry,
             labelHeight: FakeText.labelHeight)
         let layout = BarLayout(
             bar: nil, firstButton: found.first?.element,
@@ -315,6 +315,8 @@ final class FakeDockReader: BarReader {
     private var lastLag: TimeInterval?
     /// Each thumbnail's element, by the space it shows.
     private var elements: [String: AXUIElement] = [:]
+    /// Where the bars' parts are as the reader places them: the tracker's geometry, as the Dock reader is given it.
+    var geometry: BarGeometry = DockGeometry()
 
     /// A reader of a Dock at `now`, showing each display's `spaces`, named as `storedNames`.
     init(
@@ -496,7 +498,7 @@ final class FakeDockReader: BarReader {
             let frames = layout.buttons.map { Self.frame(of: $0.element, in: now) }
             guard let followed = layout.following(
                 count: now.buttons.count, frames: frames.contains(nil) ? nil : frames.compactMap { $0 },
-                geometry: DockGeometry(), labelHeight: FakeText.labelHeight)
+                geometry: geometry, labelHeight: FakeText.labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -519,7 +521,7 @@ final class FakeDockReader: BarReader {
             else { return nil }
             return bar.measured(spaces: spaces(screen.displayID), shows: shown.lists[screen.displayID],
                                 retraction: shown.retraction, labelsUnnamed: labelsUnnamed,
-                                storedNames: storedNames(), element: element(for:))
+                                storedNames: storedNames(), geometry: geometry, element: element(for:))
         }
     }
 
