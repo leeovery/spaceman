@@ -3,8 +3,8 @@
 //  SpacemanTests
 //
 //  What every golden trace of the Mission Control labels shares, whichever macOS's Spaces Bar its harness drives: the
-//  trace and how it is written, the overlay, reader, trackpad and world that write to it, and the golden files it is
-//  checked against.
+//  trace and how it is written, the overlay, reader, trackpad and world that write to it, the run of fake time that
+//  drives the tracker, and the golden files it is checked against.
 //
 
 import AppKit
@@ -476,6 +476,135 @@ extension TrackerEnvironment {
             return makeCaptionWatcher()
         }
         return traced
+    }
+}
+
+// MARK: - Driving the tracker
+
+/// The tracker on fakes, driven over fake time whichever macOS's Spaces Bar a harness fakes: display frames `frameRate`
+/// times a second, each a frame ahead of the screen, and the polls run on their schedule. Every moment driven, and all
+/// the tracker draws and asks then, is written to `log`, through the tracing overlay, trackpad and world it is given.
+/// A harness fakes its host in `system` and `environment`, then makes the tracker with its reader (`attach(reader:)`).
+///
+/// A step scripted at a frame's instant runs before that frame.
+class TraceRun {
+
+    let system: FakeSystem
+    let swipe: TracingSwipe
+    let clock = FakeFrameClock()
+    let log: TraceLog
+    let frameDuration: TimeInterval
+    /// When the trace starts.
+    let start: TimeInterval
+    /// The world the tracker is given, what it asks of it traced.
+    var environment: TrackerEnvironment!
+    private(set) var labels: MissionControlLabels!
+    private var overlay: TracingOverlay!
+    /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
+    private var frames = 0
+    private var nextPolls: [Int: TimeInterval] = [:]
+
+    init(system: FakeSystem, frameRate: Double) {
+        self.system = system
+        frameDuration = 1 / frameRate
+        start = system.now
+        log = TraceLog(origin: start)
+        swipe = TracingSwipe(log: log)
+        let format = TraceFormat(
+            log: log, style: { [unowned self] in self.labels.labelStyle }, name: system.text.name(of:),
+            strip: FakeCaptures.strip(of:))
+        overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
+        environment = system.environment().tracing(to: log, format: format)
+    }
+
+    /// Makes the tracker, in `environment` as it is now, reading the bars through `reader`.
+    func attach(reader: BarReader) {
+        labels = MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    /// Until when the main thread is blocked, as while a frame waits on the reader: no step may run before then.
+    var blockedUntil: TimeInterval { -.infinity }
+
+    // MARK: Time
+
+    /// Runs the display's frames and the polls due until `ms` into the trace, in turn, and moves the time there.
+    func wait(until ms: Double) {
+        let target = start + ms / 1000
+        guard target >= system.now - 1e-9 else {
+            return XCTFail("A script runs forwards in time: \(ms)ms is before \(log.seconds(system.now))s")
+        }
+        while true {
+            let frameAt = start + Double(frames + 1) * frameDuration
+            let poll = nextPoll()
+            // What a script does at a frame's or a poll's instant comes first, as an event handled before the
+            // display link fires.
+            if let poll, poll.time < frameAt - 1e-9, poll.time < target - 1e-9 {
+                system.now = poll.time
+                nextPolls[poll.index] = poll.time + system.polls[poll.index].interval
+                step("poll", scripted: false) { system.polls[poll.index].poll() }
+            } else if frameAt < target - 1e-9 {
+                system.now = frameAt
+                frames += 1
+                frame()
+            } else {
+                break
+            }
+        }
+        system.now = target
+    }
+
+    /// The poll due soonest, and when, of those scheduled and not stopped.
+    private func nextPoll() -> (index: Int, time: TimeInterval)? {
+        system.polls.indices.filter { !system.polls[$0].stopped }.map { index in
+            (index, nextPolls[index] ?? system.polls[index].since + system.polls[index].interval + Self.pollLate)
+        }.min { $0.time < $1.time }
+    }
+
+    /// How late each poll runs, within its timer's tolerance, so none falls on a display frame (invented).
+    private static let pollLate: TimeInterval = 0.003
+
+    /// One display frame, if the tracker's clock is running, reaching the screen a frame from now.
+    private func frame() {
+        guard clock.isRunning else { return }
+        step("frame", scripted: false) { clock.frame(target: system.now + frameDuration, duration: frameDuration) }
+    }
+
+    /// A moment: written to the trace, acted, and the work it handed the queues run, and what that work hands on,
+    /// until neither has any left, as the run loop would.
+    func step(_ what: String, scripted: Bool = true, _ action: () -> Void) {
+        if system.now <= blockedUntil + 1e-9 {
+            let fix = scripted ? "move it off the wait" : "the harness runs it while the main thread is still blocked"
+            XCTFail("\(what) at \(log.seconds(system.now)) falls inside a frame's wait, which landed a read answered "
+                    + "at \(log.seconds(blockedUntil)): " + fix)
+        }
+        log.moment(system.now, what)
+        action()
+        repeat {
+            system.main.drain()
+            system.background.drain()
+        } while !system.main.pending.isEmpty || !system.background.pending.isEmpty
+    }
+
+    // MARK: The labels
+
+    // The preference's own observer answers on the real main queue, which a script never runs: each turn of it is
+    // done here as the observer would do it.
+
+    func labelsOn(at ms: Double) {
+        wait(until: ms)
+        step("labels on") {
+            system.defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+            labels.start()
+        }
+    }
+
+    func labelsOff(at ms: Double) {
+        wait(until: ms)
+        step("labels off") {
+            system.defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
+            labels.stop()
+        }
     }
 }
 

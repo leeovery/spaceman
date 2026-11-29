@@ -47,9 +47,9 @@ final class MissionControlTraceTests: XCTestCase {
     private func harness(
         desktops: Int, style: MissionControlLabelStyle = .spaceColors, screens: [ScreenInfo] = [FakeSystem.screen],
         otherDesktops: Int = 4, frameRate: Double = 60, windowServerTells: Bool = true
-    ) -> TraceHarness {
-        TraceHarness(defaults: defaults, desktops: desktops, style: style, screens: screens,
-                     otherDesktops: otherDesktops, frameRate: frameRate, windowServerTells: windowServerTells)
+    ) -> DockTraceHarness {
+        DockTraceHarness(defaults: defaults, desktops: desktops, style: style, screens: screens,
+                         otherDesktops: otherDesktops, frameRate: frameRate, windowServerTells: windowServerTells)
     }
 
     // MARK: Script
@@ -79,32 +79,32 @@ final class MissionControlTraceTests: XCTestCase {
     /// Mission Control opened from the keyboard `ms` in, onto `bars`: the window server says so twice, and the Dock,
     /// busy until the bar has landed, answers with it 280ms on, about when the open's slide ends (`DockMotion.open`
     /// ends 273ms on; when the Dock answers, invented).
-    private func open(_ trace: TraceHarness, onto bars: [DockBar], at ms: Double) {
+    private func open(_ trace: DockTraceHarness, onto bars: [DockBar], at ms: Double) {
         startOpening(trace, at: ms)
         trace.dockShows(bars, at: ms + 280)
     }
 
     /// The start of `open`, for a script with more to do before the Dock answers 280ms on.
-    private func startOpening(_ trace: TraceHarness, at ms: Double) {
+    private func startOpening(_ trace: DockTraceHarness, at ms: Double) {
         trace.dockBusy(until: ms + 280, at: ms)
         trace.windowServer(began, at: ms)
         trace.windowServer(began, at: ms + 5)
     }
 
-    private func open(_ trace: TraceHarness, desktops count: Int, at ms: Double) {
+    private func open(_ trace: DockTraceHarness, desktops count: Int, at ms: Double) {
         open(trace, onto: [.names(count)], at: ms)
     }
 
     /// The Dock growing the names row into `bar` under the pointer, which reached it `ms` in, reporting the
     /// thumbnails 150ms on: the grow starts 86-98ms after the pointer enters and the Dock reports it once well under
     /// way (`DockMotion.expand`); 150 invented within that.
-    private func grow(_ trace: TraceHarness, into bar: DockBar, at ms: Double) {
+    private func grow(_ trace: DockTraceHarness, into bar: DockBar, at ms: Double) {
         trace.dockShows([bar], at: ms + 150)
     }
 
     /// Mission Control opened, and its names row grown into thumbnails under the pointer at the middle name; the
     /// pointer then on that thumbnail.
-    private func openOnThumbnails(_ trace: TraceHarness, desktops count: Int, at ms: Double) {
+    private func openOnThumbnails(_ trace: DockTraceHarness, desktops count: Int, at ms: Double) {
         open(trace, desktops: count, at: ms)
         trace.movePointer(to: name(count / 2, of: count), at: ms + 500)
         grow(trace, into: .thumbnails(count), at: ms + 500)
@@ -114,7 +114,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// Escape `ms` in: the Dock reports the bar fully up at once (as `restingPlacement` has it), and Mission Control
     /// gone from it as the close's slide ends, 300ms on, the window server saying it has ended 30ms after (both
     /// invented).
-    private func escape(_ trace: TraceHarness, at ms: Double) {
+    private func escape(_ trace: DockTraceHarness, at ms: Double) {
         trace.dockSlides(to: 1, at: ms)
         trace.dockShowsNoMissionControl(at: ms + 300)
         trace.windowServer(ended, at: ms + 330)
@@ -124,7 +124,7 @@ final class MissionControlTraceTests: XCTestCase {
 
     /// Checks the trace of the test calling it against its golden, kept in its file, showing where they first part.
     private func assertTrace(
-        _ harness: TraceHarness, test: String = #function, file: StaticString = #filePath, line: UInt = #line
+        _ harness: DockTraceHarness, test: String = #function, file: StaticString = #filePath, line: UInt = #line
     ) {
         GoldenTraces.dock.check(harness.log, test: test, file: file, line: line)
     }
@@ -328,7 +328,7 @@ final class MissionControlTraceTests: XCTestCase {
     // MARK: Hovering
 
     /// The Dock's 16 thumbnails on `screen`, the one under the pointer magnified, as `trace`'s Dock magnifies it.
-    private func magnified(_ trace: TraceHarness, on screen: ScreenInfo = FakeSystem.screen) -> DockBar {
+    private func magnified(_ trace: DockTraceHarness, on screen: ScreenInfo = FakeSystem.screen) -> DockBar {
         trace.magnifying(.thumbnails(16, on: screen))
     }
 
@@ -359,7 +359,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// the Dock magnifying the one under it each frame, a millisecond before the pointer moves on; then once more
     /// where it ends, after the Dock's bars on the screens before it, `others`.
     private func sweep(
-        _ trace: TraceHarness, from x: CGFloat, by step: CGFloat, frames: Int, at ms: Double,
+        _ trace: DockTraceHarness, from x: CGFloat, by step: CGFloat, frames: Int, at ms: Double,
         on screen: ScreenInfo = FakeSystem.screen, before others: [DockBar] = []
     ) {
         var x = x
@@ -520,7 +520,7 @@ final class MissionControlTraceTests: XCTestCase {
     }
 
     /// The pointer dragging `by` points a frame along the thumbnails for `frames` frames from `x`, `ms` in.
-    private func drag(_ trace: TraceHarness, from x: CGFloat, by step: CGFloat, frames: Int, at ms: Double) {
+    private func drag(_ trace: DockTraceHarness, from x: CGFloat, by step: CGFloat, frames: Int, at ms: Double) {
         var x = x
         for frame in 0..<frames {
             x += step
@@ -852,7 +852,7 @@ extension MissionControlTraceTests {
 
     /// A session `ms` in whose names row of `count` grows into thumbnails under the pointer at the middle name, the
     /// Dock reporting them, and closes: the next session knows where they go. Over by `ms` + 1230.
-    private func learnTheThumbnails(_ trace: TraceHarness, of count: Int, at ms: Double) {
+    private func learnTheThumbnails(_ trace: DockTraceHarness, of count: Int, at ms: Double) {
         open(trace, desktops: count, at: ms)
         trace.movePointer(to: name(count / 2, of: count), at: ms + 500)
         grow(trace, into: .thumbnails(count), at: ms + 500)
