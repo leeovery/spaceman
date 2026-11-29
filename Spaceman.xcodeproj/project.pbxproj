@@ -134,6 +134,7 @@
 		07d2f9beaea9a9d0c4d25c4c /* WindowManagerGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */; };
 		578f3b1cbebac147174d00ea /* WindowManagerMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */; };
 		9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */; };
+		71503987414f8122a9dd18da /* SpaceOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = f8b99e744389894adf410457 /* SpaceOrder.swift */; };
 		3940755b61c4e34e69da7c40 /* ReadingQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826394d9171aaeac38a6b0d3 /* ReadingQueue.swift */; };
 /* End PBXBuildFile section */
 
@@ -278,6 +279,7 @@
 		8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManagerGeometry.swift; sourceTree = "<group>"; };
 		5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManagerMotion.swift; sourceTree = "<group>"; };
 		d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarFeatures.swift; sourceTree = "<group>"; };
+		f8b99e744389894adf410457 /* SpaceOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceOrder.swift; sourceTree = "<group>"; };
 		826394d9171aaeac38a6b0d3 /* ReadingQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingQueue.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -454,6 +456,7 @@
 				8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */,
 				5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */,
 				d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */,
+				f8b99e744389894adf410457 /* SpaceOrder.swift */,
 				826394d9171aaeac38a6b0d3 /* ReadingQueue.swift */,
 				073dd535a4c7b2759c2a727c /* MissionControlCaptionLook.swift */,
 				f05b0a7cf0343dff5ea47d0f /* MissionControlLabelStyle.swift */,
@@ -790,6 +793,7 @@
 				07d2f9beaea9a9d0c4d25c4c /* WindowManagerGeometry.swift in Sources */,
 				578f3b1cbebac147174d00ea /* WindowManagerMotion.swift in Sources */,
 				9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */,
+				71503987414f8122a9dd18da /* SpaceOrder.swift in Sources */,
 				3940755b61c4e34e69da7c40 /* ReadingQueue.swift in Sources */,
 				E732CE8A2F90F6BA00B2C067 /* QuickRenameView.swift in Sources */,
 				E732CE962FAA021900B2C067 /* GestureSwitcher.swift in Sources */,
