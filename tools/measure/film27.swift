@@ -155,6 +155,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     func stop() {
         guard let stream else { return }
         self.stream = nil
+        log.line("\(name) stopping")
         do {
             let error: Error? = try blocking("\(name) stop") { done in stream.stopCapture { done($0) } }
             if let error { log.line("\(name) stop: \(error.localizedDescription)") }
