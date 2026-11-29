@@ -22,6 +22,7 @@ final class ReadingQueueTests: XCTestCase {
         }
     }
 
+    /// Turned away while one is under way: a request queued once it is done runs, and the one turned away never has.
     func testAReadingAskedForWhileOneIsUnderWayStartsNothing() {
         let release = DispatchSemaphore(value: 0)
         readings.begin(subject)
@@ -33,6 +34,8 @@ final class ReadingQueueTests: XCTestCase {
         }
         release.signal()
         XCTAssertEqual(readings.latest(waitingUpTo: 1).time, 1)
+        readings.request { session, _, _ in BarReading(session: session, time: 3) }
+        XCTAssertEqual(readings.latest(waitingUpTo: 1).time, 3)
         XCTAssertFalse(second)
     }
 
@@ -49,16 +52,19 @@ final class ReadingQueueTests: XCTestCase {
         XCTAssertEqual(handed?.labelsUnnamed, true)
     }
 
-    /// Stamped as asked for before the read starts, and as answered once it is done.
-    func testTheLatestReadingIsStampedWhenAskedForAndAnswered() {
+    /// Stamped as asked for before the read starts, and as answered once it is done, over whatever the read stamped.
+    func testTheLatestReadingIsStampedWhenAskedForAndAnswered() throws {
         readings.begin(subject)
-        let before = ProcessInfo.processInfo.systemUptime
-        readings.request { session, _, _ in BarReading(session: session, time: 1) }
+        var started: TimeInterval?
+        readings.request { session, _, _ in
+            started = ProcessInfo.processInfo.systemUptime
+            return BarReading(session: session, time: 1, answered: -1, requested: -1)
+        }
         let reading = readings.latest(waitingUpTo: 1)
-        let after = ProcessInfo.processInfo.systemUptime
-        XCTAssertGreaterThanOrEqual(reading.requested, before)
-        XCTAssertGreaterThanOrEqual(reading.answered, reading.requested)
-        XCTAssertLessThanOrEqual(reading.answered, after)
+        let start = try XCTUnwrap(started)
+        XCTAssertLessThanOrEqual(reading.requested, start)
+        XCTAssertLessThanOrEqual(start, reading.answered)
+        XCTAssertGreaterThan(reading.requested, 0)
     }
 
     func testAReadingOfASessionEndedMeanwhileIsDropped() {
@@ -72,18 +78,15 @@ final class ReadingQueueTests: XCTestCase {
         XCTAssertEqual(reading.time, 0)
     }
 
-    /// A reading dropped by its read is left under way: nothing more is read.
-    func testAReadingDroppedByItsReadIsLeftUnderWay() {
+    /// A reading dropped by its read keeps the latest, and the next request reads.
+    func testADroppedReadingKeepsTheLatestAndTheNextRequestReads() {
         readings.begin(subject)
+        readings.request { session, _, _ in BarReading(session: session, time: 1) }
+        _ = readings.latest(waitingUpTo: 1)
         readings.request { _, _, _ in nil }
-        _ = readings.latest(waitingUpTo: 0.05)
-        var again = false
-        readings.request { session, _, _ in
-            again = true
-            return BarReading(session: session)
-        }
-        _ = readings.latest(waitingUpTo: 0.05)
-        XCTAssertFalse(again)
+        XCTAssertEqual(readings.latest(waitingUpTo: 1).time, 1)
+        readings.request { session, _, _ in BarReading(session: session, time: 2) }
+        XCTAssertEqual(readings.latest(waitingUpTo: 1).time, 2)
     }
 
     func testTheLatestReadingWaitsNoLongerThanItsTimeout() {
@@ -110,5 +113,28 @@ final class ReadingQueueTests: XCTestCase {
         readings.request(read)
         _ = readings.latest(waitingUpTo: 1)
         XCTAssertEqual(forced, [true, false])
+    }
+
+    /// Asked for while a reading is under way, a full measurement waits through a request turned away for the next.
+    func testRemeasureSoonSurvivesARequestTurnedAway() {
+        let release = DispatchSemaphore(value: 0)
+        readings.begin(subject)
+        readings.request(held(by: release))
+        readings.remeasureSoon()
+        var turnedAway = false
+        readings.request { session, _, _ in
+            turnedAway = true
+            return BarReading(session: session)
+        }
+        release.signal()
+        _ = readings.latest(waitingUpTo: 1)
+        var forced: Bool?
+        readings.request { session, _, force in
+            forced = force
+            return BarReading(session: session)
+        }
+        _ = readings.latest(waitingUpTo: 1)
+        XCTAssertFalse(turnedAway)
+        XCTAssertEqual(forced, true)
     }
 }

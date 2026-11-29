@@ -20,7 +20,8 @@ final class ReadingQueue {
         var labelsUnnamed = false
     }
 
-    /// Re-measure the bars this often while the bar rests, for reorders and renames.
+    /// The readers' shared cadence: each re-measures the bars this often while the bar rests, for reorders and
+    /// renames. The queue itself never reads it.
     static let measureInterval: TimeInterval = 0.5
 
     private let queue: DispatchQueue
@@ -75,7 +76,7 @@ final class ReadingQueue {
 
     /// Starts `read` on the queue unless a reading is already under way; never waits. It is handed the session, what
     /// the session reads and whether to measure everything, and answers nil to drop the reading, as when its reader
-    /// has gone, which leaves the reading under way.
+    /// has gone: the latest is kept, and the next request reads again.
     func request(_ read: @escaping (_ session: Int, _ subject: Subject, _ force: Bool) -> BarReading?) {
         condition.lock()
         guard !inFlight else {
@@ -91,11 +92,12 @@ final class ReadingQueue {
         let requested = ProcessInfo.processInfo.systemUptime
 
         queue.async { [weak self] in
-            guard let self, var fresh = read(session, subject, force) else { return }
-            fresh.answered = ProcessInfo.processInfo.systemUptime
-            fresh.requested = requested
+            guard let self else { return }
+            var fresh = read(session, subject, force)
+            fresh?.answered = ProcessInfo.processInfo.systemUptime
+            fresh?.requested = requested
             self.condition.lock()
-            if fresh.session == self.session { self.reading = fresh }
+            if let fresh, fresh.session == self.session { self.reading = fresh }
             self.inFlight = false
             self.condition.broadcast()
             self.condition.unlock()
