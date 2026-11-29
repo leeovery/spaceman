@@ -98,12 +98,12 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Readings
 
-    private func namesRow(_ count: Int) -> BarLayout {
-        DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+    private func namesRow(_ count: Int) throws -> BarLayout {
+        try DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
     }
 
-    func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() {
-        let bar = namesRow(3)
+    func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() throws {
+        let bar = try namesRow(3)
         reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
 
         reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5, latency: 0.001, measured: true)
@@ -128,9 +128,9 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(reader.reading.layoutsVersion, 1)
     }
 
-    func testATrackerDrawsTheBarTheReaderAnswers() {
+    func testATrackerDrawsTheBarTheReaderAnswers() throws {
         let labels = makeLabels()
-        let bar = namesRow(3)
+        let bar = try namesRow(3)
         labels.missionControlBegan(at: system.now)
 
         system.now += clock.frameDuration
@@ -143,14 +143,15 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Closes turned back
 
-    private func thumbnails(_ count: Int) -> BarLayout {
-        DockBar.thumbnails(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+    private func thumbnails(_ count: Int) throws -> BarLayout {
+        try DockBar.thumbnails(count).layout(
+            spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
     }
 
     /// A close timed from a click, off the bars or on the current desktop, carries on though the Dock still reports
     /// the bar at rest just after.
-    func testAClosesTimedFromAClickAreNeverTurnedBack() {
-        let bar = thumbnails(3)
+    func testAClosesTimedFromAClickAreNeverTurnedBack() throws {
+        let bar = try thumbnails(3)
         for click in [CGPoint(x: 1259, y: 623), DockBar.thumbnails(3).point(at: 0)] {
             let labels = makeLabels()
             labels.missionControlBegan(at: system.now)
@@ -165,13 +166,13 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     /// A close from the keyboard turns back as the Dock reports the bar coming back in.
-    func testAKeyboardCloseTurnsBackAsTheDockReportsTheBarComingBackIn() {
+    func testAKeyboardCloseTurnsBackAsTheDockReportsTheBarComingBackIn() throws {
         let labels = makeLabels()
-        let bar = thumbnails(3)
+        let bar = try thumbnails(3)
         labels.missionControlBegan(at: system.now)
         frames(for: 0.4, showing: bar)
 
-        let up = DockBar.thumbnails(3).layout(
+        let up = try DockBar.thumbnails(3).layout(
             spaces: ["1", "2", "3"], retraction: 1, labelsUnnamed: true, storedNames: [:])
         system.now += clock.frameDuration
         reader.answer(layouts: [up], barFrame: up.frame, selected: [0], at: system.now, measured: false)
@@ -212,12 +213,12 @@ final class MissionControlTrackerTests: XCTestCase {
         system.storedNames = named
         let labels = makeLabels()
         labels.missionControlBegan(at: system.now)
-        frames(for: 0.4, showing: namesRow)
+        try frames(for: 0.4, showing: namesRow)
         return (labels, try XCTUnwrap(system.lookCaptures.first))
     }
 
     private var namesRow: BarLayout {
-        DockBar.names(2).layout(spaces: ["1", "2"], labelsUnnamed: false, storedNames: named)
+        get throws { try DockBar.names(2).layout(spaces: ["1", "2"], labelsUnnamed: false, storedNames: named) }
     }
 
     func testALookCapturesFindsAreKeptWithWhatItsScreenShowed() throws {
@@ -231,7 +232,7 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.savedLooks.map(\.file), ["FAKE-SCREEN-2560x1440"])
         XCTAssertEqual(system.savedLooks.first?.looks.background, "hills")
         XCTAssertEqual(system.savedLooks.first?.looks.entries.map(\.name), ["Mail|40", "Code|40"])
-        XCTAssertNotNil(labels.captionLooks.look(for: try XCTUnwrap(namesRow.captions.first), on: namesRow))
+        XCTAssertNotNil(try labels.captionLooks.look(for: XCTUnwrap(namesRow.captions.first), on: namesRow))
     }
 
     func testALookCaptureThatFailsKeepsNothingAndIsTakenAgainAfterAnotherRest() throws {
@@ -239,7 +240,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
         capture.finish(with: [nil])
         XCTAssertEqual(system.savedLooks.count, 0)
-        frames(for: 0.4, showing: namesRow)
+        try frames(for: 0.4, showing: namesRow)
 
         XCTAssertEqual(system.lookCaptures.count, 2)
         XCTAssertTrue(labels.isCapturing)
@@ -253,7 +254,7 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.magnification.adopt(["FAKE-SCREEN|2560|16": .magnifies])
         let hovered = DockBar.thumbnails(16, magnified: 5)
         system.mouseLocation = NSPoint(x: hovered.middle(of: 5), y: FakeSystem.screen.frame.maxY - 70)
-        let bar = hovered.layout(spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named)
+        let bar = try hovered.layout(spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named)
         labels.missionControlBegan(at: system.now)
         frames(for: 0.3, showing: bar)
         let capture = try XCTUnwrap(system.stripCaptures.first)

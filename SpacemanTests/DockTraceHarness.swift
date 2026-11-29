@@ -373,12 +373,12 @@ final class DockTraceHarness: TraceRun {
         looks: [String: NativeCaptionLook] = [:], looksOn looksScreen: ScreenInfo? = nil,
         strips: [(bar: DockBar, strip: CaptionStrip)] = [],
         magnifying: [(bar: DockBar, learned: BarMagnification.Learned)] = [], at ms: Double
-    ) {
+    ) throws {
         wait(until: ms)
         let screen = looksScreen ?? system.screens[0]
         let display = screen.uuid ?? ""
         let shown = spaces[screen.displayID] ?? []
-        let names = DockBar.names(shown.count, on: screen)
+        let names = try DockBar.names(shown.count, on: screen)
             .layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
         let entries = looks.sorted { $0.key < $1.key }.compactMap { name, look -> CaptionLooks.ScreenLooks.Entry? in
             guard let caption = names.captions.first(where: { $0.name == name }) else { return nil }
@@ -390,9 +390,9 @@ final class DockTraceHarness: TraceRun {
             return CaptionLooks.ScreenLooks.Entry(
                 exact: String(keys.exact.dropFirst(prefix)), name: String(keys.name.dropFirst(prefix)), look: look)
         }
-        let learned = Dictionary(uniqueKeysWithValues: magnifying.map { bar, learned in
+        let learned = Dictionary(uniqueKeysWithValues: try magnifying.map { bar, learned in
             let shown = spaces[bar.screen.displayID] ?? []
-            let layout = bar.layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
+            let layout = try bar.layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
             return (BarKey.magnification(of: layout, display: bar.screen.uuid), learned)
         })
         let background = system.backgrounds[CaptionLooks.screenKey(screen.frame)] ?? ""

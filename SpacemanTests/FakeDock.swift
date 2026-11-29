@@ -201,7 +201,7 @@ struct DockBar: CustomStringConvertible {
     /// session labelling unnamed spaces or not matches them.
     func layout(
         spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo]
-    ) -> BarLayout {
+    ) throws -> BarLayout {
         let dock = FakeDockAccessibility { _ in spaces }
         dock.shown = FakeDockReader.Shown(bars: [self], retraction: retraction, missionControl: true)
         let geometry = DockGeometry()
@@ -209,10 +209,10 @@ struct DockBar: CustomStringConvertible {
             geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
             storedNames: { storedNames }))
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
-        return follower.read(
+        let read = follower.read(
             session: 1, subject: subject, remeasure: false, force: false,
-            magnification: BarMagnification(geometry: geometry), at: 0
-        ).reading.layouts[0]
+            magnification: BarMagnification(geometry: geometry), at: 0)
+        return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
     }
 }
 
