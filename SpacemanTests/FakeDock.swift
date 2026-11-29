@@ -49,8 +49,8 @@ struct DockMeasures {
 
     /// The built-in's: its names row 72pt and its thumbnails' bar 164pt (both measured); the rest invented, as on the
     /// primary: captions 20pt above the names row's foot, thumbnails filling the screen as there, at most 140 wide
-    /// (`BarGeometryTests.testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
-    /// primary's measurements, 107 with neighbours at 68 for the 83 of 16.
+    /// (`BarGeometryTests.testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width:
+    /// scaled from the primary's measurements, 107 with neighbours at 68 for the 83 of 16.
     static let builtIn = DockMeasures(
         namesHeight: 72, namesCaptionY: 52, thumbnailsHeight: 164, measuredWidths: [:], widestThumbnail: 140,
         magnifiedWidths: { width in
