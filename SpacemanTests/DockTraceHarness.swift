@@ -96,7 +96,6 @@ final class TraceHarness {
             strip: FakeCaptures.strip(of:))
         overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
         environment = system.environment().tracing(to: log, format: format)
-        environment.spacesBarIsInDock = true
         environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }

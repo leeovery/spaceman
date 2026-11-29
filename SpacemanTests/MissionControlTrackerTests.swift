@@ -31,9 +31,13 @@ final class MissionControlTrackerTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeLabels() -> MissionControlLabels {
-        MissionControlLabels(
-            environment: system.environment(), overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    /// A tracker on `host`, the Dock unless given, with `features` on, all of the host's unless given.
+    private func makeLabels(host: SpacesBarHost? = nil, features: BarFeatures? = nil) -> MissionControlLabels {
+        if let host { system.host = host }
+        var environment = system.environment()
+        if let features { environment.features = features }
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }
 
     func testATrackerOnFakesStartsNothingUntilDriven() {
@@ -370,6 +374,67 @@ final class MissionControlTrackerTests: XCTestCase {
         system.main.drain()
 
         XCTAssertEqual(system.backgroundReads, 0)
+    }
+
+    // MARK: - Host and features
+
+    func testWithSwipesOffNoneAreListenedForAsTheLabelsStartPollOrReset() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.swipes))
+
+        labels.start()
+        system.polls.first?.poll()
+        labels.reset(reason: "wake")
+
+        XCTAssertEqual(swipe.starts, 0)
+        XCTAssertEqual(swipe.stops, 0)
+    }
+
+    func testWithTheWindowServersEventsOffNoneAreListenedForAndTheLabelsPollEvery50ms() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.windowServerEvents))
+
+        labels.start()
+
+        XCTAssertNil(system.windowServerHandler)
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
+    }
+
+    func testWithTheWindowServersEventsOffMissionControlStartingTracksNothing() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.windowServerEvents))
+
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertFalse(labels.isTracking)
+    }
+
+    func testWithPerFrameTrackingOffNeitherASwipeNorTheWindowServerStartsTracking() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.perFrameTracking))
+
+        swipe.onSwipe?()
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(reader.begins.count, 0)
+        XCTAssertFalse(clock.isRunning)
+    }
+
+    func testWithBackgroundReadsOffTheNativeLookReadsNoBackgrounds() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.backgroundReads))
+
+        labels.start()
+        labels.activeSpaceChanged()
+        system.main.drain()
+
+        XCTAssertEqual(system.backgroundReads, 0)
+    }
+
+    func testTrackingLooksForTheHostsApp() {
+        let labels = makeLabels(host: .windowManager, features: .all)
+
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager"])
+        XCTAssertFalse(labels.isTracking)
     }
 
     func testAnEndedDockIsLookedForAfresh() {

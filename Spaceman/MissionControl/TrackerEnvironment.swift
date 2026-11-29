@@ -30,8 +30,10 @@ struct TrackerEnvironment {
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
-    /// Whether the Spaces Bar is the Dock's, as it is up to macOS 26.
-    var spacesBarIsInDock: Bool
+    /// The app that draws the Spaces Bar.
+    var host: SpacesBarHost
+    /// Which of the tracker's features are on.
+    var features: BarFeatures
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style labels are drawn in now.
@@ -112,7 +114,8 @@ extension TrackerEnvironment {
         currentSpaceIDs: MissionControlLabels.currentSpaceIDs,
         spaceOrder: MissionControlLabels.orderedSpaceIDs,
         displaysShareSpaces: MissionControlLabels.displaysShareSpaces,
-        spacesBarIsInDock: MissionControlLabels.spacesBarIsInDock,
+        host: .current,
+        features: SpacesBarHost.current.features,
         defaults: .standard,
         labelStyle: { MissionControlLabelStyle.current() },
         storedNames: { SpaceNameStore.shared.loadAll() },

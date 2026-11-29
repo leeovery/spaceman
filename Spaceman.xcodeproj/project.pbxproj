@@ -101,6 +101,7 @@
 		718e2991f101e05feef5bac9 /* DockTraceHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */; };
 		aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60d1d019c0c127baccfa5b50 /* TraceCore.swift */; };
 		ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */; };
+		b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */; };
 		3374DD948BCCB55BD5FFC846 /* MissionControlLabels+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */; };
 		B28DC59C92BA38005333D9CB /* MissionControlLabels+Drag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */; };
 		37D280E148DF8E983F1FB829 /* MissionControlLabels+Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C520D7E38433849412C48B3 /* MissionControlLabels+Drawing.swift */; };
@@ -118,6 +119,8 @@
 		5B72BF06AF4ACBEEB3FA862F /* FrameClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA38D229D429EF3A9F098DD9 /* FrameClock.swift */; };
 		f8efe12b109ce8d9cdd34854 /* TrackerEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1883cec9030903c41496d07e /* TrackerEnvironment.swift */; };
 		fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */; };
+		c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764eb1bb8315aff734991981 /* SpacesBarHost.swift */; };
+		9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +149,7 @@
 		9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DockTraceHarness.swift; path = SpacemanTests/DockTraceHarness.swift; sourceTree = "<group>"; };
 		60d1d019c0c127baccfa5b50 /* TraceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TraceCore.swift; path = SpacemanTests/TraceCore.swift; sourceTree = "<group>"; };
 		23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlLabelStyleTests.swift; path = SpacemanTests/MissionControlLabelStyleTests.swift; sourceTree = "<group>"; };
+		0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpacesBarHostTests.swift; path = SpacemanTests/SpacesBarHostTests.swift; sourceTree = "<group>"; };
 		8DCE20A6B4C0E9E494935DB8 /* SpaceFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpaceFilter.swift; sourceTree = "<group>"; };
 		8F4A6E10892D4C67AD5F9BE3 /* VisibleSpacesMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibleSpacesMode.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6A7B8C9D0E1F2 /* IconStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconStyle.swift; sourceTree = "<group>"; };
@@ -245,6 +249,8 @@
 		CA38D229D429EF3A9F098DD9 /* FrameClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrameClock.swift; sourceTree = "<group>"; };
 		1883cec9030903c41496d07e /* TrackerEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerEnvironment.swift; sourceTree = "<group>"; };
 		2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerCollaborators.swift; sourceTree = "<group>"; };
+		764eb1bb8315aff734991981 /* SpacesBarHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpacesBarHost.swift; sourceTree = "<group>"; };
+		d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarFeatures.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -290,6 +296,7 @@
 				9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */,
 				60d1d019c0c127baccfa5b50 /* TraceCore.swift */,
 				23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */,
+				0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A5 /* EnumBehaviorTests.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A4 /* EnumRawValueTests.swift */,
 				E732CE992FAB094800B2C067 /* GestureSwitcherTests.swift */,
@@ -404,6 +411,8 @@
 				CA38D229D429EF3A9F098DD9 /* FrameClock.swift */,
 				1883cec9030903c41496d07e /* TrackerEnvironment.swift */,
 				2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */,
+				764eb1bb8315aff734991981 /* SpacesBarHost.swift */,
+				d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */,
 				073dd535a4c7b2759c2a727c /* MissionControlCaptionLook.swift */,
 				f05b0a7cf0343dff5ea47d0f /* MissionControlLabelStyle.swift */,
 				3f23b74b59e63023acf19167 /* MissionControlCaptionWatcher.swift */,
@@ -638,6 +647,7 @@
 				718e2991f101e05feef5bac9 /* DockTraceHarness.swift in Sources */,
 				aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */,
 				ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */,
+				b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */,
 				E732CE942FA7A99E00B2C067 /* AutoShrinkTests.swift in Sources */,
 				F605F4B85B7ADD5424BDDFAE /* SpaceNameResolutionTests.swift in Sources */,
 				A2B3C4D5E6F7A8B9C0D1E2F3 /* EnumRawValueTests.swift in Sources */,
@@ -723,6 +733,8 @@
 				5B72BF06AF4ACBEEB3FA862F /* FrameClock.swift in Sources */,
 				f8efe12b109ce8d9cdd34854 /* TrackerEnvironment.swift in Sources */,
 				fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */,
+				c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */,
+				9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */,
 				E732CE8A2F90F6BA00B2C067 /* QuickRenameView.swift in Sources */,
 				E732CE962FAA021900B2C067 /* GestureSwitcher.swift in Sources */,
 				E8733517256C6F3A0012586E /* AppConstants.swift in Sources */,
