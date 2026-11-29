@@ -23,6 +23,11 @@ final class MissionControlTraceTests: XCTestCase {
     private var defaults: UserDefaults!
     /// The geometry each harness is given, if any, in place of its host's.
     private var geometry: BarGeometry?
+    /// The motion each harness is given, if any, in place of its host's.
+    private var motion: BarMotion?
+    /// While the motion given is meant to move the traces, whether each trace checked parts from its golden, in
+    /// place of the check.
+    private var parted: [Bool]?
 
     private let began = WindowServerEvents.missionControlBegan
     private let ended = WindowServerEvents.missionControlEnded
@@ -57,7 +62,7 @@ final class MissionControlTraceTests: XCTestCase {
     ) -> DockTraceHarness {
         DockTraceHarness(defaults: defaults, desktops: desktops, style: style, screens: screens,
                          otherDesktops: otherDesktops, frameRate: frameRate, windowServerTells: windowServerTells,
-                         geometry: geometry)
+                         geometry: geometry, motion: motion)
     }
 
     // MARK: Script
@@ -134,6 +139,10 @@ final class MissionControlTraceTests: XCTestCase {
     private func assertTrace(
         _ harness: DockTraceHarness, test: String = #function, file: StaticString = #filePath, line: UInt = #line
     ) {
+        if parted != nil {
+            parted?.append(GoldenTraces.dock.golden(of: test) != harness.log.lines)
+            return
+        }
         GoldenTraces.dock.check(harness.log, test: test, file: file, line: line)
     }
 
@@ -195,6 +204,64 @@ final class MissionControlTraceTests: XCTestCase {
             "captionCentres(below:labelHeight:)", "plateCeiling(underThumbnailWidth:barHeight:screen:current:)",
             "retraction(bar:screen:)", "travel(ofBar:)",
         ]))
+    }
+
+    // MARK: The environment's motion
+
+    /// Whether `scenario`, a test of a golden trace, traces anything but its golden with the Dock's motion as `change`
+    /// leaves it, given to its harness in place of the Dock's own, in defaults of its own. It is never recorded.
+    private func traceParts(by scenario: () throws -> Void, with change: (inout BarMotion) -> Void) rethrows -> Bool {
+        defaults.removePersistentDomain(forName: suiteName)
+        useFreshDefaults()
+        var changed = SpacesBarHost.dock.motion
+        change(&changed)
+        motion = changed
+        parted = []
+        defer {
+            motion = nil
+            parted = nil
+        }
+        try scenario()
+        XCTAssertFalse(parted?.isEmpty ?? true, "The scenario checked no trace")
+        return parted?.contains(true) ?? false
+    }
+
+    /// `timing` 25ms later.
+    private static func later(_ timing: MotionTiming) -> MotionTiming {
+        MotionTiming(delay: timing.delay + 0.025, duration: timing.duration, curve: timing.curve)
+    }
+
+    /// Each motion the labels replay is the environment's: given the Dock's with one of them 25ms later, a scenario
+    /// replaying it traces otherwise than its golden; given the Dock's as it is, it traces its golden.
+    func testEveryReplayedMotionIsTheEnvironments() throws {
+        let later = Self.later
+        XCTAssertFalse(traceParts(by: testKeyboardOpenThenEscapeClose) { _ in })
+        XCTAssertTrue(traceParts(by: testKeyboardOpenThenEscapeClose) { $0.open = $0.open.map(later) })
+        XCTAssertTrue(traceParts(by: testKeyboardOpenThenEscapeClose) { $0.close = $0.close.map(later) })
+        XCTAssertTrue(traceParts(by: testAClickDuringARunningGrow) { $0.closeExpanded = $0.closeExpanded.map(later) })
+        XCTAssertTrue(traceParts(by: testAClickOffTheThumbnailsClosesMissionControl) {
+            $0.clickClose = $0.clickClose.map(later)
+        })
+        XCTAssertTrue(traceParts(by: testAClickChoosesTheCurrentDesktop) { $0.choose = $0.choose.map(later) })
+        XCTAssertTrue(traceParts(by: testOpensAndClosesByTheWindowServersEvents) {
+            $0.reverse = $0.reverse.map(later)
+        })
+        XCTAssertTrue(traceParts(by: testThumbnailsSlideBackToTheMiddle) { $0.shift = $0.shift.map(later) })
+        XCTAssertTrue(traceParts(by: testGrowsOntoABarThatDoesNotMagnify) { motion in
+            motion.grow = motion.grow.map { grow in
+                GrowMotion(thumbnails: .both(later(grow.thumbnails.x)), captions: grow.captions)
+            }
+        })
+        XCTAssertTrue(traceParts(by: testGrowsOntoAMagnifyingBar) { motion in
+            motion.grow = motion.grow.map { grow in
+                GrowMotion(thumbnails: grow.thumbnails, captions: .both(later(grow.captions.x)))
+            }
+        })
+        XCTAssertTrue(traceParts(by: testDesktopsAddedAndRemoved) { $0.add = $0.add.map(later) })
+        XCTAssertTrue(traceParts(by: testDesktopsAddedAndRemoved) { $0.remove = $0.remove.map(later) })
+        XCTAssertTrue(traceParts(by: testAClickZoomsIntoAnotherDesktop) { $0.zoom = $0.zoom.map(later) })
+        XCTAssertTrue(traceParts(by: testADragReordersTheDesktops) { $0.makeRoom = $0.makeRoom.map(later) })
+        XCTAssertTrue(traceParts(by: testADragReordersTheDesktops) { $0.dropSettle = $0.dropSettle.map { $0 + 0.025 } })
     }
 
     // MARK: Opening and closing

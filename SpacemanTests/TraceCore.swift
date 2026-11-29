@@ -699,15 +699,19 @@ struct GoldenTraces {
             }
             return
         }
-        guard let golden = try? String(contentsOf: url, encoding: .utf8) else {
+        guard let expected = golden(of: test) else {
             XCTFail("No golden trace at \(url.path): record it with \(Self.recordKey)=1", file: file, line: line)
             return
         }
-        let expected = golden.hasSuffix("\n") ? String(golden.dropLast()) : golden
-        if let difference = Self.firstDifference(
-            expected: expected.components(separatedBy: "\n"), actual: trace.lines) {
+        if let difference = Self.firstDifference(expected: expected, actual: trace.lines) {
             XCTFail(difference, file: file, line: line)
         }
+    }
+
+    /// `test`'s golden trace, line by line, or nil when there is none.
+    func golden(of test: String) -> [String]? {
+        guard let golden = try? String(contentsOf: url(of: test), encoding: .utf8) else { return nil }
+        return (golden.hasSuffix("\n") ? String(golden.dropLast()) : golden).components(separatedBy: "\n")
     }
 
     /// Where `actual` first parts from `expected`, and in the moment at what time, with the lines around it in each;

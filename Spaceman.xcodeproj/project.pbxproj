@@ -107,6 +107,7 @@
 		b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */; };
 		070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */; };
 		d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */; };
+		584278200f56e99ec9746ece /* AppSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = fd81c1ed5194ea035722c88b /* AppSources.swift */; };
 		0426682db3ce0f6338865deb /* SpyGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = d4873cca795644bf508ee653 /* SpyGeometry.swift */; };
 		3374DD948BCCB55BD5FFC846 /* MissionControlLabels+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */; };
 		B28DC59C92BA38005333D9CB /* MissionControlLabels+Drag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */; };
@@ -166,6 +167,7 @@
 		0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpacesBarHostTests.swift; path = SpacemanTests/SpacesBarHostTests.swift; sourceTree = "<group>"; };
 		3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarGeometryTests.swift; path = SpacemanTests/BarGeometryTests.swift; sourceTree = "<group>"; };
 		68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarMotionTests.swift; path = SpacemanTests/BarMotionTests.swift; sourceTree = "<group>"; };
+		fd81c1ed5194ea035722c88b /* AppSources.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppSources.swift; path = SpacemanTests/AppSources.swift; sourceTree = "<group>"; };
 		d4873cca795644bf508ee653 /* SpyGeometry.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpyGeometry.swift; path = SpacemanTests/SpyGeometry.swift; sourceTree = "<group>"; };
 		8DCE20A6B4C0E9E494935DB8 /* SpaceFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SpaceFilter.swift; sourceTree = "<group>"; };
 		8F4A6E10892D4C67AD5F9BE3 /* VisibleSpacesMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisibleSpacesMode.swift; sourceTree = "<group>"; };
@@ -324,6 +326,7 @@
 				0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */,
 				3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */,
 				68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */,
+				fd81c1ed5194ea035722c88b /* AppSources.swift */,
 				d4873cca795644bf508ee653 /* SpyGeometry.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A5 /* EnumBehaviorTests.swift */,
 				B3C4D5E6F7A8B9C0D1E2F3A4 /* EnumRawValueTests.swift */,
@@ -686,6 +689,7 @@
 				b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */,
 				070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */,
 				d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */,
+				584278200f56e99ec9746ece /* AppSources.swift in Sources */,
 				0426682db3ce0f6338865deb /* SpyGeometry.swift in Sources */,
 				E732CE942FA7A99E00B2C067 /* AutoShrinkTests.swift in Sources */,
 				F605F4B85B7ADD5424BDDFAE /* SpaceNameResolutionTests.swift in Sources */,

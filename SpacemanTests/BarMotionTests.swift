@@ -56,6 +56,14 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(BarMotion().clickTimings, [])
     }
 
+    /// Only the host makes its motion: nowhere else in the app is the Dock's or WindowManager's asked, so every motion
+    /// replayed is the one the environment hands on.
+    func testNothingInTheAppButTheHostAsksForAHostsMotion() throws {
+        XCTAssertEqual(try AppSources.lines(
+            using: ["DockMotion", "WindowManagerMotion"],
+            outside: ["SpacesBarHost.swift", "DockMotion.swift", "WindowManagerMotion.swift"]), [])
+    }
+
     func testTheEnvironmentCarriesItsHostsMotionLiveAndOnFakes() {
         XCTAssertEqual(TrackerEnvironment.live(on: .dock).motion, SpacesBarHost.dock.motion)
         XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).motion, BarMotion())
