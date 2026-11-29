@@ -952,11 +952,12 @@ private let abortLock = NSLock()
 
 /// The lock is never released: a second abort (an interrupt, say), or the run's end, waits while the first exits.
 func abortRun(_ why: String) -> Never {
-    let child = Input.stop()
-    if let child, child.isRunning { child.terminate() }
+    let running = Input.stop().flatMap { $0.isRunning ? $0 : nil }
+    running?.terminate()
     abortLock.lock()
     log.line("ABORT \(why)")
-    if let child { log.line("ended the driver's \(child.executableURL?.lastPathComponent ?? "command")") }
+    if let running { log.line("ended the driver's \(running.executableURL?.lastPathComponent ?? "command")") }
+
     if driving {
         rest(0.5)  // an open posted just before the abort can take this long to show
         closeAfterAbort()
