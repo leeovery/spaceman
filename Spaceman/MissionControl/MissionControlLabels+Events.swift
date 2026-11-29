@@ -13,7 +13,6 @@ extension MissionControlLabels {
     /// The window server posts each event twice, this close together.
     private static let repeatedEventWindow: TimeInterval = 0.1
 
-    static let closeCornerReach = DockGeometry.closeCornerReach
     /// How long after the window server's event a change of desktops is still timed from it.
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
@@ -81,13 +80,12 @@ extension MissionControlLabels {
     }
 
     /// What a click at `point` on `bar` does to its desktops, if anything: the add button in the
-    /// screen's corner, or the close button the Dock shows at a hovered thumbnail's top-left corner.
+    /// screen's corner, or a thumbnail's close button, where `geometry` has it.
     private static func desktopChange(bar: BarLayout, at point: CGPoint, geometry: BarGeometry) -> DesktopChange? {
         if bar.addButton?.contains(point) == true { return .add(screen: bar.screen) }
         guard geometry.showsThumbnails(bar) else { return nil }
-        return bar.buttons.firstIndex {
-            abs(point.x - $0.frame.minX) <= closeCornerReach && abs(point.y - $0.frame.minY) <= closeCornerReach
-        }.map { .remove(screen: bar.screen, index: $0) }
+        return bar.buttons.firstIndex { geometry.closesDesktop(clickedAt: point, thumbnail: $0.frame) }
+            .map { .remove(screen: bar.screen, index: $0) }
     }
 
     /// A desktop added or removed: the Dock reports the thumbnails' new places some way into moving them
@@ -137,7 +135,7 @@ extension MissionControlLabels {
         }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
         let centres = known.map { $0.buttons.map(\.frame.midX) } ?? before.buttons.first.map { first in
-            Self.predictedCentres(
+            environment.geometry.predictedCentres(
                 count: count, shown: before.buttons.count, screenMinX: before.screen.minX,
                 screenWidth: before.screen.width, width: first.frame.width,
                 spacing: before.buttons.count > 1 ? before.buttons[1].frame.midX - first.frame.midX : first.frame.width)
@@ -176,14 +174,6 @@ extension MissionControlLabels {
 
     private static func centres(of bar: BarLayout) -> [String: CGPoint] {
         Dictionary(bar.captions.map { ($0.spaceID, $0.centre) }) { first, _ in first }
-    }
-
-    static func predictedCentres(
-        count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
-    ) -> [CGFloat] {
-        DockGeometry().predictedCentres(
-            count: count, shown: shown, screenMinX: screenMinX, screenWidth: screenWidth, width: width,
-            spacing: spacing)
     }
 
     func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {

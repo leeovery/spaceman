@@ -1123,7 +1123,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// display's resolution changes, it would replay a grow, or a desktop coming or going, off the thumbnails.
     func testThumbnailsPlacesSeenBeforeAreTakenOnlyWhileTheirScreenIsWhereItWas() {
         let seen = thumbnailBar(on: builtIn)
-        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): seen.atRest().centred()]
+        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): geometry.centred(seen.atRest())]
         func known(_ count: Int, on screen: CGRect) -> BarLayout? {
             MissionControlLabels.knownLayout(of: count, on: thumbnailBar(height: 40, on: screen), in: layouts)
         }

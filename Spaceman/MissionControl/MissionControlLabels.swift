@@ -893,7 +893,7 @@ final class MissionControlLabels {
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
                     if environment.geometry.showsThumbnails(layout) {
-                        let centred = layout.atRest().centred()
+                        let centred = environment.geometry.centred(layout.atRest())
                         let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
                         expandedLayoutsByCount[key] = centred
                     } else {

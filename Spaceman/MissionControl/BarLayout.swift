@@ -46,10 +46,6 @@ struct BarLayout {
         return moved
     }
 
-    func centred() -> BarLayout {
-        DockGeometry().centred(self)
-    }
-
     /// This layout with the bar at rest, for showing before the Dock reports a bar.
     func atRest() -> BarLayout {
         let shift = screen.minY - frame.minY

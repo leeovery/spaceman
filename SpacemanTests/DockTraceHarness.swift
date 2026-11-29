@@ -151,7 +151,7 @@ final class DockTraceHarness: TraceRun {
     /// within `closeCornerReach` of that thumbnail's corner, as the Dock shows it at rest.
     func clickCloseButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
         wait(until: ms)
-        let reach = MissionControlLabels.closeCornerReach
+        let reach = DockGeometry.closeCornerReach
         guard let bar = restingThumbnails(on: screen), bar.frames.indices.contains(place),
               abs(pointer.x - bar.frames[place].minX) <= reach, abs(pointer.y - bar.frames[place].minY) <= reach
         else {

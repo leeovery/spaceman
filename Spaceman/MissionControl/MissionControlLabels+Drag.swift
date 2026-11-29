@@ -33,12 +33,11 @@ extension MissionControlLabels {
         guard let bar = restingLayouts.first(where: { bar in bar.buttons.contains { $0.frame.contains(point) } }),
               let origin = bar.buttons.firstIndex(where: { $0.frame.contains(point) })
         else { return }
-        // The Dock reckons the dragged thumbnail from where the pointer is as the drag starts, a few points
-        // on from the press.
+        // Reckoned from where the pointer is as the drag starts, a few points on from the press.
         let pointer = environment.axMouseLocation()
-        let started = ThumbnailDrag(
-            bar: bar, origin: origin, grabOffset: (pointer.x - bar.buttons[origin].frame.midX) * Self.dragHold,
-            at: time)
+        let grabOffset = environment.geometry.grabOffset(
+            pointerX: pointer.x, thumbnailMidX: bar.buttons[origin].frame.midX)
+        let started = ThumbnailDrag(bar: bar, origin: origin, grabOffset: grabOffset, at: time)
         drag = started
         startWatching(bar)
         record(String(format: "dragging %@, space %@, grabbed %.0f from its middle", bar.buttons[origin].title,
@@ -51,10 +50,9 @@ extension MissionControlLabels {
         guard isTracking, var running = drag, !running.dropped, !(running.watched && watcherIsLive),
               let bar = restingLayouts.first(where: { $0.screen == running.screen }), bar.buttons.count > 1
         else { return }
-        // Until its captions can be watched, the Dock is taken to go by where it reckons the dragged
-        // thumbnail's middle, near where it was grabbed: a thumbnail moves aside once that crosses a point
-        // just right of its middle.
-        let gap = Self.dragGap(
+        // Until its captions can be watched, the host is taken to go by where it reckons the dragged
+        // thumbnail's middle, near where it was grabbed.
+        let gap = environment.geometry.dragGap(
             from: running.gap, centres: bar.buttons.map(\.frame.midX), middleX: point.x - running.grabOffset)
         guard gap != running.gap else { return }
         moveGap(of: &running, to: gap, in: bar, at: time)
@@ -254,14 +252,6 @@ extension MissionControlLabels {
     private static let watchWait: TimeInterval = 0.002
     /// How tall a strip, in points, around the captions' middles is watched.
     private static let captionBand: CGFloat = 24
-
-    /// Where a dragged thumbnail goes, its place having been `gap`, with its middle reckoned at `middleX`
-    /// over thumbnails with middles at `centres`, left to right.
-    static func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int {
-        DockGeometry().dragGap(from: gap, centres: centres, middleX: middleX)
-    }
-
-    static let dragHold = DockGeometry.dragHold
 
     /// How long after a drop the Dock has surely reordered the desktops, as Accessibility reports them:
     /// seen done within 40ms.
