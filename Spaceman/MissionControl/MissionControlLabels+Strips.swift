@@ -26,7 +26,7 @@ extension MissionControlLabels {
               let steadySince = CaptionStrips.steadySince(stillSince: stillSince, resizedAt: thumbnailsResizedAt)
         else { return }
         for bar in measured where magnification.magnifies(bar) {
-            guard environment.geometry.retraction(bar: bar.frame, screen: bar.screen) <= Self.restSlack,
+            guard environment.source.geometry.retraction(bar: bar.frame, screen: bar.screen) <= Self.restSlack,
                   let place = shownLabels(on: bar, at: now).hovered, bar.buttons.indices.contains(place),
                   let key = captionStrips.key(for: bar),
                   var capture = captionStrips.capture(
@@ -48,9 +48,9 @@ extension MissionControlLabels {
         // fully in isn't lifted twice.
         let hovered = CaptionToMatch(
             key: capture.key,
-            centre: environment.geometry.captionCentres(
+            centre: environment.source.geometry.captionCentres(
                 below: bar.buttons.map(\.frame), labelHeight: environment.textMetrics.labelHeight)[capture.place],
-            barTop: CaptionStrips.depthTop(of: bar, geometry: environment.geometry), barBottom: bar.frame.maxY,
+            barTop: CaptionStrips.depthTop(of: bar, geometry: environment.source.geometry), barBottom: bar.frame.maxY,
             maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")
         let motion = barMotionCount
@@ -106,7 +106,7 @@ extension MissionControlLabels {
         isCapturingStrip = false
         record("strip capture \(capture.key) hovered \(capture.place + 1): \(outcome)")
         guard outcome == .kept, let strip = captionStrips.kept[capture.key] else { return }
-        environment.saveStrip(strip, capture.key)
+        environment.kept.saveStrip(strip, capture.key)
     }
 
     /// How a magnifying bar's labels are drawn this frame, with `shown` its labels shown. Each caption's name on the

@@ -11,8 +11,8 @@ import XCTest
 @testable import Spaceman
 
 /// The tracker on fakes, turned on as on macOS 27, driven as `TraceRun` drives it. With none of the tracker's features
-/// on yet, each poll draws the bars where they rest, read from `FakeWindowManager` through the environment as the
-/// live one reads WindowManager's Accessibility, and nothing else reads the bars: the reader's calls are traced, to
+/// on yet, each poll draws the bars where they rest, read from `FakeWindowManager` through the bar source's finding as
+/// the live one reads WindowManager's Accessibility, and nothing else reads the bars: the reader's calls are traced, to
 /// show there are none. The trace also shows which app the tracker asks for.
 final class WindowManagerTraceHarness: TraceRun {
 
@@ -39,13 +39,13 @@ final class WindowManagerTraceHarness: TraceRun {
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
         super.init(system: system, frameRate: 60)
         windowManager.onRead = { [log] in log.call($0) }
-        environment.spacesBars = { [windowManager] in windowManager.spacesBars(in: $0) }
-        environment.barButtons = { [windowManager] in windowManager.buttons(in: $0) }
+        environment.source.finding.bars = { [windowManager] app, _ in windowManager.spacesBars(in: app) }
+        environment.source.finding.list = { [windowManager] bar, _ in windowManager.list(in: bar) }
         environment.runningApp = { [log, runningApp = environment.runningApp] bundleID in
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
         }
-        environment.showsMissionControl = { _ in
+        environment.source.finding.showsMissionControl = { _, _ in
             XCTFail("Asked whether WindowManager shows Mission Control, which only tracking asks")
             return false
         }

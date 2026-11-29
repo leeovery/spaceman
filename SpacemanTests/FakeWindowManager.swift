@@ -3,7 +3,7 @@
 //  SpacemanTests
 //
 //  WindowManager of macOS 27 as a tracker test has it: its Spaces Bars as its Accessibility reports them, from
-//  `tools/measure/notes/macos27-bar.md`, read through the environment with nothing sent to Accessibility.
+//  `tools/measure/notes/macos27-bar.md`, read through its bar source's finding with nothing sent to Accessibility.
 //
 
 import AppKit
@@ -74,22 +74,23 @@ struct WindowManagerBar: CustomStringConvertible {
     }
 }
 
-/// WindowManager's Accessibility as the macOS 27 poll reads it, through the environment: the Spaces Bars it shows, and
-/// their buttons, each an element of a process that doesn't exist, so nothing reaches Accessibility. Each read is
-/// handed to `onRead`.
+/// WindowManager's Accessibility as the macOS 27 poll reads it, through its bar source's finding: the Spaces Bars it
+/// shows, their lists and their buttons, each an element of a process that doesn't exist, so nothing reaches
+/// Accessibility. Each read is handed to `onRead`.
 final class FakeWindowManager {
     static let pid: pid_t = 4343
 
     var onRead: ((String) -> Void)?
-    private var shown: [(element: AXUIElement, buttons: [AX.Button])] = []
+    private var shown: [(element: AXUIElement, list: AXUIElement, buttons: [AXButton])] = []
 
-    /// WindowManager showing `bars` from now; each bar a new element, as when Mission Control opens again.
+    /// WindowManager showing `bars` from now; each bar, and its list, a new element, as when Mission Control opens
+    /// again.
     func show(_ bars: [WindowManagerBar]) {
         shown = bars.map { bar in
-            let buttons = zip(bar.buttonFrames, bar.titles).map { frame, title -> AX.Button in
+            let buttons = zip(bar.buttonFrames, bar.titles).map { frame, title -> AXButton in
                 (FakeSystem.element(Self.pid), frame, title)
             }
-            return (FakeSystem.element(Self.pid), buttons)
+            return (FakeSystem.element(Self.pid), FakeSystem.element(Self.pid), buttons)
         }
     }
 
@@ -106,13 +107,14 @@ final class FakeWindowManager {
         return shown.map(\.element)
     }
 
-    /// The buttons of `bar`, by its element; none once it is no longer shown, as Accessibility has a bar that's gone.
-    func buttons(in bar: AXUIElement) -> [AX.Button] {
+    /// The list of `bar`, by its element, and its buttons; none once it is no longer shown, as Accessibility has a bar
+    /// that's gone.
+    func list(in bar: AXUIElement) -> (element: AXUIElement, buttons: [AXButton])? {
         guard let place = shown.firstIndex(where: { $0.element === bar }) else {
             onRead?("reads a bar no longer shown")
-            return []
+            return nil
         }
         onRead?("reads bar \(place + 1)'s \(shown[place].buttons.count) buttons")
-        return shown[place].buttons
+        return (shown[place].list, shown[place].buttons)
     }
 }

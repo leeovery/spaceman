@@ -15,7 +15,6 @@ final class BarGeometryTests: XCTestCase {
     private let dock = DockGeometry()
     private let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
     private let builtIn = CGRect(x: 2560, y: 904, width: 1728, height: 1117)
-    private var screens: [CGRect] { [primary, builtIn] }
 
     private var suiteName: String!
     private var defaults: UserDefaults!
@@ -89,43 +88,24 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - The Dock: retraction
 
-    private func retraction(_ bar: CGRect) -> CGFloat? {
-        dock.retraction(bar: bar, screens: screens)
-    }
-
     func testBarsAtRestAreNotRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: 0, width: 2560, height: 40)), 0)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 904, width: 1728, height: 72)), 0)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40), screen: primary), 0)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 2560, y: 904, width: 1728, height: 72), screen: builtIn), 0)
         // Hover-expanded
-        XCTAssertEqual(retraction(CGRect(x: 0, y: 0, width: 2560, height: 146)), 0)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 904, width: 1728, height: 164)), 0)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 146), screen: primary), 0)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 2560, y: 904, width: 1728, height: 164), screen: builtIn), 0)
     }
 
     func testBarsHalfwayThroughASwipeAreHalfRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -20, width: 2560, height: 40)), 0.5)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 868, width: 1728, height: 72)), 0.5)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 0, y: -20, width: 2560, height: 40), screen: primary), 0.5)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 2560, y: 868, width: 1728, height: 72), screen: builtIn), 0.5)
     }
 
     func testBarsEntirelyAboveTheirScreensAreFullyRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -40, width: 2560, height: 40)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 832, width: 1728, height: 72)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -146, width: 2560, height: 146)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 740, width: 1728, height: 164)), 1)
-    }
-
-    /// A retracted bar on the lower display must not be read as a bar at rest on a display above.
-    func testRetractedBarBelowAnotherDisplayIsFullyRetracted() {
-        let above = CGRect(x: 0, y: -1117, width: 1728, height: 1117)
-        let bar = CGRect(x: 0, y: -40, width: 2560, height: 40)
-        XCTAssertEqual(dock.retraction(bar: bar, screens: [primary, above]), 1)
-    }
-
-    func testBarOnNoKnownScreenHasNoRetraction() {
-        XCTAssertNil(retraction(CGRect(x: 9000, y: 9000, width: 100, height: 40)))
-    }
-
-    func testEmptyBarHasNoRetraction() {
-        XCTAssertNil(retraction(CGRect(x: 0, y: 0, width: 2560, height: 0)))
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 0, y: -40, width: 2560, height: 40), screen: primary), 1)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 2560, y: 832, width: 1728, height: 72), screen: builtIn), 1)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 0, y: -146, width: 2560, height: 146), screen: primary), 1)
+        XCTAssertEqual(dock.retraction(bar: CGRect(x: 2560, y: 740, width: 1728, height: 164), screen: builtIn), 1)
     }
 
     func testRetractionOnAKnownScreenIsClamped() {
@@ -287,11 +267,17 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(thumbnailsAt15[0].midY, 77.5, accuracy: 1e-9)
     }
 
+    /// WindowManager's geometry tuned by the test's defaults, failing the test that asks it an answer not yet measured.
+    private var windowManager: WindowManagerGeometry {
+        WindowManagerGeometry(tuning: defaults) {
+            XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+        }
+    }
+
     /// The resting draw's rule: a caption 53pt below its button's centre, however tall the label and whether the
     /// button is a name or a thumbnail. The old rule, pinned as it is, not a measurement: at 15 desktops the film puts
     /// the thumbnails' captions about 120.7pt down, not 130.5.
     func testWindowManagersCaptionSits53PointsBelowItsButtonsCentre() {
-        let windowManager = WindowManagerGeometry(tuning: defaults)
         for labelHeight: CGFloat in [0, 20] {
             XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: labelHeight),
                            [CGPoint(x: 634.5, y: 20.5), CGPoint(x: 1922, y: 20.5)])
@@ -305,12 +291,11 @@ final class BarGeometryTests: XCTestCase {
 
     /// The hidden tuning key moves the captions, read each time a row is placed.
     func testWindowManagersCaptionDropIsTunedEachTimeItIsAsked() {
-        let windowManager = WindowManagerGeometry(tuning: defaults)
+        let geometry = windowManager
         defaults.set(40.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
         defaults.removeObject(forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first,
-                       CGPoint(x: 634.5, y: 20.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 20.5))
     }
 
     // MARK: - WindowManager: answers not yet measured
@@ -352,32 +337,40 @@ final class BarGeometryTests: XCTestCase {
     func testUnmeasuredThumbnailsAreTakenForTheNamesRow() {
         let (shows, reports) = failSafe { $0.showsThumbnails(self.bar(height: 146, frames: self.thumbnailsAt15)) }
         XCTAssertFalse(shows)
-        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredRetractionHasTheBarGone() {
         let (retraction, reports) = failSafe { $0.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40),
                                                              screen: self.primary) }
         XCTAssertEqual(retraction, 1)
-        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredTravelIsTheBarsHeight() {
         let (travel, reports) = failSafe { $0.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)) }
         XCTAssertEqual(travel, 146)
-        XCTAssertEqual(reports, ["travel(ofBar:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["travel(ofBar:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredHoverIsOffTheBar() {
         let (hover, reports) = failSafe { $0.hover(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
         XCTAssertEqual(hover, .off)
-        XCTAssertEqual(reports, ["hover(on:pointer:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["hover(on:pointer:) until B1a, the bar at rest, per frame"])
     }
 
     func testUnmeasuredHoverPassesAreNone() {
         let (passes, reports) = failSafe { $0.hoverPasses(on: self.namesRow) }
         XCTAssertEqual(passes, [])
-        XCTAssertEqual(reports, ["hoverPasses(on:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["hoverPasses(on:) until B1a, the bar at rest, per frame"])
+    }
+
+    /// Until filmed, no label is kept beside the hovered one: at 16 the caption changes in one frame.
+    func testAnUnmeasuredHoverCaptionDelayKeepsNoLabelBesideTheHoveredOne() {
+        let (delay, reports) = failSafe { $0.hoverCaptionDelay }
+        XCTAssertNil(delay)
+        XCTAssertEqual(HoverLag.over(captionDelay: delay), .none)
+        XCTAssertEqual(reports, ["hoverCaptionDelay until B0's 120fps film"])
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {
@@ -391,7 +384,7 @@ final class BarGeometryTests: XCTestCase {
     func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
         let (centred, reports) = failSafe { $0.centred(self.bar(height: 146, frames: [self.thumbnailsAt15[0]])) }
         XCTAssertEqual(centred.buttons.map(\.frame), [thumbnailsAt15[0]])
-        XCTAssertEqual(reports, ["centred(_:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["centred(_:) until B1a, the bar at rest, per frame"])
     }
 
     func testUnmeasuredPredictedCentresPredictNothing() {
@@ -435,25 +428,18 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - Each host's
 
-    /// Only the host makes its geometry: nowhere else in the app is the Dock's or WindowManager's made, or a static of
-    /// either asked, so every question of the bar's geometry goes to the one the environment hands on.
-    func testNothingInTheAppButTheHostMakesAGeometryOrAsksItsStatics() throws {
+    /// Only the host's bar source makes its geometry: nowhere else in the app is the Dock's or WindowManager's made,
+    /// or a static of either asked, so every question of the bar's geometry goes to the one the environment hands on,
+    /// which a test may change.
+    func testNothingInTheAppButTheBarSourceMakesAGeometryOrAsksItsStatics() throws {
         XCTAssertEqual(try AppSources.lines(
             using: ["DockGeometry", "WindowManagerGeometry"],
-            outside: ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
-    }
-
-    /// Nor is a host asked for its geometry anywhere but where the live environment is made: the tracker and its
-    /// reader ask the environment's, which a test may change.
-    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsGeometry() throws {
-        XCTAssertEqual(try AppSources.lines(
-            matching: [#"\bhost\.geometry\(tunedBy:"#, #"SpacesBarHost\.\w+\.geometry\b"#],
-            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
+            outside: ["BarSource.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
     }
 
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {
-        XCTAssertTrue(SpacesBarHost.dock.geometry(tunedBy: defaults) is DockGeometry)
-        let windowManager = SpacesBarHost.windowManager.geometry(tunedBy: defaults)
+        XCTAssertTrue(BarSource.dock().geometry is DockGeometry)
+        let windowManager = SpacesBarHost.windowManager.source(tunedBy: defaults).geometry
         XCTAssertTrue(windowManager is WindowManagerGeometry)
         defaults.set(60.0, forKey: "missionControlCaptionOffset")
         XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first?.y, 27.5)

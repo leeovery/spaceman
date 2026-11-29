@@ -15,8 +15,10 @@ struct BarLayout {
     /// The bar and its first thumbnail; nil when carried over from an earlier session.
     let bar: AXUIElement?
     let firstButton: AXUIElement?
-    /// Where the bar and its first thumbnail were when measured.
+    /// Where the bar was when measured.
     let frame: CGRect
+    /// Where Accessibility had the first thumbnail across when measured: its raw position, never its rect's, which a
+    /// host's frames may have been moved to make, so a shift is told by Accessibility's positions alone.
     var firstButtonX: CGFloat?
     /// The bar's screen, in AX coordinates, and its display.
     let screen: CGRect
@@ -27,7 +29,8 @@ struct BarLayout {
     var buttons: [(element: AXUIElement, title: String, frame: CGRect)] = []
     /// Each thumbnail's space, in the thumbnails' order, labelled or not; empty when they didn't match.
     var spaceIDs: [String] = []
-    /// The last thumbnail and where it was, to tell the thumbnails sliding together from other changes.
+    /// The last thumbnail and where Accessibility had it across, raw as `firstButtonX` is, to tell the thumbnails
+    /// sliding together from other changes.
     var lastButton: AXUIElement?
     var lastButtonX: CGFloat?
     /// The button that adds a desktop, in the screen's top corner.
@@ -47,7 +50,7 @@ struct BarLayout {
         return moved
     }
 
-    /// This layout with the bar at rest, for showing before the Dock reports a bar.
+    /// This layout with the bar at rest, for showing before the host reports a bar.
     func atRest() -> BarLayout {
         let shift = screen.minY - frame.minY
         return BarLayout(
@@ -78,29 +81,33 @@ struct BarLayout {
             guard centres.indices.contains(caption.index) else { return nil }
             var moved = caption
             moved.centre = centres[caption.index]
-            moved.maxWidth = MissionControlLabels.labelWidth(
+            moved.maxWidth = CaptionMatcher.labelWidth(
                 at: caption.index, centres: centres, fallbackWidth: buttons.first?.frame.width ?? 0)
             return moved
         }
         return placed
     }
 
-    /// This layout with its thumbnails at `frames`, re-read as magnified thumbnails resize, and their
-    /// captions, placed by `geometry` for a label `labelHeight` tall, moved under them, each as wide as its neighbours
-    /// now leave room for. Nil, to measure everything, when the frames couldn't be read or the bar's list now holds
-    /// `count` thumbnails, other than it did.
-    func following(count: Int?, frames: [CGRect]?, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout? {
-        guard count == buttons.count, let frames, frames.count == buttons.count else { return nil }
+    /// This layout with its thumbnails where Accessibility now has them, `raw`, re-read as magnified thumbnails
+    /// resize, made rects by `normaliser`, and their captions, placed by `geometry` for a label `labelHeight` tall,
+    /// moved under them, each as wide as its neighbours now leave room for. Nil, to measure everything, when the frames
+    /// couldn't be read or the bar's list now holds `count` thumbnails, other than it did.
+    func following(
+        count: Int?, frames raw: [CGRect]?, normalisedBy normaliser: RowNormaliser, geometry: BarGeometry,
+        labelHeight: CGFloat
+    ) -> BarLayout? {
+        guard count == buttons.count, let raw, raw.count == buttons.count else { return nil }
+        let frames = normaliser.rects(of: raw, on: frame)
         var followed = self
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
-        followed.firstButtonX = frames.first?.minX
-        followed.lastButtonX = frames.last?.minX
+        followed.firstButtonX = raw.first?.minX
+        followed.lastButtonX = raw.last?.minX
         let centres = geometry.captionCentres(below: frames, labelHeight: labelHeight)
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
             moved.centre = centres[caption.index]
-            moved.maxWidth = MissionControlLabels.labelWidth(
+            moved.maxWidth = CaptionMatcher.labelWidth(
                 at: caption.index, centres: centres, fallbackWidth: frames.first?.width ?? 0)
             return moved
         }
@@ -145,7 +152,7 @@ struct BarLayout {
         labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: BarGeometry, labelHeight: CGFloat
     ) -> BarLayout {
         var layout = self
-        layout.captions = MissionControlLabels.captions(
+        layout.captions = CaptionMatcher.captions(
             buttons.map { ($0.element, $0.frame, $0.title) }, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed,
             storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
         ).captions
@@ -242,7 +249,7 @@ struct ScreenInfo {
             let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
             return ScreenInfo(
                 frame: axFrame(of: screen), displayID: number?.uint32Value ?? 0,
-                uuid: MissionControlLabels.displayUUID(of: screen), scale: screen.backingScaleFactor)
+                uuid: SpaceOrder.displayUUID(of: screen), scale: screen.backingScaleFactor)
         }
     }
 
@@ -282,7 +289,7 @@ struct Reflow {
     let spacesBefore: [String]
     /// How many thumbnails the bar will have.
     let count: Int
-    /// Where the labels go until the Dock reports the thumbnails.
+    /// Where the labels go until the host reports the thumbnails.
     var predicted: BarLayout?
 
     /// Whether `caption`'s label waits for the move to end, its space being new to the bar: shown at once,

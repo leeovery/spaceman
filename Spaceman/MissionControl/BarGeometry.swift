@@ -15,11 +15,11 @@ import AppKit
 /// it was measured on it, and an answer not yet measured on a host is said so in its own.
 ///
 /// Every frame it is given is a rect on screen, as a `BarLayout` holds it on every host: a thumbnail's or a name's
-/// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its reader's
-/// business, which turns them into rects before anything else sees them, so the shared middles, hit tests and
-/// containment are right everywhere. So is any correction of where a host's Accessibility puts its thumbnails against
-/// where they show, such as WindowManager's at 15 desktops: there the film has them at AX − (0.25 + 0.5·n) for Desktop
-/// n, which its reader corrects in step B1.
+/// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its
+/// `RowNormaliser`'s business, which the reader applies before anything else sees them, so the shared middles, hit
+/// tests and containment are right everywhere. So is any correction of where a host's Accessibility puts its
+/// thumbnails against where they show, such as WindowManager's at 15 desktops: there the film has them at
+/// AX − (0.25 + 0.5·n) for Desktop n, which its normaliser is to correct.
 protocol BarGeometry: Sendable {
 
     // MARK: Captions
@@ -53,6 +53,10 @@ protocol BarGeometry: Sendable {
     /// Every point across `bar` where the hover passes on, one entry each, left to right, with the places either side.
     func hoverPasses(on bar: BarLayout) -> [HoverPass]
 
+    /// How many frames after the pointer crosses where the hover passes on a magnifying bar the host moves its caption;
+    /// nil while not known, when no label is drawn beside the hovered one. `HoverLag.over` adds Spaceman's part.
+    var hoverCaptionDelay: Int? { get }
+
     // MARK: Buttons on the thumbnails
 
     /// The place on `bar` of the thumbnail whose close button a click at `point` is on; nil for none.
@@ -78,21 +82,4 @@ protocol BarGeometry: Sendable {
     /// Where a dragged thumbnail goes, its place having been `gap`, with its middle reckoned at `middleX` over
     /// thumbnails with middles at `centres`, left to right.
     func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int
-}
-
-/// Where the pointer is against a bar, as its host's hover rule has it.
-enum BarHover: Equatable {
-    /// Off the bar: no thumbnail's caption shows, nor any beside where the hover passes on.
-    case off
-    /// Over the bar, on the thumbnail at the place given, or on none, as between two pictures.
-    case over(Int?)
-}
-
-/// A point `x` across a bar where the hover passes from the thumbnail at the place `from`, on its left, to the one at
-/// `to`, on its right; either nil where the hover passes to or from no thumbnail, as at the edge of a picture with a
-/// gap beside it in which none is hovered.
-struct HoverPass: Equatable {
-    let x: CGFloat
-    let from: Int?
-    let to: Int?
 }

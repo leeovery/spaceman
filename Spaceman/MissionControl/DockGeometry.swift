@@ -59,13 +59,6 @@ struct DockGeometry: BarGeometry {
         return min(max((screen.minY - bar.minY) / bar.height, 0), 1)
     }
 
-    /// `retraction(bar:screen:)` on the screen that holds the middle of the bar's bottom edge.
-    func retraction(bar: CGRect, screens: [CGRect]) -> CGFloat? {
-        let foot = CGPoint(x: bar.midX, y: bar.maxY)
-        guard bar.height > 0, let screen = screens.first(where: { $0.contains(foot) }) else { return nil }
-        return retraction(bar: bar, screen: screen)
-    }
-
     /// The bar's own height: the Dock slides it up until its bottom edge reaches its screen's top.
     func travel(ofBar bar: CGRect) -> CGFloat {
         bar.height
@@ -89,6 +82,11 @@ struct DockGeometry: BarGeometry {
         return frames.indices.dropLast().map {
             HoverPass(x: Self.gapMiddle(after: $0, in: frames), from: $0, to: $0 + 1)
         }
+    }
+
+    /// None: the Dock moves its caption the instant the pointer crosses where the hover passes on.
+    var hoverCaptionDelay: Int? {
+        0
     }
 
     /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side

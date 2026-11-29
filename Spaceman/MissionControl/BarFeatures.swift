@@ -8,8 +8,12 @@
 import Foundation
 
 /// The tracker's features, as coarse for now as the Dock's machinery they share: each bit says what else it carries.
-/// They split as steps B to E of the macOS 27 port switch them on, one at a time, on WindowManager, each once it has
-/// been filmed. Every one needs `perFrameTracking`.
+/// Every one needs `perFrameTracking`.
+///
+/// They are what keeps macOS 27 off the answers not yet measured there. WindowManager starts with none on, and only a
+/// feature off on it asks its geometry or motion for an unmeasured answer; each is switched on, one at a time, once it
+/// has been filmed on 27, and its answers measured with it. They split as they are switched on. A fail-safe answer
+/// that WindowManager's geometry gives, should one be asked all the same, is a last resort and not a design.
 struct BarFeatures: OptionSet {
     let rawValue: Int
 

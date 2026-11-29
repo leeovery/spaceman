@@ -13,7 +13,7 @@ struct BarReading {
     var session = 0
     /// System uptime when read; 0 before the first reading of a session.
     var time: TimeInterval = 0
-    /// When the Dock answered, which can be long after `time` while it is busy, as while it
+    /// When the host answered, which can be long after `time` while it is busy, as the Dock is while it
     /// animates Mission Control open.
     var answered: TimeInterval = 0
     /// When the reading was asked for, for the debug recorder.
@@ -21,19 +21,25 @@ struct BarReading {
     var layouts: [BarLayout] = []
     /// Counts the session's measurements, so a new one can be noticed.
     var layoutsVersion = 0
-    /// The first bar's frame now, or nil when the Dock has no bar.
+    /// The first bar's frame now, or nil when the host has no bar.
     var barFrame: CGRect?
     var mismatch: String?
-    /// Each bar's selected thumbnail's place: the Dock's current space, which has its pill.
+    /// Each bar's selected thumbnail's place: the host's current space, which has its pill.
     var selected: [Int?] = []
 }
 
 /// Reads the Spaces Bars off the main thread, for the tracker to take the latest reading each frame.
 protocol BarReader: AnyObject {
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool)
+    /// Starts a Mission Control session reading `subject`, forgetting the last one's readings.
+    func begin(_ subject: ReadingQueue.Subject)
     func end()
+    /// The latest reading, after waiting up to `timeout` for one under way to finish.
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading
-    func request(remeasure: Bool, magnification: BarMagnification)
+    /// Asks for a fresh reading unless one is already under way; never waits. `remeasure` allows the periodic full
+    /// measurement. The thumbnails of the bars `follows` picks, asked on the reader's queue, are followed as they
+    /// resize.
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool)
+    /// Measures everything at the next reading, as after desktops are reordered.
     func remeasureSoon()
 }
 
@@ -41,7 +47,9 @@ protocol BarReader: AnyObject {
 protocol LabelDrawing: AnyObject {
     var isShowing: Bool { get }
     var debugState: String { get }
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool)
+    /// Draws `labels`, the windows of the `held` screens, which a hidden motion keeps empty, kept in and on top.
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect])
     func prepare(screens: [CGRect])
     func hide()
     func close()

@@ -30,6 +30,18 @@ final class SpacesBarProbe {
     private var app: (pid: pid_t, element: AXUIElement)?
     private var bars: [AXUIElement] = []
 
+    /// A probe of WindowManager's bars, found as it keeps them through the system's Accessibility, its lines tagged
+    /// "wm".
+    static func windowManager() -> SpacesBarProbe {
+        SpacesBarProbe(tag: "wm") { SpacesBarHost.windowManager.bars(in: $0, through: AX()) }
+    }
+
+    /// A probe of the Dock's bars, found as it keeps them through the system's Accessibility, its lines tagged
+    /// "dockbuttons".
+    static func dock() -> SpacesBarProbe {
+        SpacesBarProbe(tag: "dockbuttons") { SpacesBarHost.dock.bars(in: $0, through: AX()) }
+    }
+
     /// A probe whose lines start with `tag`.
     init(tag: String, findBars: @escaping FindBars) {
         self.tag = tag
@@ -63,11 +75,11 @@ final class SpacesBarProbe {
         }
         guard let app else { return }
         let started = ProcessInfo.processInfo.systemUptime
-        var found = bars.map(AX.buttons(in:)).filter { !$0.isEmpty }
+        var found = bars.map(AX().buttons(in:)).filter { !$0.isEmpty }
         // The bars found last are gone, as when Mission Control has closed since: look for them afresh.
         if found.isEmpty {
             bars = findBars(app.element)
-            found = bars.map(AX.buttons(in:)).filter { !$0.isEmpty }
+            found = bars.map(AX().buttons(in:)).filter { !$0.isEmpty }
         }
         guard !found.isEmpty else { return }
         let finished = ProcessInfo.processInfo.systemUptime

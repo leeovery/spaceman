@@ -143,7 +143,7 @@ struct TraceFormat {
         var head = "\(label.key) \"\(label.name)\""
         if label.covers != label.name { head += " over \"\(label.covers)\"" }
         head += " on \(TraceLog.screen(label.screen)) at \(TraceLog.point(label.centre))"
-            + " max \(TraceLog.number(label.maxWidth, 2)) bar \(TraceLog.number(label.barHeight, 2))"
+            + " max \(TraceLog.number(label.maxWidth, 2)) bar \(TraceLog.number(label.travel, 2))"
         var lines: [String] = []
         let face = look(of: label)
         if !face.isEmpty {
@@ -194,21 +194,21 @@ struct TraceFormat {
     }
 
     /// Where each label is in the frame reaching the screen at `time`, as the overlay draws it, with the bar
-    /// `retraction` of its height off its screen or moving with `slide`: its top-left where a look, strip or plate
+    /// `retraction` of its travel off its screen or moving with `slide`: its top-left where a look, strip or plate
     /// gives one, else its centre, moved by its own move, and by its screen's lift and sideways shift, each window
     /// taking them from its first label, as the overlay's do.
     func drawn(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, at time: TimeInterval)
         -> [String] {
         let places = labels.map { label -> String in
             let first = labels.first { $0.screen == label.screen } ?? label
-            let height = first.barHeight
-            let lift = slide.flatMap { height > 0 ? $0.retraction(at: time) : nil } ?? retraction
+            let travel = first.travel
+            let lift = slide.flatMap { travel > 0 ? $0.retraction(at: time) : nil } ?? retraction
             let glide = first.shift?.offset(at: time) ?? 0
             let moved = label.grow?.offset(at: time) ?? .zero
             let anchor = label.lookOrigin.map { CGPoint(x: $0.x - (label.lookPadding?.width ?? 0), y: $0.y) }
                 ?? label.centre
             return "\(label.key) " + TraceLog.point(
-                CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * height + moved.dy))
+                CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * travel + moved.dy))
         }
         return TraceLog.wrapped("drawn", places)
     }
@@ -249,11 +249,14 @@ final class TracingOverlay: LabelDrawing {
     var isShowing: Bool { fake.isShowing }
     var debugState: String { fake.debugState }
 
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool) {
-        fake.render(labels, retraction: retraction, slide: slide, redrawing: redrawing)
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+    ) {
+        fake.render(labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held)
         var header = "render r" + TraceLog.number(retraction, 4)
         if let slide { header += slide == lastSlide ? ", same slide" : ", slide " + format.slide(slide) }
         if redrawing { header += ", redrawing" }
+        if !held.isEmpty { header += ", held " + held.map(TraceLog.rect).joined(separator: " ") }
         let lines = labels.flatMap(format.label)
         let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
         if labels.isEmpty {
@@ -308,7 +311,7 @@ final class TracingOverlay: LabelDrawing {
 }
 
 /// A reader each call to which is written to the trace: how long a frame waits for the latest reading when that
-/// changes, and the bars its readings show that the magnification passed with each request follows, when they change.
+/// changes, and the bars its readings show that each request has followed, when they change.
 final class TracingReader: BarReader {
     let inner: BarReader
     private let log: TraceLog
@@ -323,9 +326,9 @@ final class TracingReader: BarReader {
         self.log = log
     }
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        self.labelsUnnamed = labelsUnnamed
-        inner.begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed)
+    func begin(_ subject: ReadingQueue.Subject) {
+        labelsUnnamed = subject.labelsUnnamed
+        inner.begin(subject)
         latestBars = []
         log.call("reader begins" + (labelsUnnamed ? " labelling unnamed spaces" : ""))
     }
@@ -346,10 +349,10 @@ final class TracingReader: BarReader {
         return reading
     }
 
-    func request(remeasure: Bool, magnification: BarMagnification) {
-        inner.request(remeasure: remeasure, magnification: magnification)
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
+        inner.request(remeasure: remeasure, follows: follows)
         log.call(remeasure ? "request remeasure" : "request")
-        let followed = latestBars.filter(magnification.follows)
+        let followed = latestBars.filter(follows)
             .map { "display \($0.displayID)'s \($0.buttons.count)" }.joined(separator: ", ")
         if followed != lastFollowed {
             lastFollowed = followed
@@ -432,15 +435,16 @@ extension TrackerEnvironment {
                                  "  " + format.caption(hovered)])
             captureStrip(displayID, screen, hovered, background, done)
         }
-        traced.saveMagnification = { [saveMagnification] kept in
-            log.call("keep " + kept.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
-            saveMagnification(kept)
+        traced.kept.saveMagnification = { [saveMagnification = kept.saveMagnification] learned in
+            log.call(
+                "keep " + learned.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+            saveMagnification(learned)
         }
-        traced.saveStrip = { [saveStrip] strip, key in
+        traced.kept.saveStrip = { [saveStrip = kept.saveStrip] strip, key in
             log.call("keep strip \(key) over \(strip.background) \(TraceLog.number(strip.top, 2)) down")
             saveStrip(strip, key)
         }
-        traced.saveLooks = { [saveLooks] looks, file in
+        traced.kept.saveLooks = { [saveLooks = kept.saveLooks] looks, file in
             log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
             log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
             saveLooks(looks, file)

@@ -9,7 +9,8 @@
 //  ActiveSpace itself credits MacSpaceLabeler (github.com/JohnSparham/MacSpaceLabeler)
 //  for showing this approach on macOS 26.
 //
-//  On macOS 27+ the Spaces Bar lives in WindowManager (com.apple.WindowManager):
+//  The Spaces Bar's host, the app that draws it, is the Dock up to macOS 26 and WindowManager
+//  (com.apple.WindowManager) from macOS 27, each described to the tracker by its `BarSource`. WindowManager's:
 //
 //      AXApplication "WindowManager"
 //        AXGroup id=mc.display              one per display
@@ -17,10 +18,10 @@
 //            AXList id=mc.spaces.list
 //              AXButton "Desktop 1" desc="exit to Desktop 1"   one per space
 //
-//  The Dock path is kept for macOS 26 and earlier. There the labels follow the Spaces Bar as it
-//  slides: the trackpad's swipe progress while the fingers are down, then the Dock's own reports
-//  of the bar's position. The Dock is read on a background queue, so drawing, once per display
-//  frame, never waits on it, even when a busy Dock answers slowly.
+//  Where the host's features track the bar per frame, the labels follow the Spaces Bar as it slides. On the Dock
+//  that is the trackpad's swipe progress while the fingers are down, then the Dock's own reports of the bar's
+//  position, as its reader has them. The host is read on a background queue, so drawing, once per display frame,
+//  never waits on it, even when it answers slowly, as a busy Dock does.
 //
 
 import AppKit
@@ -33,64 +34,77 @@ final class MissionControlLabels {
         subsystem: Constants.AppInfo.bundleId, category: "missionControlLabels")
 
     /// Stops the poll while the labels are on; nil while they are off.
-    private var stopPolling: (() -> Void)?
-    private var apps: [String: (pid: pid_t, element: AXUIElement)] = [:]
+    var stopPolling: (() -> Void)?
+    /// The apps whose Accessibility the labels read, found through the environment.
+    var apps: AXApps
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
     let swipe: SwipeSource
-    let reader: BarReader
+    /// Reads the host's bars while tracking, which never begins without one.
+    let reader: BarReader?
     let clock: FrameTicking
 
-    private var lastMismatch: String?
-    private var lastOutcome: String?
+    var lastMismatch: String?
+    var lastOutcome: String?
     /// Whether the poll has the bars' labels drawn at rest.
-    private var showingRestingLabels = false
+    var showingRestingLabels = false
 
-    // Dock tracking: from when Mission Control appears until it is gone, the labels are drawn every
+    // Tracking: from when Mission Control appears until it is gone, the labels are drawn every
     // display frame, moved with the Spaces Bar.
     var isTracking = false
-    private var trackingStarted: TimeInterval = 0
-    /// The last session's bars, moved to rest, for a swipe that starts before the Dock reports
+    var trackingStarted: TimeInterval = 0
+    /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
     var restingLayouts: [BarLayout] = []
-    /// Each display's bar of names as the Dock last reported it, moved to rest: Mission Control opens on these,
+    /// Each display's bar of names as the host last reported it, moved to rest: Mission Control opens on these,
     /// though a session may have ended with a bar grown into thumbnails.
-    private var namesRows: [CGDirectDisplayID: BarLayout] = [:]
-    /// The Dock reader's measurement last seen, to notice a new one.
+    var namesRows: [CGDirectDisplayID: BarLayout] = [:]
+    /// The reader's measurement last seen, to notice a new one.
     var layoutsVersion = 0
-    /// The bar's retraction as last drawn.
+    /// The bar's retraction as last drawn, or placed while a motion hides the labels.
     var retraction: CGFloat = 1
-    /// The last swipe the Dock was seen to act on.
+    /// The last swipe the host was seen to act on.
     var confirmedGesture: Int?
-    /// A motion of the bar the Dock reports only the end of, being replayed: opening and closing from
-    /// the keyboard, a hot corner or a click.
-    var slide: TimedSlide?
+    /// A motion of the bar the host reports only the end of, being replayed: opening and closing from
+    /// the keyboard, a hot corner or a click. Moving every bar, one starting under a hide holds it until it ends.
+    var slide: TimedSlide? {
+        didSet {
+            guard let slide, slide != oldValue else { return }
+            hides.hold(until: slide.timing.end(from: slide.reference), on: nil)
+        }
+    }
+    /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
+    /// reader has it.
+    var hides = Hides()
     /// When the window server last said Mission Control was starting (system uptime).
     var missionControlBeganAt: TimeInterval?
     /// Whether the window server's Mission Control events reach Spaceman.
     var seesMissionControlBegin = false
     var registeredWindowServerEvents = false
-    /// Whether the Dock has reported a bar this session.
-    private var sawBar = false
-    /// When the Dock reader's latest reading, and the one before it, were taken.
-    private var latestReadingTime: TimeInterval = 0
-    private var previousReadingTime: TimeInterval = 0
+    /// Whether the host has reported a bar this session.
+    var sawBar = false
+    /// When the reader's latest reading, and the one before it, were answered.
+    var latestReadingTime: TimeInterval = 0
+    var previousReadingTime: TimeInterval = 0
+    /// When the latest reading was taken, which a hide waits to pass its trigger.
+    var latestReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
-    /// The layouts last drawn from the Dock, to notice the hover-expanded thumbnails sliding sideways.
-    private var shownLayouts: [BarLayout] = []
-    /// The first bar's thumbnails sliding sideways, which the Dock reports only the end of.
+    /// The layouts last drawn, as the reader last reported them, to notice the hover-expanded thumbnails sliding
+    /// sideways.
+    var shownLayouts: [BarLayout] = []
+    /// The first bar's thumbnails sliding sideways, which the host reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
     /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
     /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
     var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
-    /// The pointer has entered a bar of names, and the Dock is about to grow it, on `motion`.
+    /// The pointer has entered a bar of names, and the host is about to grow it, on `motion`.
     var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
-    /// Each display's thumbnails as the Dock last laid them out, moved to the middle of the screen, by
+    /// Each display's thumbnails as the host last laid them out, moved to the middle of the screen, by
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
-    var magnification: BarMagnification
+    var magnification: MagnificationPolicy
     /// When the window server last said Mission Control was starting while it was already open, as it
     /// does as a desktop is added or removed.
     var spaceChangeBeganAt: TimeInterval?
@@ -109,18 +123,24 @@ final class MissionControlLabels {
     /// Whether the labels have been kept to the desktop Mission Control opened on. macOS draws the
     /// windows of every desktop into the zoom to a desktop chosen by its thumbnail, at the click: a tap
     /// gives no warning, so they are kept to this one from when the bar is in.
-    private var keptToThisDesktop = false
+    var keptToThisDesktop = false
     /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen, on `timing`.
-    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)?
+    /// One starting under a hide of its screen's labels holds it until it ends.
+    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)? {
+        didSet {
+            guard let zoom else { return }
+            hides.hold(until: zoom.timing.end(from: zoom.reference), on: zoom.screen)
+        }
+    }
     /// How far that desktop has zoomed over its screen, for this frame.
     var zoomCover: CGRect?
-    /// A desktop added or removed: the labels move from where each space's thumbnail was, on the Dock's
-    /// timing, to where the Dock puts it.
+    /// A desktop added or removed: the labels move from where each space's thumbnail was, on the host's
+    /// timing, to where the host puts it.
     var reflow: Reflow?
     /// The pointer's last place, in Accessibility coordinates, and when it moved there.
-    private(set) var pointer: (time: TimeInterval, point: CGPoint)?
+    var pointer: (time: TimeInterval, point: CGPoint)?
     /// How fast the pointer moves across the bars, noted each frame.
-    private(set) var pointerPace = PointerPace()
+    var pointerPace = PointerPace()
     /// Each magnifying bar's hover as last drawn, for the label the hover just left.
     var hoverTrails: [BarKey.Hover: HoverTrail] = [:]
     /// When the window server last said Mission Control had finished closing (system uptime).
@@ -160,7 +180,7 @@ final class MissionControlLabels {
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` says, read while Mission
     /// Control is closed, and when.
     var closedBackgrounds: [String: String] = [:]
-    private var closedBackgroundsReadAt: TimeInterval?
+    var closedBackgroundsReadAt: TimeInterval?
     var requestedCaptureAccess = false
     /// Each display's current space, whose caption Mission Control puts in a pill.
     var currentSpaceIDs: Set<String> = []
@@ -169,75 +189,31 @@ final class MissionControlLabels {
     /// For the debug recording: which labels each bar last showed, to note only changes.
     var lastShownRecord: String?
     /// For the debug recording: what WindowManager and the Dock report of their Spaces Bars' buttons.
-    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm", findBars: SpacesBarHost.windowManager.bars(in:))
-    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons", findBars: SpacesBarHost.dock.bars(in:))
+    lazy var windowManagerProbe = SpacesBarProbe.windowManager()
+    lazy var dockProbe = SpacesBarProbe.dock()
 
     var isEnabled: Bool {
         environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
     }
 
-    /// How often to look for Mission Control while it is closed (default 50ms). A trackpad swipe
-    /// is noticed at once without it; this catches the keyboard, hot corners and the Dock. Once
-    /// Mission Control is open the labels follow the display's refresh instead.
-    private var pollInterval: TimeInterval {
-        let pollMs = environment.defaults.object(forKey: "missionControlPollMs") as? Int ?? 50
-        return TimeInterval(max(16, pollMs)) / 1000
-    }
-
-    /// Re-measure the bars this often while the bar rests, for reorders and renames.
-    static let measureInterval: TimeInterval = 0.5
-
-    /// For this long after the fingers lift, the labels do not move back against the swipe while
-    /// the Dock's reports, a few milliseconds behind the trackpad, catch up.
-    static let handOffWindow: TimeInterval = 0.06
-
-    /// How long after the fingers lift to keep waiting for the Dock to report the bar.
-    private static let releaseGrace: TimeInterval = 0.4
-
-    /// How long to wait for the Dock to report a bar once Mission Control has appeared.
-    private static let appearGrace: TimeInterval = 0.3
-
-    /// How often to look for Mission Control when the window server announces it: a safety net.
-    private static let eventBackedPollInterval: TimeInterval = 1
-
-    /// How long after a replayed open ends to hold the labels in place for the Dock's first answer.
-    private static let openAnswerLimit: TimeInterval = 0.3
-
     /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
-    private static let growAnswerLimit: TimeInterval = 1.0
-
-    /// How long a display frame waits for the Dock reader before drawing with an older reading.
-    private static let readingWait: TimeInterval = 0.004
-
-    /// Fraction of interval the poll may be late.
-    private static let pollToleranceFraction = 0.2
-
-    /// How often to read what the screens show behind their bars while Mission Control is closed.
-    private static let backgroundsInterval: TimeInterval = 1
-
-    /// Timeout for AX calls, so a busy or hung process cannot stall Spaceman for long.
-    static let axMessagingTimeout: Float = 0.1
-
-    /// Gap between neighbouring labels.
-    static let labelGap: CGFloat = 4
-
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
-    /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
-    /// does all three, so a test drives the events and frames itself, and seeds what was kept through
-    /// `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
+    /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
+    /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
+    /// kept through `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
     init(
-        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
+        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
         clock: FrameTicking
     ) {
         self.environment = environment
+        apps = AXApps(finding: environment.runningApp)
         self.overlay = overlay
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-        magnification = BarMagnification(geometry: environment.geometry)
+        magnification = environment.source.makeMagnification(environment.source.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -254,8 +230,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(labelHeight: environment.textMetrics.labelHeight, geometry: environment.geometry),
-            clock: FrameClock())
+            reader: environment.source.makeReader?(environment), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -342,19 +317,21 @@ final class MissionControlLabels {
         Kept.allCases.filter { features.contains($0.feature) }
     }
 
-    private func readKept() {
-        for kept in Self.kept(toReadWith: environment.features) {
+    /// Reads back what earlier runs kept, from the environment's store, for the features on.
+    func readKept() {
+        let store = environment.kept
+        for kept in Self.kept(toReadWith: environment.source.features) {
             switch kept {
-            case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
-            case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
-            case .looks: CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+            case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
+            case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks: store.loadLooks { [weak self] stored in self?.adoptLooks(stored) }
             }
         }
     }
 
     /// Forgets the cached Accessibility element of the app whose process `pid` has ended.
     func appTerminated(_ pid: pid_t) {
-        apps = apps.filter { $0.value.pid != pid }
+        apps.appTerminated(pid)
     }
 
     /// Takes in a switch of space: the current spaces, and with them where the pill goes and what the screens show.
@@ -376,65 +353,8 @@ final class MissionControlLabels {
         }
     }
 
-    /// Whether the labels are on: looking for Mission Control, and following it once it opens.
-    var isRunning: Bool { stopPolling != nil }
-
-    /// Turns the labels on.
-    func start() {
-        guard !isRunning else { return }
-        if environment.features.contains(.windowServerEvents) { observeWindowServer() }
-        // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
-        let eventBacked = seesMissionControlBegin && environment.features.contains(.perFrameTracking)
-        let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
-        stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
-        readBackgroundsIfDue()
-        if environment.features.contains(.swipes) { swipe.start() }
-        requestCaptureAccessIfNeeded()
-        environment.startRecorder()
-    }
-
-    /// Turns the labels off.
-    func stop() {
-        stopPolling?()
-        stopPolling = nil
-        swipe.stop()
-        environment.stopRecorder()
-        reset(reason: "disabled")
-    }
-
-    /// Calls `poll` on the main run loop every `interval`, up to `pollToleranceFraction` of it late, until stopped.
-    static func schedulePoll(every interval: TimeInterval, _ poll: @escaping () -> Void) -> () -> Void {
-        let timer = Timer(timeInterval: interval, repeats: true) { _ in poll() }
-        timer.tolerance = interval * pollToleranceFraction
-        RunLoop.main.add(timer, forMode: .common)
-        return { timer.invalidate() }
-    }
-
-    /// Drops cached AX elements, measurements and label windows, so the next poll starts as fresh
-    /// as an app restart.
-    func reset(reason: String) {
-        Self.log.log("Reset (\(reason, privacy: .public))")
-        endTracking()
-        overlay.close()
-        apps = [:]
-        restingLayouts = []
-        namesRows = [:]
-        closedBackgrounds = [:]
-        closedBackgroundsReadAt = nil
-        showingRestingLabels = false
-        lastMismatch = nil
-        lastOutcome = nil
-        // An event tap can stop delivering after sleep; listen afresh.
-        if isRunning, environment.features.contains(.swipes) {
-            swipe.stop()
-            swipe.start()
-        }
-        // Read now, while closed, so an opening before the next poll doesn't have to.
-        readBackgroundsSoon()
-    }
-
     /// Logs the outcome only when it changes, to avoid flooding the log on every frame.
-    private func logOutcome(_ outcome: String) {
+    func logOutcome(_ outcome: String) {
         guard outcome != lastOutcome else { return }
         lastOutcome = outcome
         Self.log.log("\(outcome, privacy: .public)")
@@ -446,742 +366,7 @@ final class MissionControlLabels {
         Self.log.log("Mismatch: \(message, privacy: .public)")
     }
 
-    // MARK: - Poll
-
-    /// Looks for Mission Control while it is closed. With per-frame tracking, the host's Mission Control starts
-    /// tracking, which then runs every display frame until the bar is gone; without it, the bars are drawn here.
-    private func poll() {
-        guard environment.isTrusted() else {
-            logOutcome("Not trusted for Accessibility")
-            endTracking()
-            overlay.hide()
-            return
-        }
-        guard !isTracking else { return }
-        // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if environment.features.contains(.swipes) { swipe.start() }
-
-        let tracksPerFrame = environment.features.contains(.perFrameTracking)
-        if !tracksPerFrame, let app = appElement(environment.host.bundleID), drawRestingBars(in: app) { return }
-        if showingRestingLabels {
-            showingRestingLabels = false
-            overlay.hide()
-        }
-
-        if tracksPerFrame, let app = appElement(environment.host.bundleID), environment.showsMissionControl(app) {
-            beginTracking()
-        } else {
-            logOutcome("Spaces Bar not found")
-            readBackgroundsIfDue()
-        }
-    }
-
-    /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
-    /// there were any.
-    private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.spacesBars(app)
-        guard !bars.isEmpty else { return false }
-        if !showingRestingLabels { lastMismatch = nil }
-        let screens = environment.screens()
-        let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
-        var labels: [MissionControlLabel] = []
-        for bar in bars {
-            for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
-                guard let screen = screens.first(where: { $0.frame.contains(caption.centre) }) ?? screens.first
-                else { continue }
-                labels.append(Self.label(for: caption, centre: caption.centre, screen: screen.frame, look: nil))
-            }
-        }
-        logOutcome("Spaces Bar found, \(labels.count) labels shown")
-        overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
-        showingRestingLabels = true
-        return true
-    }
-
-    // MARK: - Dock tracking
-
-    /// Reads what the screens show behind their bars, at most every `backgroundsInterval`, for the native look.
-    /// Never as Mission Control opens: each read asks another process, 1.5-5ms at rest and maybe much longer while
-    /// the system is busy opening it, and nothing should hold up the labels' first frame.
-    private func readBackgroundsIfDue() {
-        let now = environment.now()
-        guard environment.features.contains(.nativeLook),
-              Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
-              environment.labelStyle() == .nativeLook
-        else { return }
-        closedBackgroundsReadAt = now
-        closedBackgrounds = environment.backgrounds()
-    }
-
-    /// Reads what the screens show once this turn of the run loop is done, if it is due then and the labels are on: a
-    /// turn that ends tracking can begin it again straight away, as a fresh open does.
-    private func readBackgroundsSoon() {
-        environment.onMain { [weak self] in
-            guard let self, self.isRunning else { return }
-            self.readBackgroundsIfDue()
-        }
-    }
-
-    /// Whether what the screens show is due to be read at `now`, last read at `readAt`, or not since a Space switch,
-    /// nor ever (nil): every `backgroundsInterval`, and never while Mission Control is being tracked.
-    static func backgroundsDue(at now: TimeInterval, readAt: TimeInterval?, tracking: Bool) -> Bool {
-        !tracking && now - (readAt ?? -.infinity) >= backgroundsInterval
-    }
-
-    func beginTracking() {
-        let bundleID = environment.host.bundleID
-        guard !isTracking, environment.features.contains(.perFrameTracking), environment.isTrusted(),
-              appElement(bundleID) != nil, let pid = apps[bundleID]?.pid
-        else { return }
-        isTracking = true
-        trackingStarted = environment.now()
-        let screens = environment.screens()
-        overlay.prepare(screens: screens.map(\.frame))
-        beginLookSession(screens: screens)
-        magnification.interrupt()
-        rematchKeptLayouts()
-        sawBar = false
-        latestReadingTime = 0
-        previousReadingTime = 0
-        currentSpaceIDs = environment.currentSpaceIDs()
-        lastMismatch = nil
-        layoutsVersion = 0
-        reader.begin(dockPID: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed)
-        pointer = (trackingStarted, environment.axMouseLocation())
-        pointerPace = PointerPace()
-        hoverTrails = [:]
-        clock.start()
-        record(String(format: "tracking began in %.1fms", (environment.now() - trackingStarted) * 1000))
-        noteWindowsOverBars(at: "tracking began", dockPID: pid, screens: screens)
-        tick()
-    }
-
-    /// Lists the windows over the bars off the main thread and notes them in the recording, as at `moment`, with the
-    /// level they would give the label windows. Only noted: under the menu bar's level macOS moves a window below
-    /// the menu bar, and the list at tracking start lacks Mission Control's windows, so applying it put the labels
-    /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
-    /// window server.
-    func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps[environment.host.bundleID]?.pid else { return }
-        let areas = (screens ?? environment.screens()).map { screen in
-            CGRect(origin: screen.frame.origin, size: CGSize(
-                width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
-        }
-        let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
-        environment.offMain { [weak self] in
-            let windows = windowsOnScreen()
-            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, dockPID: pid)
-            onMain {
-                guard let self else { return }
-                self.record("windows over the bar (\(moment)): "
-                            + (windows.map { MissionControlLabelOverlay.describe($0, over: areas) } ?? "no list"))
-                self.record("overlay level \(chosen.level) would be: \(chosen.reason)")
-            }
-        }
-    }
-
-    /// Matches the layouts kept from earlier sessions afresh, in this session's style and with the names
-    /// stored now: an opening slide replays them before the Dock answers, and the style may have changed.
-    private func rematchKeptLayouts() {
-        let labelsUnnamed = labelStyle.labelsUnnamed
-        let storedNames = environment.storedNames()
-        let geometry = environment.geometry, labelHeight = environment.textMetrics.labelHeight
-        let rematch = { (layout: BarLayout) in
-            layout.rematched(
-                labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
-        }
-        restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows, geometry: geometry)
-            .map(rematch)
-    }
-
-    /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails as
-    /// it ended back to its bar of names, as `namesRows` last had it, where that is known; `geometry` tells which grew.
-    static func openingLayouts(
-        kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout], geometry: BarGeometry
-    ) -> [BarLayout] {
-        kept.map { layout in
-            geometry.showsThumbnails(layout) ? namesRows[layout.displayID] ?? layout : layout
-        }
-    }
-
     static func axPoint(_ point: NSPoint) -> CGPoint {
         CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
-    }
-
-    /// Where the pointer is, each frame: global event monitors hear nothing while Mission Control is up.
-    private func followPointer(at time: TimeInterval) {
-        let point = environment.axMouseLocation()
-        guard point != pointer?.point else { return }
-        if drag != nil, swipe.pressedAt != nil {
-            dragMoved(to: point, at: time)
-            pointer = (time, point)
-        } else {
-            pointerMoved(to: point, at: time)
-        }
-    }
-
-    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed if the
-    /// host's grow is.
-    private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
-        guard isTracking else { return }
-        let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
-        pointer = (time, point)
-        guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
-              swipe.state == .idle,
-              let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              !environment.geometry.showsThumbnails(bar), let motion = environment.motion.grow
-        else { return }
-        pendingGrow = (time, bar, motion)
-        record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
-    }
-
-    /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
-    /// Dock reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
-    /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
-    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout, motion: GrowMotion),
-                                reading: BarReading, frameTime: TimeInterval) {
-        let bar = pending.bar
-        let reported = reading.layouts.first {
-            $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
-        }
-        let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
-        let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
-                                   reported: reported != nil, known: known != nil,
-                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification),
-                                   motion: pending.motion)
-        guard start != .wait else { return }
-        pendingGrow = nil
-        guard start == .start, let point = pointer?.point, bar.frame.contains(point), slide == nil else { return }
-        var to: BarLayout
-        if let reported {
-            to = reported.atRest()
-        } else if let layout = known {
-            // Where as many thumbnails went last time: the places, not the spaces, which may since have moved.
-            let hovered = bar.buttons.firstIndex { $0.frame.minX <= point.x && point.x <= $0.frame.maxX }
-            let dx = hovered.map { point.x - layout.buttons[$0].frame.midX } ?? 0
-            to = layout.offsetBy(dx: dx).placing(
-                bar, geometry: environment.geometry, labelHeight: environment.textMetrics.labelHeight)
-        } else {
-            return
-        }
-        // The names as they are now.
-        to.captions = to.captions.map { caption in
-            guard var now = bar.captions.first(where: { $0.spaceID == caption.spaceID }) else { return caption }
-            now.centre = caption.centre
-            now.maxWidth = caption.maxWidth
-            now.index = caption.index
-            return now
-        }
-        grow = (bar.screen, pending.time, bar, to, pending.motion)
-        record("grow", at: pending.time + pending.motion.thumbnails.delay)
-    }
-
-    /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
-    /// as the Dock has `reported` them, or failing that as an earlier expansion laid them out (`known`).
-    static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: BarMagnification)
-        -> Bool {
-        (reported ?? known).map(magnification.magnifies) ?? false
-    }
-
-    /// Where `count` thumbnails went when the Dock last laid them out on `bar`'s display, of `layouts`
-    /// (`expandedLayoutsByCount`): only while its screen is where it was then, their frames being on it.
-    static func knownLayout(of count: Int, on bar: BarLayout, in layouts: [BarKey.Layout: BarLayout]) -> BarLayout? {
-        layouts[BarKey.Layout(display: bar.displayID, count: count)].flatMap { $0.screen == bar.screen ? $0 : nil }
-    }
-
-    enum GrowStart { case wait, start, giveUp }
-
-    /// Whether to start replaying the grow of a bar of names the pointer entered at `entered`, in the frame reaching
-    /// the screen at `frameTime`, the Dock having `reported` where the thumbnails go or an earlier expansion having
-    /// shown it (`known`). Onto thumbnails known to magnify, two frames before macOS's captions start riding down,
-    /// with the Dock's report, so the labels' move is on the screen before it starts: the first frame of a ride
-    /// started later has been filmed reaching the screen a frame late, the captions already moving. Without the
-    /// report, a frame later on what is known; with neither, the report is awaited until the thumbnails start
-    /// growing. Onto any other bar, whose labels stay on the names until the thumbnails grow, the frame before they
-    /// do: the ride's timing was fitted on magnifying bars only. The grow runs on `motion`.
-    static func growStart(
-        at frameTime: TimeInterval, frameDuration: TimeInterval, entered: TimeInterval, reported: Bool, known: Bool,
-        magnifies: Bool, motion: GrowMotion
-    ) -> GrowStart {
-        guard magnifies else {
-            guard frameTime + frameDuration >= entered + motion.thumbnails.delay else { return .wait }
-            return reported || known ? .start : .giveUp
-        }
-        let rides = entered + motion.captions.delay
-        guard frameTime + 2 * frameDuration >= rides else { return .wait }
-        if reported { return .start }
-        guard frameTime + frameDuration >= rides else { return .wait }
-        if known { return .start }
-        return frameTime + frameDuration < entered + motion.thumbnails.delay ? .wait : .giveUp
-    }
-
-    /// A replayed growth is over once it has run and the Dock reports the thumbnails, or once the
-    /// Dock has taken too long to.
-    private func growIsOver(
-        _ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
-        reading: BarReading, frameTime: TimeInterval
-    ) -> Bool {
-        let reported = reading.layouts.contains {
-            $0.screen == running.screen && environment.geometry.showsThumbnails($0)
-        }
-        if reported, frameTime >= running.motion.thumbnails.end(from: running.reference) { return true }
-        return frameTime >= running.reference + Self.growAnswerLimit
-    }
-
-    func endTracking() {
-        guard isTracking else { return }
-        isTracking = false
-        slide = nil
-        shift = nil
-        grow = nil
-        pendingGrow = nil
-        reflow = nil
-        spaceChangeBeganAt = nil
-        pendingChange = nil
-        drag = nil
-        stopWatching()
-        zoom = nil
-        zoomCover = nil
-        droppedSpace = nil
-        if keptToThisDesktop { overlay.showOnEveryDesktop(true) }
-        keptToThisDesktop = false
-        pointer = nil
-        shownLayouts = []
-        sawBar = false
-        clock.stop()
-        reader.end()
-        overlay.hide()
-        recordDrawn(at: environment.now())
-        retraction = 1
-        swipe.settle()
-        logOutcome("Spaces Bar not found")
-        // A space chosen in Mission Control may show another wallpaper.
-        if closedBackgroundsReadAt == nil { readBackgroundsSoon() }
-    }
-
-    /// Where the labels go on a frame.
-    private enum Placement {
-        case at(CGFloat)
-        /// Replaying a slide on the Dock's timing, which the render server runs.
-        case slide(TimedSlide)
-        /// Nowhere for now, while tracking carries on.
-        case hidden
-        /// Mission Control has gone.
-        case gone
-    }
-
-    /// Runs every display frame while Mission Control is open or a swipe is moving: works out how
-    /// far the Spaces Bar is off its screen and draws the labels there. It only reads what the
-    /// Dock reader last learned, and asks it for more, so it never waits on the Dock.
-    func tick() {
-        guard isTracking else { return }
-        // A frame that doesn't find the bars fully in and still counts as motion for the capture. One that finds them
-        // within `restSlack` of fully in, with nothing moving them, counts as still for a strip's.
-        var resting = false
-        var still = false
-        let now = environment.now()
-        defer {
-            if !resting { noteMotion() }
-            if !still {
-                barMotionCount &+= 1
-                stillSince = nil
-            }
-            captionLooks.noteBars(resting: resting, at: now)
-        }
-        // Replayed slides are worked out for when this frame reaches the screen.
-        let frameTime = max(clock.targetTime ?? now, now)
-        if let running = shift, running.slide.isFinished(at: frameTime) { shift = nil }
-        recordPointer()
-        recordBars()
-        followPointer(at: now)
-        pointerPace.note(pointer?.point, at: now)
-        // Re-measure only while nothing moves, so a measurement never holds up a slide.
-        reader.request(
-            remeasure: retraction <= 0 && swipe.state == .idle && slide == nil, magnification: magnification)
-        // A reading usually takes about a millisecond: wait briefly for this frame's, so the labels
-        // stay in step with the Dock, but draw with the last one rather than wait on a busy Dock.
-        // A replayed slide doesn't need it, so it never waits.
-        let reading = reader.latest(waitingUpTo: slide == nil ? Self.readingWait : 0)
-        take(reading)
-        if let shot = shotStrip { finishStripCapture(shot, reading: reading) }
-        learnMagnification(from: reading, at: now)
-        watchCaptions(frameTime: frameTime)
-        if let pending = pendingGrow { startGrowIfDue(pending, reading: reading, frameTime: frameTime) }
-        if let running = grow, growIsOver(running, reading: reading, frameTime: frameTime) { grow = nil }
-        // A predicted move waits a little for the Dock to report where the thumbnails went.
-        if let running = reflow, frameTime >= running.timing.end(from: running.reference)
-            + (running.predicted == nil ? 0 : Self.growAnswerLimit) {
-            reflow = nil
-        }
-        if slide != nil {
-            grow = nil
-            pendingGrow = nil
-        }
-
-        let layouts = reading.layouts
-        if let running = zoom {
-            // Gone once the chosen desktop fills the screen; until then the bar stays where it is.
-            guard frameTime < running.timing.end(from: running.reference) else {
-                endTracking()
-                return
-            }
-            let progress = running.timing.progress(at: frameTime, from: running.reference)
-            zoomCover = Self.interpolate(running.from, running.screen, progress)
-            place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
-            return
-        }
-        let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
-            layouts.first.map { environment.geometry.retraction(bar: barFrame, screen: $0.screen) }
-        }
-        if dock != nil, !sawBar {
-            sawBar = true
-            noteWindowsOverBars(at: "bar in")
-        }
-        if swipe.gesture != confirmedGesture, swipe.state != .idle, dockTookSwipe(dock: dock) {
-            confirmedGesture = swipe.gesture
-        }
-        recordSwipe()
-
-        switch placement(reading: reading, dock: dock, now: now, frameTime: frameTime) {
-        case .hidden:
-            overlay.hide()
-            recordDrawn(at: frameTime)
-        case .gone:
-            endTracking()
-        case .slide(let timed):
-            // The window server shows the slide as at the frame's time or one frame before: started half a
-            // frame early, it is never more than half a frame off.
-            place(at: timed.retraction(at: frameTime), slide: timed.earlier(by: clock.frameDuration / 2),
-                  reading: reading, frameTime: frameTime)
-        case .at(let current):
-            place(at: current, slide: nil, reading: reading, frameTime: frameTime)
-            if current <= 0, !keptToThisDesktop, overlay.isShowing {
-                keptToThisDesktop = true
-                overlay.showOnEveryDesktop(false)
-            }
-            if current <= Self.restSlack, swipe.state == .idle, slide == nil, shift == nil, grow == nil,
-               pendingGrow == nil, reflow == nil, drag == nil, swipe.pressedAt == nil, !layouts.isEmpty {
-                still = true
-                if stillSince == nil { stillSince = now }
-                if current <= 0 {
-                    resting = true
-                    captureIfSettled(layouts, now: now)
-                }
-                captureStripsIfDue(layouts, now: now)
-            }
-        }
-    }
-
-    func place(at current: CGFloat, slide: TimedSlide?, reading: BarReading, frameTime: TimeInterval) {
-        retraction = current
-        if reading.layouts.isEmpty {
-            draw(restingLayouts, retraction: current, selected: [], slide: slide, at: frameTime)
-        } else {
-            draw(reading.layouts, retraction: current, selected: reading.selected, slide: slide, at: frameTime)
-        }
-        record(String(format: "drawn %.4f", current), at: frameTime)
-    }
-
-    /// Takes in what the Dock reader last learned: a new measurement of the bars, and when it read.
-    private func take(_ reading: BarReading) {
-        if reading.layoutsVersion != layoutsVersion {
-            layoutsVersion = reading.layoutsVersion
-            logMismatch(reading.mismatch)
-            if !reading.layouts.isEmpty {
-                record("layout v\(reading.layoutsVersion): " + reading.layouts.map { bar in
-                    String(format: "%d thumbnails h %.0f, first at %.0f, labels ", bar.buttons.count, bar.frame.height,
-                           bar.buttons.first?.frame.midX ?? -1)
-                        + bar.captions.map { "\($0.spaceID)@\(Int($0.centre.x.rounded()))" }.joined(separator: " ")
-                }.joined(separator: " | "), at: reading.answered)
-                restingLayouts = reading.layouts.map { $0.atRest() }
-                settleDrop(reading.layouts, answered: reading.answered)
-                logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
-                for layout in reading.layouts {
-                    if environment.geometry.showsThumbnails(layout) {
-                        let centred = environment.geometry.centred(layout.atRest())
-                        let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
-                        expandedLayoutsByCount[key] = centred
-                    } else {
-                        namesRows[layout.displayID] = layout.atRest()
-                    }
-                }
-                if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && environment.geometry.showsThumbnails($0)
-                }) {
-                    // The Dock reports the thumbnails it is growing: take their places from it.
-                    var to = reported.atRest()
-                    to.captions = running.to.captions.count == to.captions.count ? to.captions : running.to.captions
-                    grow?.to = to
-                } else {
-                    // The reader noticed the change as it began this reading.
-                    let changedAt = latestReadingTime > 0 ? (latestReadingTime + reading.time) / 2 : reading.time
-                    if !noticeDesktopsChange(from: shownLayouts, to: reading.layouts, at: changedAt) {
-                        noticeShift(from: shownLayouts, to: reading.layouts, at: changedAt)
-                    }
-                }
-                noteThumbnailsResizing(from: shownLayouts, to: reading.layouts)
-                noteBarsMoving(from: shownLayouts, to: reading.layouts)
-                shownLayouts = reading.layouts
-            }
-        }
-        guard reading.answered != latestReadingTime else { return }
-        previousReadingTime = latestReadingTime
-        latestReadingTime = reading.answered
-        record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
-               + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)
-               + reading.layouts.filter(magnification.follows).map { ", " + Self.thumbnailFrames(of: $0) }.joined(),
-               at: reading.answered)
-    }
-
-    /// Thumbnails still resizing under the pointer, as followed: a capture waits for them to settle, or the
-    /// plate it takes lands off the caption, and a strip's capture, or the line it measures does.
-    private func noteThumbnailsResizing(from old: [BarLayout], to new: [BarLayout]) {
-        let resizing = new.contains { bar in
-            magnification.follows(bar)
-                && old.first { $0.screen == bar.screen }.map { bar.thumbnailsMoved(since: $0) } == true
-        }
-        guard resizing else { return }
-        noteMotion()
-        thumbnailsResizedAt = environment.now()
-    }
-
-    /// Bars reported away from where they were last, as when the Dock moves one a little within `restSlack` of fully
-    /// in: a strip's capture under way may have caught them moving, and the next waits for them to be still again.
-    private func noteBarsMoving(from old: [BarLayout], to new: [BarLayout]) {
-        let moving = new.contains { bar in
-            old.first { $0.screen == bar.screen }.map { !$0.isWhereMeasured(now: bar.frame) } == true
-        }
-        guard moving else { return }
-        barMotionCount &+= 1
-        stillSince = nil
-    }
-
-    /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
-    /// press, as for a window dragged onto the bar, or bar off its place.
-    private func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
-              pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
-        else {
-            magnification.interrupt()
-            return
-        }
-        for layout in reading.layouts {
-            guard let learned = magnification.learn(
-                from: layout, read: reading.time, pointer: pointer?.point, at: time)
-            else { continue }
-            let found = "Spaces Bar on display \(layout.displayID) with \(layout.buttons.count) thumbnails "
-                + (learned == .magnifies ? "magnifies" : "doesn't magnify")
-            let labelling = learned == .magnifies ? "only the hovered one" : "every thumbnail"
-            Self.log.log("\(found, privacy: .public): labelling \(labelling, privacy: .public)")
-            record(found, at: time)
-            environment.saveMagnification(magnification.kept)
-        }
-    }
-
-    /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
-    private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
-        guard let before = old.first, let after = new.first,
-              let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
-              abs(dx) > 0.5
-        else {
-            if let before = old.first, let after = new.first, before.frame != after.frame { shift = nil }
-            return
-        }
-        // A slide still running leaves the labels short of the places it was taking them to.
-        let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = environment.motion.shift.map { timing in
-            (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
-        }
-        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
-    }
-
-    /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
-    /// if they didn't all move together.
-    static func uniformShift(from old: [CGPoint], to new: [CGPoint]) -> CGFloat? {
-        guard !old.isEmpty, old.count == new.count else { return nil }
-        let dx = new[0].x - old[0].x
-        let together = zip(old, new).allSatisfy { abs(($1.x - $0.x) - dx) <= 1 && abs($1.y - $0.y) <= 1 }
-        return together ? dx : nil
-    }
-
-    /// How far a bar's thumbnails slid sideways together between two measurements of it, or nil. Judged on
-    /// the thumbnails themselves `byThumbnails`, for a bar whose thumbnails resize under the pointer: there a
-    /// lone caption moving tells nothing. Otherwise on the captions.
-    static func sidewaysShift(from old: BarLayout, to new: BarLayout, byThumbnails: Bool) -> CGFloat? {
-        if byThumbnails { return new.thumbnailShift(since: old) }
-        guard old.frame == new.frame else { return nil }
-        return uniformShift(from: old.captions.map(\.centre), to: new.captions.map(\.centre))
-    }
-
-    /// About when the Dock made the change its latest reading shows: between that answer and the one before.
-    private var readingChangedAt: TimeInterval {
-        previousReadingTime > 0 ? (previousReadingTime + latestReadingTime) / 2 : latestReadingTime
-    }
-
-    /// Whether the Dock is moving the bar with the current swipe. It doesn't with some: pulling down
-    /// after pushing the open Mission Control up arrives as a fresh closing swipe, which it ignores.
-    /// Closing shows within a point of travel. Opening shows once the Dock reports the bar: for the
-    /// first 140-300ms of an opening swipe the Dock is busy setting Mission Control up, and the bar on
-    /// screen doesn't follow the fingers, so neither do the labels.
-    private func dockTookSwipe(dock: CGFloat?) -> Bool {
-        swipe.gestureStart < 0.5 ? (dock ?? 0) > 0.001 : dock != nil
-    }
-
-    private func placement(
-        reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
-    ) -> Placement {
-        let confirmed = swipe.gesture == confirmedGesture
-        switch swipe.state {
-        case .swiping(let swipeRetraction):
-            // The swipe moves the bar, not a replayed open.
-            slide = nil
-            if confirmed {
-                // Fingers down: the trackpad's progress is finer and more frequent than the Dock's.
-                return .at(swipeRetraction)
-            }
-            return swipe.gestureStart < 0.5 ? .at(dock ?? retraction) : .hidden
-        case .released where !confirmed:
-            // The Dock never acted on this swipe: carry on as before it.
-            swipe.settle()
-            return restingPlacement(reading: reading, dock: dock, now: now, frameTime: frameTime)
-        case let .released(time, released, direction, _):
-            return releasedPlacement(
-                SwipeRelease(time: time, retraction: released, direction: direction),
-                reading: reading, dock: dock, now: now, frameTime: frameTime)
-        case .idle:
-            return restingPlacement(reading: reading, dock: dock, now: now, frameTime: frameTime)
-        }
-    }
-
-    private struct SwipeRelease {
-        let time: TimeInterval
-        let retraction: CGFloat
-        let direction: CGFloat
-    }
-
-    /// Once the fingers lift, the Dock finishes the swipe and reports the bar as it goes, within about
-    /// a frame of the bar on screen: follow its reports.
-    private func releasedPlacement(
-        _ release: SwipeRelease, reading: BarReading, dock: CGFloat?, now: TimeInterval,
-        frameTime: TimeInterval
-    ) -> Placement {
-        if now - release.time < Self.handOffWindow {
-            return .at(dock.map {
-                Self.handOff(dockRetraction: $0, released: release.retraction, direction: release.direction)
-            } ?? release.retraction)
-        }
-        if let dock {
-            swipe.settle()
-            return .at(dock)
-        }
-        // Still waiting for the Dock's report: hidden, as the bar may already be elsewhere.
-        if now - release.time < Self.releaseGrace { return .hidden }
-        swipe.settle()
-        return restingPlacement(reading: reading, dock: dock, now: now, frameTime: frameTime)
-    }
-
-    /// No fingers on the trackpad: replay a slide the Dock reports only the end of, or follow the Dock.
-    private func restingPlacement(
-        reading: BarReading, dock: CGFloat?, now: TimeInterval, frameTime: TimeInterval
-    ) -> Placement {
-        if let timed = slide,
-           let placement = timedPlacement(timed, reading: reading, dock: dock, frameTime: frameTime) {
-            return placement
-        }
-        if let dock {
-            // A close from the keyboard or a click: the Dock reports the bar fully up at once.
-            if retraction <= Self.restSlack, dock >= 0.9 {
-                return startClose(reference: readingChangedAt) ?? .at(dock)
-            }
-            return .at(dock)
-        }
-        // Before the reader's first answer, or while Mission Control is still appearing, keep waiting.
-        if reading.time == 0 || now - trackingStarted < Self.appearGrace { return .hidden }
-        // The bar has gone. From rest, a close is starting: Ctrl+Up drops Mission Control from the
-        // Dock's Accessibility as the bar starts up. From off the screen, one has ended.
-        if sawBar, retraction <= Self.restSlack, !restingLayouts.isEmpty {
-            return startClose(reference: readingChangedAt) ?? .gone
-        }
-        return .gone
-    }
-
-    /// Where a replayed slide puts the labels, or nil once it is over and the Dock has the bar.
-    private func timedPlacement(
-        _ timed: TimedSlide, reading: BarReading, dock: CGFloat?, frameTime: TimeInterval
-    ) -> Placement? {
-        let closing = timed.to > timed.from
-        // The Dock answers an open only once the bar is in, so an answer with no bar means it wasn't
-        // Mission Control, such as App Exposé, which the window server announces the same way.
-        if !closing, reading.time > timed.reference, dock == nil, reading.layouts.isEmpty {
-            slide = nil
-            record("not Mission Control")
-            return .gone
-        }
-        if !timed.isFinished(at: frameTime) {
-            // A close turned back: the Dock reports the bar coming back in.
-            if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
-               reading.time > timed.reference {
-                slide = environment.motion.reverse.map {
-                    TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
-                               to: 0)
-                }
-                record(Self.noted("reverse", replayed: slide != nil), at: readingChangedAt)
-                return slide.map(Placement.slide) ?? .at(dock)
-            }
-            return .slide(timed)
-        }
-        if closing {
-            slide = nil
-            return .gone
-        }
-        // Open. The Dock answers about when the bar lands: hold the labels in place until it does.
-        if dock != nil {
-            slide = nil
-            return nil
-        }
-        if frameTime < timed.timing.end(from: timed.reference) + Self.openAnswerLimit { return .at(timed.to) }
-        slide = nil
-        return .gone
-    }
-
-    /// Starts replaying the close the Dock has just begun, timed from `reference`; nil when the host's isn't replayed.
-    private func startClose(reference: TimeInterval) -> Placement? {
-        let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
-        guard let timing = expanded ? environment.motion.closeExpanded : environment.motion.close else { return nil }
-        let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
-        slide = close
-        record(expanded ? "close expanded" : "close", at: reference)
-        noteWindowsOverBars(at: "closing")
-        return .slide(close)
-    }
-
-    private static func interpolate(_ from: CGRect, _ to: CGRect, _ progress: CGFloat) -> CGRect {
-        let minX = from.minX + (to.minX - from.minX) * progress
-        let minY = from.minY + (to.minY - from.minY) * progress
-        let maxX = from.maxX + (to.maxX - from.maxX) * progress
-        let maxY = from.maxY + (to.maxY - from.maxY) * progress
-        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-    }
-
-    /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where
-    /// they are (`released`) until a report passes them stops them stepping back against the swipe.
-    static func handOff(dockRetraction: CGFloat, released: CGFloat, direction: CGFloat) -> CGFloat {
-        if direction > 0 { return max(dockRetraction, released) }
-        if direction < 0 { return min(dockRetraction, released) }
-        return dockRetraction
-    }
-
-    /// The running app's process, cached as `appElement` caches its element.
-    func pid(of bundleID: String) -> pid_t? {
-        appElement(bundleID).flatMap { _ in apps[bundleID]?.pid }
-    }
-
-    private func appElement(_ bundleID: String) -> AXUIElement? {
-        if let cached = apps[bundleID] { return cached.element }
-        let app = environment.runningApp(bundleID)
-        apps[bundleID] = app
-        return app?.element
     }
 }

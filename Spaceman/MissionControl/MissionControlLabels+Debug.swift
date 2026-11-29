@@ -27,6 +27,11 @@ extension MissionControlLabels {
         replayed ? text : text + " (not replayed)"
     }
 
+    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it.
+    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>?) -> String {
+        answer?.span == nil ? noted(text, replayed: answer?.timing != nil) : text + " (hidden)"
+    }
+
     /// Notes in the debug motion recording, when it is on, where each label is placed for the frame
     /// reaching the screen at `frameTime`; none, once they are hidden.
     func recordDrawn(at frameTime: TimeInterval) {
@@ -61,7 +66,7 @@ extension MissionControlLabels {
         return "display \(bar.displayID) \(which)"
     }
 
-    /// "display <id> thumbnails <x>,<width> ...": each thumbnail's left edge and width as the Dock last reported
+    /// "display <id> thumbnails <x>,<width> ...": each thumbnail's left edge and width as the host last reported
     /// them, in points, to check a magnifying bar's against the film.
     static func thumbnailFrames(of bar: BarLayout) -> String {
         "display \(bar.displayID) thumbnails " + bar.buttons.map {
@@ -74,9 +79,9 @@ extension MissionControlLabels {
     /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
     func recordBars() {
         guard environment.isRecording() else { return }
-        if let pid = pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
+        if let pid = apps.pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
         if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
-           let pid = pid(of: SpacesBarHost.dock.bundleID) {
+           let pid = apps.pid(of: SpacesBarHost.dock.bundleID) {
             dockProbe.request(pid: pid)
         }
     }
@@ -144,7 +149,7 @@ extension MissionControlLabels {
             }
             let look = label.strip != nil ? "strip" : label.look == nil ? "box"
                 : captionLooks.look(for: caption, on: bar)?.exact == true ? "exact" : "borrowed"
-            let lift = retraction * environment.geometry.travel(ofBar: bar.frame)
+            let lift = retraction * environment.source.geometry.travel(ofBar: bar.frame)
             let drawn = label.lookOrigin.map { "\(Int($0.x.rounded())),\(Int(($0.y - lift).rounded()))" } ?? "centred"
             return "\(caption.covers) at x \(Int(caption.centre.x.rounded())) drawn \(drawn) \(look)"
         }
@@ -160,5 +165,30 @@ extension MissionControlLabels {
         guard line != lastTrace else { return }
         lastTrace = line
         Self.log.log("\(line, privacy: .public)")
+    }
+
+    /// Lists the windows over the bars off the main thread and notes them in the recording, as at `moment`, with the
+    /// level they would give the label windows. Only noted: under the menu bar's level macOS moves a window below
+    /// the menu bar, and the list at tracking start lacks Mission Control's windows, so applying it put the labels
+    /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
+    /// window server.
+    func noteWindowsOverBars(at moment: String, pid: pid_t? = nil, screens: [ScreenInfo]? = nil) {
+        guard environment.isRecording(), let pid = pid ?? apps.keptPID(of: environment.source.bundleID)
+        else { return }
+        let areas = (screens ?? environment.screens()).map { screen in
+            CGRect(origin: screen.frame.origin, size: CGSize(
+                width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))
+        }
+        let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
+        environment.offMain { [weak self] in
+            let windows = windowsOnScreen()
+            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, pid: pid)
+            onMain {
+                guard let self else { return }
+                self.record("windows over the bar (\(moment)): "
+                            + (windows.map { MissionControlLabelOverlay.describe($0, over: areas) } ?? "no list"))
+                self.record("overlay level \(chosen.level) would be: \(chosen.reason)")
+            }
+        }
     }
 }

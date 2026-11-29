@@ -18,13 +18,11 @@ extension MissionControlLabels {
         environment.requestScreenRecording()
     }
 
-    /// Readies the native look for a session on `screens`: the style is decided afresh, the spaces' colours unless the
-    /// native look is on, captures start afresh, and looks captured over another background, as last read while
-    /// Mission Control was closed, are dropped, so the native captions show until they are captured again. Caption
-    /// strips are captured afresh too.
+    /// Readies the native look for a session on `screens`: the style is decided afresh, captures start afresh, and
+    /// looks captured over another background, as last read while Mission Control was closed, are dropped, so the
+    /// native captions show until they are captured again. Caption strips are captured afresh too.
     func beginLookSession(screens: [ScreenInfo]) {
-        let chosen = environment.labelStyle()
-        labelStyle = environment.features.contains(.nativeLook) ? chosen : .spaceColors
+        labelStyle = environment.labelStyle()
         restingSignature = nil
         capturedSignature = nil
         captureAttempts = [:]
@@ -163,7 +161,7 @@ extension MissionControlLabels {
             let screen = CaptionLooks.screenKey(info.frame)
             guard screens.contains(screen), let uuid = info.uuid, let looks = captionLooks.screenLooks(screen)
             else { continue }
-            environment.saveLooks(looks, BarKey.looks(display: uuid, screen: info.frame.size))
+            environment.kept.saveLooks(looks, BarKey.looks(display: uuid, screen: info.frame.size))
         }
     }
 
@@ -178,7 +176,7 @@ extension MissionControlLabels {
     }
 
     /// The bars whose captions are captured one by one: all but those known to magnify.
-    static func barsCapturedByCaption(_ bars: [BarLayout], magnification: BarMagnification) -> [BarLayout] {
+    static func barsCapturedByCaption(_ bars: [BarLayout], magnification: MagnificationPolicy) -> [BarLayout] {
         bars.filter { !magnification.magnifies($0) }
     }
 
@@ -210,6 +208,38 @@ extension MissionControlLabels {
                 : "no attempts left for these bars"
             Self.log.log("Capture not all kept: \(why, privacy: .public); \(next, privacy: .public)")
         }
+    }
+
+    // MARK: - What the screens show behind the bars
+
+    /// How often to read what the screens show behind their bars while Mission Control is closed.
+    private static let backgroundsInterval: TimeInterval = 1
+
+    /// Reads what the screens show behind their bars, at most every `backgroundsInterval`, for the native look.
+    /// Never as Mission Control opens: each read asks another process, 1.5-5ms at rest and maybe much longer while
+    /// the system is busy opening it, and nothing should hold up the labels' first frame.
+    func readBackgroundsIfDue() {
+        let now = environment.now()
+        guard Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
+              environment.labelStyle() == .nativeLook
+        else { return }
+        closedBackgroundsReadAt = now
+        closedBackgrounds = environment.backgrounds()
+    }
+
+    /// Reads what the screens show once this turn of the run loop is done, if it is due then and the labels are on: a
+    /// turn that ends tracking can begin it again straight away, as a fresh open does.
+    func readBackgroundsSoon() {
+        environment.onMain { [weak self] in
+            guard let self, self.isRunning else { return }
+            self.readBackgroundsIfDue()
+        }
+    }
+
+    /// Whether what the screens show is due to be read at `now`, last read at `readAt`, or not since a Space switch,
+    /// nor ever (nil): every `backgroundsInterval`, and never while Mission Control is being tracked.
+    static func backgroundsDue(at now: TimeInterval, readAt: TimeInterval?, tracking: Bool) -> Bool {
+        !tracking && now - (readAt ?? -.infinity) >= backgroundsInterval
     }
 }
 

@@ -88,7 +88,8 @@ final class FakeSystem {
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
     var spaceOrder: [String: [String]] = [:]
-    var labelStyle = MissionControlLabelStyle.spaceColors
+    /// The style chosen and granted, which the host may not allow.
+    var grantedStyle = MissionControlLabelStyle.spaceColors
     var storedNames: [String: SpaceNameInfo] = [:]
     var backgrounds: [String: String] = [:]
     var windows: [ListedWindow]? = []
@@ -96,10 +97,9 @@ final class FakeSystem {
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
-    /// Whether the Dock shows Mission Control, as a poll finds it.
-    var dockShowsMissionControl = false
     let text = FakeText()
-    var needsScreenRecording = false
+    /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
+    var lacksScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
 
@@ -110,6 +110,12 @@ final class FakeSystem {
     private(set) var lookCaptures: [LookCapture] = []
     private(set) var stripCaptures: [StripCapture] = []
     private(set) var watchers: [FakeCaptionWatcher] = []
+    /// What earlier runs kept, read back as it is now.
+    var keptStrips: [String: CaptionStrip] = [:]
+    var keptMagnification: [String: BarMagnification.Learned] = [:]
+    var keptLooks: [String: CaptionLooks.ScreenLooks] = [:]
+    /// What was read back of what earlier runs kept, in turn.
+    private(set) var loads: [MissionControlLabels.Kept] = []
     private(set) var savedMagnification: [[String: BarMagnification.Learned]] = []
     private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
@@ -151,16 +157,9 @@ final class FakeSystem {
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
-            host: host,
-            features: host.features,
-            geometry: host.geometry(tunedBy: defaults) {
-                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-            },
-            motion: host.motion,
-            spacesBars: { _ in [] },
-            barButtons: { _ in [] },
+            source: source,
             defaults: defaults,
-            labelStyle: { [unowned self] in self.labelStyle },
+            grantedStyle: { [unowned self] in self.grantedStyle },
             storedNames: { [unowned self] in self.storedNames },
             backgrounds: { [unowned self] in
                 self.backgroundReads += 1
@@ -180,9 +179,7 @@ final class FakeSystem {
                 self.watchers.append(watcher)
                 return watcher
             },
-            saveMagnification: { [unowned self] in self.savedMagnification.append($0) },
-            saveStrip: { [unowned self] in self.savedStrips.append(($0, $1)) },
-            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) },
+            kept: kept,
             spacesReordered: { [unowned self] in self.reorders += 1 },
             isRecording: { [unowned self] in self.isRecording },
             note: { [unowned self] in self.notes.append(Note(text: $0, time: $1)) },
@@ -200,12 +197,38 @@ final class FakeSystem {
                 self.windowServerHandler = handler
                 return self.takesWindowServerEvents
             },
-            needsScreenRecording: { [unowned self] in self.needsScreenRecording },
+            lacksScreenRecording: { [unowned self] in self.lacksScreenRecording },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
-            showsMissionControl: { [unowned self] _ in self.dockShowsMissionControl },
             textMetrics: text.metrics)
+    }
+
+    /// What earlier runs kept, as `keptStrips`, `keptMagnification` and `keptLooks` hold it, each load noted and
+    /// answered at once, and every save noted.
+    private var kept: KeptStore {
+        KeptStore(
+            loadStrips: { [unowned self] in
+                self.loads.append(.strips)
+                $0(self.keptStrips)
+            },
+            saveStrip: { [unowned self] in self.savedStrips.append(($0, $1)) },
+            loadMagnification: { [unowned self] in
+                self.loads.append(.magnification)
+                $0(self.keptMagnification)
+            },
+            saveMagnification: { [unowned self] in self.savedMagnification.append($0) },
+            loadLooks: { [unowned self] in
+                self.loads.append(.looks)
+                $0(self.keptLooks)
+            },
+            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) })
+    }
+
+    /// The host's bar source as `fakeSource` makes it, read through Accessibility that answers nothing: no bar found,
+    /// and Mission Control never shown to a poll.
+    private var source: BarSource {
+        host.fakeSource(tunedBy: defaults)
     }
 
     /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'
@@ -217,34 +240,60 @@ final class FakeSystem {
     }
 }
 
-/// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
-/// as `DockReader` does.
-final class FakeBarReader: BarReader {
-    struct Begin {
-        let dockPID: pid_t
-        let screens: [ScreenInfo]
-        let labelsUnnamed: Bool
-    }
+extension SpacesBarHost {
 
+    /// The host's bar source as the fakes make it: read through Accessibility that answers nothing, its geometry tuned
+    /// by `defaults`, the standard ones unless given, which only its answers read, and failing the test that asks one
+    /// not yet measured.
+    func fakeSource(tunedBy defaults: UserDefaults = .standard) -> BarSource {
+        switch self {
+        case .dock: return .dock(through: SilentAccessibility())
+        case .windowManager:
+            return .windowManager(tunedBy: defaults, through: SilentAccessibility()) {
+                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+            }
+        }
+    }
+}
+
+/// Accessibility that answers nothing, as an app showing nothing: no element has children, a title, an identifier or
+/// a frame, so no host's finding finds a bar, and nothing reaches the system's Accessibility.
+struct SilentAccessibility: AXClient {
+    func element(ofProcess pid: pid_t) -> AXUIElement { FakeSystem.element(pid) }
+    func children(of element: AXUIElement) -> [AXUIElement] { [] }
+    func title(of element: AXUIElement) -> String? { nil }
+    func identifier(of element: AXUIElement) -> String? { nil }
+    func childCount(of element: AXUIElement) -> Int? { nil }
+    func selectedChild(of list: AXUIElement) -> AXUIElement? { nil }
+    func position(of element: AXUIElement) -> CGPoint? { nil }
+    func frame(of element: AXUIElement) -> CGRect? { nil }
+    func frames(of elements: [AXUIElement]) -> [CGRect]? { nil }
+}
+
+/// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
+/// as `SpacesBarReader` does.
+final class FakeBarReader: BarReader {
+    /// A request: whether it allowed a remeasure, and which bars' thumbnails it has followed, as the reader's queue
+    /// would ask.
     struct Request {
         let remeasure: Bool
-        let magnification: BarMagnification
+        let follows: (BarLayout) -> Bool
     }
 
     private(set) var reading = BarReading()
     private var session = 0
     /// This session's measurements so far.
     private var version = 0
-    private(set) var begins: [Begin] = []
+    private(set) var begins: [ReadingQueue.Subject] = []
     private(set) var ends = 0
     private(set) var requests: [Request] = []
     private(set) var remeasuresSoon = 0
     /// How long each call for the latest reading would have waited.
     private(set) var waits: [TimeInterval] = []
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
+    func begin(_ subject: ReadingQueue.Subject) {
         startSession()
-        begins.append(Begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed))
+        begins.append(subject)
     }
 
     func end() {
@@ -258,9 +307,9 @@ final class FakeBarReader: BarReader {
         reading = BarReading(session: session)
     }
 
-    /// The Dock answering a reading asked for and taken at `time`, `latency` later, as `DockReader` stamps it: in this
-    /// session, the first bar's frame `barFrame` now, the bars `layouts` as last measured, a new version of them when
-    /// `measured` now, and each bar's selected thumbnail.
+    /// The host answering a reading asked for and taken at `time`, `latency` later, as `SpacesBarReader` stamps it: in
+    /// this session, the first bar's frame `barFrame` now, the bars `layouts` as last measured, a new version of them
+    /// when `measured` now, and each bar's selected thumbnail.
     func answer(
         layouts: [BarLayout], barFrame: CGRect?, selected: [Int?], at time: TimeInterval, latency: TimeInterval = 0,
         measured: Bool, mismatch: String? = nil
@@ -276,12 +325,33 @@ final class FakeBarReader: BarReader {
         return reading
     }
 
-    func request(remeasure: Bool, magnification: BarMagnification) {
-        requests.append(Request(remeasure: remeasure, magnification: magnification))
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
+        requests.append(Request(remeasure: remeasure, follows: follows))
     }
 
     func remeasureSoon() {
         remeasuresSoon += 1
+    }
+}
+
+/// A clock a second further on each time it is read, from 1; safe from any thread, as a reading queue reads it on its
+/// own.
+final class TickingClock {
+    private let lock = NSLock()
+    private var last: TimeInterval = 0
+
+    /// The time it last read, without moving it on.
+    var time: TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return last
+    }
+
+    func now() -> TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        last += 1
+        return last
     }
 }
 
@@ -293,6 +363,8 @@ final class FakeLabelDrawing: LabelDrawing {
         let retraction: CGFloat
         let slide: TimedSlide?
         let redrawing: Bool
+        /// The screens a hidden motion keeps empty, their windows kept in.
+        let held: [CGRect]
     }
 
     private(set) var renders: [Render] = []
@@ -304,9 +376,11 @@ final class FakeLabelDrawing: LabelDrawing {
 
     var debugState: String { "" }
 
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool) {
-        renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing))
-        if !labels.isEmpty { isShowing = true }
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+    ) {
+        renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
+        if !labels.isEmpty || !held.isEmpty { isShowing = true }
     }
 
     func prepare(screens: [CGRect]) {
@@ -586,5 +660,92 @@ final class FakeText {
         drawn.append((image, text, style))
         return NameImage(image: image, size: size, inkWidth: inkWidth, inkMidX: 1 + inkWidth / 2,
                          baseline: size.height - 1 - style.fontSize / 4)
+    }
+}
+
+/// A test of the tracker on fakes, on the Dock but for its motion, answered as each test has it: a tracker, the
+/// frames it is drawn on, the reader answering each with the bars given, and the pointer, all as the test drives them,
+/// with the debug recording on.
+class MotionOnFakesTestCase: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    var system: FakeSystem!
+    let overlay = FakeLabelDrawing()
+    let swipe = FakeSwipeSource()
+    let reader = FakeBarReader()
+    let clock = FakeFrameClock()
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "\(type(of: self)).\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
+        system = FakeSystem(defaults: defaults)
+        system.isRecording = true
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    /// Whether the debug recording noted `text`.
+    func noted(_ text: String) -> Bool {
+        system.notes.contains { $0.text == text }
+    }
+
+    /// A tracker on the Dock, its motion as `adjust` leaves it.
+    func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
+        var environment = system.environment()
+        adjust(&environment.source.motion)
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    /// `bar` showing spaces 1 on, `retraction` of the way off its screen.
+    func layout(_ bar: DockBar, retraction: CGFloat = 0) throws -> BarLayout {
+        try bar.layout(
+            spaces: (1...bar.count).map(String.init), retraction: retraction, labelsUnnamed: true, storedNames: [:])
+    }
+
+    /// A frame, the reader answering with `bars`, the first thumbnail of each selected, or with no bar; a new
+    /// measurement of them if `measured`.
+    func frame(showing bars: [BarLayout], measured: Bool = false) {
+        system.now += clock.frameDuration
+        reader.answer(layouts: bars, barFrame: bars.first?.frame, selected: bars.map { _ in 0 }, at: system.now,
+                      measured: measured)
+        clock.frame(target: system.now + clock.frameDuration)
+    }
+
+    /// Mission Control opened onto `bar`, at rest for long enough that the labels have settled on it.
+    func open(
+        _ labels: MissionControlLabels, onto bar: BarLayout, file: StaticString = #filePath, line: UInt = #line
+    ) {
+        labels.missionControlBegan(at: system.now)
+        frame(showing: [bar], measured: true)
+        for _ in 0..<20 { frame(showing: [bar]) }
+        XCTAssertEqual(overlay.renders.last?.retraction, 0, file: file, line: line)
+    }
+
+    /// The pointer at `point`, in Accessibility's coordinates.
+    func movePointer(to point: CGPoint) {
+        system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+    }
+
+    /// Where the labels drawn last sit.
+    var drawnCentres: [CGPoint]? {
+        overlay.renders.last?.labels.map(\.centre)
+    }
+}
+
+extension Disposition {
+    /// The same answer, a replay's timing as `transform` makes it, for a test to change a host's.
+    func map<Other>(_ transform: (Timing) -> Other) -> Disposition<Other> {
+        switch self {
+        case .replay(let timing): return .replay(transform(timing))
+        case .follow(let why): return .follow(why)
+        case .hide(let span, let why): return .hide(for: span, why)
+        }
     }
 }

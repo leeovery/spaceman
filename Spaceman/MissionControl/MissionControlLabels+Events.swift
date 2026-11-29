@@ -33,10 +33,10 @@ extension MissionControlLabels {
     /// window server to confirm it.
     func handleClick(at point: CGPoint) {
         let time = environment.now()
-        let geometry = environment.geometry
+        let geometry = environment.source.geometry
         let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point, geometry: geometry) }.first
         record(String(format: "click at %.0f,%.0f", point.x, point.y) + (change.map { " (\($0))" } ?? ""), at: time)
-        guard isTracking, retraction <= 0, swipe.state == .idle, slide == nil else { return }
+        guard isTracking, let reader, retraction <= 0, swipe.state == .idle, slide == nil else { return }
         if let change {
             pendingChange = (change, time)
             return
@@ -46,7 +46,7 @@ extension MissionControlLabels {
         else {
             if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
-                slide = environment.motion.clickClose.map {
+                slide = environment.source.motion.clickClose?.timing.map {
                     TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
                 }
                 record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
@@ -63,7 +63,7 @@ extension MissionControlLabels {
         noteMotion()
         if current {
             // This desktop: Mission Control closes, the bar sliding up.
-            slide = environment.motion.choose.map {
+            slide = environment.source.motion.choose?.timing.map {
                 TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
             }
             record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
@@ -72,13 +72,13 @@ extension MissionControlLabels {
         }
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
-        zoom = environment.motion.zoom.map { (bar.screen, button.frame, time, $0) }
+        zoom = environment.source.motion.zoom?.timing.map { (bar.screen, button.frame, time, $0) }
         record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
     /// a bar of thumbnails sliding up: off every bar, with one of them showing thumbnails, as `geometry` tells them. A
-    /// bar of names closes as the Dock reports it, soon after such a click.
+    /// bar of names closes as the host reports it, soon after such a click.
     static func closesThumbnails(clickedAt point: CGPoint, bars: [BarLayout], geometry: BarGeometry) -> Bool {
         bars.contains(where: geometry.showsThumbnails) && !bars.contains { $0.frame.contains(point) }
     }
@@ -100,52 +100,53 @@ extension MissionControlLabels {
               before.frame.height == after.frame.height
         else { return false }
         if var running = reflow, running.screen == after.screen, running.count == after.buttons.count {
-            // Replaying it already, from the click: carry on to where the Dock has put the thumbnails.
+            // Replaying it already, from the click: carry on to where the host has put the thumbnails.
             running.predicted = nil
             reflow = running
             record("desktops reported", at: time)
             return true
         }
         let added = after.buttons.count > before.buttons.count
-        let timing = added ? environment.motion.add : environment.motion.remove
+        let answer = added ? environment.source.motion.add : environment.source.motion.remove
         let began = spaceChangeBeganAt.flatMap { time - $0 < Self.spaceChangeWindow ? $0 : nil }
         spaceChangeBeganAt = nil
-        reflow = timing.map { timing in
+        reflow = answer?.timing.map { timing in
             Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
                    from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
         }
         shift = nil
-        record(Self.noted(added ? "desktop added" : "desktop removed", replayed: reflow != nil), at: began ?? time)
+        hides.add(for: answer?.span, from: began ?? time, on: after.screen)
+        record(Self.noted(added ? "desktop added" : "desktop removed", answer), at: began ?? time)
         return true
     }
 
-    /// A click to add or remove a desktop, confirmed by the window server at `time`: the Dock starts
-    /// moving the thumbnails on its timing, and reports where it puts them only some way in, so move
+    /// A click to add or remove a desktop, confirmed by the window server at `time`: the host starts
+    /// moving the thumbnails on its timing, and the Dock reports where it puts them only some way in, so move
     /// the labels towards where it will put them.
     private func startReflow(_ change: DesktopChange, at time: TimeInterval) {
         guard let before = restingLayouts.first(where: { $0.screen == change.screen }), !before.buttons.isEmpty
         else { return }
         let count: Int
         let removed: Int?
-        let timing: MotionTiming?
+        let answer: Disposition<MotionTiming>?
         switch change {
         case .add:
             count = before.buttons.count + 1
             removed = nil
-            timing = environment.motion.add
+            answer = environment.source.motion.add
         case .remove(_, let index):
             guard before.buttons.indices.contains(index) else { return }
             count = before.buttons.count - 1
             removed = index
-            timing = environment.motion.remove
+            answer = environment.source.motion.remove
         }
-        guard let timing else {
-            record(Self.noted("\(change) from the click", replayed: false), at: time)
+        guard let timing = answer?.timing else {
+            record(Self.noted("\(change) from the click", answer), at: time)
             return
         }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
         let centres = known.map { $0.buttons.map(\.frame.midX) } ?? before.buttons.first.map { first in
-            environment.geometry.predictedCentres(
+            environment.source.geometry.predictedCentres(
                 count: count, shown: before.buttons.count, screenMinX: before.screen.minX,
                 screenWidth: before.screen.width, width: first.frame.width,
                 spacing: before.buttons.count > 1 ? before.buttons[1].frame.midX - first.frame.midX : first.frame.width)
@@ -163,16 +164,17 @@ extension MissionControlLabels {
     /// or nil when a label's place falls outside them, as when a measurement already left it out.
     static func predictedLayout(_ before: BarLayout, centres: [CGFloat], removing removed: Int?) -> BarLayout? {
         var predicted = before
-        // Which space each thumbnail shows is known only once the Dock reports them.
+        // Which space each thumbnail shows is known only once the host reports them.
         predicted.spaceIDs = []
         var captions: [Caption] = []
+        let gap = CaptionMatcher.labelGap
         for caption in before.captions where caption.index != removed {
             let place = removed.map { caption.index > $0 ? caption.index - 1 : caption.index } ?? caption.index
             guard centres.indices.contains(place) else { return nil }
-            let spacing = centres.count > 1 ? abs(centres[1] - centres[0]) : caption.maxWidth + labelGap
+            let spacing = centres.count > 1 ? abs(centres[1] - centres[0]) : caption.maxWidth + gap
             var moved = caption
             moved.centre.x = centres[place]
-            moved.maxWidth = spacing - labelGap
+            moved.maxWidth = spacing - gap
             moved.index = place
             captions.append(moved)
         }
@@ -193,7 +195,7 @@ extension MissionControlLabels {
                 // The dragged thumbnail has settled in its new place.
                 drag = nil
                 stopWatching()
-                reader.remeasureSoon()
+                reader?.remeasureSoon()
                 record("drag over", at: time)
                 // Have the space names keep their new places: a later launch or wake matches names to
                 // spaces by place, and would swap them by the old ones.
@@ -204,26 +206,23 @@ extension MissionControlLabels {
 
     /// The window server says Mission Control is starting: 12-19ms after the key that opens it, while
     /// the Dock won't answer Accessibility requests until the bar has landed. Slide the labels in on
-    /// the Dock's timing, from the last session's layout.
+    /// the host's timing, from the last session's layout.
     func missionControlBegan(at time: TimeInterval) {
         // It comes twice for each start.
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
-        guard isEnabled, environment.features.contains(.windowServerEvents) else { return }
-        // A swipe opening Mission Control confirms itself with this time (see `dockTookSwipe`).
+        guard isEnabled, environment.source.features.contains(.windowServerEvents) else { return }
+        // A swipe opening Mission Control confirms itself with this time (see `hostTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
         if isTracking, let timed = slide, timed.to > timed.from,
            let ended = missionControlEndedAt, ended >= timed.reference {
-            // The Dock has finished closing, though the labels are still on their way out: a fresh open.
+            // The host has finished closing, though the labels are still on their way out: a fresh open.
             endTracking()
         }
         if isTracking {
             // Asked back while closing: the Dock turns the bar around from where it is.
             if let timed = slide, timed.to > timed.from {
-                slide = environment.motion.reverse.map {
-                    TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
-                }
-                record(Self.noted("reverse", replayed: slide != nil), at: time)
+                turnBack(timed, at: time)
             } else if slide == nil {
                 // Open already: a desktop is being added or removed, or a thumbnail dragged.
                 spaceChangeBeganAt = time
@@ -237,8 +236,8 @@ extension MissionControlLabels {
             return
         }
         // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
-        // the Dock.
-        if !restingLayouts.isEmpty, let open = environment.motion.open {
+        // the host.
+        if !restingLayouts.isEmpty, let open = environment.source.motion.open?.timing {
             slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }

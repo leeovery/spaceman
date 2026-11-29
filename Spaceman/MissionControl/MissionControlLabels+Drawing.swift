@@ -40,7 +40,7 @@ extension MissionControlLabels {
 
     /// Draws every bar's labels with the bar `retraction` of the way off its screen, or moving with
     /// `slide`. The labels stay opaque all the way: a fading label would show the native caption
-    /// through it. `selected` gives each bar's current space, as the Dock has it; without it, macOS's
+    /// through it. `selected` gives each bar's current space, as the host has it; without it, macOS's
     /// current spaces, which it announces only after switching.
     func draw(
         _ bars: [BarLayout], retraction: CGFloat, selected: [Int?], slide: TimedSlide?, at frameTime: TimeInterval
@@ -54,7 +54,7 @@ extension MissionControlLabels {
             // from its name; one about to grow stays as it was until it starts.
             let growing = grow.flatMap { $0.screen == measured.screen ? $0 : nil }
             let held = pendingGrow.flatMap { $0.bar.screen == measured.screen ? $0.bar : nil }
-            // A desktop coming or going: where the Dock will put the thumbnails, until it reports them.
+            // A desktop coming or going: where the host will put the thumbnails, until it reports them.
             let predicted = reflow.flatMap { $0.screen == measured.screen ? $0.predicted : nil }
             let bar = growing?.to ?? held ?? predicted ?? measured
             // Placed as with the bar in; the overlay moves them all up by the retraction.
@@ -75,7 +75,7 @@ extension MissionControlLabels {
                 // macOS's captions under the thumbnails not hovered have gone.
                 guard shown.shows(caption) || (phase ?? .over) != .over else { continue }
                 var centre = CGPoint(x: caption.centre.x, y: caption.centre.y + offset)
-                // Covered by the zoom to another desktop, as the Dock's caption is.
+                // Covered by the zoom to another desktop, as the host's caption is.
                 if let cover = zoomCover, zoom?.screen == bar.screen, cover.contains(centre) { continue }
                 let leaving = phase == .riding ? growing.flatMap { running in
                     running.from.captions.first { $0.spaceID == caption.spaceID }.map { (running.from, $0) }
@@ -91,7 +91,7 @@ extension MissionControlLabels {
                         guard let settles = drag.settlesAt, frameTime + clock.frameDuration / 2 >= settles,
                               let slot = drag.gapCentre(in: bar)
                         else { continue }
-                        // Once the Dock reports the drop, where it says.
+                        // Once the host reports the drop, where it says.
                         if !drag.reported { centre.x = slot }
                     } else {
                         // The others move aside to make room.
@@ -114,7 +114,7 @@ extension MissionControlLabels {
                 guard var label = dressed(
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
-                label.barHeight = environment.geometry.travel(ofBar: bar.frame)
+                label.travel = environment.source.geometry.travel(ofBar: bar.frame)
                 label.shift = sliding
                 label.grow = dragged ?? reflowing ?? growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)
@@ -130,9 +130,12 @@ extension MissionControlLabels {
                 labels.append(label)
             }
         }
-        overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil)
+        // A screen a motion hides is drawn empty, its window kept in so its labels come back on time.
+        let held = hides.held(among: bars.map(\.screen))
+        labels.removeAll { held.contains($0.screen) }
+        overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil, held: held)
         recordDrawn(at: frameTime)
-        recordShown(shownByBar, at: frameTime)
+        recordShown(shownByBar.filter { !held.contains($0.bar.screen) }, at: frameTime)
         if environment.isDebuggingLooks() { trace(bars.first, labels: labels, retraction: retraction) }
         traceDrag(bars, labels: labels, at: frameTime)
     }
@@ -179,8 +182,8 @@ extension MissionControlLabels {
     }
 
     /// Where a label riding the grow in `look`, the look of the caption at `leaving` on the names, lands over the
-    /// caption the Dock puts at `centre`: its name where a strip draws it, `landing` (its ink's middle across and
-    /// its baseline below the bar's top), when there is one; else as far from where it started as the Dock's
+    /// caption the host puts at `centre`: its name where a strip draws it, `landing` (its ink's middle across and
+    /// its baseline below the bar's top), when there is one; else as far from where it started as the host's
     /// captions are apart.
     static func rideEnd(
         of look: NativeCaptionLook.Variant, leaving: CGPoint, centre: CGPoint, landing: CGPoint?, barTop: CGFloat
@@ -242,7 +245,7 @@ extension MissionControlLabels {
     /// the top for a caption with no thumbnail.
     private func plateCeiling(under caption: Caption, on bar: BarLayout, current: Bool) -> CGFloat {
         guard bar.buttons.indices.contains(caption.index) else { return 0 }
-        return environment.geometry.plateCeiling(
+        return environment.source.geometry.plateCeiling(
             underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
             screen: bar.screen.size, current: current)
     }
@@ -286,23 +289,29 @@ extension MissionControlLabels {
     }
 
     /// Which of `bar`'s labels are drawn in the frame reaching the screen at `time`: on a bar of thumbnails that
-    /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left.
+    /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left,
+    /// as far as the host's caption runs ahead of the labels. Every label on any other bar, whose host isn't asked.
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
-        let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
+        guard magnification.magnifies(bar) else { return .all }
+        let geometry = environment.source.geometry
+        let lag = HoverLag.over(captionDelay: geometry.hoverCaptionDelay)
+        let kept = hoverTrails[BarKey.Hover(bar)]?.kept(
+            at: time, frameDuration: clock.frameDuration, keptFrames: lag.keptFrames)
         return ShownLabels.on(
-            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
-            reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
+            bar, geometry: geometry, magnifies: true, pointer: pointer?.point,
+            reach: lag.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
         let shown = ShownLabels.on(
-            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point)
+            bar, geometry: environment.source.geometry, magnifies: magnification.magnifies(bar),
+            pointer: pointer?.point)
         hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(shown.hovered, overBar: shown.isOverBar, at: time)
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the
-    /// space of the thumbnail the Dock has selected on `measured`, the bar as it reported it, or without a
+    /// space of the thumbnail the host has selected on `measured`, the bar as it reported it, or without a
     /// selection macOS's current spaces. Told by space, as a bar drawn where a desktop is being removed has its
     /// places renumbered. A selection whose space isn't known has no pill.
     static func isCurrent(

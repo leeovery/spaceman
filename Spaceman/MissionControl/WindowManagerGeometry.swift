@@ -7,22 +7,24 @@
 
 import AppKit
 
-/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its reader turns them from Accessibility's,
-/// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
+/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its row normaliser is to turn them from
+/// Accessibility's, whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is
+/// answered yet.
 ///
-/// What keeps macOS 27 off the answers not yet measured is `BarFeatures`: only features off on WindowManager ask
-/// them, and the step of the port that films each turns it on and answers it here. Should one be asked all the same,
-/// it is reported and a fail-safe answer comes back, a last resort and not a design. Some fail-safes hide labels:
-/// `hover` and `hoverPasses`, and `retraction` with `travel`. The rest would misplace them if reached:
-/// `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls
-/// through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no reflow.
+/// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
+/// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover` and
+/// `hoverPasses`, and `retraction` with `travel`. `hoverCaptionDelay`'s draws none beside the hovered one. The rest
+/// would misplace them if reached: `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`,
+/// `closeButton`, whose nil falls through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels
+/// put with no reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
     // Read from any thread: UserDefaults is thread-safe, as Apple documents, though not marked Sendable.
     nonisolated(unsafe) let tuning: UserDefaults
-    /// Told of each answer asked for that isn't yet measured, and the step that films it.
-    var reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void = { flagUnmeasured($0, step: $1) }
+    /// Told of each answer asked for that isn't yet measured, and the step that films it: live, `flagUnmeasured`, as
+    /// `BarSource.windowManager` has it.
+    let reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void
 
     /// How far below a button's centre its caption sits, measured by ActiveSpace on macOS 27.0.
     static let captionDrop: CGFloat = 53
@@ -46,26 +48,32 @@ struct WindowManagerGeometry: BarGeometry {
 
     /// The names row, which never magnifies, grows or closes as thumbnails do.
     func showsThumbnails(_ bar: BarLayout) -> Bool {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: false)
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: false)
     }
 
     /// Gone, so the labels go with it.
     func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: 1)
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: 1)
     }
 
     func travel(ofBar bar: CGRect) -> CGFloat {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: bar.height)
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: bar.height)
     }
 
     // MARK: Hover
 
     func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: .off)
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: .off)
     }
 
     func hoverPasses(on bar: BarLayout) -> [HoverPass] {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: [])
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: [])
+    }
+
+    /// Unmeasured: none, so no label is drawn beside the hovered one, until a 120fps film times the caption against
+    /// the pointer's crossing. The films so far show it change in one frame, not when.
+    var hoverCaptionDelay: Int? {
+        notYetMeasured(until: "B0's 120fps film", answering: nil)
     }
 
     // MARK: Buttons on the thumbnails
@@ -78,7 +86,7 @@ struct WindowManagerGeometry: BarGeometry {
 
     /// Where they are.
     func centred(_ bar: BarLayout) -> BarLayout {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: bar)
+        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: bar)
     }
 
     /// None, so no move is predicted.

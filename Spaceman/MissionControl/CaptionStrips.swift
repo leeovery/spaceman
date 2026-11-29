@@ -313,10 +313,9 @@ extension CaptionStrip {
     }
 }
 
-/// The strips kept in Spaceman's caches folder, one file each, read and written off the main thread.
+/// The strips kept in a folder of Spaceman's caches folder, one file each, read and written off the main thread.
 enum CaptionStripStore {
 
-    private static let folder = "CaptionStrips"
     private static let version = 2
 
     /// A strip as written: the image as PNG, with what was measured. Colours are components in the image's space.
@@ -333,19 +332,23 @@ enum CaptionStripStore {
         let background: String
     }
 
-    /// What each file holds, as read or written: on the caches' queue only.
-    private static var written = WrittenFiles<CaptionStrip> { $0.holdsSame(as: $1) }
+    /// What each folder's files hold, as read or written: on the caches' queue only.
+    private static var written: [String: WrittenFiles<CaptionStrip>] = [:]
+    private static var unwritten: WrittenFiles<CaptionStrip> { WrittenFiles { $0.holdsSame(as: $1) } }
 
-    /// Writes `strip` in place of the one kept for `key`, unless that is it already.
-    static func save(_ strip: CaptionStrip, key: String) {
+    /// Writes `strip` in place of the one kept for `key` in `folder`, unless that is it already.
+    static func save(_ strip: CaptionStrip, key: String, in folder: String) {
         CacheFiles.later {
-            written.write(strip, as: key) { CacheFiles.store(encode($0), as: key, in: folder) }
+            written[folder, default: unwritten].write(strip, as: key) {
+                CacheFiles.store(encode($0), as: key, in: folder)
+            }
         }
     }
 
-    /// Reads every strip kept, by key, and hands them to `done` on the main thread.
-    static func load(_ done: @escaping ([String: CaptionStrip]) -> Void) {
-        CacheFiles.readAll(in: folder, decode: decode, noting: { written.read($0) }, done: done)
+    /// Reads every strip kept in `folder`, by key, and hands them to `done` on the main thread.
+    static func load(in folder: String, _ done: @escaping ([String: CaptionStrip]) -> Void) {
+        CacheFiles.readAll(
+            in: folder, decode: decode, noting: { written[folder, default: unwritten].read($0) }, done: done)
     }
 
     static func encode(_ strip: CaptionStrip) -> Data? {

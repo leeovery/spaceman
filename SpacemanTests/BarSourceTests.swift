@@ -1,0 +1,260 @@
+//
+//  BarSourceTests.swift
+//  SpacemanTests
+//
+
+import ApplicationServices
+import XCTest
+@testable import Spaceman
+
+/// Each host's facts, in the one value the tracker's environment carries them in, and the folders it keeps in.
+final class BarSourceTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "BarSourceTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+        super.tearDown()
+    }
+
+    private var windowManager: BarSource {
+        .windowManager(tunedBy: defaults) { _, _ in }
+    }
+
+    func testEachHostsSourceCarriesItsBundleIDGeometryAndMotion() {
+        XCTAssertEqual(BarSource.dock().bundleID, SpacesBarHost.dock.bundleID)
+        XCTAssertEqual(windowManager.bundleID, SpacesBarHost.windowManager.bundleID)
+        XCTAssertTrue(BarSource.dock().geometry is DockGeometry)
+        XCTAssertTrue(windowManager.geometry is WindowManagerGeometry)
+        XCTAssertEqual(BarSource.dock().motion, DockMotion.motion)
+        XCTAssertEqual(windowManager.motion, WindowManagerMotion.motion)
+    }
+
+    /// A host's source is the one its constructor makes.
+    func testEachHostMakesItsOwnSource() {
+        XCTAssertEqual(SpacesBarHost.dock.source(tunedBy: defaults).bundleID, SpacesBarHost.dock.bundleID)
+        XCTAssertEqual(SpacesBarHost.windowManager.source(tunedBy: defaults).bundleID,
+                       SpacesBarHost.windowManager.bundleID)
+        XCTAssertTrue(SpacesBarHost.windowManager.source(tunedBy: defaults).geometry is WindowManagerGeometry)
+    }
+
+    // MARK: - Features
+
+    func testTheDockHasEveryFeatureOn() {
+        XCTAssertEqual(BarSource.dock().features, .all)
+        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook] {
+            XCTAssertTrue(BarSource.dock().features.contains(feature), "\(feature.rawValue) is off on the Dock")
+        }
+    }
+
+    func testWindowManagerHasNoFeatureOnUntilEachIsFilmed() {
+        XCTAssertEqual(windowManager.features, [])
+    }
+
+    /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
+    func testNoHostHasAFeatureOnWithoutPerFrameTracking() {
+        for source in [BarSource.dock(), windowManager] where !source.features.isEmpty {
+            XCTAssertTrue(source.features.contains(.perFrameTracking), "\(source.bundleID) has features without it")
+        }
+    }
+
+    // MARK: - Reader
+
+    /// Each host's reader measures its bars afresh twice a second while they rest, as the Dock's always has.
+    func testEachHostsReaderMeasuresTheBarsAfreshTwiceASecond() {
+        XCTAssertEqual(BarSource.dock().measureInterval, 0.5)
+        XCTAssertEqual(windowManager.measureInterval, 0.5)
+    }
+
+    /// Each host's source reads its bars through the one Accessibility it was made with: the poll's finding of the
+    /// bars, its look for Mission Control and its listing of a bar's buttons all ask it, as the reader does.
+    func testEachHostsSourceFindsAndListsItsBarsThroughItsOwnAccessibility() {
+        let app = FakeSystem.element(4343), bar = FakeSystem.element(4344)
+        let makers: [(AXClient) -> BarSource] = [
+            { BarSource.dock(through: $0) }, { BarSource.windowManager(tunedBy: self.defaults, through: $0) },
+        ]
+        for make in makers {
+            let ax = NotingAccessibility()
+            let source = make(ax)
+            _ = source.bars(in: app)
+            _ = source.showsMissionControl(in: app)
+            _ = source.buttons(in: bar)
+            let asked = ax.childrenAsked.map { $0 === app ? "app" : $0 === bar ? "bar" : "other" }
+            XCTAssertEqual(asked.first, "app", source.bundleID)
+            XCTAssertEqual(asked.last, "bar", source.bundleID)
+        }
+    }
+
+    /// The Dock's source makes the reader; WindowManager's makes none until B1a gives it one.
+    func testTheDocksSourceMakesAReaderAndWindowManagersNone() throws {
+        let make = try XCTUnwrap(BarSource.dock().makeReader)
+        XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is SpacesBarReader)
+        XCTAssertNil(windowManager.makeReader)
+    }
+
+    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
+    /// B1a gives WindowManager its reader before B1b turns tracking on.
+    func testEveryHostThatTracksPerFrameHasAReader() {
+        for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
+            XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")
+        }
+    }
+
+    // MARK: - Magnification
+
+    /// Both hosts learn which bars magnify, telling bars of thumbnails by the very geometry handed over.
+    func testEachHostsMagnificationIsLearnedByTheGeometryHandedIt() {
+        let geometry = SpyGeometry()
+        for source in [BarSource.dock(), windowManager] {
+            let policy = source.makeMagnification(geometry) as? BarMagnification
+            XCTAssertIdentical(policy?.geometry as? SpyGeometry, geometry, source.bundleID)
+        }
+    }
+
+    // MARK: - What is kept
+
+    /// Each host's source files what it keeps in the host's folders: the Dock in those every run filed it in before
+    /// the host was known, so 26 reads back what it kept; WindowManager apart, never in or under the Dock's, so 27
+    /// never reads it.
+    func testTheDockFilesWhatItKeepsAsBeforeAndWindowManagerApart() {
+        let dock = BarSource.dock().keptFolders
+        XCTAssertEqual(dock, .dock)
+        XCTAssertEqual(dock, KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars"))
+        let windowManager = self.windowManager.keptFolders
+        XCTAssertEqual(windowManager, .windowManager)
+        let docks = [dock.strips, dock.looks, dock.magnification]
+        for folder in [windowManager.strips, windowManager.looks, windowManager.magnification] {
+            XCTAssertFalse(docks.contains { folder == $0 || folder.hasPrefix($0 + "/") }, folder)
+        }
+        XCTAssertEqual(Set([windowManager.strips, windowManager.looks, windowManager.magnification]).count, 3)
+    }
+
+    /// Everything a store read back, by kind.
+    private struct Read {
+        var strips: [String: CaptionStrip] = [:]
+        var magnification: [String: BarMagnification.Learned] = [:]
+        var looks: [String: CaptionLooks.ScreenLooks] = [:]
+    }
+
+    /// What `store` reads back of each kind, once its reads have landed on the main thread.
+    private func read(_ store: KeptStore) -> Read {
+        var read = Read()
+        let strips = expectation(description: "strips"), magnification = expectation(description: "magnification"),
+            looks = expectation(description: "looks")
+        store.loadStrips {
+            read.strips = $0
+            strips.fulfill()
+        }
+        store.loadMagnification {
+            read.magnification = $0
+            magnification.fulfill()
+        }
+        store.loadLooks {
+            read.looks = $0
+            looks.fulfill()
+        }
+        wait(for: [strips, magnification, looks], timeout: 5)
+        return read
+    }
+
+    /// The live store keeps each kind in its own folder of those it was handed, and reads each back from there alone.
+    func testTheLiveStoreKeepsEachKindInItsOwnFolder() throws {
+        let root = "BarSourceTests-\(UUID().uuidString)"
+        let caches = try XCTUnwrap(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+            .appendingPathComponent(Constants.AppInfo.bundleId, isDirectory: true)
+            .appendingPathComponent(root, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: caches) }
+        let folders = { (name: String) in
+            KeptFolders(
+                strips: "\(root)/\(name)/strips", looks: "\(root)/\(name)/looks", magnification: "\(root)/\(name)/bars")
+        }
+        let strip = try XCTUnwrap(FakeCaptures.strip(background: "hills"))
+        let looks = CaptionLooks.ScreenLooks(background: "hills", entries: [
+            CaptionLooks.ScreenLooks.Entry(exact: "101", name: "Mail|40", look: try XCTUnwrap(FakeCaptures.look())),
+        ])
+        let learned: [String: BarMagnification.Learned] = ["DISPLAY|2560|16": .magnifies]
+        let one = KeptStore.live(in: folders("one"))
+        one.saveStrip(strip, "STRIP")
+        one.saveMagnification(learned)
+        one.saveLooks(looks, "LOOKS")
+
+        let kept = read(one)
+        XCTAssertEqual(Array(kept.strips.keys), ["STRIP"])
+        XCTAssertEqual(kept.magnification, learned)
+        XCTAssertEqual(Array(kept.looks.keys), ["LOOKS"])
+        let other = read(KeptStore.live(in: folders("two")))
+        XCTAssertTrue(other.strips.isEmpty && other.magnification.isEmpty && other.looks.isEmpty)
+        for (folder, file) in [("strips", "STRIP"), ("bars", "magnification"), ("looks", "LOOKS")] {
+            for place in ["strips", "bars", "looks"] {
+                let path = caches.appendingPathComponent("one/\(place)/\(file).plist").path
+                XCTAssertEqual(FileManager.default.fileExists(atPath: path), place == folder, "\(file) in \(place)")
+            }
+        }
+    }
+
+    // MARK: - Where the app asks
+
+    /// Only the hosts' bar sources make a reader or a magnification policy: nowhere else in the app is the Dock's
+    /// reader or the learned policy made, so the tracker reads and learns through those its bar source makes.
+    func testNothingInTheAppButTheBarSourceMakesAReaderOrAMagnificationPolicy() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bSpacesBarReader\("#, #"\bBarMagnification\("#],
+            outside: ["BarSource.swift", "SpacesBarReader.swift", "BarMagnification.swift"]), [])
+    }
+
+    /// This Mac's host is read where the live environment is made, and nowhere else: whatever else needs a host's
+    /// fact asks an environment, which a test may change.
+    func testNothingInTheAppButTheLiveEnvironmentReadsThisMacsHost() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"SpacesBarHost\.current\b"#, #"SpacesBarHost\s*=\s*\.current\b"#],
+            outside: ["SpacesBarHost.swift", "TrackerEnvironment.swift"]), [])
+    }
+
+    /// No other code asks `contains(.nativeLook)` directly: the environment's gate decides it, for the labels' style
+    /// and the Screen Recording they ask for. What is read back by feature is R50's.
+    func testNothingInTheAppButTheEnvironmentAsksWhetherTheNativeLookIsOn() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"contains\(\.nativeLook\)"#], outside: ["TrackerEnvironment.swift"]), [])
+    }
+
+    /// What earlier runs kept is read and written through the environment's store alone: only its live
+    /// implementation calls the stores on disk.
+    func testNothingInTheAppButTheLiveKeptStoreLoadsOrSavesWhatWasKept() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\b(CaptionStripStore|CaptionLookStore|BarMagnificationStore)\.(load|save)\b"#],
+            outside: ["KeptStore.swift"]), [])
+    }
+
+    /// The system's Accessibility is made for the bars only as the hosts' sources are, and by the debug recording's
+    /// probes of both hosts' buttons: the poll, its drawing at rest and the reader read through their source's.
+    func testNothingInTheAppButTheBarSourceAndTheDebugProbesMakeTheSystemsAccessibility() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bAX\(\)"#],
+            outside: ["BarSource.swift", "SpacesBarProbe.swift"]), [])
+    }
+}
+
+/// Accessibility that answers nothing, noting each element whose children are asked for, in turn.
+private final class NotingAccessibility: AXClient {
+    private(set) var childrenAsked: [AXUIElement] = []
+
+    func element(ofProcess pid: pid_t) -> AXUIElement { FakeSystem.element(pid) }
+    func children(of element: AXUIElement) -> [AXUIElement] {
+        childrenAsked.append(element)
+        return []
+    }
+    func title(of element: AXUIElement) -> String? { nil }
+    func identifier(of element: AXUIElement) -> String? { nil }
+    func childCount(of element: AXUIElement) -> Int? { nil }
+    func selectedChild(of list: AXUIElement) -> AXUIElement? { nil }
+    func position(of element: AXUIElement) -> CGPoint? { nil }
+    func frame(of element: AXUIElement) -> CGRect? { nil }
+    func frames(of elements: [AXUIElement]) -> [CGRect]? { nil }
+}

@@ -10,9 +10,12 @@ import AppKit
 import XCTest
 @testable import Spaceman
 
-/// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read as `DockReader`
-/// reads it, by `FakeDockReader`. The debug recording stays off, as it is but while debugging: with it on, the tracker
-/// has the Spaces Bars read by probes no fake stands in for.
+/// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read by
+/// `FakeDockReader`, through the reader's own logic, its bar source's Accessibility the fake Dock's, which the poll's
+/// look for Mission Control asks too. The harness overrides `environment.spaceOrder` to answer from
+/// `spaces`, which its script changes, where the WindowManager harness fills `system.spaceOrder` once. The debug
+/// recording stays off, as it is but while debugging: with it on, the tracker has the Spaces Bars read by probes no
+/// fake stands in for.
 ///
 /// While a frame waits on the Dock reader the main thread is blocked, so no step may fall inside a read the wait landed
 /// ahead of the time; one that does fails its test. A Dock change scripted on a frame's instant is dated, by the
@@ -39,11 +42,11 @@ final class DockTraceHarness: TraceRun {
         windowServerTells: Bool = true, on: Bool = true, geometry: BarGeometry? = nil, motion: BarMotion? = nil
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
-        system.labelStyle = style
+        system.grantedStyle = style
         system.storedNames = Self.storedNames
         system.takesWindowServerEvents = windowServerTells
         // As before Screen Recording is granted: the native look asks for it.
-        system.needsScreenRecording = style == .nativeLook
+        system.lacksScreenRecording = style == .nativeLook
         let spaces = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
         self.spaces = spaces
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
@@ -51,15 +54,15 @@ final class DockTraceHarness: TraceRun {
             (CaptionLooks.screenKey(screen.frame), index == 0 ? "hills" : "sea")
         })
         super.init(system: system, frameRate: frameRate)
-        if let geometry { environment.geometry = geometry }
-        if let motion { environment.motion = motion }
-        dock = FakeDockReader(
-            now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
-            storedNames: { system.storedNames })
+        if let geometry { environment.source.geometry = geometry }
+        if let motion { environment.source.motion = motion }
+        environment.spaceOrder = { [unowned self] in self.spaces(ofDisplay: $0) }
+        let accessibility = FakeDockAccessibility { [unowned self] in self.spaces[$0] ?? [] }
+        environment.source.ax = accessibility
+        dock = FakeDockReader(environment: environment, accessibility: accessibility)
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
-        environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
-        dock.geometry = environment.geometry
+        environment.source.finding.showsMissionControl = { [dock] app, _ in dock.showsMissionControl(in: app) }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }
@@ -69,11 +72,18 @@ final class DockTraceHarness: TraceRun {
 
     override var blockedUntil: TimeInterval { dock.answeredAhead }
 
+    /// The spaces of the display whose UUID is `uuid`, among the screens, as `SpaceOrder` answers for them: with one
+    /// display, its own whatever the UUID.
+    private func spaces(ofDisplay uuid: String?) -> [String] {
+        guard spaces.count > 1 else { return spaces.values.first ?? [] }
+        return system.screens.first { $0.uuid == uuid }.flatMap { spaces[$0.displayID] } ?? []
+    }
+
     // MARK: The labels
 
     func styleChanged(to style: MissionControlLabelStyle, at ms: Double) {
         wait(until: ms)
-        step("labels' style now \(style)") { system.labelStyle = style }
+        step("labels' style now \(style)") { system.grantedStyle = style }
     }
 
     /// The space `id` named `name` from now, in its colour as it was.
@@ -292,7 +302,7 @@ final class DockTraceHarness: TraceRun {
     }
 
     /// The Dock hung until `until` ms in: a call made before then waits for it, or times out first, as
-    /// `FakeDockReader` has the call's element.
+    /// `FakeDockAccessibility` has the call's element.
     func dockHangs(until: Double, at ms: Double) {
         wait(until: ms)
         step("dock hangs until \(log.seconds(start + until / 1000))") { dock.hang(until: start + until / 1000) }
@@ -372,12 +382,12 @@ final class DockTraceHarness: TraceRun {
         looks: [String: NativeCaptionLook] = [:], looksOn looksScreen: ScreenInfo? = nil,
         strips: [(bar: DockBar, strip: CaptionStrip)] = [],
         magnifying: [(bar: DockBar, learned: BarMagnification.Learned)] = [], at ms: Double
-    ) {
+    ) throws {
         wait(until: ms)
         let screen = looksScreen ?? system.screens[0]
         let display = screen.uuid ?? ""
         let shown = spaces[screen.displayID] ?? []
-        let names = DockBar.names(shown.count, on: screen)
+        let names = try DockBar.names(shown.count, on: screen)
             .layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
         let entries = looks.sorted { $0.key < $1.key }.compactMap { name, look -> CaptionLooks.ScreenLooks.Entry? in
             guard let caption = names.captions.first(where: { $0.name == name }) else { return nil }
@@ -389,9 +399,9 @@ final class DockTraceHarness: TraceRun {
             return CaptionLooks.ScreenLooks.Entry(
                 exact: String(keys.exact.dropFirst(prefix)), name: String(keys.name.dropFirst(prefix)), look: look)
         }
-        let learned = Dictionary(uniqueKeysWithValues: magnifying.map { bar, learned in
+        let learned = Dictionary(uniqueKeysWithValues: try magnifying.map { bar, learned in
             let shown = spaces[bar.screen.displayID] ?? []
-            let layout = bar.layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
+            let layout = try bar.layout(spaces: shown, labelsUnnamed: true, storedNames: system.storedNames)
             return (BarKey.magnification(of: layout, display: bar.screen.uuid), learned)
         })
         let background = system.backgrounds[CaptionLooks.screenKey(screen.frame)] ?? ""

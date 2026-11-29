@@ -31,56 +31,62 @@ enum SpacesBarHost {
         }
     }
 
-    /// The tracker's features on this host: on the Dock, everything; on WindowManager, none yet, each turned on once
-    /// it has been filmed there.
-    var features: BarFeatures {
-        switch self {
-        case .dock: return .all
-        case .windowManager: return []
-        }
+    /// Where the host keeps its bars in its Accessibility, and how they are read there, as its bar source has it.
+    var finding: BarFinding {
+        BarFinding(bars: bars(in:through:), showsMissionControl: showsMissionControl(in:through:),
+                   list: list(in:through:), addButton: addButton(on:through:))
     }
 
-    /// Where the host puts the bar's captions, thumbnails and buttons, with any tuning of it read from `defaults`, and
-    /// each answer asked that isn't yet measured on it told to `report`, with the step that films it.
-    func geometry(
-        tunedBy defaults: UserDefaults,
-        reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
-            WindowManagerGeometry.flagUnmeasured($0, step: $1)
-        }
-    ) -> BarGeometry {
-        switch self {
-        case .dock: return DockGeometry()
-        case .windowManager: return WindowManagerGeometry(tuning: defaults, reportUnmeasured: report)
-        }
-    }
-
-    /// How the host moves the bar where it reports only where the bar ends up, as the labels replay it.
-    var motion: BarMotion {
-        switch self {
-        case .dock: return DockMotion.motion
-        case .windowManager: return WindowManagerMotion.motion
-        }
-    }
-
-    /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
-    /// as the poll does. Any thread.
-    func bars(in app: AXUIElement) -> [AXUIElement] {
+    /// The host's Spaces Bars, found from its app's element through `ax`: the Dock's in its Mission Control,
+    /// WindowManager's among its displays' groups. Any thread.
+    func bars(in app: AXUIElement, through ax: AXClient) -> [AXUIElement] {
         switch self {
         case .dock:
-            return AX.children(of: app).filter { AX.title(of: $0) == "Mission Control" }.flatMap { missionControl in
-                AX.spacesBars(in: missionControl, depthLimit: 3) { AX.title(of: $0) == "Spaces Bar" }
-            }
+            guard let missionControl = Self.dockMissionControl(in: app, through: ax) else { return [] }
+            return ax.spacesBars(in: missionControl, depthLimit: 3) { ax.title(of: $0) == "Spaces Bar" }
         case .windowManager:
-            return AX.spacesBars(in: app, depthLimit: 2) { AX.identifier(of: $0) == "mc.spaces" }
+            return ax.spacesBars(in: app, depthLimit: 2) { ax.identifier(of: $0) == "mc.spaces" }
         }
     }
 
     /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it. WindowManager
     /// never says so, as the poll never started tracking it before: it needs its own check before it is tracked.
-    func showsMissionControl(in app: AXUIElement) -> Bool {
+    func showsMissionControl(in app: AXUIElement, through ax: AXClient) -> Bool {
         switch self {
-        case .dock: return AX.children(of: app).contains { AX.title(of: $0) == "Mission Control" }
+        case .dock: return Self.dockMissionControl(in: app, through: ax) != nil
         case .windowManager: return false
         }
     }
+
+    /// A bar's list of thumbnails or names and its buttons, read through `ax`: on both hosts the first of the bar's
+    /// children holding any button with a frame.
+    func list(in bar: AXUIElement, through ax: AXClient) -> (element: AXUIElement, buttons: [AXButton])? {
+        ax.list(in: bar)
+    }
+
+    /// A bar's button that adds a desktop, read through `ax`: the bar's child identified `mc.spaces.add`, the Dock's,
+    /// and taken to be WindowManager's until its tree is checked.
+    func addButton(on bar: AXUIElement, through ax: AXClient) -> AXUIElement? {
+        ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
+    }
+
+    /// The Dock's Mission Control, by its app's element: the first of the app's children of that title.
+    private static func dockMissionControl(in app: AXUIElement, through ax: AXClient) -> AXUIElement? {
+        ax.children(of: app).first { ax.title(of: $0) == "Mission Control" }
+    }
+}
+
+/// Where a host keeps its Spaces Bars in its Accessibility, and how they are read there, each asked through the client
+/// handed it: so the poll, its drawing at rest and the reader find and read the bars alike, through the one client
+/// their bar source holds. A test stands in for any part. The reader calls them on its queue, and they aren't
+/// `@Sendable`: they hold no state shared with another thread.
+struct BarFinding {
+    /// The host's bars, by its app's element.
+    var bars: (_ app: AXUIElement, _ ax: AXClient) -> [AXUIElement]
+    /// Whether the host, by its app's element, shows Mission Control.
+    var showsMissionControl: (_ app: AXUIElement, _ ax: AXClient) -> Bool
+    /// A bar's list of thumbnails or names, and its buttons as Accessibility gives them.
+    var list: (_ bar: AXUIElement, _ ax: AXClient) -> (element: AXUIElement, buttons: [AXButton])?
+    /// A bar's button that adds a desktop, if it has one.
+    var addButton: (_ bar: AXUIElement, _ ax: AXClient) -> AXUIElement?
 }
