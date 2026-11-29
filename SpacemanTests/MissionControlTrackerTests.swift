@@ -508,6 +508,29 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(MissionControlLabels.kept(toReadWith: [.swipes, .windowServerEvents]), [])
     }
 
+    /// What earlier runs kept is read back through the environment's store, in its order, and taken in: here, which
+    /// bars magnify.
+    func testWhatWasKeptIsReadBackThroughTheEnvironmentsStore() throws {
+        system.keptMagnification = ["FAKE-SCREEN|2560|16": .magnifies]
+        let labels = makeLabels()
+
+        labels.readKept()
+
+        XCTAssertEqual(system.loads, [.strips, .magnification, .looks])
+        labels.magnification.know(system.screens)
+        let bar = try DockBar.thumbnails(16, magnified: 5)
+            .layout(spaces: (1...16).map(String.init), labelsUnnamed: true, storedNames: [:])
+        XCTAssertTrue(labels.magnification.magnifies(bar))
+    }
+
+    func testWithTheNativeLookOffOnlyWhichBarsMagnifyIsReadBack() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
+
+        labels.readKept()
+
+        XCTAssertEqual(system.loads, [.magnification])
+    }
+
     func testTheLiveWorldFollowsItsHost() {
         for host in [SpacesBarHost.dock, .windowManager] {
             let live = TrackerEnvironment.live(on: host)

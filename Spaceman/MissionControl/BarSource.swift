@@ -30,6 +30,8 @@ struct BarSource {
     var makeMagnification: (BarGeometry) -> MagnificationPolicy
     /// How often the reader measures the bars afresh while they rest.
     var measureInterval: TimeInterval
+    /// The folders what earlier runs kept is filed in.
+    var keptFolders: KeptFolders
 }
 
 extension BarSource {
@@ -50,6 +52,7 @@ extension BarSource {
             showsMissionControl: { host.showsMissionControl(in: $0, through: ax) },
             makeReader: host.readerFactory,
             makeMagnification: host.magnification(tellingBarsBy:),
-            measureInterval: host.measureInterval)
+            measureInterval: host.measureInterval,
+            keptFolders: host.keptFolders)
     }
 }

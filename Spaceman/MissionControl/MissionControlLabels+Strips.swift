@@ -106,7 +106,7 @@ extension MissionControlLabels {
         isCapturingStrip = false
         record("strip capture \(capture.key) hovered \(capture.place + 1): \(outcome)")
         guard outcome == .kept, let strip = captionStrips.kept[capture.key] else { return }
-        environment.saveStrip(strip, capture.key)
+        environment.kept.saveStrip(strip, capture.key)
     }
 
     /// How a magnifying bar's labels are drawn this frame, with `shown` its labels shown. Each caption's name on the

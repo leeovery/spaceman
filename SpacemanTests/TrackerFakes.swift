@@ -110,6 +110,12 @@ final class FakeSystem {
     private(set) var lookCaptures: [LookCapture] = []
     private(set) var stripCaptures: [StripCapture] = []
     private(set) var watchers: [FakeCaptionWatcher] = []
+    /// What earlier runs kept, read back as it is now.
+    var keptStrips: [String: CaptionStrip] = [:]
+    var keptMagnification: [String: BarMagnification.Learned] = [:]
+    var keptLooks: [String: CaptionLooks.ScreenLooks] = [:]
+    /// What was read back of what earlier runs kept, in turn.
+    private(set) var loads: [MissionControlLabels.Kept] = []
     private(set) var savedMagnification: [[String: BarMagnification.Learned]] = []
     private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
@@ -174,9 +180,7 @@ final class FakeSystem {
                 self.watchers.append(watcher)
                 return watcher
             },
-            saveMagnification: { [unowned self] in self.savedMagnification.append($0) },
-            saveStrip: { [unowned self] in self.savedStrips.append(($0, $1)) },
-            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) },
+            kept: kept,
             spacesReordered: { [unowned self] in self.reorders += 1 },
             isRecording: { [unowned self] in self.isRecording },
             note: { [unowned self] in self.notes.append(Note(text: $0, time: $1)) },
@@ -199,6 +203,27 @@ final class FakeSystem {
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
             textMetrics: text.metrics)
+    }
+
+    /// What earlier runs kept, as `keptStrips`, `keptMagnification` and `keptLooks` hold it, each load noted and
+    /// answered at once, and every save noted.
+    private var kept: KeptStore {
+        KeptStore(
+            loadStrips: { [unowned self] in
+                self.loads.append(.strips)
+                $0(self.keptStrips)
+            },
+            saveStrip: { [unowned self] in self.savedStrips.append(($0, $1)) },
+            loadMagnification: { [unowned self] in
+                self.loads.append(.magnification)
+                $0(self.keptMagnification)
+            },
+            saveMagnification: { [unowned self] in self.savedMagnification.append($0) },
+            loadLooks: { [unowned self] in
+                self.loads.append(.looks)
+                $0(self.keptLooks)
+            },
+            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) })
     }
 
     /// The host's bar source, its geometry failing the test asking an answer not yet measured, no bar found, and

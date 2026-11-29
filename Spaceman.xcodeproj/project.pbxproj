@@ -132,6 +132,7 @@
 		fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */; };
 		c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764eb1bb8315aff734991981 /* SpacesBarHost.swift */; };
 		5b5ce27aa7570cf8230a1598 /* BarSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8c99d2856afdc89c50823284 /* BarSource.swift */; };
+		79fdc8fe3c224d92836ac6b9 /* KeptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = c339df74172b2f5d9cf4b2ba /* KeptStore.swift */; };
 		76db7eb50ff1295ed8c5fc62 /* BarGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10c5b982419efb42a2c63b24 /* BarGeometry.swift */; };
 		0a0638c2257df3860e8c9728 /* BarMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */; };
 		702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ca83cf12a3294746396fb1c /* DockGeometry.swift */; };
@@ -289,6 +290,7 @@
 		2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerCollaborators.swift; sourceTree = "<group>"; };
 		764eb1bb8315aff734991981 /* SpacesBarHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpacesBarHost.swift; sourceTree = "<group>"; };
 		8c99d2856afdc89c50823284 /* BarSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarSource.swift; sourceTree = "<group>"; };
+		c339df74172b2f5d9cf4b2ba /* KeptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeptStore.swift; sourceTree = "<group>"; };
 		10c5b982419efb42a2c63b24 /* BarGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarGeometry.swift; sourceTree = "<group>"; };
 		5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarMotion.swift; sourceTree = "<group>"; };
 		1ca83cf12a3294746396fb1c /* DockGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockGeometry.swift; sourceTree = "<group>"; };
@@ -478,6 +480,7 @@
 				2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */,
 				764eb1bb8315aff734991981 /* SpacesBarHost.swift */,
 				8c99d2856afdc89c50823284 /* BarSource.swift */,
+				c339df74172b2f5d9cf4b2ba /* KeptStore.swift */,
 				10c5b982419efb42a2c63b24 /* BarGeometry.swift */,
 				5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */,
 				1ca83cf12a3294746396fb1c /* DockGeometry.swift */,
@@ -827,6 +830,7 @@
 				fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */,
 				c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */,
 				5b5ce27aa7570cf8230a1598 /* BarSource.swift in Sources */,
+				79fdc8fe3c224d92836ac6b9 /* KeptStore.swift in Sources */,
 				76db7eb50ff1295ed8c5fc62 /* BarGeometry.swift in Sources */,
 				0a0638c2257df3860e8c9728 /* BarMotion.swift in Sources */,
 				702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */,

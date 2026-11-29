@@ -57,12 +57,8 @@ struct TrackerEnvironment {
     ) -> Void
     /// A watcher of Mission Control's own captions, for a dragged thumbnail.
     var makeCaptionWatcher: () -> CaptionWatching
-    /// Keeps what was learned of bars magnifying.
-    var saveMagnification: ([String: BarMagnification.Learned]) -> Void
-    /// Keeps a caption strip, by its key.
-    var saveStrip: (CaptionStrip, String) -> Void
-    /// Keeps a screen's looks, in the file named.
-    var saveLooks: (CaptionLooks.ScreenLooks, String) -> Void
+    /// What earlier runs kept, and keeps it for later ones.
+    var kept: KeptStore
     /// Has the space names keep the places a dragged thumbnail left them in.
     var spacesReordered: () -> Void
     /// Whether the debug motion recording is on.
@@ -110,6 +106,7 @@ extension TrackerEnvironment {
     static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
         let nativeLookAvailable = host.features.contains(.nativeLook)
         let defaults = UserDefaults.standard
+        let bar = BarSource(host: host, tunedBy: defaults)
         return TrackerEnvironment(
             now: { ProcessInfo.processInfo.systemUptime },
             mouseLocation: { NSEvent.mouseLocation },
@@ -120,7 +117,7 @@ extension TrackerEnvironment {
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             displaysShareSpaces: SpaceOrder.displaysShareSpaces,
-            bar: BarSource(host: host, tunedBy: defaults),
+            bar: bar,
             barButtons: AX().buttons(in:),
             defaults: defaults,
             labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
@@ -129,9 +126,7 @@ extension TrackerEnvironment {
             captureLooks: MissionControlLabels.captureLooks,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
-            saveMagnification: BarMagnificationStore.save,
-            saveStrip: { CaptionStripStore.save($0, key: $1) },
-            saveLooks: { CaptionLookStore.save($0, file: $1) },
+            kept: .live(in: bar.keptFolders),
             spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },

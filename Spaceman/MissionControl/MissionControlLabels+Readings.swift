@@ -103,7 +103,7 @@ extension MissionControlLabels {
             let labelling = learned == .magnifies ? "only the hovered one" : "every thumbnail"
             Self.log.log("\(found, privacy: .public): labelling \(labelling, privacy: .public)")
             record(found, at: time)
-            environment.saveMagnification(magnification.kept)
+            environment.kept.saveMagnification(magnification.kept)
         }
     }
 

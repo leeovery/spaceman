@@ -51,6 +51,49 @@ final class BarSourceTests: XCTestCase {
         XCTAssertNil(source(.windowManager).makeReader)
     }
 
+    /// The Dock files what it keeps in the folders every run filed it in before the host was known, so 26 reads back
+    /// what it kept; WindowManager files apart, never in or under the Dock's, so 27 never reads it.
+    func testTheDockFilesWhatItKeepsAsBeforeAndWindowManagerApart() {
+        let dock = source(.dock).keptFolders
+        XCTAssertEqual(dock, KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars"))
+        let windowManager = source(.windowManager).keptFolders
+        let docks = [dock.strips, dock.looks, dock.magnification]
+        for folder in [windowManager.strips, windowManager.looks, windowManager.magnification] {
+            XCTAssertFalse(docks.contains { folder == $0 || folder.hasPrefix($0 + "/") }, folder)
+        }
+        XCTAssertEqual(Set([windowManager.strips, windowManager.looks, windowManager.magnification]).count, 3)
+    }
+
+    /// The live store reads back what it kept from the folders it was handed, and from no other.
+    func testTheLiveStoreKeepsInTheFoldersItIsHanded() throws {
+        let root = "BarSourceTests-\(UUID().uuidString)"
+        let caches = try XCTUnwrap(FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first)
+            .appendingPathComponent(Constants.AppInfo.bundleId, isDirectory: true)
+            .appendingPathComponent(root, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: caches) }
+        let folders = { (name: String) in
+            KeptFolders(
+                strips: "\(root)/\(name)/strips", looks: "\(root)/\(name)/looks", magnification: "\(root)/\(name)/bars")
+        }
+        let learned: [String: BarMagnification.Learned] = ["DISPLAY|2560|16": .magnifies]
+        KeptStore.live(in: folders("one")).saveMagnification(learned)
+
+        let read = { (store: KeptStore) -> [String: BarMagnification.Learned] in
+            let loaded = self.expectation(description: "loaded")
+            var found: [String: BarMagnification.Learned] = [:]
+            store.loadMagnification {
+                found = $0
+                loaded.fulfill()
+            }
+            self.wait(for: [loaded], timeout: 5)
+            return found
+        }
+        XCTAssertEqual(read(KeptStore.live(in: folders("one"))), learned)
+        XCTAssertEqual(read(KeptStore.live(in: folders("two"))), [:])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: caches.appendingPathComponent("one/bars/magnification.plist").path))
+    }
+
     /// Both hosts learn which bars magnify, telling bars of thumbnails by the very geometry handed over.
     func testEachHostsMagnificationIsLearnedByTheGeometryHandedIt() {
         let geometry = SpyGeometry()

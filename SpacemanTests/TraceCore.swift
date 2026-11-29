@@ -432,15 +432,15 @@ extension TrackerEnvironment {
                                  "  " + format.caption(hovered)])
             captureStrip(displayID, screen, hovered, background, done)
         }
-        traced.saveMagnification = { [saveMagnification] kept in
+        traced.kept.saveMagnification = { [saveMagnification = kept.saveMagnification] kept in
             log.call("keep " + kept.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
             saveMagnification(kept)
         }
-        traced.saveStrip = { [saveStrip] strip, key in
+        traced.kept.saveStrip = { [saveStrip = kept.saveStrip] strip, key in
             log.call("keep strip \(key) over \(strip.background) \(TraceLog.number(strip.top, 2)) down")
             saveStrip(strip, key)
         }
-        traced.saveLooks = { [saveLooks] looks, file in
+        traced.kept.saveLooks = { [saveLooks = kept.saveLooks] looks, file in
             log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
             log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
             saveLooks(looks, file)

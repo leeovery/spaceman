@@ -163,7 +163,7 @@ extension MissionControlLabels {
             let screen = CaptionLooks.screenKey(info.frame)
             guard screens.contains(screen), let uuid = info.uuid, let looks = captionLooks.screenLooks(screen)
             else { continue }
-            environment.saveLooks(looks, BarKey.looks(display: uuid, screen: info.frame.size))
+            environment.kept.saveLooks(looks, BarKey.looks(display: uuid, screen: info.frame.size))
         }
     }
 

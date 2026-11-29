@@ -78,6 +78,18 @@ enum SpacesBarHost {
         }
     }
 
+    /// The folders what earlier runs kept is filed in: the Dock's as every run before the host was known filed it,
+    /// WindowManager's apart, so a Mac upgraded to 27 never reads what 26 kept of bars it no longer has.
+    var keptFolders: KeptFolders {
+        switch self {
+        case .dock: return KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars")
+        case .windowManager:
+            return KeptFolders(
+                strips: "WindowManager/CaptionStrips", looks: "WindowManager/CaptionLooks",
+                magnification: "WindowManager/Bars")
+        }
+    }
+
     /// How the host's bars are known to magnify, bars of thumbnails told by `geometry`: learned, and kept across
     /// runs, on both. WindowManager's is never asked on 27, which has no per-frame tracking yet: B1 decides it (R3).
     func magnification(tellingBarsBy geometry: BarGeometry) -> MagnificationPolicy {

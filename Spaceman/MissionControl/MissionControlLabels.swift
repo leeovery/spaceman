@@ -299,12 +299,14 @@ final class MissionControlLabels {
         Kept.allCases.filter { features.contains($0.feature) }
     }
 
-    private func readKept() {
+    /// Reads back what earlier runs kept, from the environment's store, for the features on.
+    func readKept() {
+        let store = environment.kept
         for kept in Self.kept(toReadWith: environment.bar.features) {
             switch kept {
-            case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
-            case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
-            case .looks: CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+            case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
+            case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks: store.loadLooks { [weak self] stored in self?.adoptLooks(stored) }
             }
         }
     }
