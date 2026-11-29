@@ -5,8 +5,10 @@
 fixtures/names_caption.npy is the top 46pt of r2's native frame 130 (7794.495), at rest as the names row, from x 704
 to 824pt: Desktop 3's caption.
 """
+import argparse
 import math
 import os
+
 import tempfile
 import unittest
 from unittest import mock
@@ -108,6 +110,19 @@ def labels_frame(shape, plates):
     return luma, colour
 
 
+def labels_frame_420(shape, plates):
+    """`labels_frame` as H.264's 4:2:0 gives it: each colour sample the mean of its 2x2 pixels, so a plate's edge on
+    an odd pixel mixes its colour with magenta's."""
+    luma = np.full(shape, MAGENTA[0], np.uint8)
+    full = np.stack([np.full(shape, v, np.float64) for v in MAGENTA[1:]])
+    for box, pixels, uv in plates:
+        x0, y0, x1, y1 = cover.px(box, shape)
+        luma[y0:y1, x0:x1] = pixels
+        full[:, y0:y1, x0:x1] = np.array(uv, np.float64)[:, None, None]
+    h, w = shape[0] // 2 * 2, shape[1] // 2 * 2
+    return luma, full[:, :h, :w].reshape(2, h // 2, 2, w // 2, 2).mean(axis=(2, 4)).round().astype(np.uint8)
+
+
 def plated(native, box, **name):
     """The shown frame and labels.mov frame of the app's label over `box`, on a grey plate."""
     shown, pixels = app_plate(native, box, **name)  # name: app_plate's name_pt, name_luma and text
@@ -185,6 +200,12 @@ class Merge(unittest.TestCase):
     @staticmethod
     def merged(boxes):
         return [c.box for c in cover.merge([cover.Caption(b) for b in boxes])]
+
+    def test_a_union_keeps_the_captions_merged_in_it_as_its_parts(self):
+        names, thumbnail = [604, 15.7, 665, 28.5], [604, 18, 657, 29]
+        self.assertEqual(sorted(cover.merge([cover.Caption(names), cover.Caption(thumbnail)])[0].parts),
+                         [names, thumbnail])
+        self.assertEqual(cover.Caption(names).parts, [names])
 
     def test_two_captions_drawn_over_each_other_are_one_their_union(self):
         names, thumbnail = [604, 15.7, 665, 28.5], [604, 18, 657, 29]
@@ -352,12 +373,19 @@ class Pairing(unittest.TestCase):
 class Place(unittest.TestCase):
     def setUp(self):
         self.native, self.text = centred()
+        self.middle = ((self.text['left'] + self.text['right']) / 2, (self.text['top'] + self.text['bottom']) / 2)
 
     def box(self, name_pt=0.0, **change):
         return app_box(name_pt, text=self.text, **change)
 
-    def judged(self, box, **name):
-        return verdict(self.native, *plated(self.native, box, text=self.text, **name))
+    def centred_box(self, half_width, height, down=0.0):
+        """A box on the caption's ink centre across, its centre `down` from the ink's."""
+        mx, my = self.middle
+        return [mx - half_width, my + down - height / 2, mx + half_width, my + down + height / 2]
+
+    def judged(self, box, uv=(128, 128), **name):
+        shown, pixels = app_plate(self.native, box, text=self.text, **name)
+        return verdict(self.native, shown, *labels_frame(self.native.shape, [(box, pixels, uv)]))
 
     def test_a_long_name_centred_on_its_caption_passes(self):
         self.assertFalse(self.judged(self.box(150), name_pt=150).failed)
@@ -365,16 +393,34 @@ class Place(unittest.TestCase):
     def test_a_long_name_off_its_captions_centre_is_off_its_place(self):
         v = self.judged(self.box(150, shift=(5, 0)), name_pt=150)
         self.assertEqual((v.shows, v.oversized), ([], []))
-        self.assertAlmostEqual(v.misplaced[0][1], 5, delta=0.6)
+        self.assertAlmostEqual(v.misplaced[0][1][0], 5, delta=0.6)
 
-    def test_a_plate_moved_3pt_across_or_down_is_off_its_place(self):
-        for shift in ((3, 0), (-3, 0), (0, 3), (0, -3)):
-            v = self.judged(self.box(shift=shift))
-            self.assertEqual(len(v.misplaced), 1, shift)
+    def test_a_plate_moved_past_the_tolerance_across_is_off_its_place(self):
+        for shift in (1.5, -1.5, 3):
+            self.assertEqual(len(self.judged(self.box(shift=(shift, 0))).misplaced), 1, shift)
 
     def test_a_plate_moved_by_the_tolerance_passes(self):
         for shift in ((0.5, 0), (0, 0.5), (0, -0.5)):
             self.assertFalse(self.judged(self.box(shift=shift)).failed, shift)
+
+    def test_a_label_centred_within_3pt_down_of_its_captions_ink_passes_and_further_is_off_its_place(self):
+        for down in (-2.5, 2.5):
+            self.assertFalse(self.judged(self.centred_box(45, 24, down)).failed, down)
+        for down in (-3.5, 3.5):
+            v = self.judged(self.centred_box(45, 24, down))
+            self.assertEqual(v.oversized, [], down)
+            self.assertAlmostEqual(v.misplaced[0][1][1], 3.5, delta=0.3)
+
+    def test_the_spaces_colours_box_27_draws_passes(self):
+        # LabelLayer's box: 20pt tall, its centre 53pt below the AX button's centre, -32.5 in the names row
+        # (WindowManagerGeometry.captionDrop); 77pt wide over "Desktop 3", on a space's colour.
+        mx = self.middle[0]
+        box = [mx - 38.5, -32.5 + 53 - 10, mx + 38.5, -32.5 + 53 + 10]
+        self.assertFalse(self.judged(box, uv=(90, 170)).failed)
+
+    def test_27s_own_pill_passes(self):
+        self.assertFalse(self.judged([self.box()[0], self.text['baseline'] - 18, self.box()[2],
+                                      self.text['baseline'] + 6]).failed)
 
     def test_a_plate_the_app_draws_without_a_strip_2px_bigger_all_round_passes(self):
         self.assertFalse(self.judged(self.box(strip=False)).failed)
@@ -388,27 +434,77 @@ class Place(unittest.TestCase):
         self.assertEqual(len(self.judged(self.box(widen=(0, 6))).oversized), 1)
 
     def test_from_the_films_difference_only_its_place_across_is_judged(self):
-        caption = cover.Caption([100, 15, 160, 28], baseline=25.5)
-        self.assertEqual(cover.offset([97, 20, 167, 24], caption, plates=False), 2.0)
-        self.assertEqual(cover.offset([97, 20, 167, 24], caption, plates=True), 11.5)  # its top: 20, not 8.5
+        caption = cover.Caption([100, 15, 160, 28])
+        self.assertEqual(cover.offset([97, 2, 167, 24], caption, plates=False), (2.0, None))
+        self.assertEqual(cover.offset([97, 2, 167, 24], caption, plates=True), (2.0, 8.5))
 
-    def test_a_plate_cut_off_by_the_top_of_the_screen_is_placed_from_it(self):
-        caption = cover.Caption([100, 3, 160, 13], baseline=12)
-        self.assertEqual(cover.offset([87, 0, 173, 19], caption), 0.0)
+    def test_a_plate_cut_off_by_the_top_of_the_screen_is_placed_by_its_centre(self):
+        caption = cover.Caption([100, 0, 160, 9])  # cut off too
+        self.assertEqual(cover.offset([87, 0, 173, 7], caption), (0.0, 1.0))
+
+    def test_a_crossfades_label_may_sit_anywhere_between_its_parts_centres(self):
+        names, thumbnail = cover.Caption([600, 15, 660, 28]), cover.Caption([600, 19, 650, 30])
+        caption = cover.merge([names, thumbnail])[0]  # centres 630 and 625 across, 21.5 and 24.5 down
+        self.assertEqual(cover.offset([585, 13, 669, 33], caption), (0.0, 0.0))
+        self.assertEqual(cover.offset([589, 13, 669, 31], caption), (0.0, 0.0))
+        self.assertEqual(cover.offset([590, 3, 680, 27], caption), (5.0, 6.5))
+        self.assertEqual(cover.offset([575, 14, 665, 40], caption), (5.0, 2.5))
+
+    def test_where_the_cursor_touches_the_caption_its_place_across_is_not_judged(self):
+        box = self.box(shift=(5, 0))
+        shown, luma, colour = plated(self.native, box, text=self.text)
+        labels, ink = cover.drawn_labels(luma, colour)
+        touching = [self.text['right'] - 2, 20, self.text['right'] + 18, 48]
+        apart = [self.text['right'] + 30, 20, self.text['right'] + 50, 48]
+        caption = search(self.native)
+        self.assertEqual(cover.judge(self.native, shown, caption, labels, ink, touching).misplaced, [])
+        self.assertEqual(len(cover.judge(self.native, shown, caption, labels, ink, apart).misplaced), 1)
+        self.assertEqual(cover.offset(box, caption[0], touching)[0], None)
+
+    def test_a_label_whose_place_is_left_unjudged_is_still_judged_for_the_rest(self):
+        shown, luma, colour = plated(self.native, self.box(150, shift=(5, 0)), text=self.text, name_pt=150)
+        labels, ink = cover.drawn_labels(luma, colour)
+        v = cover.judge(self.native, shown, search(self.native), labels, ink, placed=False)
+        self.assertFalse(v.failed)
+        bare = cover.judge(self.native, self.native.copy(), search(self.native), [], placed=False)
+        self.assertEqual([out for _, out in bare.shows], [math.inf])
+        box = self.box(shift=(5, 0))
+        shown = self.native.copy()
+        x0, y0, x1, y1 = cover.px(box, shown.shape)
+        shown[y0:y1, x0:x1] = (shown[y0:y1, x0:x1].astype(int) + 200) // 2
+        half = np.full((y1 - y0, x1 - x0), (MAGENTA[0] + 200) // 2, np.uint8)
+        labels, ink = cover.drawn_labels(*labels_frame(self.native.shape, [(box, half, (128, 128))]))
+        v = cover.judge(self.native, shown, search(self.native), labels, ink, placed=False)
+        self.assertEqual((len(v.shows), v.misplaced), (1, []))  # half-transparent: it shows
+
 
 
 class LabelsFilm(unittest.TestCase):
     def setUp(self):
         self.native = wide(FIXTURE)
 
-    def test_the_cursor_is_no_label(self):
+    def arrow(self):
+        """A labels.mov frame holding only the cursor: white, outlined black, its tip at the hot spot, (30, 10)."""
         luma, colour = labels_frame(self.native.shape, [])
         tip = (int(30 * S), int(10 * S))
-        for row in range(44):  # an arrow: white, outlined black, its tip at the hot spot
+        for row in range(44):
             luma[tip[1] + row, tip[0]:tip[0] + row // 2 + 1] = 255
             luma[tip[1] + row, tip[0] + row // 2 + 1] = 0
+        return luma, colour
+
+    def test_the_cursor_is_no_label(self):
+        luma, colour = self.arrow()
         self.assertEqual(len(cover.drawn_labels(luma, colour)[0]), 1)
         self.assertEqual(cover.drawn_labels(luma, colour, cursor=[26, 6, 46, 34])[0], [])
+
+    def test_the_cursor_is_left_out_of_labels_mov_only_where_it_may_be_filmed(self):
+        luma, colour = self.arrow()
+        run = mock.Mock()
+        run.film.return_value, run.chroma.return_value = luma[None], colour[None]
+        cursor = [26, 6, 46, 34]
+        self.assertEqual(cover.film_labels(run, masked=True)({'labels': 0}, cursor)[0], [])
+        self.assertEqual(len(cover.film_labels(run, masked=False)({'labels': 0}, cursor)[0]), 1)
+
 
     def test_a_name_seen_only_in_colour_is_spacemans_ink(self):
         native, text = centred()
@@ -421,6 +517,37 @@ class LabelsFilm(unittest.TestCase):
         labels, ink = cover.drawn_labels(luma, colour)
         self.assertGreater(labels[0].ink[2] - labels[0].ink[0], 140)
         self.assertFalse(cover.judge(native, shown, search(native), labels, ink).failed)
+
+    def test_a_colour_plate_10pt_too_wide_each_side_on_odd_pixels_in_4_2_0_is_too_big(self):
+        # Its edges in the middle of a 2x2 colour sample, which mixes the plate's colour with magenta's. On a
+        # space's colour as dark as magenta, the edges are seen in colour alone, so the part takes in the mixed
+        # sample's magenta pixel too; a pixel in, the mix stands out from the plate's row, and counted as ink would
+        # make the ink as wide as the plate.
+        native, text = centred()
+        box = app_box(30, widen=(10, 0), text=text)
+        box = [math.floor(v * S / 2) * 2 / S + 0.5 for v in box]
+        self.assertEqual([v % 2 for v in cover.px(box, native.shape)], [1, 1, 1, 1])
+        shown, pixels = app_plate(native, box, name_pt=30, text=text)
+        pixels = np.where(pixels > 200, pixels, MAGENTA[0] + 13).astype(np.uint8)
+        labels, ink = cover.drawn_labels(*labels_frame_420(native.shape, [(box, pixels, (90, 170))]))
+        self.assertLess(labels[0].ink[2] - labels[0].ink[0], 40)
+        self.assertEqual(len(cover.judge(native, shown, search(native), labels, ink).oversized), 1)
+
+
+    def test_the_apps_colour_plate_in_4_2_0_passes(self):
+        native, text = centred()
+        box = app_box(text=text)
+        shown, pixels = app_plate(native, box, text=text)
+        labels, ink = cover.drawn_labels(*labels_frame_420(native.shape, [(box, pixels, (90, 170))]))
+        self.assertFalse(cover.judge(native, shown, search(native), labels, ink).failed)
+
+    def test_a_run_whose_log_says_labels_mov_has_no_cursor_has_none_masked(self):
+        folder, run = run_from([(1.0, 'labels cursor: off')])
+        self.addCleanup(folder.cleanup)
+        self.assertFalse(cover.cursor_in_labels(run))
+        older, run = run_from([(1.0, 'labels filming 5120x400 px')])
+        self.addCleanup(older.cleanup)
+        self.assertTrue(cover.cursor_in_labels(run))
 
     def test_a_plates_antialiased_edge_is_not_spacemans_ink(self):
         box = app_box(widen=(3, 0))
@@ -452,7 +579,7 @@ class Timing(unittest.TestCase):
         return out
 
     def failing(self, pattern, phases=None, times=None):
-        return set(cover.failing_phases(self.refreshes(pattern, phases, times), 60))
+        return {phase for phase, _ in cover.failing_spans(self.refreshes(pattern, phases, times), 60)}
 
     def test_a_failure_of_one_refresh_passes(self):
         self.assertEqual(self.failing('...x...'), set())
@@ -479,24 +606,67 @@ class Timing(unittest.TestCase):
     def test_a_refresh_not_judged_starts_no_run(self):
         self.assertEqual(self.failing('.?.?.'), set())
 
+    def test_a_short_refresh_carries_a_run_on(self):
+        refreshes = self.refreshes('.x..')
+        refreshes[2].short = True
+        self.assertEqual([len(r) for r in cover.failure_runs(refreshes)], [2])
+
+    def test_a_run_fails_only_the_spans_it_touches(self):
+        refreshes = self.refreshes('.xx...', ['close'] * 6)
+        for k, r in enumerate(refreshes):
+            r.span = 1.0 if k < 3 else 2.0
+        self.assertEqual(set(cover.failing_spans(refreshes, 60)), {('close', 1.0)})
+
 
 class Verdicts(unittest.TestCase):
     @staticmethod
-    def refreshes(pattern):
-        return [cover.Refresh(k / 60, 'rest', {}, judged=c != '?') for k, c in enumerate(pattern)]
+    def refreshes(pattern, phase='rest', start=0.0, span=None):
+        """A refresh per character at 60 Hz: ? can't be judged, s is short, . passes."""
+        return [cover.Refresh(start + k / 60, phase, {}, judged=c != '?', short=c == 's', span=span)
+                for k, c in enumerate(pattern)]
 
-    def test_a_phase_with_nothing_judged_has_no_verdict(self):
-        self.assertEqual(cover.phase_verdict('rest', self.refreshes('???'), {}), 'no verdict')
+    def verdict(self, refreshes, phase='rest'):
+        return cover.phase_verdict(phase, cover.span_verdicts(refreshes, cover.failing_spans(refreshes, 60)))
 
-    def test_a_phase_more_than_a_fifth_unjudged_is_not_judged(self):
-        self.assertEqual(cover.phase_verdict('rest', self.refreshes('????......'), {}), 'not judged')
-        self.assertEqual(cover.phase_verdict('rest', self.refreshes('??........'), {}), 'pass')
+    def test_a_span_with_nothing_judged_is_not_judged(self):
+        self.assertEqual(self.verdict(self.refreshes('???')), 'not judged')
+
+    def test_a_span_more_than_a_fifth_unjudged_or_short_is_not_judged(self):
+        self.assertEqual(self.verdict(self.refreshes('????......')), 'not judged')
+        self.assertEqual(self.verdict(self.refreshes('ss?.......')), 'not judged')
+        self.assertEqual(self.verdict(self.refreshes('?s........')), 'pass')
+
+    def test_ten_closes_one_wholly_unjudged_are_not_judged(self):
+        refreshes = []
+        for k in range(10):
+            refreshes += self.refreshes('?' * 12 if k == 3 else '.' * 12, 'close', 100 + k, span=100 + k)
+            refreshes += self.refreshes('.' * 30, 'closed', 100.5 + k)
+        self.assertEqual(self.verdict(refreshes, 'close'), 'not judged')
+        self.assertEqual(self.verdict(refreshes, 'closed'), 'pass')
+        self.assertEqual(cover.run_verdict(['not judged', 'pass']), 'NO VERDICT')
+
+    def test_each_unbroken_stretch_of_a_resting_phase_is_a_span(self):
+        refreshes = (self.refreshes('..', 'rest') + self.refreshes('.', 'grow', 1, span=1)
+                     + self.refreshes('..', 'rest', 2) + self.refreshes('.', 'grow', 3, span=1))
+        self.assertEqual(cover.spans(refreshes), [('rest', 0), ('rest', 0), ('grow', 1), ('rest', 2), ('rest', 2),
+                                                  ('grow', 1)])
+
+    def test_a_failing_span_fails_its_phase_whatever_its_others(self):
+        why = {('rest', 0): ['a run'], ('rest', 5): []}
+        self.assertEqual(cover.phase_verdict('rest', {('rest', 0): 'FAIL', ('rest', 5): 'not judged'}), 'FAIL')
+        self.assertEqual(cover.span_verdicts(self.refreshes('...'), why), {('rest', 0): 'FAIL'})
 
     def test_a_run_passes_only_if_every_phase_passes(self):
         self.assertEqual(cover.run_verdict(['pass', 'pass']), 'PASS')
         self.assertEqual(cover.run_verdict(['pass', 'not judged']), 'NO VERDICT')
         self.assertEqual(cover.run_verdict([]), 'NO VERDICT')
-        self.assertEqual(cover.run_verdict(['no verdict', 'FAIL']), 'FAIL')
+        self.assertEqual(cover.run_verdict(['not judged', 'FAIL']), 'FAIL')
+
+    def test_a_check_of_part_of_a_run_says_so(self):
+        self.assertEqual(cover.run_verdict(['pass'], '--phase close'), 'PASS (partial: --phase close)')
+        args = argparse.Namespace(phase=None, start=10.5, end=math.inf)
+        self.assertEqual(cover.partial(args), '--from 10.5')
+        self.assertIsNone(cover.partial(argparse.Namespace(phase=None, start=-math.inf, end=math.inf)))
 
 
 def run_from(log):
@@ -601,8 +771,16 @@ class OneFilm(unittest.TestCase):
         self.addCleanup(folder.cleanup)
 
     def classified(self, phase, moved=None):
-        return [(judged, one) for _, _, _, judged, one in
+        return [(judged, one) for _, _, _, judged, one, _ in
                 cover.classified(cover.refreshes(self.run, ('native', 'shown')), lambda t: phase, moved)]
+
+    def test_as_the_bar_moves_a_refresh_with_any_film_not_new_has_its_place_left_unjudged(self):
+        frames = [{'native': 0, 'shown': 0, 'labels': 0}, {'native': 1, 'shown': 1, 'labels': 1},
+                  {'native': 2, 'shown': 2, 'labels': 1}]
+        refreshes = [(k / 60, f, True) for k, f in enumerate(frames)]
+        placed = [p for *_, p in cover.classified(refreshes, lambda t: 'grow')]
+        self.assertEqual(placed, [False, True, False])
+        self.assertEqual([p for *_, p in cover.classified(refreshes, lambda t: 'rest')], [True] * 3)
 
     def test_one_film_alone_new_while_the_bar_moves_is_not_judged_and_carries_a_run_on(self):
         moving = self.classified('grow')
@@ -661,6 +839,10 @@ class Phases(unittest.TestCase):
             (15.0, 'p 1300 700'),
             (17.0, 'bar closed'),
         ])
+
+    def test_a_moving_phase_has_the_span_it_falls_in_and_a_resting_one_none(self):
+        self.assertEqual(self.session.span_at(13.2), ('grow', 12.43))
+        self.assertEqual(self.session.span_at(12.0), ('rest', None))
 
     def test_each_phase_from_the_log(self):
         expect = {10.5: 'closed', 10.8: 'open', 11.4: 'open', 12.0: 'rest', 12.5: 'grow', 13.2: 'grow',

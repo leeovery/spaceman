@@ -155,30 +155,47 @@ whether the shown film hides it. It reports per phase (`open`, `rest`, `grow`, `
 - the refreshes where a caption shows: the shown film keeps its ink further inside it than 1pt, or its word is still
   found there, a half-transparent plate's caption included; "bare" where no label covers it;
 - the refreshes where a label covers no caption (each caption's cover is the label overlapping it most, so a second
-  label beside the right one is over nothing) or covers two; reaches more than a plate's padding and 1pt past what it
-  covers; or sits more than 1pt off the app's place for it: centred across on the caption's ink, from 17pt above
-  its baseline to 7pt below;
+  label beside the right one is over nothing) or covers two. These and the captions that show are the check's own;
+  size and place only catch the grossly wrong;
+- the refreshes where a label reaches more than a plate's padding and 1pt past its caption and its own ink (too big),
+  or sits off its caption (off place): its centre more than 1pt across from the centre of the caption's ink (or of
+  anywhere between the centres of the captions a crossfade merged), or more than 3pt down from it, whatever the
+  plate's style. Where the cursor touches a caption in the native film, its ink pulls the caption's centre, so the
+  place across isn't judged there. Spaceman's ink in `labels.mov` stands out from its row in luma a pixel in from
+  the label's edge, or in colour 3px in, past the 4:2:0 colour sample the edge cuts through and the encoder's smear;
 - the refreshes with fewer captions than AX implies (`short`), where the search missed one; only buttons whose
-  caption fits on the display count;
+  caption fits on the display count. A short refresh counts as unjudged;
 - the refreshes left unjudged, and those of them left so because, as the bar moved, the films disagreed on what was
   new (`one film`): native without shown, shown without native, or `labels.mov` without shown. One of them is a
-  refresh stale there, so a mismatch is the capture's; a label a refresh late still fails, off its place, where all
-  are new. Shown new with `labels.mov` still is normal. An unjudged refresh carries a run of failures on;
-- the worst refreshes, and where each label sits against the caption it covers.
+  refresh stale there, so a mismatch is the capture's. Shown new with `labels.mov` still is normal, but as the bar
+  moves, a refresh where any film isn't new has its labels' place left unjudged (`place unjudged`), and whether its
+  captions show judged still. An unjudged or short refresh carries a run of failures on;
+- the spans not judged, and the worst refreshes, and where each label sits against the caption it covers.
 
-A phase fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall
-within any three, each run of failures charged to every phase it touches. On a display refreshing faster than the
-films' 60 frames a second, any failure lasts longer than a refresh. A phase with nothing judged has no verdict, and
-one with more than a fifth of its refreshes unjudged is not judged; a run passes only if every phase passes, and
-otherwise reads FAIL or NO VERDICT. A run filmed before `labels.mov` falls back, with a warning, to where the shown
-film differs from the native one, knowing none of Spaceman's ink, and judges a label's place across only. Magenta is
-a colour a user can give a space: such a plate vanishes in `labels.mov`, so its caption fails as bare, never
-passes. The docstring gives
-the reasoning, the detectors and what isn't checked: the hovered caption's first frames as it rides in at 16, words
-cut off at the top past their lowest 35%, and captions the cursor hides from the search. `--noise` measures, on a
-run's resting names rows, how much ink a showing and an erased caption keep, which the hidden test's threshold is set
-from. Its rules are tested on made-up frames and on one real caption
+The verdict is per span: each open, close, grow and leave, and each unbroken stretch of rest, hover and closed. A
+span fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall
+within any three, each run of failures charged to every span it touches. On a display refreshing faster than the
+films' 60 frames a second, any failure lasts longer than a refresh. A span with more than a fifth of its refreshes
+unjudged or short, as one with nothing judged has, is not judged. A phase fails if any of its spans fails, and is
+otherwise not judged if any of them is; a run passes only if every phase passes, and otherwise reads FAIL or NO
+VERDICT. A check of part of a run (`--phase`, `--from`, `--to`) says so: `PASS (partial: --phase close)`. A run
+filmed before `labels.mov` falls back, with a warning, to where the shown film differs from the native one, knowing
+none of Spaceman's ink, and judges a label's place across only. Magenta is a colour a user can give a space: such a
+plate vanishes in `labels.mov`, so its caption fails as bare, never passes. In a run whose log lacks `labels cursor:
+off`, filmed before film27 left the cursor out of `labels.mov`, the cursor's box is masked there.
+
+A trap for D1, the native look on 27: the place is judged by centres because the app draws plates of more than one
+style. 26.7's native pill reaches 17pt above the caption's baseline and 7pt below, 27's 18 and 6, and the spaces'
+colours box is 20pt tall, centred 53pt below the AX button's centre. Where one style puts its edges is D1's to
+check, and that check must clip the top it expects at the app's plate ceiling (the picture's bottom and the ring),
+as the screen's top clips it at y 0.
+
+The docstring gives the reasoning, the detectors and what isn't checked: the hovered caption's first frames as it
+rides in at 16, words cut off at the top past their lowest 35%, and captions the cursor hides from the search.
+`--noise` measures, on a run's resting names rows, how much ink a showing and an erased caption keep, which the
+hidden test's threshold is set from. Its rules are tested on made-up frames and on one real caption
 (`analysis/fixtures/`), with no run needed:
+
 
 ```bash
 uv run --offline --no-project --with numpy python tools/measure/analysis/test_cover.py
