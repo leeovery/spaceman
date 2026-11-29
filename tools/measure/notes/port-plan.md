@@ -108,3 +108,9 @@ Left by A4c.
   can shoot mid-ride.
 - R34. E: a nil zoom leaves labels over the zooming desktop; hide them at the click.
 - R35. E: `justStarted`, `startAfterNudge` and `watchAfter` were measured on the Dock and go with `makeRoom`.
+
+Left by A5.
+- R36. `DockReader`'s captions take the space order from `SpaceOrder.orderedSpaceIDs` directly, not the environment's
+  `spaceOrder`. B1's reader takes the order from the environment, as R11 has it take the geometry.
+- R37. The split left much of `MissionControlLabels`' state internal, as its extensions set it. A pointer type and a
+  per-session state struct would let it tighten later.
