@@ -593,8 +593,8 @@ final class MissionControlLabels {
             .map(rematch)
     }
 
-    /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails, as
-    /// `geometry` tells them, as it ended back to its bar of names, as `namesRows` last had it, where that is known.
+    /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails as
+    /// it ended back to its bar of names, as `namesRows` last had it, where that is known; `geometry` tells which grew.
     static func openingLayouts(
         kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout], geometry: BarGeometry
     ) -> [BarLayout] {
