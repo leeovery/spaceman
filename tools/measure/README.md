@@ -85,6 +85,12 @@ bar at x 1280 and down onto the thumbnails, records them again, and closes with 
 once more with the keyboard shortcut, for the window server's events from a key, and closes it with Escape. The
 pointer goes back where it was. Each record is a set of `probe <layout>: ...` lines:
 
+- whether Spaceman (`com.leeovery.Spaceman`) is running, with its pid, version and bundle path;
+- every window on screen over the bar's band (the main display's top 147pt), from `CGWindowListCopyWindowInfo`: its
+  layer, owner, pid, alpha and bounds;
+- Spaceman's windows anywhere, at any level, on screen or off;
+- a `verdict:` line that says plainly whether Spaceman has a window over the bar, at what level (its labels' level
+  is the screen saver's + 1), and the highest level of WindowManager's windows there;
 - every display's id and bounds;
 - every Spaces Bar WindowManager has, on any display (a second display's too): its group's frame and display;
 - the attribute names of its group, its list and a button;
@@ -92,7 +98,9 @@ pointer goes back where it was. Each record is a set of `probe <layout>: ...` li
 - every element under its group, depth-first, with role, subrole, identifier, title, description and frame;
 - the buttons outside the list, one of which is the add button, with its identifier and frame.
 
-The window-server events come in the same log.
+The window lines and the verdict are also recorded once before the first open, as `probe before opening: ...`. They
+tell apart the two reasons the shown films have never held a label: Spaceman drew nothing, or WindowManager's windows
+sit over its labels. The window-server events come in the same log.
 
 ## Analysis
 
