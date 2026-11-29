@@ -155,9 +155,9 @@ struct BarFollower {
         var measured: [BarLayout] = []
         var mismatch: String?
         for bar in host.bars(in: appElement(subject.pid), through: ax) {
-            guard let barFrame = ax.frame(of: bar) else { continue }
-            let foot = CGPoint(x: barFrame.midX, y: barFrame.maxY)
-            guard let screen = subject.screens.first(where: { $0.frame.contains(foot) }) else { continue }
+            guard let barFrame = ax.frame(of: bar),
+                  let screen = Self.screen(holding: barFrame, among: subject.screens)
+            else { continue }
             let list = ax.list(in: bar)
             let found = list?.buttons ?? []
             let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
@@ -180,6 +180,13 @@ struct BarFollower {
         }
         layouts = measured
         return mismatch
+    }
+
+    /// The screen a bar with frame `bar` is on, of `screens`: the one holding the middle of its bottom edge, so a bar
+    /// slid up off a lower display is never taken for one at rest on the display above it.
+    static func screen(holding bar: CGRect, among screens: [ScreenInfo]) -> ScreenInfo? {
+        let foot = CGPoint(x: bar.midX, y: bar.maxY)
+        return screens.first { $0.frame.contains(foot) }
     }
 
     /// The element of the host's app, whose process is `pid`: made once, and again only for another process.

@@ -20,8 +20,9 @@ struct WindowManagerGeometry: BarGeometry {
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
     // Read from any thread: UserDefaults is thread-safe, as Apple documents, though not marked Sendable.
     nonisolated(unsafe) let tuning: UserDefaults
-    /// Told of each answer asked for that isn't yet measured, and the step that films it.
-    var reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void = { flagUnmeasured($0, step: $1) }
+    /// Told of each answer asked for that isn't yet measured, and the step that films it: live, `flagUnmeasured`, as
+    /// `BarSource.windowManager` has it.
+    let reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void
 
     /// How far below a button's centre its caption sits, measured by ActiveSpace on macOS 27.0.
     static let captionDrop: CGFloat = 53

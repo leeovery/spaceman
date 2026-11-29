@@ -75,6 +75,21 @@ final class DockReaderTests: XCTestCase {
         XCTAssertEqual(versions, [1, 1, 2])
     }
 
+    /// A bar is on the screen holding the middle of its bottom edge: one slid up off the primary is the primary's, not
+    /// a bar at rest on a display above it, and one on no screen is measured on none.
+    func testABarIsOnTheScreenHoldingTheMiddleOfItsBottomEdge() {
+        let above = ScreenInfo(
+            frame: CGRect(x: 0, y: -1117, width: 1728, height: 1117), displayID: 3, uuid: "FAKE-ABOVE", scale: 2)
+        let screens = [FakeSystem.screen, above, FakeSystem.builtIn]
+        func screen(_ bar: CGRect) -> String? { BarFollower.screen(holding: bar, among: screens)?.uuid }
+
+        XCTAssertEqual(screen(CGRect(x: 0, y: 0, width: 2560, height: 40)), "FAKE-SCREEN")
+        XCTAssertEqual(screen(CGRect(x: 0, y: -40, width: 2560, height: 40)), "FAKE-SCREEN")
+        XCTAssertEqual(screen(CGRect(x: 0, y: -1117, width: 1728, height: 40)), "FAKE-ABOVE")
+        XCTAssertEqual(screen(CGRect(x: 2560, y: 868, width: 1728, height: 72)), "FAKE-BUILT-IN")
+        XCTAssertNil(screen(CGRect(x: 9000, y: 9000, width: 100, height: 40)))
+    }
+
     /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from
     /// the environment, so a test's stand in for the window server's, the store's and the uptime: nowhere in the app
     /// but where the live environment is made, and the few that keep the time of what they draw or record, are they
