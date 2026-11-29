@@ -82,9 +82,9 @@ struct BarFollower {
             if !follows(layout), let button = layout.firstButton,
                let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
                 shifted = abs(buttonX - measuredX) > 0.5
-                // The thumbnails sliding together, as the Dock moves them back to the middle: move the
-                // layout with them rather than measure it all again, which takes many calls to a Dock
-                // that is slow to answer as it starts the slide.
+                // The thumbnails sliding together, as the host moves them back to the middle: move the
+                // layout with them rather than measure it all again, which takes many calls to a host
+                // slow to answer as it starts the slide, as the Dock is.
                 let dx = buttonX - measuredX
                 if shifted, !reshaped, let last = layout.lastButton, let lastX = layout.lastButtonX,
                    let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
@@ -139,8 +139,8 @@ struct BarFollower {
         return changed
     }
 
-    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes,
-    /// before macOS announces the new space.
+    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes, before macOS
+    /// announces the new space.
     private func selected() -> [Int?] {
         layouts.map { layout in
             guard let list = layout.list, let chosen = ax.selectedChild(of: list) else { return nil }
@@ -155,9 +155,9 @@ struct BarFollower {
         var measured: [BarLayout] = []
         var mismatch: String?
         for bar in host.bars(in: appElement(subject.pid), through: ax) {
-            guard let barFrame = ax.frame(of: bar) else { continue }
-            let foot = CGPoint(x: barFrame.midX, y: barFrame.maxY)
-            guard let screen = subject.screens.first(where: { $0.frame.contains(foot) }) else { continue }
+            guard let barFrame = ax.frame(of: bar),
+                  let screen = Self.screen(holding: barFrame, among: subject.screens)
+            else { continue }
             let list = ax.list(in: bar)
             let found = list?.buttons ?? []
             let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
@@ -180,6 +180,13 @@ struct BarFollower {
         }
         layouts = measured
         return mismatch
+    }
+
+    /// The screen a bar with frame `bar` is on, of `screens`: the one holding the middle of its bottom edge, so a bar
+    /// slid up off a lower display is never taken for one at rest on the display above it.
+    static func screen(holding bar: CGRect, among screens: [ScreenInfo]) -> ScreenInfo? {
+        let foot = CGPoint(x: bar.midX, y: bar.maxY)
+        return screens.first { $0.frame.contains(foot) }
     }
 
     /// The element of the host's app, whose process is `pid`: made once, and again only for another process.

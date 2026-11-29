@@ -55,11 +55,10 @@ extension BarSource {
             measureInterval: 0.5)
     }
 
-    /// WindowManager's, from macOS 27: no feature on yet, each turned on once it has been filmed there; its geometry
-    /// tuned by `defaults`, each of its answers asked that isn't yet measured told to `report` with the step that films
-    /// it; its bars and its Mission Control found through `ax`. No reader until B1 makes one. Which bars magnify is
-    /// learned as on the Dock, never asked on 27 without per-frame tracking: B1 decides it (R3). Its cadence is the
-    /// Dock's, unmeasured (R51).
+    /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
+    /// that isn't yet measured told to `report` with the step that films it; its bars and its Mission Control found
+    /// through `ax`. No reader yet (R44). Which bars magnify is learned as on the Dock, never asked on 27 without
+    /// per-frame tracking, and undecided (R3). Its cadence is the Dock's, unmeasured (R51).
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {

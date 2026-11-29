@@ -164,7 +164,7 @@ struct CaptionLooks {
 
     /// The screens of `result` shot after the bars began to move at `movedAt`, if they did while it ran: their
     /// shots may have caught the bars moving. A screen shot before then caught them at rest, as a bar of names
-    /// is shot moments before the pointer enters it and the Dock grows it.
+    /// is shot moments before the pointer enters it and the host grows it.
     static func screensShotMoving(_ result: Result, movedAt: TimeInterval?) -> Set<String> {
         guard let movedAt else { return [] }
         return Set(result.taken.filter { $0.value > movedAt }.keys)

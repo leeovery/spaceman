@@ -107,7 +107,7 @@ struct TimedMove: Equatable {
     func keyframes(steps: Int) -> [CGVector] {
         (0...steps).map { step in
             let fraction = Double(step) / Double(steps)
-            // On one timing, straight off its curve: sampled by time instead, the Dock's keyframes would round
+            // On one timing, straight off its curve: sampled by time instead, the keyframes would round
             // differently, and they stay bit-identical to before moves had a timing each way.
             guard case .both(let both) = timing else { return offset(at: start + fraction * timing.duration) }
             let left = 1 - CGFloat(both.curve.value(at: fraction))
@@ -123,7 +123,7 @@ extension TimedMove {
     }
 }
 
-/// A replayed sideways slide of a bar's thumbnails, as an offset in points from where the Dock now
+/// A replayed sideways slide of a bar's thumbnails, as an offset in points from where the host now
 /// reports them: `from` at the start, 0 at the end.
 struct TimedShift: Equatable {
     let timing: MotionTiming

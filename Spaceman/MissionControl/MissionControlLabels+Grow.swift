@@ -10,7 +10,7 @@ import AppKit
 
 extension MissionControlLabels {
 
-    /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
+    /// How long a replayed growth waits for the host to report the thumbnails before giving up on it.
     static let growAnswerLimit: TimeInterval = 1.0
 
     /// Where the pointer is, each frame: global event monitors hear nothing while Mission Control is up.
@@ -25,7 +25,7 @@ extension MissionControlLabels {
         }
     }
 
-    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed or
+    /// The pointer entering a bar of names at rest: the host grows it into thumbnails a moment later, replayed or
     /// hidden as the host answers its grow.
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
@@ -48,7 +48,7 @@ extension MissionControlLabels {
     }
 
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
-    /// Dock reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
+    /// host reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
     /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
     func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout, motion: GrowMotion),
                         reading: BarReading, frameTime: TimeInterval) {
@@ -89,13 +89,13 @@ extension MissionControlLabels {
     }
 
     /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
-    /// as the Dock has `reported` them, or failing that as an earlier expansion laid them out (`known`).
+    /// as the host has `reported` them, or failing that as an earlier expansion laid them out (`known`).
     static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: MagnificationPolicy)
         -> Bool {
         (reported ?? known).map(magnification.magnifies) ?? false
     }
 
-    /// Where `count` thumbnails went when the Dock last laid them out on `bar`'s display, of `layouts`
+    /// Where `count` thumbnails went when the host last laid them out on `bar`'s display, of `layouts`
     /// (`expandedLayoutsByCount`): only while its screen is where it was then, their frames being on it.
     static func knownLayout(of count: Int, on bar: BarLayout, in layouts: [BarKey.Layout: BarLayout]) -> BarLayout? {
         layouts[BarKey.Layout(display: bar.displayID, count: count)].flatMap { $0.screen == bar.screen ? $0 : nil }
@@ -104,9 +104,9 @@ extension MissionControlLabels {
     enum GrowStart { case wait, start, giveUp }
 
     /// Whether to start replaying the grow of a bar of names the pointer entered at `entered`, in the frame reaching
-    /// the screen at `frameTime`, the Dock having `reported` where the thumbnails go or an earlier expansion having
+    /// the screen at `frameTime`, the host having `reported` where the thumbnails go or an earlier expansion having
     /// shown it (`known`). Onto thumbnails known to magnify, two frames before macOS's captions start riding down,
-    /// with the Dock's report, so the labels' move is on the screen before it starts: the first frame of a ride
+    /// with the host's report, so the labels' move is on the screen before it starts: the first frame of a ride
     /// started later has been filmed reaching the screen a frame late, the captions already moving. Without the
     /// report, a frame later on what is known; with neither, the report is awaited until the thumbnails start
     /// growing. Onto any other bar, whose labels stay on the names until the thumbnails grow, the frame before they
@@ -127,8 +127,8 @@ extension MissionControlLabels {
         return frameTime + frameDuration < entered + motion.thumbnails.delay ? .wait : .giveUp
     }
 
-    /// A replayed growth is over once it has run and the Dock reports the thumbnails, or once the
-    /// Dock has taken too long to.
+    /// A replayed growth is over once it has run and the host reports the thumbnails, or once the
+    /// host has taken too long to.
     func growIsOver(
         _ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
         reading: BarReading, frameTime: TimeInterval

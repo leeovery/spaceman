@@ -61,7 +61,7 @@ struct CaptionMatcher {
     }
 
     /// Matches thumbnails to spaces and their stored names and colours. A space never named gets a label
-    /// reading its caption's own title when `labelsUnnamed`; otherwise none, so the Dock's own caption
+    /// reading its caption's own title when `labelsUnnamed`; otherwise none, so the host's own caption
     /// shows. Safe off the main thread.
     static func match(
         _ found: [AXButton],

@@ -55,15 +55,15 @@ final class MissionControlLabelsTests: XCTestCase {
 
     func testHandOffHoldsTheReleasedPositionAgainstTheSwipe() {
         // Released closing at 0.5; the Dock still reports 0.45.
-        XCTAssertEqual(MissionControlLabels.handOff(dockRetraction: 0.45, released: 0.5, direction: 1), 0.5)
-        XCTAssertEqual(MissionControlLabels.handOff(dockRetraction: 0.6, released: 0.5, direction: 1), 0.6)
+        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.45, released: 0.5, direction: 1), 0.5)
+        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.6, released: 0.5, direction: 1), 0.6)
         // Released opening at 0.3; the Dock still reports 0.35.
-        XCTAssertEqual(MissionControlLabels.handOff(dockRetraction: 0.35, released: 0.3, direction: -1), 0.3)
-        XCTAssertEqual(MissionControlLabels.handOff(dockRetraction: 0.1, released: 0.3, direction: -1), 0.1)
+        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.35, released: 0.3, direction: -1), 0.3)
+        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.1, released: 0.3, direction: -1), 0.1)
     }
 
     func testHandOffWithoutDirectionFollowsTheDock() {
-        XCTAssertEqual(MissionControlLabels.handOff(dockRetraction: 0.2, released: 0.5, direction: 0), 0.2)
+        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.2, released: 0.5, direction: 0), 0.2)
     }
 
     // MARK: - Native look
@@ -719,7 +719,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let labels = window(MissionControlLabelOverlay.defaultLevel, 60, area, owner: "Spaceman")
         let app = window(0, 90, CGRect(x: 300, y: 200, width: 900, height: 700))
         func level(_ windows: [ListedWindow]?) -> Int {
-            MissionControlLabelOverlay.level(windows: windows, over: [area], dockPID: dock).level
+            MissionControlLabelOverlay.level(windows: windows, over: [area], pid: dock).level
         }
         XCTAssertEqual(level([labels, status, menuBar, bar, app, wallpaper, dockAtBottom]), 21)
         // With the menu bar hidden while Mission Control is open, below the main menu's level.

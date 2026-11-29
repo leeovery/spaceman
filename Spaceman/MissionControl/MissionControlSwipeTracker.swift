@@ -20,7 +20,7 @@ import os
 final class MissionControlSwipeTracker: SwipeSource {
 
     private(set) var state: SwipeState = .idle
-    /// Counts swipes, so a swipe the Dock has been seen to act on can be told from the next.
+    /// Counts swipes, so a swipe the host has been seen to act on can be told from the next.
     private(set) var gesture = 0
     /// The bar's retraction as the current swipe started.
     private(set) var gestureStart: CGFloat = 1
@@ -90,7 +90,7 @@ final class MissionControlSwipeTracker: SwipeSource {
     }
 
     /// Listens for swipes. Needs the Accessibility permission Spaceman already has; without it the
-    /// tap cannot be created and the labels follow the Dock's reports alone.
+    /// tap cannot be created and the labels follow the host's reports alone.
     func start() {
         guard tap == nil else { return }
         let mask = CGEventMask(1) << CGEventMask(Self.dockControlType)
@@ -134,7 +134,7 @@ final class MissionControlSwipeTracker: SwipeSource {
         settle()
     }
 
-    /// Forgets a finished swipe once the Dock's own reports have taken over.
+    /// Forgets a finished swipe once the host's own reports have taken over.
     func settle() {
         state = .idle
         startRetraction = nil

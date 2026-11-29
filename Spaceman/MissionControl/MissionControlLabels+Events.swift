@@ -78,7 +78,7 @@ extension MissionControlLabels {
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
     /// a bar of thumbnails sliding up: off every bar, with one of them showing thumbnails, as `geometry` tells them. A
-    /// bar of names closes as the Dock reports it, soon after such a click.
+    /// bar of names closes as the host reports it, soon after such a click.
     static func closesThumbnails(clickedAt point: CGPoint, bars: [BarLayout], geometry: BarGeometry) -> Bool {
         bars.contains(where: geometry.showsThumbnails) && !bars.contains { $0.frame.contains(point) }
     }
@@ -100,7 +100,7 @@ extension MissionControlLabels {
               before.frame.height == after.frame.height
         else { return false }
         if var running = reflow, running.screen == after.screen, running.count == after.buttons.count {
-            // Replaying it already, from the click: carry on to where the Dock has put the thumbnails.
+            // Replaying it already, from the click: carry on to where the host has put the thumbnails.
             running.predicted = nil
             reflow = running
             record("desktops reported", at: time)
@@ -120,8 +120,8 @@ extension MissionControlLabels {
         return true
     }
 
-    /// A click to add or remove a desktop, confirmed by the window server at `time`: the Dock starts
-    /// moving the thumbnails on its timing, and reports where it puts them only some way in, so move
+    /// A click to add or remove a desktop, confirmed by the window server at `time`: the host starts
+    /// moving the thumbnails on its timing, and the Dock reports where it puts them only some way in, so move
     /// the labels towards where it will put them.
     private func startReflow(_ change: DesktopChange, at time: TimeInterval) {
         guard let before = restingLayouts.first(where: { $0.screen == change.screen }), !before.buttons.isEmpty
@@ -164,7 +164,7 @@ extension MissionControlLabels {
     /// or nil when a label's place falls outside them, as when a measurement already left it out.
     static func predictedLayout(_ before: BarLayout, centres: [CGFloat], removing removed: Int?) -> BarLayout? {
         var predicted = before
-        // Which space each thumbnail shows is known only once the Dock reports them.
+        // Which space each thumbnail shows is known only once the host reports them.
         predicted.spaceIDs = []
         var captions: [Caption] = []
         let gap = CaptionMatcher.labelGap
@@ -206,17 +206,17 @@ extension MissionControlLabels {
 
     /// The window server says Mission Control is starting: 12-19ms after the key that opens it, while
     /// the Dock won't answer Accessibility requests until the bar has landed. Slide the labels in on
-    /// the Dock's timing, from the last session's layout.
+    /// the host's timing, from the last session's layout.
     func missionControlBegan(at time: TimeInterval) {
         // It comes twice for each start.
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
         guard isEnabled, environment.source.features.contains(.windowServerEvents) else { return }
-        // A swipe opening Mission Control confirms itself with this time (see `dockTookSwipe`).
+        // A swipe opening Mission Control confirms itself with this time (see `hostTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
         if isTracking, let timed = slide, timed.to > timed.from,
            let ended = missionControlEndedAt, ended >= timed.reference {
-            // The Dock has finished closing, though the labels are still on their way out: a fresh open.
+            // The host has finished closing, though the labels are still on their way out: a fresh open.
             endTracking()
         }
         if isTracking {
@@ -236,7 +236,7 @@ extension MissionControlLabels {
             return
         }
         // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
-        // the Dock.
+        // the host.
         if !restingLayouts.isEmpty, let open = environment.source.motion.open?.timing {
             slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)

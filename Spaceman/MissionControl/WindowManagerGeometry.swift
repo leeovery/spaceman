@@ -10,19 +10,19 @@ import AppKit
 /// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its reader turns them from Accessibility's,
 /// whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is answered yet.
 ///
-/// What keeps macOS 27 off the answers not yet measured is `BarFeatures`: only features off on WindowManager ask
-/// them, and the step of the port that films each turns it on and answers it here. Should one be asked all the same,
-/// it is reported and a fail-safe answer comes back, a last resort and not a design. Some fail-safes hide labels:
-/// `hover` and `hoverPasses`, and `retraction` with `travel`. The rest would misplace them if reached:
-/// `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls
-/// through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no reflow.
+/// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
+/// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover` and
+/// `hoverPasses`, and `retraction` with `travel`. The rest would misplace them if reached: `showsThumbnails` false,
+/// `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls through to a thumbnail's click,
+/// and `predictedCentres`, whose none leaves the labels put with no reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
     // Read from any thread: UserDefaults is thread-safe, as Apple documents, though not marked Sendable.
     nonisolated(unsafe) let tuning: UserDefaults
-    /// Told of each answer asked for that isn't yet measured, and the step that films it.
-    var reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void = { flagUnmeasured($0, step: $1) }
+    /// Told of each answer asked for that isn't yet measured, and the step that films it: live, `flagUnmeasured`, as
+    /// `BarSource.windowManager` has it.
+    let reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void
 
     /// How far below a button's centre its caption sits, measured by ActiveSpace on macOS 27.0.
     static let captionDrop: CGFloat = 53

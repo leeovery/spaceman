@@ -122,6 +122,7 @@
 		4B732666D43547C66A26008A /* MissionControlLabels+Debug.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EFF9EE7FF138C6509C8005E /* MissionControlLabels+Debug.swift */; };
 		F046CEB2556D14059AF6FFB7 /* MissionControlLabels+Captions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C941C8409F531DFFC0DF5B4E /* MissionControlLabels+Captions.swift */; };
 		7F3B0D5A2C4E6F8B0D1C3E5A /* BarMagnification.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E2A9C4F1B3D5E7A9C0B2D4F /* BarMagnification.swift */; };
+		A6D0BA4F1C2F3D4E5F6A7B8C /* BarHover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6D0BA4E1C2F3D4E5F6A7B8C /* BarHover.swift */; };
 		6C81F66204FFF17041F463EC /* MissionControlLabels+Strips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C697ED9AFAAB430E02D18C4 /* MissionControlLabels+Strips.swift */; };
 		E1F54F2F754B26B05B20BD97 /* CaptionStrips.swift in Sources */ = {isa = PBXBuildFile; fileRef = F308696316408D4CDD8650DD /* CaptionStrips.swift */; };
 		A7C3D91E4B2F6A08C5E17D42 /* MissionControlCaches.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8D4EA2F5C306B19D6F28E53 /* MissionControlCaches.swift */; };
@@ -281,6 +282,7 @@
 		8EFF9EE7FF138C6509C8005E /* MissionControlLabels+Debug.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Debug.swift"; sourceTree = "<group>"; };
 		C941C8409F531DFFC0DF5B4E /* MissionControlLabels+Captions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Captions.swift"; sourceTree = "<group>"; };
 		6E2A9C4F1B3D5E7A9C0B2D4F /* BarMagnification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarMagnification.swift; sourceTree = "<group>"; };
+		A6D0BA4E1C2F3D4E5F6A7B8C /* BarHover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarHover.swift; sourceTree = "<group>"; };
 		5C697ED9AFAAB430E02D18C4 /* MissionControlLabels+Strips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Strips.swift"; sourceTree = "<group>"; };
 		F308696316408D4CDD8650DD /* CaptionStrips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptionStrips.swift; sourceTree = "<group>"; };
 		B8D4EA2F5C306B19D6F28E53 /* MissionControlCaches.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionControlCaches.swift; sourceTree = "<group>"; };
@@ -471,6 +473,7 @@
 			children = (
 				59AA1E88399F639900B66B05 /* BarLayout.swift */,
 				6E2A9C4F1B3D5E7A9C0B2D4F /* BarMagnification.swift */,
+				A6D0BA4E1C2F3D4E5F6A7B8C /* BarHover.swift */,
 				5C697ED9AFAAB430E02D18C4 /* MissionControlLabels+Strips.swift */,
 				F308696316408D4CDD8650DD /* CaptionStrips.swift */,
 				B8D4EA2F5C306B19D6F28E53 /* MissionControlCaches.swift */,
@@ -824,6 +827,7 @@
 				F046CEB2556D14059AF6FFB7 /* MissionControlLabels+Captions.swift in Sources */,
 				7D5B1286F0D5C8B42C8DD2CE /* BarLayout.swift in Sources */,
 				7F3B0D5A2C4E6F8B0D1C3E5A /* BarMagnification.swift in Sources */,
+				A6D0BA4F1C2F3D4E5F6A7B8C /* BarHover.swift in Sources */,
 				6C81F66204FFF17041F463EC /* MissionControlLabels+Strips.swift in Sources */,
 				E1F54F2F754B26B05B20BD97 /* CaptionStrips.swift in Sources */,
 				A7C3D91E4B2F6A08C5E17D42 /* MissionControlCaches.swift in Sources */,

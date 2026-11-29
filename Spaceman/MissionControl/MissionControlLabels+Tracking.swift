@@ -22,7 +22,7 @@ extension MissionControlLabels {
     /// How often to look for Mission Control when the window server announces it: a safety net.
     private static let eventBackedPollInterval: TimeInterval = 1
 
-    /// How long a display frame waits for the Dock reader before drawing with an older reading.
+    /// How long a display frame waits for the reader before drawing with an older reading.
     private static let readingWait: TimeInterval = 0.004
 
     /// Fraction of interval the poll may be late.
@@ -169,12 +169,12 @@ extension MissionControlLabels {
         hoverTrails = [:]
         clock.start()
         record(String(format: "tracking began in %.1fms", (environment.now() - trackingStarted) * 1000))
-        noteWindowsOverBars(at: "tracking began", dockPID: pid, screens: screens)
+        noteWindowsOverBars(at: "tracking began", pid: pid, screens: screens)
         tick()
     }
 
     /// Matches the layouts kept from earlier sessions afresh, in this session's style and with the names
-    /// stored now: an opening slide replays them before the Dock answers, and the style may have changed.
+    /// stored now: an opening slide replays them before the host answers, and the style may have changed.
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
         let storedNames = environment.storedNames()
@@ -231,7 +231,7 @@ extension MissionControlLabels {
 
     /// Runs every display frame while Mission Control is open or a swipe is moving: works out how
     /// far the Spaces Bar is off its screen and draws the labels there. It only reads what the
-    /// Dock reader last learned, and asks it for more, so it never waits on the Dock.
+    /// reader last learned, and asks it for more, so it never waits on the host.
     func tick() {
         guard isTracking, let reader else { return }
         // A frame that doesn't find the bars fully in and still counts as motion for the capture. One that finds them
@@ -259,7 +259,7 @@ extension MissionControlLabels {
         let policy = magnification
         reader.request(remeasure: retraction <= 0 && swipe.state == .idle && slide == nil) { policy.follows($0) }
         // A reading usually takes about a millisecond: wait briefly for this frame's, so the labels
-        // stay in step with the Dock, but draw with the last one rather than wait on a busy Dock.
+        // stay in step with the host, but draw with the last one rather than wait on a busy host.
         // A replayed slide doesn't need it, so it never waits.
         let reading = reader.latest(waitingUpTo: slide == nil ? Self.readingWait : 0)
         take(reading)
@@ -269,7 +269,7 @@ extension MissionControlLabels {
         watchCaptions(frameTime: frameTime)
         if let pending = pendingGrow { startGrowIfDue(pending, reading: reading, frameTime: frameTime) }
         if let running = grow, growIsOver(running, reading: reading, frameTime: frameTime) { grow = nil }
-        // A predicted move waits a little for the Dock to report where the thumbnails went.
+        // A predicted move waits a little for the host to report where the thumbnails went.
         if let running = reflow, frameTime >= running.timing.end(from: running.reference)
             + (running.predicted == nil ? 0 : Self.growAnswerLimit) {
             reflow = nil
@@ -291,21 +291,21 @@ extension MissionControlLabels {
             place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
             return
         }
-        let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
+        let reported: CGFloat? = reading.barFrame.flatMap { barFrame in
             layouts.first.map { environment.source.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
-        if dock != nil, !sawBar {
+        if reported != nil, !sawBar {
             sawBar = true
             noteWindowsOverBars(at: "bar in")
         }
-        if swipe.gesture != confirmedGesture, swipe.state != .idle, dockTookSwipe(dock: dock) {
+        if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {
             confirmedGesture = swipe.gesture
             // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
             hides.removeAll { $0.screen == nil }
         }
         recordSwipe()
 
-        switch placement(reading: reading, dock: dock, now: now, frameTime: frameTime) {
+        switch placement(reading: reading, reported: reported, now: now, frameTime: frameTime) {
         case .hidden:
             if hides.isEmpty {
                 overlay.hide()

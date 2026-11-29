@@ -34,13 +34,16 @@ references (add files one PR at a time).
   A6c (done 2026-11-29) motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens
   under per-frame tracking, features only decide what can replay or hide; gate covers all three; the tracker hides
   the open, the grow, the reverse, the shift and desktops added and removed.
-  A6d renames (dock -> reported, dockPID, barHeight -> travel) and stale Dock wording in shared code; dead code.
+  A6d (done 2026-11-29) renames (dock -> reported, dockPID -> pid, barHeight -> travel) and stale Dock wording in
+  shared code; the features' explanation in `BarFeatures` alone, step names out of the app's docs; dead code; the
+  hover types to `BarHover.swift`.
   After B1, before B2: one Session struct reset by assignment (R37).
 - B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27). Before B1.
 - B1 27 source at rest, per frame, spaces' colours (15: all labels with x correction; 16: hovered label from live
-  AX, picture-only hover rule); delete the 50ms poll path. B2 closes (names-row curve; thumbnails close visible
-  part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves,
-  11pt first-frame jump, crossfade union) + slide-back. B5 opens (needs opens film).
+  AX, picture-only hover rule); delete the 50ms poll path. B2 closes, measured in `macos27-bar.md` (names-row curve;
+  thumbnails close visible part, labels mind the menu bar). B3 grow + draw-in at 16 (cut). B4 grow at 15
+  (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union) + slide-back. B5 opens (needs opens
+  film).
 - D1-D3 native look on 27 (per-OS caption metrics, Screen Recording, strips at 16, riding looks at 15).
 - E swipes, thumbnail clicks, switching while open, add/remove, drag: each after its own film.
 
@@ -65,14 +68,18 @@ Left by A4a; each says the step that clears it.
   reports equal widths once the pointer leaves, so 27 probably keeps learning, filed per host as it now is. Learning
   carries on while a motion is hidden (A6c): AX's readings then are end states, not transients, and pausing it would
   cost 27's first session at 16, whose unlearned bar labels all 16 thumbnails once a hide ends.
-- R4. `noteWindowsOverBars` → `MissionControlLabelOverlay.level(windows:over:dockPID:)` assumes the Dock's windows.
+- R4. Renamed by A6d: `noteWindowsOverBars(pid:)` → `MissionControlLabelOverlay.level(windows:over:pid:)` takes the
+  host's pid. Its rule (just above the host's highest window over the bar) is still the Dock's, and its reasons, which
+  the debug recording notes, still say "no Dock window over the bar" and "the Dock's layer". B1 checks which of
+  WindowManager's windows hold its bar, and words the reasons for the host; no golden notes them.
 - R5. `drawRestingBars` has a WindowManager-only body (centres + 53pt). B1 deletes it.
 - R6. `missionControlBegan` starts `DockMotion.open` slides once tracking is on; 27's open is unfilmed (B5).
 - R7. The tick's grow, shift, reflow and zoom replays run on `DockMotion` with no feature check; A4c's `BarMotion`
   lands first.
 - R8. `PreferencesView` (~511, 521) says the native look "works only on macOS 26"; update it at D1.
-- R9. The `dockPID` parameters now carry the host's pid; rename them with the `BarReader` seam. A6b took `begin`'s;
-  `noteWindowsOverBars(dockPID:)` and the overlay's `level(windows:over:dockPID:)` are left for A6d.
+- R9. Cleared by A6b and A6d. ~~The `dockPID` parameters now carry the host's pid; rename them with the `BarReader`
+  seam.~~ A6b took `begin`'s, A6d `noteWindowsOverBars(pid:)` and `level(windows:over:pid:)`. `FakeSystem.dockPID`
+  stays: it is the fake Dock's own process, `FakeWindowManager.pid` WindowManager's.
 
 Left by A4b.
 - R10. `WindowManagerGeometry` answers only the resting captions; `BarFeatures` keep 27 off the rest, whose fail-safes
@@ -82,8 +89,10 @@ Left by A4b.
   WindowManager reader must too, never a geometry of its own.
 - R12. The grow's placement in `startGrowIfDue` (the hovered place, `dx` from the entry x) is the Dock's rule in shared
   code: B3/B4 move it into a GrowPolicy. On 27 at 16 the layout doesn't depend on the entry x; at 15 it follows it.
-- R13. `MissionControlLabel.barHeight` and the overlay's `lift(barHeight:)` carry the geometry's travel, not a height;
-  rename them at B2.
+- R13. Cleared by A6d. ~~`MissionControlLabel.barHeight` and the overlay's `lift(barHeight:)` carry the geometry's
+  travel, not a height.~~ They are `MissionControlLabel.travel` and `lift(travel:)`, the overlay's running slide's
+  `runningSlideTravel`. `plateCeiling(barHeight:)` and `BarKey.strip(barHeight:)` keep theirs: they are the bar's
+  height. The trace's label line still says "bar" for it, as the goldens have it.
 - R14. The tests' `DockMeasures.fullMargin` copies `DockGeometry.fullStripMargin` (77.5); change both or neither.
 - R15. B1's reader turns WindowManager's buttons' Accessibility frames, centred on their origins, into rects (today
   `windowManagerCaptions` does); the group's frame (`mc.spaces`) is already a top-left rect, and centring it would
@@ -143,7 +152,7 @@ Left by A4c.
   WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking. B1 also sizes
   the open's hide to outlast the reader's first bar: a hide ended while the tracker still waits for the bar (the
   `.hidden` wait) orders the windows out, and the labels then arrive about 3 frames late.
-- R28. B2: `dock >= 0.9` is the Dock's "fully up at once"; decide what 27's "bar closed" means.
+- R28. B2: `reported >= 0.9` is the Dock's "fully up at once"; decide what 27's "bar closed" means.
 - R29. B2: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
   returns; suppress it until the reader reports the bar in.
 - R30. B3/B4: `GrowMotion` is the Dock's shape. `growTiming` picks captions or thumbnails by `magnifies`, led by 0 or
@@ -267,3 +276,19 @@ Left by A6c.
 - R60. One answer per motion can't hold 27's grow and shift: replayed at 15, where the captions ride, and cut at 16,
   where the names cut out and nothing rides. B3/B4 make the answer depend on the bar kind (a disposition per kind,
   or asked of the bar), and the gate checks each kind.
+
+Left by A6d.
+- R61. Which screen a bar is on is `BarFollower.screen(holding:among:)`, the one holding the middle of the bar's bottom
+  edge, for every host's reader. A6d deleted `DockGeometry.retraction(bar:screens:)`, a copy of the rule only its tests
+  asked. B1 checks the rule against WindowManager's group frame (`mc.spaces`, R16), whose names reach above the screen.
+- R62. `BarSource.dock(through:)`, `windowManager(tunedBy:through:reportingUnmeasured:)` and
+  `SpacesBarHost.source(tunedBy:through:)` take an `AXClient` that no caller passes but the default: kept for B1's
+  WindowManager fake answering an `AXClient` (R42).
+- R63. Shared code's docs still name the Dock where the claim is the Dock's, measured on 26: its timings (the opening
+  swipe's 140-300ms, the drop's reorder, `captureSettle`'s 0.27s), its Accessibility silent until the bar lands (R27),
+  its "fully up at once" (R28), Ctrl+Up dropping Mission Control from its tree, the native look's caption metrics, the
+  spaces' order from its preferences, its dock-control swipe events, and the debug probes of its buttons. So do its
+  reports that trail the bar: the grow and a click's close reported only well into them, which 27's film contradicts
+  (its AX leads both), and, unfilmed on 27, the swipe's reports, the reverse, desktops added and removed, a drag's
+  room made, the shift and the pill. Each step that films WindowManager's counterpart rewrites the claim for the host
+  or moves it into the host's own types.

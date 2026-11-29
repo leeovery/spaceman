@@ -10,7 +10,7 @@ import AppKit
 
 extension MissionControlLabels {
 
-    /// Takes in what the Dock reader last learned: a new measurement of the bars, and when it read.
+    /// Takes in what the reader last learned: a new measurement of the bars, and when it read.
     func take(_ reading: BarReading) {
         if reading.layoutsVersion != layoutsVersion {
             layoutsVersion = reading.layoutsVersion
@@ -36,7 +36,7 @@ extension MissionControlLabels {
                 if let running = grow, let reported = reading.layouts.first(where: {
                     $0.screen == running.screen && environment.source.geometry.showsThumbnails($0)
                 }) {
-                    // The Dock reports the thumbnails it is growing: take their places from it.
+                    // The host reports the thumbnails it is growing: take their places from it.
                     var to = reported.atRest()
                     to.captions = running.to.captions.count == to.captions.count ? to.captions : running.to.captions
                     grow?.to = to
@@ -74,7 +74,7 @@ extension MissionControlLabels {
         thumbnailsResizedAt = environment.now()
     }
 
-    /// Bars reported away from where they were last, as when the Dock moves one a little within `restSlack` of fully
+    /// Bars reported away from where they were last, as when the host moves one a little within `restSlack` of fully
     /// in: a strip's capture under way may have caught them moving, and the next waits for them to be still again.
     private func noteBarsMoving(from old: [BarLayout], to new: [BarLayout]) {
         let moving = new.contains { bar in
@@ -85,7 +85,7 @@ extension MissionControlLabels {
         stillSince = nil
     }
 
-    /// Learns, each frame, which expanded bars magnify from the Dock's latest report of them, while nothing
+    /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing
     /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
     /// press, as for a window dragged onto the bar, or bar off its place.
     func learnMagnification(from reading: BarReading, at time: TimeInterval) {

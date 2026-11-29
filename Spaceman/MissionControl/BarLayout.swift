@@ -47,7 +47,7 @@ struct BarLayout {
         return moved
     }
 
-    /// This layout with the bar at rest, for showing before the Dock reports a bar.
+    /// This layout with the bar at rest, for showing before the host reports a bar.
     func atRest() -> BarLayout {
         let shift = screen.minY - frame.minY
         return BarLayout(
@@ -282,7 +282,7 @@ struct Reflow {
     let spacesBefore: [String]
     /// How many thumbnails the bar will have.
     let count: Int
-    /// Where the labels go until the Dock reports the thumbnails.
+    /// Where the labels go until the host reports the thumbnails.
     var predicted: BarLayout?
 
     /// Whether `caption`'s label waits for the move to end, its space being new to the bar: shown at once,
