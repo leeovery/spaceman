@@ -28,10 +28,8 @@ final class DockReader: BarReader {
         follower = BarFollower(ax: ax, host: .dock, matcher: CaptionMatcher(environment: environment))
     }
 
-    /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives
-    /// spaces never named a label too, as the session's style has it.
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        readings.begin(ReadingQueue.Subject(pid: dockPID, screens: screens, labelsUnnamed: labelsUnnamed))
+    func begin(_ subject: ReadingQueue.Subject) {
+        readings.begin(subject)
     }
 
     func end() {
@@ -46,23 +44,19 @@ final class DockReader: BarReader {
         readings.remeasureSoon()
     }
 
-    /// Asks for a fresh reading unless one is already under way; never waits. `remeasure` allows
-    /// the periodic full measurement, which takes many more AX calls than following the bar. The
-    /// thumbnails of bars `magnification` knows to magnify are followed as they resize.
-    func request(remeasure: Bool, magnification: BarMagnification) {
+    /// The full measurement `remeasure` allows takes many more AX calls than following the bar.
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
         readings.request { [weak self] session, subject, force in
-            self?.read(
-                session: session, subject: subject, remeasure: remeasure, force: force, magnification: magnification)
+            self?.read(session: session, subject: subject, remeasure: remeasure, force: force, follows: follows)
         }
     }
 
     private func read(
-        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, magnification: BarMagnification
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, follows: (BarLayout) -> Bool
     ) -> BarReading {
         let now = self.now()
         return follower.read(
-            session: session, subject: subject, remeasure: remeasure, force: force, magnification: magnification,
-            at: now
+            session: session, subject: subject, remeasure: remeasure, force: force, follows: follows, at: now
         ).reading
     }
 }

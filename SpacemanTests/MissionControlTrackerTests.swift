@@ -65,7 +65,7 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.missionControlBegan(at: system.now)
 
         XCTAssertTrue(labels.isTracking)
-        XCTAssertEqual(reader.begins.map(\.dockPID), [FakeSystem.dockPID])
+        XCTAssertEqual(reader.begins.map(\.pid), [FakeSystem.dockPID])
         XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
         XCTAssertTrue(clock.isRunning)
 
@@ -104,7 +104,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
     func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() throws {
         let bar = try namesRow(3)
-        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true))
 
         reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5, latency: 0.001, measured: true)
         XCTAssertEqual(reader.reading.session, 1)
@@ -122,7 +122,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
         // A session counts its measurements afresh.
         reader.end()
-        reader.begin(dockPID: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true)
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true))
         reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 6, measured: true)
         XCTAssertEqual(reader.reading.session, 3)
         XCTAssertEqual(reader.reading.layoutsVersion, 1)
@@ -595,7 +595,7 @@ final class MissionControlTrackerTests: XCTestCase {
     func testTheTrackersMagnificationTellsBarsByTheEnvironmentsGeometry() {
         let geometry = SpyGeometry()
         let labels = makeLabels { $0.geometry = geometry }
-        XCTAssertIdentical(labels.magnification.geometry as? SpyGeometry, geometry)
+        XCTAssertIdentical((labels.magnification as? BarMagnification)?.geometry as? SpyGeometry, geometry)
     }
 
     /// A fake WindowManager asked an answer not yet measured fails the test that asked, not the whole run.

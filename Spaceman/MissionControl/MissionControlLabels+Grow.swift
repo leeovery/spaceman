@@ -83,7 +83,7 @@ extension MissionControlLabels {
 
     /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
     /// as the Dock has `reported` them, or failing that as an earlier expansion laid them out (`known`).
-    static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: BarMagnification)
+    static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: MagnificationPolicy)
         -> Bool {
         (reported ?? known).map(magnification.magnifies) ?? false
     }

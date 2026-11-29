@@ -220,31 +220,21 @@ final class FakeSystem {
 /// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
 /// as `DockReader` does.
 final class FakeBarReader: BarReader {
-    struct Begin {
-        let dockPID: pid_t
-        let screens: [ScreenInfo]
-        let labelsUnnamed: Bool
-    }
-
-    struct Request {
-        let remeasure: Bool
-        let magnification: BarMagnification
-    }
-
     private(set) var reading = BarReading()
     private var session = 0
     /// This session's measurements so far.
     private var version = 0
-    private(set) var begins: [Begin] = []
+    private(set) var begins: [ReadingQueue.Subject] = []
     private(set) var ends = 0
-    private(set) var requests: [Request] = []
+    /// Whether each request allowed a remeasure.
+    private(set) var requests: [Bool] = []
     private(set) var remeasuresSoon = 0
     /// How long each call for the latest reading would have waited.
     private(set) var waits: [TimeInterval] = []
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
+    func begin(_ subject: ReadingQueue.Subject) {
         startSession()
-        begins.append(Begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed))
+        begins.append(subject)
     }
 
     func end() {
@@ -276,8 +266,8 @@ final class FakeBarReader: BarReader {
         return reading
     }
 
-    func request(remeasure: Bool, magnification: BarMagnification) {
-        requests.append(Request(remeasure: remeasure, magnification: magnification))
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
+        requests.append(remeasure)
     }
 
     func remeasureSoon() {

@@ -58,10 +58,9 @@ struct BarFollower {
 
     /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them if `force` or, with
     /// `remeasure`, if the periodic measure is due, which takes many more calls than following them, and following
-    /// the thumbnails of bars `magnification` knows to magnify as they resize. With what the read did beyond following
-    /// them.
+    /// the thumbnails of the bars `follows` picks as they resize. With what the read did beyond following them.
     mutating func read(
-        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, magnification: BarMagnification,
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, follows: (BarLayout) -> Bool,
         at now: TimeInterval
     ) -> (reading: BarReading, change: Change?) {
         if layoutsSession != session {
@@ -79,7 +78,7 @@ struct BarFollower {
             let reshaped = abs(barFrame.width - layout.frame.width) > 0.5
                 || abs(barFrame.height - layout.frame.height) > 0.5
             var shifted = false
-            if !magnification.follows(layout), let button = layout.firstButton,
+            if !follows(layout), let button = layout.firstButton,
                let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
                 shifted = abs(buttonX - measuredX) > 0.5
                 // The thumbnails sliding together, as the Dock moves them back to the middle: move the
@@ -95,7 +94,7 @@ struct BarFollower {
                 }
             }
             let due = force || remeasure && now - lastMeasured >= Self.measureInterval
-            if !reshaped, !shifted, !due, let moved = followThumbnails(magnification, firstBarFrame: barFrame) {
+            if !reshaped, !shifted, !due, let moved = followThumbnails(follows, firstBarFrame: barFrame) {
                 return (reading(session, at: now, barFrame: barFrame), moved ? .followedThumbnails : nil)
             }
         }
@@ -117,9 +116,9 @@ struct BarFollower {
     /// the thumbnails move with it, which its frame tells, and taking their places too would move the labels
     /// twice. Whether any moved; nil, to measure everything, when they can't be read, their number changed, or the
     /// bar has come to rest off the place it was measured at.
-    private mutating func followThumbnails(_ magnification: BarMagnification, firstBarFrame: CGRect) -> Bool? {
+    private mutating func followThumbnails(_ follows: (BarLayout) -> Bool, firstBarFrame: CGRect) -> Bool? {
         var changed = false
-        for (index, layout) in layouts.enumerated() where magnification.follows(layout) {
+        for (index, layout) in layouts.enumerated() where follows(layout) {
             guard let barFrame = index == 0 ? firstBarFrame : layout.bar.flatMap(ax.frame(of:)) else { continue }
             let before = followedBarFrames[index]
             followedBarFrames[index] = barFrame

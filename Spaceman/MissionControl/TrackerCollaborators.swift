@@ -30,11 +30,15 @@ struct BarReading {
 
 /// Reads the Spaces Bars off the main thread, for the tracker to take the latest reading each frame.
 protocol BarReader: AnyObject {
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool)
+    /// Starts a Mission Control session reading `subject`, forgetting the last one's readings.
+    func begin(_ subject: ReadingQueue.Subject)
     func end()
     /// The latest reading, after waiting up to `timeout` for one under way to finish.
     func latest(waitingUpTo timeout: TimeInterval) -> BarReading
-    func request(remeasure: Bool, magnification: BarMagnification)
+    /// Asks for a fresh reading unless one is already under way; never waits. `remeasure` allows the periodic full
+    /// measurement. The thumbnails of the bars `follows` picks, asked on the reader's queue, are followed as they
+    /// resize.
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool)
     /// Measures everything at the next reading, as after desktops are reordered.
     func remeasureSoon()
 }

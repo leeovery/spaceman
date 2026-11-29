@@ -178,7 +178,7 @@ extension MissionControlLabels {
     }
 
     /// The bars whose captions are captured one by one: all but those known to magnify.
-    static func barsCapturedByCaption(_ bars: [BarLayout], magnification: BarMagnification) -> [BarLayout] {
+    static func barsCapturedByCaption(_ bars: [BarLayout], magnification: MagnificationPolicy) -> [BarLayout] {
         bars.filter { !magnification.magnifies($0) }
     }
 

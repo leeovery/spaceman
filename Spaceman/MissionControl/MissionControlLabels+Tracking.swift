@@ -157,7 +157,7 @@ extension MissionControlLabels {
         currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0
-        reader.begin(dockPID: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed)
+        reader.begin(ReadingQueue.Subject(pid: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed))
         pointer = (trackingStarted, environment.axMouseLocation())
         pointerPace = PointerPace()
         hoverTrails = [:]
@@ -249,7 +249,7 @@ extension MissionControlLabels {
         pointerPace.note(pointer?.point, at: now)
         // Re-measure only while nothing moves, so a measurement never holds up a slide.
         reader.request(
-            remeasure: retraction <= 0 && swipe.state == .idle && slide == nil, magnification: magnification)
+            remeasure: retraction <= 0 && swipe.state == .idle && slide == nil, follows: magnification.follows)
         // A reading usually takes about a millisecond: wait briefly for this frame's, so the labels
         // stay in step with the Dock, but draw with the last one rather than wait on a busy Dock.
         // A replayed slide doesn't need it, so it never waits.

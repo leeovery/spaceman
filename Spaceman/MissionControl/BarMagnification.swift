@@ -8,12 +8,33 @@
 
 import AppKit
 
-/// Which expanded bars magnify, by screen and number of thumbnails, learned from the Dock's reports and
+/// How a host's expanded bars are known to magnify the hovered thumbnail, which decides both the thumbnails its reader
+/// follows as they resize and the labels shown: macOS draws a magnifying bar's caption only under the hovered
+/// thumbnail. Each host's is its `SpacesBarHost.magnification(tellingBarsBy:)`.
+protocol MagnificationPolicy {
+    /// What has been learned of bars on displays known by UUID, to keep on disk.
+    var kept: [String: BarMagnification.Learned] { get }
+    /// Whether `bar` shows thumbnails known to magnify: never a bar of names.
+    func magnifies(_ bar: BarLayout) -> Bool
+    /// Whether `bar`'s thumbnails are read one by one as they resize. Any thread: the reader asks it on its queue.
+    func follows(_ bar: BarLayout) -> Bool
+    /// Notes the displays `screens` are on, by UUID.
+    mutating func know(_ screens: [ScreenInfo])
+    /// Takes what was learned in earlier runs, for bars this run hasn't learned about.
+    mutating func adopt(_ stored: [String: BarMagnification.Learned])
+    /// Learns from `bar` as its host reported it in a reading taken at `read`, with the pointer at `pointer` (AX
+    /// coordinates) at `time` and nothing else moving its thumbnails. Returns what it learned, when that changed.
+    mutating func learn(from bar: BarLayout, read: TimeInterval, pointer: CGPoint?, at time: TimeInterval)
+        -> BarMagnification.Learned?
+    /// Breaks what is being learned of every bar, as while something else moves the thumbnails.
+    mutating func interrupt()
+}
+
+/// Which expanded bars magnify, by screen and number of thumbnails, learned from the host's reports and
 /// kept for the run and on disk, so a later session, even the first after a launch, knows from the first frame
-/// of the grow. macOS draws a magnifying bar's caption only under the hovered thumbnail. A bar not yet known is
-/// labelled as one that doesn't magnify, and its thumbnails are followed as a magnifying bar's, so one reading
-/// tells.
-struct BarMagnification {
+/// of the grow. A bar not yet known is labelled as one that doesn't magnify, and its thumbnails are followed as a
+/// magnifying bar's, so one reading tells.
+struct BarMagnification: MagnificationPolicy {
 
     enum Learned: Equatable {
         case magnifies

@@ -41,8 +41,8 @@ final class DockReaderTests: XCTestCase {
             lists: [display: ["101", "102", "103"]])
         let reader = DockReader(environment: environment, ax: dock)
 
-        reader.begin(dockPID: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false)
-        reader.request(remeasure: true, magnification: BarMagnification(geometry: environment.geometry))
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
+        reader.request(remeasure: true, follows: BarMagnification(geometry: environment.geometry).follows)
         let reading = reader.latest(waitingUpTo: 5)
 
         XCTAssertEqual(reading.session, 1)
