@@ -11,7 +11,8 @@ import XCTest
 @testable import Spaceman
 
 /// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read by
-/// `FakeDockReader`, through `DockReader`'s own logic. The harness overrides `environment.spaceOrder` to answer from
+/// `FakeDockReader`, through the reader's own logic, its bar source's Accessibility the fake Dock's, which the poll's
+/// look for Mission Control asks too. The harness overrides `environment.spaceOrder` to answer from
 /// `spaces`, which its script changes, where the WindowManager harness fills `system.spaceOrder` once. The debug
 /// recording stays off, as it is but while debugging: with it on, the tracker has the Spaces Bars read by probes no
 /// fake stands in for.
@@ -56,7 +57,9 @@ final class DockTraceHarness: TraceRun {
         if let geometry { environment.source.geometry = geometry }
         if let motion { environment.source.motion = motion }
         environment.spaceOrder = { [unowned self] in self.spaces(ofDisplay: $0) }
-        dock = FakeDockReader(environment: environment) { [unowned self] in self.spaces[$0] ?? [] }
+        let accessibility = FakeDockAccessibility { [unowned self] in self.spaces[$0] ?? [] }
+        environment.source.ax = accessibility
+        dock = FakeDockReader(environment: environment, accessibility: accessibility)
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
         environment.source.finding.showsMissionControl = { [dock] app, _ in dock.showsMissionControl(in: app) }

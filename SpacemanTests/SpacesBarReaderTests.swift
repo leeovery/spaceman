@@ -36,7 +36,7 @@ final class SpacesBarReaderTests: XCTestCase {
         environment.storedNames = { TraceRun.storedNames }
         let display = FakeSystem.screen.displayID
         let dock = FakeDockAccessibility { _ in [] }
-        dock.shown = FakeDockReader.Shown(
+        dock.shown = FakeDockAccessibility.Shown(
             bars: [.names(3)], missionControl: true, selected: [display: "103"],
             lists: [display: ["101", "102", "103"]])
         environment.source.ax = dock
@@ -63,7 +63,7 @@ final class SpacesBarReaderTests: XCTestCase {
         environment.storedNames = { TraceRun.storedNames }
         environment.source.measureInterval = 4
         let dock = FakeDockAccessibility { _ in [] }
-        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        dock.shown = FakeDockAccessibility.Shown(bars: [.names(3)], missionControl: true)
         environment.source.ax = dock
         let reader = SpacesBarReader(environment: environment)
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
@@ -83,7 +83,7 @@ final class SpacesBarReaderTests: XCTestCase {
         let system = FakeSystem(defaults: defaults)
         var environment = system.environment()
         let dock = FakeDockAccessibility { _ in [] }
-        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        dock.shown = FakeDockAccessibility.Shown(bars: [.names(3)], missionControl: true)
         environment.source.ax = dock
         var found = 0
         environment.source.finding.bars = { _, ax in
@@ -113,7 +113,7 @@ final class SpacesBarReaderTests: XCTestCase {
         let system = FakeSystem(defaults: defaults)
         var environment = system.environment()
         let dock = FakeDockAccessibility { _ in [] }
-        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        dock.shown = FakeDockAccessibility.Shown(bars: [.names(3)], missionControl: true)
         environment.source.ax = dock
         let lock = NSLock()
         var queue: (label: String, qos: qos_class_t)?
@@ -140,7 +140,7 @@ final class SpacesBarReaderTests: XCTestCase {
     /// together are a shift by as far as Accessibility has them slide.
     func testANormalisersRectsNeverMakeAShiftOfTheirOwn() throws {
         let dock = FakeDockAccessibility { _ in ["101", "102", "103"] }
-        dock.shown = FakeDockReader.Shown(bars: [.thumbnails(3)], missionControl: true)
+        dock.shown = FakeDockAccessibility.Shown(bars: [.thumbnails(3)], missionControl: true)
         let centred = { (frame: CGRect) in frame.offsetBy(dx: -frame.width / 2, dy: -frame.height / 2) }
         var source = BarSource.dock(through: dock)
         source.normaliser = RowNormaliser(row: { raw, _ in raw.map(centred) }, button: { raw, _ in centred(raw) })
