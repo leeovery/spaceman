@@ -285,6 +285,27 @@ final class FakeBarReader: BarReader {
     }
 }
 
+/// A clock a second further on each time it is read, from 1; safe from any thread, as a reading queue reads it on its
+/// own.
+final class TickingClock {
+    private let lock = NSLock()
+    private var last: TimeInterval = 0
+
+    /// The time it last read, without moving it on.
+    var time: TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        return last
+    }
+
+    func now() -> TimeInterval {
+        lock.lock()
+        defer { lock.unlock() }
+        last += 1
+        return last
+    }
+}
+
 /// Draws nothing: records what it was asked to draw, and shows from `prepare` or `render` with labels until `hide`
 /// or `close`, as the overlay's windows do.
 final class FakeLabelDrawing: LabelDrawing {

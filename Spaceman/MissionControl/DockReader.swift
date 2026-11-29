@@ -19,13 +19,13 @@ final class DockReader: BarReader {
     /// Used only on `readings`' queue.
     private var follower: BarFollower
 
-    /// A reader of the bars `environment`'s host draws, through the system's Accessibility, their captions matched
-    /// with its spaces and names, and placed below thumbnails as its geometry places them, for labels as tall as its
-    /// text metrics, measured on the main thread, have them.
-    init(environment: TrackerEnvironment) {
+    /// A reader of the Dock's bars through `ax`, the system's Accessibility unless given, their captions matched with
+    /// `environment`'s spaces and names, and placed below thumbnails as its geometry places them, for labels as tall
+    /// as its text metrics, measured on the main thread, have them.
+    init(environment: TrackerEnvironment, ax: AXClient = AX()) {
         readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader", now: environment.now)
         now = environment.now
-        follower = BarFollower(ax: AX(), host: environment.host, matcher: CaptionMatcher(environment: environment))
+        follower = BarFollower(ax: ax, host: .dock, matcher: CaptionMatcher(environment: environment))
     }
 
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives

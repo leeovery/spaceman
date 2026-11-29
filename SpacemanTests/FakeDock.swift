@@ -497,13 +497,12 @@ final class FakeDockReader: BarReader {
     private var measureRequested = false
     private var lastLag: TimeInterval?
 
-    /// A reader of a Dock on `environment`'s clock, reading its host's bars, their captions matched with its spaces and
-    /// names, as its geometry places them, the Dock listing each display's `spaces` until it lays them out otherwise.
+    /// A reader of a Dock on `environment`'s clock, their captions matched with its spaces and names, as its geometry
+    /// places them, the Dock listing each display's `spaces` until it lays them out otherwise.
     init(environment: TrackerEnvironment, spaces: @escaping (CGDirectDisplayID) -> [String]) {
         now = environment.now
         accessibility = FakeDockAccessibility(spaces: spaces)
-        follower = BarFollower(
-            ax: accessibility, host: environment.host, matcher: CaptionMatcher(environment: environment))
+        follower = BarFollower(ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment))
     }
 
     /// Whether the Dock answers a look for Mission Control within the AX timeout, and shows it.

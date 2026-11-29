@@ -139,23 +139,3 @@ final class ReadingQueueTests: XCTestCase {
         XCTAssertEqual(forced, true)
     }
 }
-
-/// A clock a second further on each time it is read, from 1; safe from any thread, as the queue reads it on its own.
-private final class TickingClock {
-    private let lock = NSLock()
-    private var last: TimeInterval = 0
-
-    /// The time it last read, without moving it on.
-    var time: TimeInterval {
-        lock.lock()
-        defer { lock.unlock() }
-        return last
-    }
-
-    func now() -> TimeInterval {
-        lock.lock()
-        defer { lock.unlock() }
-        last += 1
-        return last
-    }
-}
