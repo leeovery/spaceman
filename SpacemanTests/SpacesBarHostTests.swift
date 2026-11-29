@@ -98,10 +98,9 @@ final class SpacesBarHostTests: XCTestCase {
                        tree.places(of: [first, deep]))
     }
 
-    func testTheNativeLookIsAvailableUpToMacOS26AsBefore() {
+    func testTheNativeLookIsAllowedUpToMacOS26AsBefore() {
         XCTAssertEqual(
-            MissionControlLabelStyle.nativeLookIsAvailable,
-            ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
+            TrackerEnvironment.live.allowsNativeLook, ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
     }
 }
 

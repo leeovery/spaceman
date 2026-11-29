@@ -88,6 +88,7 @@ final class FakeSystem {
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
     var spaceOrder: [String: [String]] = [:]
+    /// The style chosen and granted, which the host may not allow.
     var labelStyle = MissionControlLabelStyle.spaceColors
     var storedNames: [String: SpaceNameInfo] = [:]
     var backgrounds: [String: String] = [:]
@@ -99,6 +100,7 @@ final class FakeSystem {
     /// Whether the Dock shows Mission Control, as a poll finds it.
     var dockShowsMissionControl = false
     let text = FakeText()
+    /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
     var needsScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
@@ -160,7 +162,7 @@ final class FakeSystem {
             bar: bar,
             barButtons: { _ in [] },
             defaults: defaults,
-            labelStyle: { [unowned self] in self.labelStyle },
+            grantedStyle: { [unowned self] in self.labelStyle },
             storedNames: { [unowned self] in self.storedNames },
             backgrounds: { [unowned self] in
                 self.backgroundReads += 1
@@ -198,7 +200,7 @@ final class FakeSystem {
                 self.windowServerHandler = handler
                 return self.takesWindowServerEvents
             },
-            needsScreenRecording: { [unowned self] in self.needsScreenRecording },
+            lacksScreenRecording: { [unowned self] in self.needsScreenRecording },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },

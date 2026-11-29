@@ -502,15 +502,14 @@ struct PreferencesView: View {
     /// macOS reports a new Screen Recording grant only to a relaunched app: until then the labels are drawn
     /// in the spaces' colors, and this says why.
     private var needsScreenRecording: Bool {
-        MissionControlLabelStyle.needsScreenRecording(
+        TrackerEnvironment.live.allowsNativeLook && MissionControlLabelStyle.lacksScreenRecording(
             namesShown: showMissionControlLabels, chosen: labelStyle,
-            nativeLookAvailable: MissionControlLabelStyle.nativeLookIsAvailable,
             screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }
 
     /// macOS 27 moved the Spaces Bar out of the Dock, where the native look captures it.
     private var nativeLookIsUnavailable: Bool {
-        showMissionControlLabels && labelStyle == .nativeLook && !MissionControlLabelStyle.nativeLookIsAvailable
+        showMissionControlLabels && labelStyle == .nativeLook && !TrackerEnvironment.live.allowsNativeLook
     }
 
     private func requestScreenRecordingIfNeeded() {

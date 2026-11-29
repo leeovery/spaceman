@@ -30,45 +30,35 @@ enum MissionControlLabelStyle: String, CaseIterable {
         defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? .nativeLook
     }
 
-    /// Whether the native look can apply on this macOS: whether this Mac's Spaces Bar host has it.
-    static var nativeLookIsAvailable: Bool { SpacesBarHost.current.features.contains(.nativeLook) }
+    /// The style `chosen`, as Screen Recording grants it: the native look only once it is granted, which macOS only
+    /// reports to a relaunched app; otherwise the spaces' colours. Whatever the host allows, which
+    /// `TrackerEnvironment.allowsNativeLook` decides.
+    static func granted(_ chosen: MissionControlLabelStyle, screenRecordingGranted: Bool) -> MissionControlLabelStyle {
+        chosen == .nativeLook && screenRecordingGranted ? .nativeLook : .spaceColors
+    }
 
-    /// The style labels are drawn in: the native look only where it is available and Screen Recording is
-    /// granted, which macOS only reports to a relaunched app. Otherwise the spaces' colours.
-    static func effective(
-        chosen: MissionControlLabelStyle, nativeLookAvailable: Bool, screenRecordingGranted: Bool
+    /// The style chosen in the stored settings, as Screen Recording grants it now.
+    static func grantedNow(
+        in defaults: UserDefaults = .standard, screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess()
     ) -> MissionControlLabelStyle {
-        chosen == .nativeLook && nativeLookAvailable && screenRecordingGranted ? .nativeLook : .spaceColors
+        granted(chosen(in: defaults), screenRecordingGranted: screenRecordingGranted)
     }
 
-    /// The style labels are drawn in now, from the stored settings.
-    static func current(
-        in defaults: UserDefaults = .standard,
-        nativeLookAvailable: Bool = nativeLookIsAvailable,
-        screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess()
-    ) -> MissionControlLabelStyle {
-        effective(
-            chosen: chosen(in: defaults), nativeLookAvailable: nativeLookAvailable,
-            screenRecordingGranted: screenRecordingGranted)
-    }
-
-    /// Whether to ask for Screen Recording: only while the labels are shown in the native look where it
-    /// is available, and only while it is missing.
-    static func needsScreenRecording(
-        namesShown: Bool, chosen: MissionControlLabelStyle, nativeLookAvailable: Bool, screenRecordingGranted: Bool
+    /// Whether the labels lack the Screen Recording their style needs: only while they are shown in the native look,
+    /// and only while it is missing. Whatever the host allows.
+    static func lacksScreenRecording(
+        namesShown: Bool, chosen: MissionControlLabelStyle, screenRecordingGranted: Bool
     ) -> Bool {
-        namesShown && chosen == .nativeLook && nativeLookAvailable && !screenRecordingGranted
+        namesShown && chosen == .nativeLook && !screenRecordingGranted
     }
 
-    /// Whether to ask for Screen Recording now, from the stored settings.
-    static func needsScreenRecordingNow(
-        in defaults: UserDefaults = .standard,
-        nativeLookAvailable: Bool = nativeLookIsAvailable,
-        screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess()
+    /// Whether the labels lack Screen Recording now, from the stored settings.
+    static func lacksScreenRecordingNow(
+        in defaults: UserDefaults = .standard, screenRecordingGranted: Bool = CGPreflightScreenCaptureAccess()
     ) -> Bool {
-        needsScreenRecording(
+        lacksScreenRecording(
             namesShown: defaults.bool(forKey: namesShownKey), chosen: chosen(in: defaults),
-            nativeLookAvailable: nativeLookAvailable, screenRecordingGranted: screenRecordingGranted)
+            screenRecordingGranted: screenRecordingGranted)
     }
 
     /// Starts the style from the hidden default it replaced, once: colours if the native look was

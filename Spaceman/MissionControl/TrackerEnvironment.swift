@@ -37,8 +37,9 @@ struct TrackerEnvironment {
     var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
-    /// The style labels are drawn in now.
-    var labelStyle: () -> MissionControlLabelStyle
+    /// The style chosen for the labels, as Screen Recording grants it, whatever the host allows: `labelStyle()`
+    /// gates it.
+    var grantedStyle: () -> MissionControlLabelStyle
     /// The names and colours given to spaces, by ManagedSpaceID. Any thread, as `spaceOrder`.
     var storedNames: () -> [String: SpaceNameInfo]
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
@@ -80,8 +81,9 @@ struct TrackerEnvironment {
     /// Hands the window server's Mission Control events, its start and its end, to the handler from now on; whether
     /// the window server took them.
     var observeWindowServer: (@escaping WindowServerEvents.Handler) -> Bool
-    /// Whether to ask for the Screen Recording the native look needs.
-    var needsScreenRecording: () -> Bool
+    /// Whether the labels lack the Screen Recording their style needs, whatever the host allows:
+    /// `needsScreenRecording()` gates it.
+    var lacksScreenRecording: () -> Bool
     /// Asks for Screen Recording.
     var requestScreenRecording: () -> Void
     /// Starts the debug motion recording, if it is on.
@@ -95,16 +97,30 @@ struct TrackerEnvironment {
     func axMouseLocation() -> CGPoint {
         axPoint(mouseLocation())
     }
+
+    /// Whether the host lets the labels take the native look: decided here alone, for both the labels' style and the
+    /// Screen Recording they ask for.
+    var allowsNativeLook: Bool {
+        bar.features.contains(.nativeLook)
+    }
+
+    /// The style labels are drawn in now: the one chosen and granted, the native look only where the host allows it.
+    func labelStyle() -> MissionControlLabelStyle {
+        allowsNativeLook ? grantedStyle() : .spaceColors
+    }
+
+    /// Whether to ask for the Screen Recording the native look needs: only where the host allows it.
+    func needsScreenRecording() -> Bool {
+        allowsNativeLook && lacksScreenRecording()
+    }
 }
 
 extension TrackerEnvironment {
 
     static let live = live()
 
-    /// The system's, its Spaces Bar drawn by `host`, with the host's features on: the labels' style and the Screen
-    /// Recording they ask for follow whether the native look is one of them.
+    /// The system's, its Spaces Bar drawn by `host`, with the host's features on.
     static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
-        let nativeLookAvailable = host.features.contains(.nativeLook)
         let defaults = UserDefaults.standard
         let bar = BarSource(host: host, tunedBy: defaults)
         return TrackerEnvironment(
@@ -120,7 +136,7 @@ extension TrackerEnvironment {
             bar: bar,
             barButtons: AX().buttons(in:),
             defaults: defaults,
-            labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
+            grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
             backgrounds: CaptionLooks.currentBackgrounds,
             captureLooks: MissionControlLabels.captureLooks,
@@ -140,9 +156,7 @@ extension TrackerEnvironment {
                 WindowServerEvents.observe(
                     [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded], handler: $0)
             },
-            needsScreenRecording: {
-                MissionControlLabelStyle.needsScreenRecordingNow(nativeLookAvailable: nativeLookAvailable)
-            },
+            lacksScreenRecording: { MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults) },
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },

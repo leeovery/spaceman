@@ -489,6 +489,32 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.backgroundReads, 0)
     }
 
+    /// The environment's features alone decide whether the native look is allowed, for the labels' style and the
+    /// Screen Recording they ask for together.
+    func testTheEnvironmentsFeaturesDecideWhetherTheNativeLookIsAllowed() {
+        system.labelStyle = .nativeLook
+        system.needsScreenRecording = true
+        var environment = system.environment()
+        XCTAssertTrue(environment.allowsNativeLook)
+        XCTAssertEqual(environment.labelStyle(), .nativeLook)
+        XCTAssertTrue(environment.needsScreenRecording())
+
+        environment.bar.features.remove(.nativeLook)
+
+        XCTAssertFalse(environment.allowsNativeLook)
+        XCTAssertEqual(environment.labelStyle(), .spaceColors)
+        XCTAssertFalse(environment.needsScreenRecording())
+    }
+
+    func testWithTheNativeLookOffRunningLabelsNeverAskForScreenRecording() {
+        system.needsScreenRecording = true
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
+
+        labels.start()
+
+        XCTAssertEqual(system.screenRecordingRequests, 0)
+    }
+
     func testWithTheNativeLookOnASessionIsInTheChosenStyle() {
         system.labelStyle = .nativeLook
         let labels = makeLabels()
