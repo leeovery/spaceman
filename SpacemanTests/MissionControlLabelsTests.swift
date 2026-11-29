@@ -16,6 +16,8 @@ final class MissionControlLabelsTests: XCTestCase {
     private let labelHeight = MissionControlLabelOverlay.labelHeight
 
     private let geometry = DockGeometry()
+    /// The Dock's grow, on one timing across and down alike.
+    private let dockGrow = GrowMotion(thumbnails: .both(DockMotion.expand), captions: .both(DockMotion.growCaptions))
 
     private func captionCentre(_ frame: CGRect) -> CGPoint {
         geometry.captionCentre(below: frame, labelHeight: labelHeight)
@@ -2125,7 +2127,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let frame = 1.0 / 60
         func start(at ms: Double, reported: Bool = true, known: Bool = true) -> MissionControlLabels.GrowStart {
             MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,
-                                           reported: reported, known: known, magnifies: true)
+                                           reported: reported, known: known, magnifies: true, motion: dockGrow)
         }
         let rides = DockMotion.growCaptions.delay * 1000, frameMs = frame * 1000
         XCTAssertEqual(start(at: rides - 2 * frameMs - 1), .wait)
@@ -2146,7 +2148,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let frame = 1.0 / 60
         func start(at ms: Double, reported: Bool = true, known: Bool = true) -> MissionControlLabels.GrowStart {
             MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,
-                                           reported: reported, known: known, magnifies: false)
+                                           reported: reported, known: known, magnifies: false, motion: dockGrow)
         }
         let rides = DockMotion.growCaptions.delay * 1000, grows = DockMotion.expand.delay * 1000
         let frameMs = frame * 1000
@@ -2181,11 +2183,11 @@ final class MissionControlLabelsTests: XCTestCase {
     /// the screen; onto any other, as the thumbnails grow, half a frame early.
     func testTheGrowIsRiddenOnTheCaptionsTimingOntoAMagnifyingBarAndTheThumbnailsOtherwise() {
         let frame = 1.0 / 60
-        let magnifying = MissionControlLabels.growTiming(magnifies: true, frameDuration: frame)
-        XCTAssertEqual(magnifying.timing, DockMotion.growCaptions)
+        let magnifying = MissionControlLabels.growTiming(magnifies: true, frameDuration: frame, motion: dockGrow)
+        XCTAssertEqual(magnifying.timing, .both(DockMotion.growCaptions))
         XCTAssertEqual(magnifying.lead, 0)
-        let other = MissionControlLabels.growTiming(magnifies: false, frameDuration: frame)
-        XCTAssertEqual(other.timing, DockMotion.expand)
+        let other = MissionControlLabels.growTiming(magnifies: false, frameDuration: frame, motion: dockGrow)
+        XCTAssertEqual(other.timing, .both(DockMotion.expand))
         XCTAssertEqual(other.lead, frame / 2)
     }
 
@@ -2216,13 +2218,15 @@ final class MissionControlLabelsTests: XCTestCase {
     /// Every label rides down, then stays landed under its thumbnail while macOS's captions under the thumbnails
     /// not hovered are there; then only the hovered one's is drawn.
     func testEveryLabelStaysThroughTheGrowUntilMacOSsOtherCaptionsHaveGone() {
-        typealias Labels = MissionControlLabels
-        XCTAssertEqual(Labels.growPhase(at: 10.1, reference: 10), .riding)
-        XCTAssertEqual(Labels.growPhase(at: 10 + DockMotion.growCaptions.end(from: 0) - 0.001, reference: 10), .riding)
-        XCTAssertEqual(Labels.growPhase(at: 10 + DockMotion.growCaptions.end(from: 0), reference: 10), .landed)
+        func phase(at time: TimeInterval) -> MissionControlLabels.GrowPhase {
+            MissionControlLabels.growPhase(at: time, reference: 10, ride: dockGrow.captions)
+        }
+        XCTAssertEqual(phase(at: 10.1), .riding)
+        XCTAssertEqual(phase(at: 10 + DockMotion.growCaptions.end(from: 0) - 0.001), .riding)
+        XCTAssertEqual(phase(at: 10 + DockMotion.growCaptions.end(from: 0)), .landed)
         // The last frame filmed with them showing came 0.217s after the pointer entered, and they land by 0.241s.
-        XCTAssertEqual(Labels.growPhase(at: 10.245, reference: 10), .landed)
-        XCTAssertEqual(Labels.growPhase(at: 10.25, reference: 10), .over)
+        XCTAssertEqual(phase(at: 10.245), .landed)
+        XCTAssertEqual(phase(at: 10.25), .over)
     }
 
     /// macOS fades the current space's pill out as its caption rides down onto a magnifying bar: filmed, half of it
@@ -2235,7 +2239,8 @@ final class MissionControlLabelsTests: XCTestCase {
         let riding = Labels.LookSource.riding(found, leaving: CGPoint(x: 511, y: 20), onto: try strip())
         func wears(_ source: Labels.LookSource, current: Bool = true, at time: TimeInterval,
                    growReference: TimeInterval? = 10) -> Bool {
-            Labels.wearsPill(current: current, source: source, at: time, growReference: growReference)
+            Labels.wearsPill(current: current, source: source, at: time,
+                             grow: growReference.map { ($0, dockGrow.captions) })
         }
         let drops = DockMotion.growCaptions.time(toReach: Labels.ridePillGone)
         XCTAssertGreaterThan(drops, 0.117)

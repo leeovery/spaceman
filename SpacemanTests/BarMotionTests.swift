@@ -185,6 +185,16 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
 
+    /// The pointer at `point`, in Accessibility's coordinates.
+    private func movePointer(to point: CGPoint) {
+        system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+    }
+
+    /// Where the labels drawn last sit.
+    private var drawnCentres: [CGPoint]? {
+        overlay.renders.last?.labels.map(\.centre)
+    }
+
     // MARK: Opening and closing
 
     func testWithoutAnOpenTheLabelsWaitForTheReadersFirstBar() {
@@ -286,5 +296,24 @@ final class MotionNotReplayedTests: XCTestCase {
         XCTAssertTrue(labels.isTracking)
         frame(showing: [names])
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    // MARK: The thumbnails moving
+
+    func testWithoutAGrowTheLabelsStayOnTheNamesUntilTheReaderReportsTheThumbnails() {
+        let labels = makeLabels { $0.grow = nil }
+        let names = layout(.names(3)), thumbnails = layout(.thumbnails(3))
+        open(labels, onto: names)
+
+        movePointer(to: DockBar.names(3).point(at: 1))
+        for _ in 0..<12 { frame(showing: [names]) }
+        XCTAssertNil(labels.pendingGrow)
+        XCTAssertNil(labels.grow)
+        XCTAssertEqual(drawnCentres, names.captions.map(\.centre))
+
+        frame(showing: [thumbnails], measured: true)
+        XCTAssertNil(labels.grow)
+        XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
+        XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.grow), [])
     }
 }

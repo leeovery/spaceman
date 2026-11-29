@@ -26,9 +26,10 @@ extension MissionControlLabels {
         case over
     }
 
-    /// The grow's phase in the frame reaching the screen at `time`, the pointer having entered the bar at `reference`.
-    static func growPhase(at time: TimeInterval, reference: TimeInterval) -> GrowPhase {
-        if time < DockMotion.growCaptions.end(from: reference) { return .riding }
+    /// The grow's phase in the frame reaching the screen at `time`, the pointer having entered the bar at `reference`
+    /// and the captions riding it on `ride`.
+    static func growPhase(at time: TimeInterval, reference: TimeInterval, ride: MoveTiming) -> GrowPhase {
+        if time < ride.end(from: reference) { return .riding }
         return time < reference + growCaptionsGone ? .landed : .over
     }
 
@@ -39,14 +40,15 @@ extension MissionControlLabels {
     static let ridePillGone: CGFloat = 0.5
 
     /// Whether a label wears the current space's pill in the frame reaching the screen at `time`: if it is the
-    /// `current` space's, unless it rides the grow from the names onto a magnifying bar, the pointer having entered
-    /// the bar at `growReference`, and is past `ridePillGone`. Strips draw no pill whatever this says.
+    /// `current` space's, unless it rides the `grow` from the names onto a magnifying bar, the pointer having entered
+    /// the bar at its reference, and is past `ridePillGone` of the way down its ride. Strips draw no pill whatever
+    /// this says.
     static func wearsPill(
-        current: Bool, source: LookSource, at time: TimeInterval, growReference: TimeInterval?
+        current: Bool, source: LookSource, at time: TimeInterval, grow: (reference: TimeInterval, ride: MoveTiming)?
     ) -> Bool {
         guard current else { return false }
-        guard source.rides, let growReference else { return true }
-        return time < growReference + DockMotion.growCaptions.time(toReach: ridePillGone)
+        guard source.rides, let grow else { return true }
+        return time < grow.reference + grow.ride.y.time(toReach: ridePillGone)
     }
 
     /// Draws every bar's labels with the bar `retraction` of the way off its screen, or moving with
@@ -78,7 +80,7 @@ extension MissionControlLabels {
             noteHover(on: bar, at: frameTime)
             let shown = shownLabels(on: bar, at: frameTime)
             shownByBar.append((bar, shown))
-            let phase = growing.map { Self.growPhase(at: frameTime, reference: $0.reference) }
+            let phase = growing.map { Self.growPhase(at: frameTime, reference: $0.reference, ride: $0.motion.captions) }
             let magnifies = magnification.magnifies(bar)
             let drawing = matching && magnifies ? stripDrawing(for: bar, shown: shown, at: frameTime) : nil
             for caption in bar.captions {
@@ -118,8 +120,8 @@ extension MissionControlLabels {
                 let reflowing = running?.move(of: caption)?.earlier(by: clock.frameDuration / 2)
                 let current = Self.isCurrent(
                     caption, selected: selectedPlace, on: measured, currentSpaceIDs: currentSpaceIDs)
-                let inPill = Self.wearsPill(
-                    current: current, source: source, at: frameTime, growReference: growing?.reference)
+                let inPill = Self.wearsPill(current: current, source: source, at: frameTime,
+                                            grow: growing.map { ($0.reference, $0.motion.captions) })
                 let plain = Self.label(for: caption, centre: centre, screen: bar.screen, look: nil)
                 let ceiling = drawing == nil ? 0 : plateCeiling(under: caption, on: bar, current: current)
                 guard var label = dressed(
@@ -150,7 +152,8 @@ extension MissionControlLabels {
     /// there: from where it sat on the names to where it is placed, timed by `growTiming`.
     private func growMove(
         of label: MissionControlLabel, for caption: Caption, from source: LookSource,
-        in running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout), magnifies: Bool
+        in running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
+        magnifies: Bool
     ) -> TimedMove? {
         let from: CGVector
         if case .riding(_, let leaving, _) = source, let look = label.look, let end = label.lookOrigin {
@@ -162,16 +165,16 @@ extension MissionControlLabels {
             }
             from = CGVector(dx: leaving.centre.x - caption.centre.x, dy: leaving.centre.y - caption.centre.y)
         }
-        let ride = Self.growTiming(magnifies: magnifies, frameDuration: clock.frameDuration)
+        let ride = Self.growTiming(magnifies: magnifies, frameDuration: clock.frameDuration, motion: running.motion)
         return TimedMove(timing: ride.timing, reference: running.reference, from: from).earlier(by: ride.lead)
     }
 
-    /// How the labels ride the grow onto a bar that `magnifies`: as macOS's captions do, with no lead, the captions'
-    /// ride having been fitted against the labels' frames as they reach the screen. Onto any other, as the
-    /// thumbnails grow, started half a frame of `frameDuration` early, as for `slide`.
-    static func growTiming(magnifies: Bool, frameDuration: TimeInterval)
-        -> (timing: MotionTiming, lead: TimeInterval) {
-        magnifies ? (DockMotion.growCaptions, 0) : (DockMotion.expand, frameDuration / 2)
+    /// How the labels ride the grow on `motion` onto a bar that `magnifies`: as macOS's captions do, with no lead,
+    /// the captions' ride having been fitted against the labels' frames as they reach the screen. Onto any other, as
+    /// the thumbnails grow, started half a frame of `frameDuration` early, as for `slide`.
+    static func growTiming(magnifies: Bool, frameDuration: TimeInterval, motion: GrowMotion)
+        -> (timing: MoveTiming, lead: TimeInterval) {
+        magnifies ? (motion.captions, 0) : (motion.thumbnails, frameDuration / 2)
     }
 
     /// How far a label riding the grow onto a magnifying bar reaches past its look either side, `travel` across:

@@ -82,10 +82,10 @@ final class MissionControlLabels {
     /// The first bar's thumbnails sliding sideways, which the Dock reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
     /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
-    /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places.
-    var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout)?
-    /// The pointer has entered a bar of names, and the Dock is about to grow it.
-    var pendingGrow: (time: TimeInterval, bar: BarLayout)?
+    /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
+    var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
+    /// The pointer has entered a bar of names, and the Dock is about to grow it, on `motion`.
+    var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
     /// Each display's thumbnails as the Dock last laid them out, moved to the middle of the screen, by
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
@@ -620,7 +620,8 @@ final class MissionControlLabels {
         }
     }
 
-    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later.
+    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed if the
+    /// host's grow is.
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
         let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
@@ -628,17 +629,17 @@ final class MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              !environment.geometry.showsThumbnails(bar)
+              !environment.geometry.showsThumbnails(bar), let motion = environment.motion.grow
         else { return }
-        pendingGrow = (time, bar)
+        pendingGrow = (time, bar, motion)
         record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
     }
 
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
     /// Dock reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
     /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
-    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout), reading: BarReading,
-                                frameTime: TimeInterval) {
+    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout, motion: GrowMotion),
+                                reading: BarReading, frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
             $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
@@ -646,7 +647,8 @@ final class MissionControlLabels {
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
                                    reported: reported != nil, known: known != nil,
-                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification))
+                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification),
+                                   motion: pending.motion)
         guard start != .wait else { return }
         pendingGrow = nil
         guard start == .start, let point = pointer?.point, bar.frame.contains(point), slide == nil else { return }
@@ -670,8 +672,8 @@ final class MissionControlLabels {
             now.index = caption.index
             return now
         }
-        grow = (bar.screen, pending.time, bar, to)
-        record("grow", at: pending.time + DockMotion.expand.delay)
+        grow = (bar.screen, pending.time, bar, to, pending.motion)
+        record("grow", at: pending.time + pending.motion.thumbnails.delay)
     }
 
     /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
@@ -696,31 +698,33 @@ final class MissionControlLabels {
     /// started later has been filmed reaching the screen a frame late, the captions already moving. Without the
     /// report, a frame later on what is known; with neither, the report is awaited until the thumbnails start
     /// growing. Onto any other bar, whose labels stay on the names until the thumbnails grow, the frame before they
-    /// do: the ride's timing was fitted on magnifying bars only.
+    /// do: the ride's timing was fitted on magnifying bars only. The grow runs on `motion`.
     static func growStart(
         at frameTime: TimeInterval, frameDuration: TimeInterval, entered: TimeInterval, reported: Bool, known: Bool,
-        magnifies: Bool
+        magnifies: Bool, motion: GrowMotion
     ) -> GrowStart {
         guard magnifies else {
-            guard frameTime + frameDuration >= entered + DockMotion.expand.delay else { return .wait }
+            guard frameTime + frameDuration >= entered + motion.thumbnails.delay else { return .wait }
             return reported || known ? .start : .giveUp
         }
-        let rides = entered + DockMotion.growCaptions.delay
+        let rides = entered + motion.captions.delay
         guard frameTime + 2 * frameDuration >= rides else { return .wait }
         if reported { return .start }
         guard frameTime + frameDuration >= rides else { return .wait }
         if known { return .start }
-        return frameTime + frameDuration < entered + DockMotion.expand.delay ? .wait : .giveUp
+        return frameTime + frameDuration < entered + motion.thumbnails.delay ? .wait : .giveUp
     }
 
     /// A replayed growth is over once it has run and the Dock reports the thumbnails, or once the
     /// Dock has taken too long to.
-    private func growIsOver(_ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout),
-                            reading: BarReading, frameTime: TimeInterval) -> Bool {
+    private func growIsOver(
+        _ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
+        reading: BarReading, frameTime: TimeInterval
+    ) -> Bool {
         let reported = reading.layouts.contains {
             $0.screen == running.screen && environment.geometry.showsThumbnails($0)
         }
-        if reported, frameTime >= DockMotion.expand.end(from: running.reference) { return true }
+        if reported, frameTime >= running.motion.thumbnails.end(from: running.reference) { return true }
         return frameTime >= running.reference + Self.growAnswerLimit
     }
 
