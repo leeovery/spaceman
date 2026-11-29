@@ -158,7 +158,6 @@ final class FakeSystem {
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
             source: source,
-            barButtons: { _ in [] },
             defaults: defaults,
             grantedStyle: { [unowned self] in self.grantedStyle },
             storedNames: { [unowned self] in self.storedNames },
@@ -226,12 +225,10 @@ final class FakeSystem {
             saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) })
     }
 
-    /// The host's bar source as `fakeSource` makes it, no bar found, and Mission Control never shown to a poll.
+    /// The host's bar source as `fakeSource` makes it, read through Accessibility that answers nothing: no bar found,
+    /// and Mission Control never shown to a poll.
     private var source: BarSource {
-        var source = host.fakeSource(tunedBy: defaults)
-        source.bars = { _ in [] }
-        source.showsMissionControl = { _ in false }
-        return source
+        host.fakeSource(tunedBy: defaults)
     }
 
     /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'
@@ -245,21 +242,36 @@ final class FakeSystem {
 
 extension SpacesBarHost {
 
-    /// The host's bar source as the fakes make it: its geometry tuned by `defaults`, the standard ones unless given,
-    /// which only its answers read, and failing the test that asks one not yet measured.
+    /// The host's bar source as the fakes make it: read through Accessibility that answers nothing, its geometry tuned
+    /// by `defaults`, the standard ones unless given, which only its answers read, and failing the test that asks one
+    /// not yet measured.
     func fakeSource(tunedBy defaults: UserDefaults = .standard) -> BarSource {
         switch self {
-        case .dock: return .dock()
+        case .dock: return .dock(through: SilentAccessibility())
         case .windowManager:
-            return .windowManager(tunedBy: defaults) {
+            return .windowManager(tunedBy: defaults, through: SilentAccessibility()) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             }
         }
     }
 }
 
+/// Accessibility that answers nothing, as an app showing nothing: no element has children, a title, an identifier or
+/// a frame, so no host's finding finds a bar, and nothing reaches the system's Accessibility.
+struct SilentAccessibility: AXClient {
+    func element(ofProcess pid: pid_t) -> AXUIElement { FakeSystem.element(pid) }
+    func children(of element: AXUIElement) -> [AXUIElement] { [] }
+    func title(of element: AXUIElement) -> String? { nil }
+    func identifier(of element: AXUIElement) -> String? { nil }
+    func childCount(of element: AXUIElement) -> Int? { nil }
+    func selectedChild(of list: AXUIElement) -> AXUIElement? { nil }
+    func position(of element: AXUIElement) -> CGPoint? { nil }
+    func frame(of element: AXUIElement) -> CGRect? { nil }
+    func frames(of elements: [AXUIElement]) -> [CGRect]? { nil }
+}
+
 /// Reads nothing: hands back `reading`, which `begin` and `end` start afresh for their session and `answer` stamps,
-/// as `DockReader` does.
+/// as `SpacesBarReader` does.
 final class FakeBarReader: BarReader {
     /// A request: whether it allowed a remeasure, and which bars' thumbnails it has followed, as the reader's queue
     /// would ask.
@@ -295,9 +307,9 @@ final class FakeBarReader: BarReader {
         reading = BarReading(session: session)
     }
 
-    /// The Dock answering a reading asked for and taken at `time`, `latency` later, as `DockReader` stamps it: in this
-    /// session, the first bar's frame `barFrame` now, the bars `layouts` as last measured, a new version of them when
-    /// `measured` now, and each bar's selected thumbnail.
+    /// The host answering a reading asked for and taken at `time`, `latency` later, as `SpacesBarReader` stamps it: in
+    /// this session, the first bar's frame `barFrame` now, the bars `layouts` as last measured, a new version of them
+    /// when `measured` now, and each bar's selected thumbnail.
     func answer(
         layouts: [BarLayout], barFrame: CGRect?, selected: [Int?], at time: TimeInterval, latency: TimeInterval = 0,
         measured: Bool, mismatch: String? = nil

@@ -84,6 +84,11 @@ struct DockGeometry: BarGeometry {
         }
     }
 
+    /// None: the Dock moves its caption the instant the pointer crosses where the hover passes on.
+    var hoverCaptionDelay: Int? {
+        0
+    }
+
     /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side
     /// holds `x`. macOS moves the caption on as the pointer crosses the middle of a gap: from there on it
     /// is the next thumbnail's. The end thumbnails' spans reach as far outwards, half the bar's gap past their

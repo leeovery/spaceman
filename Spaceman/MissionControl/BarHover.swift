@@ -25,6 +25,44 @@ struct HoverPass: Equatable {
     let to: Int?
 }
 
+/// How far the labels trail the host's caption as the hover passes on a magnifying bar, and so which labels beside the
+/// hovered one are drawn to cover it: the caption is `framesBehind` frames ahead of a label drawn from the pointer, a
+/// moving pointer shows both thumbnails' labels at least `leastReach` either side of where the hover passes on, and
+/// the label the hover left stays for `keptFrames` frames after the one it left in. Part Spaceman's own drawing,
+/// shared by every host, and part when the host moves its caption, its geometry's `hoverCaptionDelay`.
+struct HoverLag: Equatable {
+    var framesBehind: Int
+    var leastReach: CGFloat
+    var keptFrames: Int
+
+    /// How many frames after the pointer moves a label drawn from it reaches the screen, at most: Spaceman's.
+    static let drawFrames = 2
+    /// The least distance either side of where the hover passes on in which a moving pointer shows both thumbnails'
+    /// labels, so one barely moving across it still has both: Spaceman's, as its pointer's pace is.
+    static let leastReach: CGFloat = 3
+
+    /// None: the hovered thumbnail's label alone, and the one the hover left only in the frame it left in.
+    static let none = HoverLag(framesBehind: 0, leastReach: 0, keptFrames: 0)
+
+    /// The lag over a host that moves its caption `captionDelay` frames after the pointer crosses where the hover
+    /// passes on: its caption is ahead of the labels by the frames Spaceman's drawing takes past that, in which it may
+    /// caption either thumbnail. None while the host's delay isn't known. A host whose caption trailed Spaceman's
+    /// drawing would need the label it left kept instead, which no host is known to do.
+    static func over(captionDelay: Int?) -> HoverLag {
+        guard let captionDelay else { return .none }
+        let ahead = max(0, drawFrames - captionDelay)
+        return HoverLag(framesBehind: ahead, leastReach: leastReach, keptFrames: ahead)
+    }
+
+    /// How far either side of where the hover passes on a pointer moving at `speed` (points a second) shows both
+    /// thumbnails' labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`.
+    /// None for a pointer at rest, which shows only the hovered thumbnail's.
+    func reach(speed: CGFloat, frameDuration: TimeInterval) -> CGFloat {
+        guard speed > 0 else { return 0 }
+        return max(leastReach, speed * CGFloat(frameDuration) * CGFloat(framesBehind))
+    }
+}
+
 /// Which of a bar's labels are drawn.
 enum ShownLabels: Equatable {
     case all
@@ -35,13 +73,6 @@ enum ShownLabels: Equatable {
     case only(Int?, also: Set<Int> = [])
     /// None: the pointer is off a magnifying bar.
     case none
-
-    /// How many frames the pointer is ahead of the labels: macOS moves its caption the instant the pointer crosses
-    /// where the hover passes on, and a label drawn from the pointer reaches the screen up to two frames later.
-    static let framesBehind = 2
-    /// The least distance either side of where the hover passes on in which a moving pointer shows both thumbnails'
-    /// labels.
-    static let leastReach: CGFloat = 3
 
     /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then, while `geometry` has `pointer` (AX
     /// coordinates) over the bar, the thumbnail it hovers, if any; with those beside each point the hover passes on
@@ -57,14 +88,6 @@ enum ShownLabels: Equatable {
         if let kept, bar.buttons.indices.contains(kept) { also.insert(kept) }
         if let place { also.remove(place) }
         return .only(place, also: also)
-    }
-
-    /// How far either side of where the hover passes on a pointer moving at `speed` (points a second) shows both
-    /// thumbnails' labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`.
-    /// None for a pointer at rest, which shows only the hovered thumbnail's.
-    static func reach(speed: CGFloat, frameDuration: TimeInterval) -> CGFloat {
-        guard speed > 0 else { return 0 }
-        return max(leastReach, speed * CGFloat(frameDuration) * CGFloat(framesBehind))
     }
 
     /// The hovered thumbnail's place, on a magnifying bar.
@@ -121,10 +144,9 @@ struct PointerPace {
 }
 
 /// A magnifying bar's hovered thumbnail as last drawn, and the one the hover last left with the frame it left in:
-/// that one's label stays for `keptFrames` frames more, as macOS may caption it in the frames the pointer is ahead.
+/// that one's label stays for the frames the host's `HoverLag` keeps it, as macOS may caption it in the frames the
+/// pointer is ahead.
 struct HoverTrail: Equatable {
-
-    static let keptFrames = 2
 
     private(set) var hovered: Int?
     private(set) var left: Int?
@@ -148,8 +170,8 @@ struct HoverTrail: Equatable {
     /// The place whose label is kept in the frame reaching the screen at `time`, frames lasting `frameDuration`:
     /// the one the hover left, in the frame it left in and the `keptFrames` after. Counted by time, half a frame
     /// spare, so a frame drawn a little late still counts as the one it is.
-    func kept(at time: TimeInterval, frameDuration: TimeInterval) -> Int? {
-        guard let left, time - leftAt < (Double(Self.keptFrames) + 0.5) * frameDuration else { return nil }
+    func kept(at time: TimeInterval, frameDuration: TimeInterval, keptFrames: Int) -> Int? {
+        guard let left, time - leftAt < (Double(keptFrames) + 0.5) * frameDuration else { return nil }
         return left
     }
 }

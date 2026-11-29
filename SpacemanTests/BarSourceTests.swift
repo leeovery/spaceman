@@ -3,6 +3,7 @@
 //  SpacemanTests
 //
 
+import ApplicationServices
 import XCTest
 @testable import Spaceman
 
@@ -72,15 +73,34 @@ final class BarSourceTests: XCTestCase {
         XCTAssertEqual(windowManager.measureInterval, 0.5)
     }
 
-    /// The Dock's source makes the Dock's reader; WindowManager's makes none until B1 gives it one.
-    func testTheDocksSourceMakesTheDockReaderAndWindowManagersNone() throws {
+    /// Each host's source reads its bars through the one Accessibility it was made with: the poll's finding of the
+    /// bars, its look for Mission Control and its listing of a bar's buttons all ask it, as the reader does.
+    func testEachHostsSourceFindsAndListsItsBarsThroughItsOwnAccessibility() {
+        let app = FakeSystem.element(4343), bar = FakeSystem.element(4344)
+        let makers: [(AXClient) -> BarSource] = [
+            { BarSource.dock(through: $0) }, { BarSource.windowManager(tunedBy: self.defaults, through: $0) },
+        ]
+        for make in makers {
+            let ax = NotingAccessibility()
+            let source = make(ax)
+            _ = source.bars(in: app)
+            _ = source.showsMissionControl(in: app)
+            _ = source.buttons(in: bar)
+            let asked = ax.childrenAsked.map { $0 === app ? "app" : $0 === bar ? "bar" : "other" }
+            XCTAssertEqual(asked.first, "app", source.bundleID)
+            XCTAssertEqual(asked.last, "bar", source.bundleID)
+        }
+    }
+
+    /// The Dock's source makes the reader; WindowManager's makes none until B1a gives it one.
+    func testTheDocksSourceMakesAReaderAndWindowManagersNone() throws {
         let make = try XCTUnwrap(BarSource.dock().makeReader)
-        XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is DockReader)
+        XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is SpacesBarReader)
         XCTAssertNil(windowManager.makeReader)
     }
 
     /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
-    /// B1 gives WindowManager its reader before it turns tracking on.
+    /// B1a gives WindowManager its reader before B1b turns tracking on.
     func testEveryHostThatTracksPerFrameHasAReader() {
         for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
             XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")
@@ -100,12 +120,15 @@ final class BarSourceTests: XCTestCase {
 
     // MARK: - What is kept
 
-    /// The Dock files what it keeps in the folders every run filed it in before the host was known, so 26 reads back
-    /// what it kept; WindowManager files apart, never in or under the Dock's, so 27 never reads it.
+    /// Each host's source files what it keeps in the host's folders: the Dock in those every run filed it in before
+    /// the host was known, so 26 reads back what it kept; WindowManager apart, never in or under the Dock's, so 27
+    /// never reads it.
     func testTheDockFilesWhatItKeepsAsBeforeAndWindowManagerApart() {
-        let dock = KeptFolders.dock
+        let dock = BarSource.dock().keptFolders
+        XCTAssertEqual(dock, .dock)
         XCTAssertEqual(dock, KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars"))
-        let windowManager = KeptFolders.windowManager
+        let windowManager = self.windowManager.keptFolders
+        XCTAssertEqual(windowManager, .windowManager)
         let docks = [dock.strips, dock.looks, dock.magnification]
         for folder in [windowManager.strips, windowManager.looks, windowManager.magnification] {
             XCTAssertFalse(docks.contains { folder == $0 || folder.hasPrefix($0 + "/") }, folder)
@@ -182,8 +205,8 @@ final class BarSourceTests: XCTestCase {
     /// reader or the learned policy made, so the tracker reads and learns through those its bar source makes.
     func testNothingInTheAppButTheBarSourceMakesAReaderOrAMagnificationPolicy() throws {
         XCTAssertEqual(try AppSources.lines(
-            matching: [#"\bDockReader\("#, #"\bBarMagnification\("#],
-            outside: ["BarSource.swift", "DockReader.swift", "BarMagnification.swift"]), [])
+            matching: [#"\bSpacesBarReader\("#, #"\bBarMagnification\("#],
+            outside: ["BarSource.swift", "SpacesBarReader.swift", "BarMagnification.swift"]), [])
     }
 
     /// This Mac's host is read where the live environment is made, and nowhere else: whatever else needs a host's
@@ -208,4 +231,30 @@ final class BarSourceTests: XCTestCase {
             matching: [#"\b(CaptionStripStore|CaptionLookStore|BarMagnificationStore)\.(load|save)\b"#],
             outside: ["KeptStore.swift"]), [])
     }
+
+    /// The system's Accessibility is made for the bars only as the hosts' sources are, and by the debug recording's
+    /// probes of both hosts' buttons: the poll, its drawing at rest and the reader read through their source's.
+    func testNothingInTheAppButTheBarSourceAndTheDebugProbesMakeTheSystemsAccessibility() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bAX\(\)"#],
+            outside: ["BarSource.swift", "SpacesBarProbe.swift"]), [])
+    }
+}
+
+/// Accessibility that answers nothing, noting each element whose children are asked for, in turn.
+private final class NotingAccessibility: AXClient {
+    private(set) var childrenAsked: [AXUIElement] = []
+
+    func element(ofProcess pid: pid_t) -> AXUIElement { FakeSystem.element(pid) }
+    func children(of element: AXUIElement) -> [AXUIElement] {
+        childrenAsked.append(element)
+        return []
+    }
+    func title(of element: AXUIElement) -> String? { nil }
+    func identifier(of element: AXUIElement) -> String? { nil }
+    func childCount(of element: AXUIElement) -> Int? { nil }
+    func selectedChild(of list: AXUIElement) -> AXUIElement? { nil }
+    func position(of element: AXUIElement) -> CGPoint? { nil }
+    func frame(of element: AXUIElement) -> CGRect? { nil }
+    func frames(of elements: [AXUIElement]) -> [CGRect]? { nil }
 }

@@ -3,7 +3,7 @@
 //  SpacemanTests
 //
 //  The Dock of macOS 26 as a tracker test has it: its Spaces Bars laid out as measured, where measurements exist,
-//  its Accessibility answered from them, and a reader that reads them through `DockReader`'s own logic, the test
+//  its Accessibility answered from them, for `FakeSpacesBarReader` to read through the app's own read logic, the test
 //  deciding what the Dock shows and how slowly it answers.
 //
 
@@ -203,55 +203,17 @@ struct DockBar: CustomStringConvertible {
         spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo]
     ) throws -> BarLayout {
         let dock = FakeDockAccessibility { _ in spaces }
-        dock.shown = FakeDockReader.Shown(bars: [self], retraction: retraction, missionControl: true)
+        dock.shown = FakeDockAccessibility.Shown(bars: [self], retraction: retraction, missionControl: true)
         let geometry = DockGeometry()
         var follower = BarFollower(
-            ax: dock, host: .dock,
+            source: .dock(through: dock),
             matcher: CaptionMatcher(geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
-                                    storedNames: { storedNames }),
-            measureInterval: BarSource.dock().measureInterval)
+                                    storedNames: { storedNames }))
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
             session: 1, subject: subject, remeasure: false, force: false,
             follows: BarMagnification(geometry: geometry).follows, at: 0)
         return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
-    }
-}
-
-/// The calls of one read of a Dock hung until `hungUntil`, made one after another from when the read was asked for:
-/// a call made while the Dock hangs waits for it, or times out first. The Dock answers the read `latency` after it
-/// began answering, once it is no longer busy and the calls are done; or, the last call having timed out, at once.
-struct DockCalls: Equatable {
-    private let hungUntil: TimeInterval
-    /// When the next call is made.
-    private var clock: TimeInterval
-    /// Since when the Dock has been answering: since the read was asked for, or the last call that timed out.
-    private var answering: TimeInterval
-    /// Whether the last call timed out.
-    private(set) var timedOut = false
-
-    init(from asked: TimeInterval = 0, hungUntil: TimeInterval = 0) {
-        self.hungUntil = hungUntil
-        clock = asked
-        answering = asked
-    }
-
-    /// A call that waits up to `timeout`: whether the Dock answers it.
-    mutating func call(waitingUpTo timeout: TimeInterval) -> Bool {
-        guard hungUntil - clock <= timeout else {
-            clock += timeout
-            answering = clock
-            timedOut = true
-            return false
-        }
-        clock = max(clock, hungUntil)
-        timedOut = false
-        return true
-    }
-
-    /// When the read answers, its calls made.
-    func answer(latency: TimeInterval, busyUntil: TimeInterval) -> TimeInterval {
-        timedOut ? clock : max(answering + latency, busyUntil, clock)
     }
 }
 
@@ -263,20 +225,32 @@ struct DockCalls: Equatable {
 /// of the Dock's process, as the poll finds it, the others' of processes no test runs. A call on one no longer shown
 /// fails.
 ///
-/// Each call is timed as `calls` has it. `DockReader` sets `axMessagingTimeout` on the Dock's application element
-/// alone, as a timeout set on any element but the system-wide one holds for that element only (`AXUIElement.h`): a
-/// call on it to a Dock hung longer times out, and fails, and a read making one, as a measure's first does, lands
-/// empty then. A call on any other waits up to the global default, `defaultTimeout`, so a read following bars waits
-/// out a shorter hang and follows. On macOS 26, left as it is, that blocks the reader's queue for as long as the Dock
-/// hangs, up to seconds.
-final class FakeDockAccessibility: AXClient {
+/// Each call is timed as `calls` has it. The reader's app element has `axMessagingTimeout` set on it alone, as a
+/// timeout set on any element but the system-wide one holds for that element only (`AXUIElement.h`): a call on it to a
+/// Dock hung longer times out, and fails, and a read making one, as a measure's first does, lands empty then. A call
+/// on any other waits up to the global default, `defaultTimeout`, so a read following bars waits out a shorter hang
+/// and follows. On macOS 26, left as it is, that blocks the reader's queue for as long as the Dock hangs, up to
+/// seconds.
+final class FakeDockAccessibility: FakeHostAccessibility {
 
-    /// What the Dock shows.
-    var shown = FakeDockReader.Shown()
-    /// The calls of the read under way, or of the poll's look for Mission Control.
-    var calls = DockCalls()
+    /// What the Dock shows: its bars, how far off their screens, whether Mission Control is up at all, the space
+    /// whose thumbnail it has selected on each display, which it moves the moment it changes, before macOS
+    /// announces the space, and the spaces whose thumbnails it shows on each, in order, as it last laid them out,
+    /// which macOS's list may have moved on from.
+    struct Shown {
+        var bars: [DockBar] = []
+        var retraction: CGFloat = 0
+        var missionControl = false
+        var selected: [CGDirectDisplayID: String] = [:]
+        var lists: [CGDirectDisplayID: [String]] = [:]
+    }
 
-    /// How long a call on the Dock's application element waits: the AX timeout `DockReader` gives it.
+    static let traceName = "dock"
+
+    var shown = Shown()
+    var calls = HostCalls()
+
+    /// How long a call on the Dock's application element waits: the AX timeout the reader's app element is given.
     static let appTimeout = TimeInterval(AXApps.axMessagingTimeout)
 
     /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
@@ -443,207 +417,14 @@ final class FakeDockAccessibility: AXClient {
     }
 }
 
-/// The Dock's Spaces Bars as `DockReader` reads them, by its own `BarFollower` through `FakeDockAccessibility`, from a
-/// Dock the test moves. A request starts one read, unless one is under way, stamped just after it is asked for, as
-/// `DockReader` stamps it once on its queue. Its calls, timed by `DockCalls`, tell when it answers: `latency` after it
-/// is asked for, or once the Dock is no longer busy or hung, or as a call on a Dock hung longer times out. What it
-/// reads is the Dock as it answers. The latest reading is a read that lands within the wait, or else the one before:
-/// what the Dock showed as it answered, and the thumbnail it had selected on each bar measured, by its element.
-final class FakeDockReader: BarReader {
+/// The Dock's Spaces Bars as the reader reads them, through `FakeDockAccessibility`, from a Dock the test moves.
+typealias FakeDockReader = FakeSpacesBarReader<FakeDockAccessibility>
 
-    /// What the Dock shows: its bars, how far off their screens, whether Mission Control is up at all, the space
-    /// whose thumbnail it has selected on each display, which it moves the moment it changes, before macOS
-    /// announces the space, and the spaces whose thumbnails it shows on each, in order, as it last laid them out,
-    /// which macOS's list may have moved on from.
-    struct Shown {
-        var bars: [DockBar] = []
-        var retraction: CGFloat = 0
-        var missionControl = false
-        var selected: [CGDirectDisplayID: String] = [:]
-        var lists: [CGDirectDisplayID: [String]] = [:]
-    }
-
-    /// A read asked for: of what, when, and with the Dock hung until when, which its calls wait on.
-    private struct Read {
-        let session: Int
-        let subject: ReadingQueue.Subject
-        let asked: TimeInterval
-        let hungUntil: TimeInterval
-        let remeasure: Bool
-        let force: Bool
-        let follows: (BarLayout) -> Bool
-    }
-
-    var shown: Shown { accessibility.shown }
-    /// How long the Dock takes to answer a read once it isn't busy.
-    var latency: TimeInterval = 0.001
-    /// Until when the Dock is slow, as while it animates Mission Control open: each call answered within the AX
-    /// timeout, but no read finished before then.
-    private(set) var busyUntil: TimeInterval = 0
-    /// Until when the Dock answers no call, as when hung.
-    private(set) var hungUntil: TimeInterval = 0
-    /// Told what each read that lands did, when it did more than follow the bars.
-    var onRead: ((String) -> Void)?
-    /// A time as the trace writes it.
-    var seconds: (TimeInterval) -> String = { TraceLog.number($0, 4) }
-    /// The latest answer time of a read landed ahead of now, as a frame's wait lands one: what it read was the Dock as
-    /// it was when landed, so the Dock must not change before then.
-    private(set) var answeredAhead: TimeInterval = 0
-
-    private let now: () -> TimeInterval
-    private let accessibility: FakeDockAccessibility
-    private var follower: BarFollower
-
-    private var reading = BarReading()
-    private var session = 0
-    private var subject = ReadingQueue.Subject()
-    /// The read under way, its calls as made when it was asked for, and when it answers.
-    private var inFlight: (read: Read, calls: DockCalls, answers: TimeInterval)?
-    private var measureRequested = false
-    private var lastLag: TimeInterval?
-
-    /// A reader of a Dock on `environment`'s clock, their captions matched with its spaces and names, as its geometry
-    /// places them, the Dock listing each display's `spaces` until it lays them out otherwise.
-    init(environment: TrackerEnvironment, spaces: @escaping (CGDirectDisplayID) -> [String]) {
-        now = environment.now
-        accessibility = FakeDockAccessibility(spaces: spaces)
-        follower = BarFollower(
-            ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment),
-            measureInterval: environment.source.measureInterval)
-    }
-
-    /// Whether the Dock, by its application element `app`, shows Mission Control as its host tells it for the poll:
-    /// the calls made now, the first waiting out a hang up to the AX timeout.
-    func showsMissionControl(in app: AXUIElement) -> Bool {
-        accessibility.calls = DockCalls(from: now(), hungUntil: hungUntil)
-        return SpacesBarHost.dock.showsMissionControl(in: app, through: accessibility)
-    }
-
-    /// The Dock showing something else from now on: a read due to land before now answers with what it showed.
-    func show(_ change: (inout Shown) -> Void) {
-        changing()
-        change(&accessibility.shown)
-    }
+extension FakeSpacesBarReader where Accessibility == FakeDockAccessibility {
 
     /// The Dock selecting the thumbnail of `space` on `display`, as it does the moment the space is chosen.
     func select(_ space: String, on display: CGDirectDisplayID) {
-        changing()
-        accessibility.shown.selected[display] = space
+        show { $0.selected[display] = space }
     }
-
-    /// The Dock busy until `time`: no read lands before then.
-    func busy(until time: TimeInterval) {
-        changing()
-        busyUntil = time
-    }
-
-    /// The Dock hung until `time`: a call made before then waits for it, or times out first, as its element has it.
-    func hang(until time: TimeInterval) {
-        changing()
-        hungUntil = time
-    }
-
-    /// The Dock, or the spaces or names it shows, about to change: a read due to land before now answers with them as
-    /// they were. `DockTraceHarness` fails a change scripted inside a read landed ahead, which answered with them as
-    /// they were later.
-    func changing() {
-        land(before: now())
-    }
-
-    /// The Dock answering `latency` after each read is asked for, from now.
-    func answer(after latency: TimeInterval) {
-        changing()
-        self.latency = latency
-    }
-
-    // MARK: BarReader
-
-    func begin(_ subject: ReadingQueue.Subject) {
-        session += 1
-        reading = BarReading(session: session)
-        self.subject = subject
-    }
-
-    func end() {
-        session += 1
-        reading = BarReading(session: session)
-    }
-
-    func latest(waitingUpTo timeout: TimeInterval) -> BarReading {
-        land(before: now() + timeout, including: true)
-        return reading
-    }
-
-    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
-        let asked = now()
-        land(before: asked, including: true)
-        guard inFlight == nil else { return }
-        let read = Read(session: session, subject: subject, asked: asked, hungUntil: hungUntil, remeasure: remeasure,
-                        force: measureRequested, follows: follows)
-        measureRequested = false
-        // A call that times out fails, so the calls a read makes until the Dock answers one, and how long they take,
-        // hang on what the follower measured alone, not on what the Dock shows: a copy making them now times the read
-        // the follower makes as it lands.
-        var probe = follower
-        let calls = run(read, on: &probe).calls
-        inFlight = (read, calls, calls.answer(latency: latency, busyUntil: busyUntil))
-    }
-
-    func remeasureSoon() {
-        measureRequested = true
-    }
-
-    // MARK: Reading
-
-    /// Lands the read under way if it answers before `time`, or at it, `including` it.
-    private func land(before time: TimeInterval, including: Bool = false) {
-        guard let flight = inFlight, flight.answers < time || including && flight.answers <= time else { return }
-        inFlight = nil
-        let read = flight.read, answers = flight.answers
-        if answers > now() { answeredAhead = max(answeredAhead, answers) }
-        let ran = run(read, on: &follower)
-        XCTAssertEqual(ran.calls, flight.calls, "a read's calls hang on what the Dock shows")
-        var fresh = ran.reading
-        fresh.answered = answers
-        fresh.requested = read.asked
-        guard fresh.session == session else {
-            onRead?("an earlier session's read, answered at \(seconds(answers)), discarded")
-            return
-        }
-        if let note = Self.note(on: ran.change, of: fresh, timedOut: ran.calls.timedOut) { onRead?(note) }
-        reading = fresh
-        let lag = answers - read.asked
-        if lastLag.map({ abs($0 - lag) > 0.0005 }) ?? true {
-            onRead?(String(format: "dock answers in %.0fms", lag * 1000))
-        }
-        lastLag = lag
-    }
-
-    /// `read` made through `follower` of the Dock as it shows now, its calls timed from when it was asked for: what
-    /// it read, what it did beyond following the bars, and its calls.
-    private func run(_ read: Read, on follower: inout BarFollower)
-        -> (reading: BarReading, change: BarFollower.Change?, calls: DockCalls) {
-        accessibility.calls = DockCalls(from: read.asked, hungUntil: read.hungUntil)
-        let (reading, change) = follower.read(
-            session: read.session, subject: read.subject, remeasure: read.remeasure, force: read.force,
-            follows: read.follows, at: read.asked + Self.queueDelay)
-        return (reading, change, accessibility.calls)
-    }
-
-    /// What a read that landed did, for the trace, when it did more than follow the bars as measured: `reading` its
-    /// reading, `timedOut` whether its last call timed out.
-    private static func note(on change: BarFollower.Change?, of reading: BarReading, timedOut: Bool) -> String? {
-        switch change {
-        case nil: return nil
-        case .shifted(let dx)?: return "dock moves the layout \(TraceLog.number(dx, 1))"
-        case .followedThumbnails?: return "dock follows the thumbnails"
-        case .measured? where timedOut: return "dock times out"
-        case .measured? where reading.layouts.isEmpty: return "dock measures no bar"
-        case .measured?: return "dock measures" + (reading.mismatch.map { ", " + $0 } ?? "")
-        }
-    }
-
-    /// How long after it is asked for a read starts on `DockReader`'s queue, stamping its reading then: never in the
-    /// same instant, invented.
-    private static let queueDelay: TimeInterval = 0.000_001
 }
+

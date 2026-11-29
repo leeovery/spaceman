@@ -9,7 +9,8 @@ import XCTest
 
 /// The tracker on fakes, on the Dock but for motions of the bar its host hides: from what starts each, the labels on
 /// the moving bar's screen are drawn empty for the motion's span, cut at once and never faded, their windows kept in;
-/// then, once a reading taken since is in hand, drawn again from it.
+/// then, once a reading taken since is in hand, drawn again from it. How hides meet, are held and end is `HidesTests`';
+/// these pin where the tracker starts, holds and ends them.
 final class MotionHiddenTests: MotionOnFakesTestCase {
 
     private let span: TimeInterval = 0.25
@@ -78,8 +79,8 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
 
     /// The labels' one hide's end.
     private func until(of labels: MissionControlLabels) throws -> TimeInterval {
-        XCTAssertEqual(labels.hides.count, 1)
-        return try XCTUnwrap(labels.hides.first?.until)
+        XCTAssertEqual(labels.hides.all.count, 1)
+        return try XCTUnwrap(labels.hides.all.first?.until)
     }
 
     // MARK: Opening
@@ -96,19 +97,19 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertNil(labels.slide)
         XCTAssertTrue(noted("open (hidden)"))
         let until = labels.trackingStarted + span
-        XCTAssertEqual(labels.hides.map(\.until), [until])
-        XCTAssertNil(labels.hides.first?.screen)
+        XCTAssertEqual(labels.hides.all.map(\.until), [until])
+        XCTAssertNil(labels.hides.all.first?.screen)
 
         assertHidden(until: until, in: frames(until: until + 0.1, showing: [names], measured: true))
         assertDrawnAtRest(on: names)
-        XCTAssertEqual(labels.hides.count, 0)
+        XCTAssertEqual(labels.hides.all.count, 0)
     }
 
     /// The poll's tracking hides the open too: its start is all the tracker sees of it without the window server.
     func testAHiddenOpenIsHiddenFromTheStartOfTrackingThePollBegan() throws {
         let labels = makeLabels { $0.open = .hide(for: self.span, Self.why) }
         labels.beginTracking()
-        XCTAssertEqual(labels.hides.map(\.until), [labels.trackingStarted + span])
+        XCTAssertEqual(labels.hides.all.map(\.until), [labels.trackingStarted + span])
     }
 
     /// Past its span, a hide waits for a reading taken after its trigger: the reader stalled, the labels stay empty
@@ -125,9 +126,9 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
             stalledFrame()
             XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         }
-        XCTAssertEqual(labels.hides.count, 1)
+        XCTAssertEqual(labels.hides.all.count, 1)
         frame(showing: [thumbnails], measured: true)
-        XCTAssertEqual(labels.hides.count, 0)
+        XCTAssertEqual(labels.hides.all.count, 0)
         assertDrawnAtRest(on: thumbnails)
     }
 
@@ -147,7 +148,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertEqual(overlay.hides, hides)
         XCTAssertNil(labels.shift)
         XCTAssertTrue(noted("shift 87.0 (hidden)"))
-        XCTAssertEqual(labels.hides.first?.screen, shifted.screen)
+        XCTAssertEqual(labels.hides.all.first?.screen, shifted.screen)
         let until = try until(of: labels)
         XCTAssertEqual(until, readingChangedAt + span, accuracy: 1e-9)
 
@@ -175,23 +176,6 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         assertDrawnAtRest(on: middle)
     }
 
-    /// A shorter hide starting inside a longer one leaves it to run on to its end.
-    func testAShorterHideInsideALongerOneNeverCutsItShort() throws {
-        let labels = makeLabels { motion in
-            motion.open = .hide(for: 1, Self.why)
-            motion.shift = .hide(for: 0.1, Self.why)
-        }
-        let middle = try layout(.thumbnails(3))
-        labels.missionControlBegan(at: system.now)
-        let until = labels.trackingStarted + 1
-        _ = frames(until: system.now + 0.3, showing: [middle], measured: true)
-
-        try frame(showing: [layout(.thumbnails(3, dx: 87))], measured: true)
-        XCTAssertTrue(noted("shift 87.0 (hidden)"))
-        XCTAssertTrue(overlay.renders.last?.labels.isEmpty == true)
-        XCTAssertEqual(labels.hides.first { $0.screen == nil }?.until, until)
-    }
-
     /// Hidden as the pointer enters the names, for the span from then: the labels ride no grow and wait on no
     /// report of the thumbnails, then are drawn on them.
     func testAHiddenGrowCutsTheLabelsAsThePointerEntersTheNames() throws {
@@ -206,7 +190,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         XCTAssertNil(labels.pendingGrow)
         XCTAssertTrue(noted(String(format: "pointer into the bar at x %.0f (hidden)", entry.x)))
-        XCTAssertEqual(labels.hides.map(\.until), [entered + span])
+        XCTAssertEqual(labels.hides.all.map(\.until), [entered + span])
 
         let shown = frames(until: system.now + 2 * clock.frameDuration, showing: [names])
             + frames(until: entered + span + 0.1, showing: [thumbnails], measured: true)
@@ -227,7 +211,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         movePointer(to: DockBar.names(3).point(at: 1))
         frame(showing: [names, other])
         let entered = system.now
-        XCTAssertEqual(labels.hides.map(\.screen), [names.screen])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [names.screen])
         while system.now < entered + span + 0.1 {
             frame(showing: [names, other])
             let drawnOn = Set(overlay.renders.last?.labels.map(\.screen) ?? [])
@@ -249,8 +233,8 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         frame(showing: [added], measured: true)
         XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop added (hidden)"))
-        XCTAssertEqual(labels.hides.map(\.until), [began + span])
-        XCTAssertEqual(labels.hides.map(\.screen), [added.screen])
+        XCTAssertEqual(labels.hides.all.map(\.until), [began + span])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [added.screen])
 
         assertHidden(until: began + span, in: frames(until: began + span + 0.1, showing: [added]))
         assertDrawnAtRest(on: added)
@@ -265,7 +249,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         frame(showing: [removed], measured: true)
         XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop removed (hidden)"))
-        XCTAssertEqual(labels.hides.map(\.screen), [removed.screen])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [removed.screen])
         let until = try until(of: labels)
         XCTAssertEqual(until, readingChangedAt + span, accuracy: 1e-9)
 
@@ -288,7 +272,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertNil(labels.slide)
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         XCTAssertTrue(noted("reverse (hidden)"))
-        XCTAssertNil(labels.hides.first?.screen)
+        XCTAssertNil(labels.hides.all.first?.screen)
         let until = try until(of: labels)
         XCTAssertEqual(until, readingChangedAt + span, accuracy: 1e-9)
 
@@ -306,7 +290,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let asked = system.now
         labels.missionControlBegan(at: asked)
         XCTAssertNil(labels.slide)
-        XCTAssertEqual(labels.hides.map(\.until), [asked + span])
+        XCTAssertEqual(labels.hides.all.map(\.until), [asked + span])
 
         assertHidden(until: asked + span, in: frames(until: asked + span + 0.1, showing: [names]))
         assertDrawnAtRest(on: names)
@@ -334,7 +318,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertTrue(noted("close"))
         let close = try XCTUnwrap(labels.slide)
         XCTAssertEqual(close.from, 0)
-        XCTAssertEqual(labels.hides.map(\.until), [close.timing.end(from: close.reference)])
+        XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
 
         while labels.isTracking { frame(showing: [up]) }
         assertNothingDrawn(since: 0, by: labels)
@@ -352,7 +336,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
 
         labels.handleClick(at: offTheBars)
         let close = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(labels.hides.map(\.until), [close.timing.end(from: close.reference)])
+        XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
         while labels.isTracking { frame(showing: [shifted]) }
         assertNothingDrawn(since: renders, by: labels)
     }
@@ -368,7 +352,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
 
         labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 1))
         let zoom = try XCTUnwrap(labels.zoom)
-        XCTAssertEqual(labels.hides.map(\.until), [zoom.timing.end(from: zoom.reference)])
+        XCTAssertEqual(labels.hides.all.map(\.until), [zoom.timing.end(from: zoom.reference)])
         while labels.isTracking { frame(showing: [shifted]) }
         assertNothingDrawn(since: renders, by: labels)
     }
@@ -404,7 +388,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 0))
         XCTAssertTrue(noted("chose this desktop"))
         let close = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(labels.hides.map(\.until), [close.timing.end(from: close.reference)])
+        XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
         while labels.isTracking { frame(showing: [shifted]) }
         assertNothingDrawn(since: renders, by: labels)
     }
@@ -428,7 +412,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertEqual(reverse.to, 0)
         let until = reverse.timing.end(from: reverse.reference)
         XCTAssertGreaterThan(until, close.timing.end(from: close.reference))
-        XCTAssertEqual(labels.hides.map(\.until), [until])
+        XCTAssertEqual(labels.hides.all.map(\.until), [until])
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
 
         assertHidden(until: until, in: frames(until: until + 0.1, showing: [names]))
@@ -448,55 +432,15 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let shifted = try layout(.thumbnails(3, dx: 87)), removed = try layout(.thumbnails(2, on: FakeSystem.builtIn))
         frame(showing: [shifted, other], measured: true)
         frame(showing: [shifted, removed], measured: true)
-        let elsewhere = try XCTUnwrap(labels.hides.first { $0.screen == removed.screen })
-        XCTAssertNotNil(labels.hides.first { $0.screen == shifted.screen })
+        let elsewhere = try XCTUnwrap(labels.hides.all.first { $0.screen == removed.screen })
+        XCTAssertNotNil(labels.hides.all.first { $0.screen == shifted.screen })
 
         labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 1))
         let zoom = try XCTUnwrap(labels.zoom)
         let zoomEnd = zoom.timing.end(from: zoom.reference)
-        XCTAssertEqual(labels.hides.first { $0.screen == shifted.screen }?.until, zoomEnd)
+        XCTAssertEqual(labels.hides.all.first { $0.screen == shifted.screen }?.until, zoomEnd)
         XCTAssertLessThan(elsewhere.until, zoomEnd)
-        XCTAssertEqual(labels.hides.first { $0.screen == removed.screen }?.until, elsewhere.until)
-    }
-
-    // MARK: Hides meeting
-
-    /// A shorter hide on the same screen inside a longer one runs on to the longer's end, and waits for a reading
-    /// taken after the later trigger.
-    func testAShorterHideOnTheSameScreenRunsOnToTheLongersEnd() throws {
-        let labels = makeLabels { motion in
-            motion.remove = .hide(for: 1, Self.why)
-            motion.shift = .hide(for: 0.1, Self.why)
-        }
-        try open(labels, onto: layout(.thumbnails(3)))
-        frame(showing: [try layout(.thumbnails(2))], measured: true)
-        let removed = try until(of: labels)
-
-        _ = try frames(until: system.now + 0.2, showing: [layout(.thumbnails(2))])
-        frame(showing: [try layout(.thumbnails(2, dx: 87))], measured: true)
-        XCTAssertTrue(noted("shift 87.0 (hidden)"))
-        XCTAssertEqual(try until(of: labels), removed)
-        XCTAssertEqual(labels.hides.first?.trigger ?? 0, readingChangedAt, accuracy: 1e-9)
-    }
-
-    /// An add timed from a window server's event that came before a hide already there keeps the later trigger.
-    func testAHideKeepsTheLaterTrigger() throws {
-        let labels = makeLabels { motion in
-            motion.add = .hide(for: self.span, Self.why)
-            motion.shift = .hide(for: self.span, Self.why)
-        }
-        try open(labels, onto: layout(.thumbnails(3)))
-        let began = system.now
-        labels.missionControlBegan(at: began)
-        _ = try frames(until: system.now + 0.05, showing: [layout(.thumbnails(3))])
-        frame(showing: [try layout(.thumbnails(3, dx: 87))], measured: true)
-        let shifted = try XCTUnwrap(labels.hides.first?.trigger)
-        XCTAssertGreaterThan(shifted, began)
-
-        frame(showing: [try layout(.thumbnails(4))], measured: true)
-        XCTAssertTrue(noted("desktop added (hidden)"))
-        XCTAssertEqual(labels.hides.count, 1)
-        XCTAssertEqual(labels.hides.first?.trigger, shifted)
+        XCTAssertEqual(labels.hides.all.first { $0.screen == removed.screen }?.until, elsewhere.until)
     }
 
     // MARK: Under a hide
@@ -525,7 +469,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         unreportedFrame(showing: thumbnails, measured: false)
         XCTAssertFalse(overlay.isShowing)
         unreportedFrame(showing: shifted, measured: true)
-        XCTAssertEqual(labels.hides.map(\.screen), [shifted.screen])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [shifted.screen])
         XCTAssertTrue(overlay.isShowing)
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         XCTAssertEqual(overlay.renders.last?.held, [shifted.screen])
@@ -559,13 +503,13 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
         try open(labels, onto: layout(.thumbnails(3)))
         frame(showing: [try layout(.thumbnails(3, dx: 87))], measured: true)
-        XCTAssertEqual(labels.hides.count, 1)
+        XCTAssertEqual(labels.hides.all.count, 1)
 
         movePointer(to: DockBar.thumbnails(3, dx: 87).point(at: 1))
         let magnified = try layout(.thumbnails(3, dx: 87, magnified: 1))
         XCTAssertFalse(labels.magnification.magnifies(magnified))
         frame(showing: [magnified], measured: true)
-        XCTAssertEqual(labels.hides.count, 1)
+        XCTAssertEqual(labels.hides.all.count, 1)
         XCTAssertTrue(labels.magnification.magnifies(magnified))
     }
 
@@ -580,7 +524,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         swipe.state = .swiping(retraction: 0.2)
         frame(showing: [try layout(.thumbnails(3, dx: 87))])
         XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
-        XCTAssertEqual(labels.hides.map(\.screen), [FakeSystem.screen.frame])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [FakeSystem.screen.frame])
     }
 
     /// So does one taken only as the fingers lift.
@@ -591,7 +535,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         swipe.state = .released(time: system.now, retraction: 0, direction: -1, velocity: 0)
         frame(showing: [try layout(.thumbnails(3, dx: 87))])
         XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
-        XCTAssertEqual(labels.hides.map(\.screen), [FakeSystem.screen.frame])
+        XCTAssertEqual(labels.hides.all.map(\.screen), [FakeSystem.screen.frame])
     }
 
     /// One the host hasn't taken, swiping or released, ends none.
@@ -604,13 +548,13 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         swipe.state = .swiping(retraction: 0.2)
         frame(showing: [shifted])
         XCTAssertNotEqual(labels.confirmedGesture, swipe.gesture)
-        XCTAssertEqual(labels.hides.count, 2)
+        XCTAssertEqual(labels.hides.all.count, 2)
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
 
         swipe.state = .released(time: system.now, retraction: 0, direction: -1, velocity: 0)
         frame(showing: [shifted])
         XCTAssertNotEqual(labels.confirmedGesture, swipe.gesture)
-        XCTAssertEqual(labels.hides.count, 2)
+        XCTAssertEqual(labels.hides.all.count, 2)
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
     }
 
@@ -623,7 +567,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         labels.missionControlBegan(at: system.now)
         _ = try frames(until: system.now + 0.35, showing: [layout(.thumbnails(3))], measured: true)
         frame(showing: [try layout(.thumbnails(3, dx: 87))], measured: true)
-        XCTAssertEqual(Set(labels.hides.map(\.screen)), [nil, FakeSystem.screen.frame])
+        XCTAssertEqual(Set(labels.hides.all.map(\.screen)), [nil, FakeSystem.screen.frame])
         return labels
     }
 }

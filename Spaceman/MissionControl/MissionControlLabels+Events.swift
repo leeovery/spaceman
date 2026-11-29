@@ -115,7 +115,7 @@ extension MissionControlLabels {
                    from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
         }
         shift = nil
-        hide(for: answer?.span, from: began ?? time, on: after.screen)
+        hides.add(for: answer?.span, from: began ?? time, on: after.screen)
         record(Self.noted(added ? "desktop added" : "desktop removed", answer), at: began ?? time)
         return true
     }

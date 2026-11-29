@@ -15,11 +15,11 @@ import AppKit
 /// it was measured on it, and an answer not yet measured on a host is said so in its own.
 ///
 /// Every frame it is given is a rect on screen, as a `BarLayout` holds it on every host: a thumbnail's or a name's
-/// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its reader's
-/// business, which turns them into rects before anything else sees them, so the shared middles, hit tests and
-/// containment are right everywhere. So is any correction of where a host's Accessibility puts its thumbnails against
-/// where they show, such as WindowManager's at 15 desktops: there the film has them at AX − (0.25 + 0.5·n) for Desktop
-/// n, which its reader is to correct.
+/// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its
+/// `RowNormaliser`'s business, which the reader applies before anything else sees them, so the shared middles, hit
+/// tests and containment are right everywhere. So is any correction of where a host's Accessibility puts its
+/// thumbnails against where they show, such as WindowManager's at 15 desktops: there the film has them at
+/// AX − (0.25 + 0.5·n) for Desktop n, which its normaliser is to correct.
 protocol BarGeometry: Sendable {
 
     // MARK: Captions
@@ -52,6 +52,10 @@ protocol BarGeometry: Sendable {
 
     /// Every point across `bar` where the hover passes on, one entry each, left to right, with the places either side.
     func hoverPasses(on bar: BarLayout) -> [HoverPass]
+
+    /// How many frames after the pointer crosses where the hover passes on a magnifying bar the host moves its caption;
+    /// nil while not known, when no label is drawn beside the hovered one. `HoverLag.over` adds Spaceman's part.
+    var hoverCaptionDelay: Int? { get }
 
     // MARK: Buttons on the thumbnails
 

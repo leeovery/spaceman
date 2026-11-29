@@ -9,6 +9,34 @@
 import AppKit
 import ApplicationServices
 
+/// How a host's Accessibility frames of a bar's buttons become the rects a `BarLayout` holds, as the follower measures
+/// and follows the bar. A row is taken whole, as a host's correction can hang on a button's place, on how many there
+/// are and on which kind of bar it is, which the bar's own frame tells; a lone button on the bar, as the one that adds
+/// a desktop, is taken alone. The bar's own frame is taken as Accessibility gives it, and so are the positions of the
+/// first and last buttons the follower reads again to notice a shift.
+///
+/// A row's rects must move as its frames do when the row slides across: the follower moves a shifted layout's rects
+/// by the raw distance Accessibility has the buttons slide, without asking `row` again. One that hangs on where the
+/// row sits, as a scale across the screen would, needs the shift to re-run `row` on frames moved instead. Its closures
+/// are called on the reader's queue, and aren't `@Sendable`: they hold no state shared with another thread.
+struct RowNormaliser {
+    /// The rects of a row of buttons whose Accessibility frames are `raw`, left to right, one each, on a bar whose
+    /// frame is `bar`.
+    var row: (_ raw: [CGRect], _ bar: CGRect) -> [CGRect]
+    /// The rect of a lone button whose Accessibility frame is `raw`, on a bar whose frame is `bar`.
+    var button: (_ raw: CGRect, _ bar: CGRect) -> CGRect
+
+    /// Frames that are already the rects on screen, taken as they are.
+    static let identity = RowNormaliser(row: { raw, _ in raw }, button: { raw, _ in raw })
+
+    /// `row`'s rects of `raw` on a bar whose frame is `bar`: one each, as those who zip them with the buttons need.
+    func rects(of raw: [CGRect], on bar: CGRect) -> [CGRect] {
+        let rects = row(raw, bar)
+        assert(rects.count == raw.count, "a row normaliser made \(rects.count) rects of \(raw.count) frames")
+        return rects
+    }
+}
+
 /// Reads the Spaces Bars through Accessibility, a read at a time, for a reader that keeps it on its queue: it measures
 /// every bar its host finds, with its thumbnails and captions, when there is none yet, one changed, or a measure is
 /// due, and in between follows them in a few calls: the first bar's frame, its thumbnails sliding together, and the
@@ -27,8 +55,10 @@ struct BarFollower {
     }
 
     private let ax: AXClient
-    /// The app that draws the bars, which finds them in its app's element.
-    private let host: SpacesBarHost
+    /// Where the host keeps its bars, found from its app's element.
+    private let finding: BarFinding
+    /// How the host's Accessibility frames of a bar's buttons become the rects its layout holds.
+    private let normaliser: RowNormaliser
     /// How the captions are matched and placed: by the tracker's own geometry, so a reading and its drawing agree.
     private let matcher: CaptionMatcher
     /// Where the captions of thumbnails followed go, as the matcher placed them when measured.
@@ -46,15 +76,17 @@ struct BarFollower {
     /// Each followed bar's frame at the last reading, by its place among the bars, to tell it has come to rest.
     private var followedBarFrames: [Int: CGRect] = [:]
 
-    /// A follower of the bars `host` draws, read through `ax`, their captions matched by `matcher`, measured afresh
-    /// every `measureInterval` while they rest.
-    init(ax: AXClient, host: SpacesBarHost, matcher: CaptionMatcher, measureInterval: TimeInterval) {
-        self.ax = ax
-        self.host = host
+    /// A follower of `source`'s bars, read through its Accessibility where its finding has them, their buttons' frames
+    /// made rects by its normaliser, their captions matched by `matcher`, measured afresh as often as it has it while
+    /// they rest.
+    init(source: BarSource, matcher: CaptionMatcher) {
+        ax = source.ax
+        finding = source.finding
+        normaliser = source.normaliser
         self.matcher = matcher
         geometry = matcher.geometry
         labelHeight = matcher.labelHeight
-        self.measureInterval = measureInterval
+        measureInterval = source.measureInterval
     }
 
     /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them if `force` or, with
@@ -74,7 +106,8 @@ struct BarFollower {
         }
 
         // Follow the bars measured already: the first bar's frame, and every thumbnail of a bar whose
-        // thumbnails resize under the pointer, or else the first bar's first thumbnail to notice a shift.
+        // thumbnails resize under the pointer, or else the first bar's first thumbnail to notice a shift, told by its
+        // raw position against the raw one measured, never against a rect made from it.
         if let layout = layouts.first, let bar = layout.bar, let barFrame = ax.frame(of: bar) {
             let reshaped = abs(barFrame.width - layout.frame.width) > 0.5
                 || abs(barFrame.height - layout.frame.height) > 0.5
@@ -128,8 +161,8 @@ struct BarFollower {
                 continue
             }
             guard let followed = layout.following(
-                count: layout.list.flatMap(ax.childCount(of:)),
-                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: geometry, labelHeight: labelHeight)
+                count: layout.list.flatMap(ax.childCount(of:)), frames: ax.frames(of: layout.buttons.map(\.element)),
+                normalisedBy: normaliser, geometry: geometry, labelHeight: labelHeight)
             else { return nil }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -154,19 +187,21 @@ struct BarFollower {
         lastMeasured = now
         var measured: [BarLayout] = []
         var mismatch: String?
-        for bar in host.bars(in: appElement(subject.pid), through: ax) {
+        for bar in finding.bars(appElement(subject.pid), ax) {
             guard let barFrame = ax.frame(of: bar),
                   let screen = Self.screen(holding: barFrame, among: subject.screens)
             else { continue }
-            let list = ax.list(in: bar)
-            let found = list?.buttons ?? []
+            let list = finding.list(bar, ax)
+            let raw = list?.buttons ?? []
+            let rects = normaliser.rects(of: raw.map(\.frame), on: barFrame)
+            let found = zip(raw, rects).map { button, frame -> AXButton in (button.element, frame, button.title) }
             let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
                 bar: bar,
                 firstButton: found.first?.element,
                 frame: barFrame,
-                firstButtonX: found.first?.frame.minX,
+                firstButtonX: raw.first?.frame.minX,
                 screen: screen.frame,
                 displayID: screen.displayID,
                 captions: result.captions,
@@ -174,9 +209,8 @@ struct BarFollower {
                 buttons: found.map { ($0.element, $0.title, $0.frame) },
                 spaceIDs: result.spaceIDs,
                 lastButton: found.last?.element,
-                lastButtonX: found.last?.frame.minX,
-                addButton: ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
-                    .flatMap(ax.frame(of:))))
+                lastButtonX: raw.last?.frame.minX,
+                addButton: finding.addButton(bar, ax).flatMap(ax.frame(of:)).map { normaliser.button($0, barFrame) }))
         }
         layouts = measured
         return mismatch

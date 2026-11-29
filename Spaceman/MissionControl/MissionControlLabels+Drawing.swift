@@ -131,7 +131,7 @@ extension MissionControlLabels {
             }
         }
         // A screen a motion hides is drawn empty, its window kept in so its labels come back on time.
-        let held = heldScreens(of: bars)
+        let held = hides.held(among: bars.map(\.screen))
         labels.removeAll { held.contains($0.screen) }
         overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil, held: held)
         recordDrawn(at: frameTime)
@@ -289,13 +289,17 @@ extension MissionControlLabels {
     }
 
     /// Which of `bar`'s labels are drawn in the frame reaching the screen at `time`: on a bar of thumbnails that
-    /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left.
+    /// magnifies, the hovered one's, with those beside a gap the pointer is about to cross and the one it just left,
+    /// as far as the host's caption runs ahead of the labels. Every label on any other bar, whose host isn't asked.
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
-        let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
+        guard magnification.magnifies(bar) else { return .all }
+        let geometry = environment.source.geometry
+        let lag = HoverLag.over(captionDelay: geometry.hoverCaptionDelay)
+        let kept = hoverTrails[BarKey.Hover(bar)]?.kept(
+            at: time, frameDuration: clock.frameDuration, keptFrames: lag.keptFrames)
         return ShownLabels.on(
-            bar, geometry: environment.source.geometry, magnifies: magnification.magnifies(bar),
-            pointer: pointer?.point,
-            reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
+            bar, geometry: geometry, magnifies: true, pointer: pointer?.point,
+            reach: lag.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.

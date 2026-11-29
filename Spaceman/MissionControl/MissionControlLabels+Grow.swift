@@ -40,7 +40,7 @@ extension MissionControlLabels {
         if let motion = answer?.timing {
             pendingGrow = (time, bar, motion)
         } else if let span = answer?.span {
-            hide(for: span, from: time, on: bar.screen)
+            hides.add(for: span, from: time, on: bar.screen)
         } else {
             return
         }

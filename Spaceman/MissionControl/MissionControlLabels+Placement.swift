@@ -181,55 +181,8 @@ extension MissionControlLabels {
         slide = answer?.timing.map {
             TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
         }
-        hide(for: answer?.span, from: time, on: nil)
+        hides.add(for: answer?.span, from: time, on: nil)
         record(Self.noted("reverse", answer), at: time)
-    }
-
-    /// Labels drawn nowhere for a motion the host hides, on `screen`, or on every screen where nil: until `until`,
-    /// and until a reading taken after `trigger` is in hand, the reader having caught up with the motion.
-    struct Hide {
-        let screen: CGRect?
-        var trigger: TimeInterval
-        var until: TimeInterval
-
-        /// Whether it blanks the frame reaching the screen at `time`, the latest reading having been taken at `read`.
-        func isInForce(at time: TimeInterval, read: TimeInterval) -> Bool {
-            time < until || read <= trigger
-        }
-
-        func covers(_ screen: CGRect) -> Bool {
-            self.screen.map { $0 == screen } ?? true
-        }
-    }
-
-    /// Hides the labels on `screen`, or on every screen, for `span` from `time`, where a motion's answer hides it: a
-    /// hide already there carries on to whichever ends later, and waits for a reading taken after the later trigger.
-    func hide(for span: TimeInterval?, from time: TimeInterval, on screen: CGRect?) {
-        guard let span else { return }
-        guard let index = hides.firstIndex(where: { $0.screen == screen }) else {
-            hides.append(Hide(screen: screen, trigger: time, until: time + span))
-            return
-        }
-        hides[index].trigger = max(hides[index].trigger, time)
-        hides[index].until = max(hides[index].until, time + span)
-    }
-
-    /// Runs each hide of `screen`'s labels, or every hide where nil, on to `end`, as a replayed motion moving them
-    /// starts: the labels it blanks were never drawn where that motion would take them from. Every hide listed blanked
-    /// the last frame, the tick dropping each as it ends.
-    func holdHides(until end: TimeInterval, on screen: CGRect?) {
-        for index in hides.indices where screen.map(hides[index].covers) ?? true {
-            hides[index].until = max(hides[index].until, end)
-        }
-    }
-
-    /// Those of `bars`' screens a hide covers, whose labels are drawn nowhere and windows kept in.
-    func heldScreens(of bars: [BarLayout]) -> [CGRect] {
-        var held: [CGRect] = []
-        for bar in bars where !held.contains(bar.screen) && hides.contains(where: { $0.covers(bar.screen) }) {
-            held.append(bar.screen)
-        }
-        return held
     }
 
     /// After the fingers lift, the Dock's reports (`reportedRetraction`) can trail the bar on screen; holding the

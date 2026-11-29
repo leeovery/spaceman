@@ -337,32 +337,40 @@ final class BarGeometryTests: XCTestCase {
     func testUnmeasuredThumbnailsAreTakenForTheNamesRow() {
         let (shows, reports) = failSafe { $0.showsThumbnails(self.bar(height: 146, frames: self.thumbnailsAt15)) }
         XCTAssertFalse(shows)
-        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredRetractionHasTheBarGone() {
         let (retraction, reports) = failSafe { $0.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40),
                                                              screen: self.primary) }
         XCTAssertEqual(retraction, 1)
-        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredTravelIsTheBarsHeight() {
         let (travel, reports) = failSafe { $0.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)) }
         XCTAssertEqual(travel, 146)
-        XCTAssertEqual(reports, ["travel(ofBar:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["travel(ofBar:) until B1a, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredHoverIsOffTheBar() {
         let (hover, reports) = failSafe { $0.hover(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
         XCTAssertEqual(hover, .off)
-        XCTAssertEqual(reports, ["hover(on:pointer:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["hover(on:pointer:) until B1a, the bar at rest, per frame"])
     }
 
     func testUnmeasuredHoverPassesAreNone() {
         let (passes, reports) = failSafe { $0.hoverPasses(on: self.namesRow) }
         XCTAssertEqual(passes, [])
-        XCTAssertEqual(reports, ["hoverPasses(on:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["hoverPasses(on:) until B1a, the bar at rest, per frame"])
+    }
+
+    /// Until filmed, no label is kept beside the hovered one: at 16 the caption changes in one frame.
+    func testAnUnmeasuredHoverCaptionDelayKeepsNoLabelBesideTheHoveredOne() {
+        let (delay, reports) = failSafe { $0.hoverCaptionDelay }
+        XCTAssertNil(delay)
+        XCTAssertEqual(HoverLag.over(captionDelay: delay), .none)
+        XCTAssertEqual(reports, ["hoverCaptionDelay until B0's 120fps film"])
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {
@@ -376,7 +384,7 @@ final class BarGeometryTests: XCTestCase {
     func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
         let (centred, reports) = failSafe { $0.centred(self.bar(height: 146, frames: [self.thumbnailsAt15[0]])) }
         XCTAssertEqual(centred.buttons.map(\.frame), [thumbnailsAt15[0]])
-        XCTAssertEqual(reports, ["centred(_:) until B1, the bar at rest, per frame"])
+        XCTAssertEqual(reports, ["centred(_:) until B1a, the bar at rest, per frame"])
     }
 
     func testUnmeasuredPredictedCentresPredictNothing() {

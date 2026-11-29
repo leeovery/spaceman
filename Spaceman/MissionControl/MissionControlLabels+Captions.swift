@@ -17,8 +17,9 @@ extension MissionControlLabels {
         screens: [ScreenInfo]
     ) -> [Caption] {
         // WindowManager's Accessibility puts each button's centre at its frame's origin.
-        let found = environment.barButtons(bar).map { (element: $0.element, frame: $0.frame.centredOnOrigin(),
-                                                       title: $0.title) }
+        let found = environment.source.buttons(in: bar).map {
+            (element: $0.element, frame: $0.frame.centredOnOrigin(), title: $0.title)
+        }
         let centres = environment.source.geometry.captionCentres(
             below: found.map(\.frame), labelHeight: environment.textMetrics.labelHeight)
         guard let first = centres.first, let last = centres.last else { return [] }
