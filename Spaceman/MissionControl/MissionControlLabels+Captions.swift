@@ -2,8 +2,8 @@
 //  MissionControlLabels+Captions.swift
 //  Spaceman
 //
-//  Matches the Spaces Bar's thumbnails to spaces and their stored names, in the order
-//  Mission Control shows them.
+//  The Spaces Bar's captions: where each sits below its thumbnail, how wide its label may be, and which space and
+//  stored name it shows, the spaces in the order Mission Control shows them.
 //
 
 import AppKit
@@ -118,13 +118,5 @@ extension MissionControlLabels {
     private static func givenName(_ nameInfo: SpaceNameInfo?) -> String? {
         guard let name = nameInfo?.spaceName, !name.isEmpty, name != SpaceObserver.unnamedSpaceName else { return nil }
         return name
-    }
-
-    static func displayUUID(of screen: NSScreen) -> String? {
-        guard let screenNumber = screen.deviceDescription[
-            NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
-        guard let uuid = CGDisplayCreateUUIDFromDisplayID(
-            CGDirectDisplayID(screenNumber.uint32Value))?.takeRetainedValue() else { return nil }
-        return CFUUIDCreateString(nil, uuid) as String?
     }
 }

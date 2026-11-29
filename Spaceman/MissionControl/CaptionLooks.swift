@@ -302,7 +302,7 @@ extension CaptionLooks {
             + "|\(workspace.accessibilityDisplayShouldReduceTransparency)"
             + "|\(workspace.accessibilityDisplayShouldIncreaseContrast)"
         return Dictionary(NSScreen.screens.map { screen in
-            let display = MissionControlLabels.displayUUID(of: screen) ?? "unknown"
+            let display = SpaceOrder.displayUUID(of: screen) ?? "unknown"
             let options = (workspace.desktopImageOptions(for: screen) ?? [:])
                 .map { "\($0.key.rawValue)=\(describe($0.value))" }.sorted().joined(separator: ",")
             let image = workspace.desktopImageURL(for: screen)?.absoluteString ?? "none"
