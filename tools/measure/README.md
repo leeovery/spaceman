@@ -37,22 +37,26 @@ Compiles each `*.swift` into `tools/measure/bin/<name>`; works from any director
 
 Every mode writes `log.txt` and three films into its run folder: `native.mov` (the screen without Spaceman),
 `shown.mov` (with it), both with the cursor, and `labels.mov` (Spaceman's label windows alone, on magenta, without
-the cursor). `labels.mov` leaves out Spaceman's other windows as filming starts, its menu bar item among them, and logs them on a `labels:` line; a window
-Spaceman opens later would show in it. The log's header gives the main display's size and refresh rate, the tool's
-activation policy, and each film's size and frame rate (at most 60 frames a second); each film's last line gives the
-rate it averaged, and each frame it couldn't keep is logged, as is when each began to stop (the films stop one
-after another, so for a moment the last films alone) or its stream died. A third film gives the capture and the encoder more to
-keep up with, a cost no run has measured yet: compare a run's averages and drops with r1's and r2's two films.
+the cursor, which the log notes as `labels cursor: off`). `labels.mov` leaves out Spaceman's other windows as
+filming starts, its menu bar item among them, and logs them on a `labels:` line; a window Spaceman opens later would
+show in it. The log's header gives the main display's size and refresh rate, the tool's activation policy, and each
+film's size and frame rate (at most 60 frames a second); each film's last line gives the rate it averaged, and each
+frame it couldn't keep is logged, as is when each began to stop (the films stop one after another, so for a moment
+the last films alone) or its stream died. A third film gives the capture and the encoder more to keep up with, a
+cost no run has measured yet: compare a run's averages and drops with r1's and r2's two films.
 
-A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM`, `SIGHUP` or `SIGQUIT`) first stops the
-driver's input, so a step under way posts nothing more; a key's or a click's down and up are posted together, so
-neither is left held. It waits half a second for an open already posted, closes Mission Control by Escape through
-System Events, and posts Escape itself only if Mission Control is still open 2s later. Then it finishes the films,
-closes Mission Control again if it opened meanwhile, and puts the pointer back last. `osascript` and `open` get 5s
-before they're terminated, so neither can hang an abort. A closed terminal or pipe can't stop it either: the log lets
-failed writes go and stops echoing to stdout after one, and `SIGPIPE` is ignored, as is `SIGTSTP`, so Ctrl+Z can't
-suspend a run with Mission Control open. An abort that comes once the run is finishing is logged, and the run
-finishes.
+A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM`, `SIGHUP`, `SIGQUIT` or `SIGTSTP`, so Ctrl+Z
+aborts rather than leave Mission Control open) first stops the driver's input, so a step under way posts nothing
+more; a key's or a click's down and up are posted together, so neither is left held. It ends the `open` or
+`osascript` the driver had running, which `exit` and the terminal's signals can't reach in its own process group, so
+it can't deliver a late open or key. It waits half a second for an open already posted, closes Mission Control
+by Escape through System Events, and posts Escape itself only if Mission Control is still open 2s later. Then it
+finishes the films, closes Mission Control again if it opened meanwhile, and puts the pointer back last. `osascript`
+and `open` get 5s before they're terminated, so neither can hang an abort. Nor can a closed or blocked terminal or
+pipe: the log lets failed writes go, `SIGPIPE` is ignored, and stdout is echoed from a queue of its own, which stops
+echoing after a failed write or once 1000 lines wait on it (a `| less` not scrolled, say); `log.txt` keeps every
+line. An abort that comes once the run is finishing is logged, and the run finishes.
+
 
 | Mode | What it does | The screen |
 |------|--------------|------------|

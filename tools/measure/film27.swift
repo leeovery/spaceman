@@ -32,12 +32,18 @@ func rest(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
 func sleep(until time: Double) { let wait = time - up(); if wait > 0 { Thread.sleep(forTimeInterval: wait) } }
 
 /// Each line to the log file and echoed to stdout. A write that fails is let go, never raised: a closed terminal
-/// (a hang-up, a dead pipe) must not stop an abort from closing Mission Control. Stdout's echo stops at its first
-/// failure; the file goes on.
+/// (a hang-up, a dead pipe) must not stop an abort from closing Mission Control. Nor may a stdout that blocks (a
+/// `| less` not scrolled, a `| tee` stopped): it's echoed from a queue of its own, and once `echoLimit` lines wait
+/// there, or a write fails, the echo stops for good. The file keeps every line.
 final class Log: @unchecked Sendable {
+    static let echoLimit = 1000
+
     private let lock = NSLock()
     private var file: FileHandle?
     private var echoing = true
+    private var waiting = 0
+    private let echo = DispatchQueue(label: "log echo")
+    private let echoes = DispatchGroup()
 
     func open(_ url: URL) {
         FileManager.default.createFile(atPath: url.path, contents: nil)
@@ -46,12 +52,27 @@ final class Log: @unchecked Sendable {
     func line(_ text: String, at time: Double = up()) {
         let data = Data((String(format: "%.6f ", time) + text + "\n").utf8)
         lock.withLock {
-            if echoing, (try? FileHandle.standardOutput.write(contentsOf: data)) == nil { echoing = false }
             try? file?.write(contentsOf: data)
+            guard echoing else { return }
+            guard waiting < Self.echoLimit else {
+                echoing = false
+                let note = String(format: "%.6f stdout fell %d lines behind: no more echoed\n", up(), Self.echoLimit)
+                try? file?.write(contentsOf: Data(note.utf8))
+                return
+            }
+            waiting += 1
+            echo.async(group: echoes) { [self] in
+                let written = (try? FileHandle.standardOutput.write(contentsOf: data)) != nil
+                lock.withLock { waiting -= 1; if !written { echoing = false } }
+            }
         }
     }
     func mark(_ name: String) { line("mark \(name)") }
-    func close() { lock.withLock { try? file?.close(); file = nil } }
+    /// Closes the file once the echo has caught up, or has had half a second to.
+    func close() {
+        _ = echoes.wait(timeout: .now() + 0.5)
+        lock.withLock { try? file?.close(); file = nil }
+    }
 }
 let log = Log()
 
@@ -358,6 +379,7 @@ func startFilms(in dir: URL) throws {
         if name == "labels" {
             config.backgroundColor = labelsBackground
             config.showsCursor = false  // the pointer is no label: it would read as one over nothing
+            log.line("labels cursor: off")
         }
         let film = try Film(name: name, url: dir.appendingPathComponent("\(name).mov"),
                             width: config.width, height: config.height)
@@ -661,13 +683,39 @@ struct ThumbnailRow {
 enum Input {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var stopped = false
+    nonisolated(unsafe) private static var child: Process?
 
-    static func stop() { lock.withLock { stopped = true } }
+    /// Stops the driver's input: once it returns, nothing more is posted or started. The driver's command still
+    /// running, if any, for the abort to end.
+    static func stop() -> Process? { lock.withLock { stopped = true; return child } }
 
     static var aborting: Bool { lock.withLock { stopped } }
 
-    /// Posts `post` unless the run is aborting.
-    static func unlessAborting(_ post: () -> Void) { lock.withLock { if !stopped { post() } } }
+    /// Posts `post` unless the run is aborting; the time it began, nil if it didn't.
+    @discardableResult
+    static func unlessAborting(_ post: () -> Void) -> Double? {
+        lock.withLock {
+            guard !stopped else { return nil }
+            let time = up()
+            post()
+            return time
+        }
+    }
+
+    /// Starts `process`, the driver's (`gated`) only unless the run is aborting, and keeps it for `stop`; the time
+    /// it started, nil if it didn't.
+    static func start(_ process: Process, gated: Bool) throws -> Double? {
+        guard gated else { let time = up(); try process.run(); return time }
+        return try lock.withLock {
+            guard !stopped else { return nil }
+            let time = up()
+            try process.run()
+            child = process
+            return time
+        }
+    }
+
+    static func ended(_ process: Process) { lock.withLock { if child === process { child = nil } } }
 }
 
 final class Pointer: @unchecked Sendable {
@@ -675,13 +723,16 @@ final class Pointer: @unchecked Sendable {
     private(set) lazy var at = original
     static let lowestClickY: CGFloat = 300
 
-    func jump(to point: CGPoint) { Input.unlessAborting { move(to: point) } }
+    func jump(to point: CGPoint) {
+        if let time = Input.unlessAborting({ move(to: point) }) { logPosition(at: time) }
+    }
 
     private func move(to point: CGPoint) {
         post(.mouseMoved, at: point)
         at = point
-        log.line("p \(number(point.x)) \(number(point.y))")
     }
+
+    private func logPosition(at time: Double = up()) { log.line("p \(number(at.x)) \(number(at.y))", at: time) }
 
     /// Moves in a straight line at 120 steps a second, each step on its deadline.
     func glide(to point: CGPoint, over seconds: Double) {
@@ -710,7 +761,11 @@ final class Pointer: @unchecked Sendable {
     }
 
     /// Only if it moved, so a run that never drove the pointer leaves it alone. Not the driver's: an abort's too.
-    func restore() { if at != original { move(to: original) } }
+    func restore() {
+        guard at != original else { return }
+        move(to: original)
+        logPosition()
+    }
 
     private func post(_ type: CGEventType, at point: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: point, mouseButton: .left)?
@@ -718,19 +773,26 @@ final class Pointer: @unchecked Sendable {
     }
 }
 
-/// Runs a command to its end, or for `deadline` seconds and then terminates it; its exit status, nil if it
-/// couldn't start or didn't end in time.
+/// Runs a command to its end, or for `deadline` seconds and then terminates it, logging `what` as it starts; its
+/// exit status, nil if it didn't start or end in time. The driver's commands (`gated`) start through `Input`: none
+/// once the run is aborting, and an abort ends the one running. It has to: NSTask puts each in a process group of
+/// its own, out of reach of `exit` and the terminal's signals, so an `open` or a key sent through System Events
+/// could otherwise arrive after the abort had closed Mission Control.
 @discardableResult
-func launch(_ args: [String], deadline: Double = 5) -> Int32? {
+func launch(_ args: [String], logging what: String, gated: Bool = true, deadline: Double = 5) -> Int32? {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: args[0])
     process.arguments = Array(args.dropFirst())
     let ended = DispatchSemaphore(value: 0)
     process.terminationHandler = { _ in ended.signal() }
-    do { try process.run() } catch {
+    let started: Double?
+    do { started = try Input.start(process, gated: gated) } catch {
         log.line("\(args[0]) didn't start: \(error.localizedDescription)")
         return nil
     }
+    guard let started else { return nil }
+    log.line(what, at: started)
+    defer { if gated { Input.ended(process) } }
     guard ended.wait(timeout: .now() + deadline) == .success else {
         process.terminate()
         log.line("\(args[0]) still running after \(number(deadline))s: terminated")
@@ -739,23 +801,14 @@ func launch(_ args: [String], deadline: Double = 5) -> Int32? {
     return process.terminationStatus
 }
 
-/// Runs a command for the driver, unless the run is aborting.
-func launchUnlessAborting(_ args: [String]) {
-    guard !Input.aborting else { return }
-    launch(args)
-}
+func pressEscape() { escapeThroughSystemEvents(gated: true) }
 
-func pressEscape() {
-    guard !Input.aborting else { return }
-    escapeThroughSystemEvents()
-}
-
-/// Escape through System Events, as the driver closes Mission Control; its exit status, nil if osascript didn't
-/// start or end in time.
+/// Escape through System Events, as the driver closes Mission Control (`gated`) and as an abort does; its exit
+/// status, nil if osascript didn't start or end in time.
 @discardableResult
-func escapeThroughSystemEvents() -> Int32? {
-    log.line("key escape")
-    return launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code 53"])
+func escapeThroughSystemEvents(gated: Bool) -> Int32? {
+    launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code 53"], logging: "key escape",
+           gated: gated)
 }
 
 /// A keyboard shortcut: a key, pressed with its modifiers held.
@@ -783,11 +836,15 @@ struct Shortcut {
     static let escape = Shortcut(name: "escape", keyCode: 53, flags: [])
 
     /// Posts the key down and up into the HID stream, where the window server matches shortcuts.
-    func post() { Input.unlessAborting { press() } }
+    func post() { if let time = Input.unlessAborting(stroke) { log.line("key \(name)", at: time) } }
 
-    /// The key down and up, the driver's or not.
+    /// The same whether or not the run is aborting, as an abort closes Mission Control.
     func press() {
         log.line("key \(name)")
+        stroke()
+    }
+
+    private func stroke() {
         send(down: true)
         rest(0.03)
         send(down: false)
@@ -806,10 +863,8 @@ struct Shortcut {
             (.maskShift, "shift down"),
         ]
         let using = held.filter { flags.contains($0.0) }.map(\.1).joined(separator: ", ")
-        guard !Input.aborting else { return }
-        log.line("key \(name) through System Events")
         launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code \(keyCode)"
-                    + (using.isEmpty ? "" : " using {\(using)}")])
+                    + (using.isEmpty ? "" : " using {\(using)}")], logging: "key \(name) through System Events")
     }
 }
 
@@ -856,11 +911,7 @@ enum OpenWay {
     var tries: [() -> Void] {
         switch self {
         case .app:
-            let open = {
-                guard !Input.aborting else { return }
-                log.line("open -a Mission Control")
-                launch(["/usr/bin/open", "-a", "Mission Control"])
-            }
+            let open = { _ = launch(["/usr/bin/open", "-a", "Mission Control"], logging: "open -a Mission Control") }
             return [open, open]
         case let .shortcut(shortcut): return [shortcut.post, shortcut.pressThroughSystemEvents]
         case let .hotCorner(corner): return [{ pointer.glide(to: corner.point, over: 0.25) }]
@@ -894,14 +945,18 @@ nonisolated(unsafe) var sampler: BarSampler?
 nonisolated(unsafe) var driving = false
 private let abortLock = NSLock()
 
-/// Stops the driver's input, logs why, closes Mission Control, finishes the films, closes Mission Control again if
-/// it opened meanwhile and puts the pointer back, then exits 1. No key or button can be left held: `Input` keeps
-/// each down and its up whole, and has posted its last by the time `stop` returns.
+/// Stops the driver's input and ends the command it had running, logs why, closes Mission Control, finishes the
+/// films, closes Mission Control again if it opened meanwhile and puts the pointer back, then exits 1. No key or
+/// button can be left held: `Input` keeps each down and its up whole, and has posted or started its last by the
+/// time `stop` returns.
+
 /// The lock is never released: a second abort (an interrupt, say), or the run's end, waits while the first exits.
 func abortRun(_ why: String) -> Never {
-    Input.stop()
+    let child = Input.stop()
+    if let child, child.isRunning { child.terminate() }
     abortLock.lock()
     log.line("ABORT \(why)")
+    if let child { log.line("ended the driver's \(child.executableURL?.lastPathComponent ?? "command")") }
     if driving {
         rest(0.5)  // an open posted just before the abort can take this long to show
         closeAfterAbort()
@@ -919,7 +974,7 @@ func abortRun(_ why: String) -> Never {
 /// whatever osascript said, Escape posted straight, so an Escape that did arrive isn't sent on to the front app.
 private func closeAfterAbort() {
     guard sampler?.state.open ?? false else { return }
-    let status = escapeThroughSystemEvents()
+    let status = escapeThroughSystemEvents(gated: false)
     if waitFor("closed after abort", within: 2, { !$0.open }) != nil { return }
     log.line("Escape through System Events ended \(status.map { "with \($0)" } ?? "unfinished") and Mission Control "
              + "is still open: posting Escape")
@@ -1505,11 +1560,13 @@ func finish() -> Never {
 }
 
 let (outDir, mode) = parse(Array(CommandLine.arguments.dropFirst()))
-// A closed terminal or pipe mustn't end the run: writes to it fail instead (see `Log`). Nor may Ctrl+Z stop it
-// with Mission Control open.
+// A closed terminal or pipe mustn't end the run: writes to it fail instead (see `Log`). Ctrl+Z aborts it, as being
+// stopped would leave Mission Control open.
 signal(SIGPIPE, SIG_IGN)
-signal(SIGTSTP, SIG_IGN)
-let aborts = [(SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up"), (SIGQUIT, "quit")]
+let aborts = [
+    (SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up"), (SIGQUIT, "quit"), (SIGTSTP, "suspended"),
+]
+
 let signals = aborts.map { signo, why in
     signal(signo, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: signo, queue: .global())
