@@ -10,9 +10,10 @@ import AppKit
 import XCTest
 @testable import Spaceman
 
-/// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read as `DockReader`
-/// reads it, by `FakeDockReader`. The debug recording stays off, as it is but while debugging: with it on, the tracker
-/// has the Spaces Bars read by probes no fake stands in for.
+/// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read by
+/// `FakeDockReader`, through `DockReader`'s own logic, the environment's order of each display's spaces being
+/// `spaces`. The debug recording stays off, as it is but while debugging: with it on, the tracker has the Spaces Bars
+/// read by probes no fake stands in for.
 ///
 /// While a frame waits on the Dock reader the main thread is blocked, so no step may fall inside a read the wait landed
 /// ahead of the time; one that does fails its test. A Dock change scripted on a frame's instant is dated, by the
@@ -53,13 +54,13 @@ final class DockTraceHarness: TraceRun {
         super.init(system: system, frameRate: frameRate)
         if let geometry { environment.geometry = geometry }
         if let motion { environment.motion = motion }
-        dock = FakeDockReader(
-            now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
-            storedNames: { system.storedNames })
+        environment.spaceOrder = { [unowned self] uuid in
+            self.system.screens.first { $0.uuid == uuid }.flatMap { self.spaces[$0.displayID] } ?? []
+        }
+        dock = FakeDockReader(environment: environment) { [unowned self] in self.spaces[$0] ?? [] }
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
         environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
-        dock.geometry = environment.geometry
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }
@@ -292,7 +293,7 @@ final class DockTraceHarness: TraceRun {
     }
 
     /// The Dock hung until `until` ms in: a call made before then waits for it, or times out first, as
-    /// `FakeDockReader` has the call's element.
+    /// `FakeDockAccessibility` has the call's element.
     func dockHangs(until: Double, at ms: Double) {
         wait(until: ms)
         step("dock hangs until \(log.seconds(start + until / 1000))") { dock.hang(until: start + until / 1000) }
