@@ -55,7 +55,7 @@ protocol BarGeometry: Sendable {
 
     // MARK: Buttons on the thumbnails
 
-    /// The place of the thumbnail of `bar`'s whose close button a click at `point` is on; nil for none.
+    /// The place on `bar` of the thumbnail whose close button a click at `point` is on; nil for none.
     func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int?
 
     // MARK: Where the host puts the thumbnails

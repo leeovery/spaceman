@@ -203,7 +203,7 @@ final class MissionControlLabels {
     /// How long after a replayed open ends to hold the labels in place for the Dock's first answer.
     private static let openAnswerLimit: TimeInterval = 0.3
 
-    /// How far off rest, as a fraction of the bar's height, still counts as at rest.
+    /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
     /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.

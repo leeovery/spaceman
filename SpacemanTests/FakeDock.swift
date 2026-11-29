@@ -12,8 +12,8 @@ import XCTest
 @testable import Spaceman
 
 /// How the Dock lays a screen's Spaces Bar out on macOS 26, and where each figure comes from: measured on the owner's
-/// 2560x1440 primary and 1728x1117 built-in displays, as `MissionControlLabelsTests` and `DockMotion` record, or
-/// invented where nothing was measured.
+/// 2560x1440 primary and 1728x1117 built-in displays, as `BarGeometryTests`, `MissionControlLabelsTests` and
+/// `DockMotion` record, or invented where nothing was measured.
 struct DockMeasures {
     /// The bar of names' height (measured), and how far below the bar's top its captions' middles sit.
     let namesHeight: CGFloat
@@ -49,7 +49,7 @@ struct DockMeasures {
 
     /// The built-in's: its names row 72pt and its thumbnails' bar 164pt (both measured); the rest invented, as on the
     /// primary: captions 20pt above the names row's foot, thumbnails filling the screen as there, at most 140 wide
-    /// (`testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
+    /// (`BarGeometryTests.testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
     /// primary's measurements, 107 with neighbours at 68 for the 83 of 16.
     static let builtIn = DockMeasures(
         namesHeight: 72, namesCaptionY: 52, thumbnailsHeight: 164, measuredWidths: [:], widestThumbnail: 140,
