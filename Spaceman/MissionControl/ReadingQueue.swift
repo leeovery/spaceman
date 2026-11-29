@@ -20,10 +20,6 @@ final class ReadingQueue {
         var labelsUnnamed = false
     }
 
-    /// The readers' shared cadence: each re-measures the bars this often while the bar rests, for reorders and
-    /// renames. The queue itself never reads it.
-    static let measureInterval: TimeInterval = 0.5
-
     private let queue: DispatchQueue
     /// The clock the readings are stamped by, asked on the requesting thread and on the queue.
     private let now: () -> TimeInterval

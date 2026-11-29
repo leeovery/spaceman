@@ -468,7 +468,7 @@ final class FakeDockReader: BarReader {
                     return reading(now.frame)
                 }
             }
-            let due = read.force || read.remeasure && time - lastMeasured >= ReadingQueue.measureInterval
+            let due = read.force || read.remeasure && time - lastMeasured >= BarFollower.measureInterval
             if !reshaped, !shifted, !due, followThumbnails(read.magnification, in: truth, note: note) {
                 return reading(now.frame)
             }
