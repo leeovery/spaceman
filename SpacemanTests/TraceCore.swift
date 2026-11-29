@@ -504,6 +504,33 @@ class TraceRun {
     private var frames = 0
     private var nextPolls: [Int: TimeInterval] = [:]
 
+    /// Mail, Code and Music named and coloured on the primary, Notes, Photos and Chat on the built-in, the rest never
+    /// named; Music and Notes the current spaces.
+    static let storedNames = [
+        "101": SpaceNameInfo(spaceNum: 1, spaceName: "Mail", spaceLabel: "1", colorHex: "E5484D"),
+        "102": SpaceNameInfo(spaceNum: 2, spaceName: "Code", spaceLabel: "2", colorHex: "3E63DD"),
+        "103": SpaceNameInfo(spaceNum: 3, spaceName: "Music", spaceLabel: "3", colorHex: "30A46C"),
+        "201": SpaceNameInfo(spaceNum: 1, spaceName: "Notes", spaceLabel: "1", colorHex: "8E4EC6"),
+        "203": SpaceNameInfo(spaceNum: 3, spaceName: "Photos", spaceLabel: "3", colorHex: "F76B15"),
+        "206": SpaceNameInfo(spaceNum: 6, spaceName: "Chat", spaceLabel: "6", colorHex: "12A594"),
+    ]
+
+    /// Each display's spaces, left to right: `desktops` on the first of `screens`, spaces 101 on, and `otherDesktops`
+    /// on each other, 201 on, 301 on and so on.
+    static func spaces(desktops: Int, on screens: [ScreenInfo], otherDesktops: Int) -> [CGDirectDisplayID: [String]] {
+        var spaces: [CGDirectDisplayID: [String]] = [:]
+        for (index, screen) in screens.enumerated() {
+            let count = index == 0 ? desktops : otherDesktops
+            spaces[screen.displayID] = (1...count).map { "\(100 * (index + 1) + $0)" }
+        }
+        return spaces
+    }
+
+    /// The current spaces of those shown, as `storedNames` has them.
+    static func currentSpaces(among spaces: [CGDirectDisplayID: [String]]) -> Set<String> {
+        Set(["103", "201"].filter { id in spaces.values.contains { $0.contains(id) } })
+    }
+
     init(system: FakeSystem, frameRate: Double) {
         self.system = system
         frameDuration = 1 / frameRate

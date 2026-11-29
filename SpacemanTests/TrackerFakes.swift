@@ -82,6 +82,8 @@ final class FakeSystem {
     var host = SpacesBarHost.dock
     /// The apps running, by bundle ID, with their processes.
     var runningApps = [SpacesBarHost.dock.bundleID: dockPID]
+    /// Whether every display shows the same spaces, as when mirrored.
+    var displaysShareSpaces = false
     var mouseLocation = NSPoint(x: 1280, y: 720)
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
@@ -148,7 +150,7 @@ final class FakeSystem {
             screens: { [unowned self] in self.screens },
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
-            displaysShareSpaces: { false },
+            displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
             host: host,
             features: host.features,
             spacesBars: { _ in [] },

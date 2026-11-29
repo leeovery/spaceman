@@ -99,6 +99,9 @@
 		a1b7c3d9e2f40618b5c7d2e9 /* MissionControlTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */; };
 		2b34d7731a90fc15bf9c756f /* FakeDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0c1395795e43b4b42af09f91 /* FakeDock.swift */; };
 		718e2991f101e05feef5bac9 /* DockTraceHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */; };
+		196f24be6ce51cbc7728c46f /* FakeWindowManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = cdc8464ea5dedaafadf38cb7 /* FakeWindowManager.swift */; };
+		8b62f2178817d4edb0c17560 /* WindowManagerTraceHarness.swift in Sources */ = {isa = PBXBuildFile; fileRef = bef7ddbc1d718a6a2dba7f56 /* WindowManagerTraceHarness.swift */; };
+		92c9b4ea670342ad369e5a8c /* WindowManagerTraceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92eb2151edc543ec5d0cfb23 /* WindowManagerTraceTests.swift */; };
 		aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60d1d019c0c127baccfa5b50 /* TraceCore.swift */; };
 		ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */; };
 		b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */; };
@@ -147,6 +150,9 @@
 		3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlTraceTests.swift; path = SpacemanTests/MissionControlTraceTests.swift; sourceTree = "<group>"; };
 		0c1395795e43b4b42af09f91 /* FakeDock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FakeDock.swift; path = SpacemanTests/FakeDock.swift; sourceTree = "<group>"; };
 		9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DockTraceHarness.swift; path = SpacemanTests/DockTraceHarness.swift; sourceTree = "<group>"; };
+		cdc8464ea5dedaafadf38cb7 /* FakeWindowManager.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FakeWindowManager.swift; path = SpacemanTests/FakeWindowManager.swift; sourceTree = "<group>"; };
+		bef7ddbc1d718a6a2dba7f56 /* WindowManagerTraceHarness.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WindowManagerTraceHarness.swift; path = SpacemanTests/WindowManagerTraceHarness.swift; sourceTree = "<group>"; };
+		92eb2151edc543ec5d0cfb23 /* WindowManagerTraceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WindowManagerTraceTests.swift; path = SpacemanTests/WindowManagerTraceTests.swift; sourceTree = "<group>"; };
 		60d1d019c0c127baccfa5b50 /* TraceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TraceCore.swift; path = SpacemanTests/TraceCore.swift; sourceTree = "<group>"; };
 		23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlLabelStyleTests.swift; path = SpacemanTests/MissionControlLabelStyleTests.swift; sourceTree = "<group>"; };
 		0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpacesBarHostTests.swift; path = SpacemanTests/SpacesBarHostTests.swift; sourceTree = "<group>"; };
@@ -294,6 +300,9 @@
 				3f8e1c6a9b2d4e7f0a1c5b38 /* MissionControlTraceTests.swift */,
 				0c1395795e43b4b42af09f91 /* FakeDock.swift */,
 				9e0f4e81c2ddd2bcbaf516b6 /* DockTraceHarness.swift */,
+				cdc8464ea5dedaafadf38cb7 /* FakeWindowManager.swift */,
+				bef7ddbc1d718a6a2dba7f56 /* WindowManagerTraceHarness.swift */,
+				92eb2151edc543ec5d0cfb23 /* WindowManagerTraceTests.swift */,
 				60d1d019c0c127baccfa5b50 /* TraceCore.swift */,
 				23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */,
 				0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */,
@@ -645,6 +654,9 @@
 				a1b7c3d9e2f40618b5c7d2e9 /* MissionControlTraceTests.swift in Sources */,
 				2b34d7731a90fc15bf9c756f /* FakeDock.swift in Sources */,
 				718e2991f101e05feef5bac9 /* DockTraceHarness.swift in Sources */,
+				196f24be6ce51cbc7728c46f /* FakeWindowManager.swift in Sources */,
+				8b62f2178817d4edb0c17560 /* WindowManagerTraceHarness.swift in Sources */,
+				92c9b4ea670342ad369e5a8c /* WindowManagerTraceTests.swift in Sources */,
 				aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */,
 				ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */,
 				b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */,

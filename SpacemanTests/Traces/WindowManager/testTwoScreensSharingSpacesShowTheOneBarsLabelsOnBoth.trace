@@ -1,0 +1,41 @@
+0.0000 labels on: polls every 0.050s, recorder starts
+0.0100 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00
+0.0530 poll: asks for com.apple.WindowManager, finds a bar, reads bar 1's 15 buttons
+  render r0.0000:
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 634.25,20.50 max 88.00 bar 0.00 colour E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 726.25,20.50 max 88.00 bar 0.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 818.25,20.50 max 88.00 bar 0.00 colour 30A46C
+    104 "Desktop 4" on 0,0 2560x1440 at 910.25,20.50 max 88.00 bar 0.00 colour none
+    105 "Desktop 5" on 0,0 2560x1440 at 1002.25,20.50 max 88.00 bar 0.00 colour none
+    106 "Desktop 6" on 0,0 2560x1440 at 1094.25,20.50 max 88.00 bar 0.00 colour none
+    107 "Desktop 7" on 0,0 2560x1440 at 1186.25,20.50 max 88.00 bar 0.00 colour none
+    108 "Desktop 8" on 0,0 2560x1440 at 1278.25,20.50 max 88.00 bar 0.00 colour none
+    109 "Desktop 9" on 0,0 2560x1440 at 1370.25,20.50 max 88.00 bar 0.00 colour none
+    110 "Desktop 10" on 0,0 2560x1440 at 1462.25,20.50 max 88.00 bar 0.00 colour none
+    111 "Desktop 11" on 0,0 2560x1440 at 1554.25,20.50 max 88.00 bar 0.00 colour none
+    112 "Desktop 12" on 0,0 2560x1440 at 1646.25,20.50 max 88.00 bar 0.00 colour none
+    113 "Desktop 13" on 0,0 2560x1440 at 1738.25,20.50 max 88.00 bar 0.00 colour none
+    114 "Desktop 14" on 0,0 2560x1440 at 1830.25,20.50 max 88.00 bar 0.00 colour none
+    115 "Desktop 15" on 0,0 2560x1440 at 1922.25,20.50 max 88.00 bar 0.00 colour none
+    101 "Mail" over "Desktop 1" on 2560,904 1728x1117 at 2780.00,924.50 max 88.00 bar 0.00 colour E5484D
+    102 "Code" over "Desktop 2" on 2560,904 1728x1117 at 2872.00,924.50 max 88.00 bar 0.00 colour 3E63DD
+    103 "Music" over "Desktop 3" on 2560,904 1728x1117 at 2964.00,924.50 max 88.00 bar 0.00 colour 30A46C
+    104 "Desktop 4" on 2560,904 1728x1117 at 3056.00,924.50 max 88.00 bar 0.00 colour none
+    105 "Desktop 5" on 2560,904 1728x1117 at 3148.00,924.50 max 88.00 bar 0.00 colour none
+    106 "Desktop 6" on 2560,904 1728x1117 at 3240.00,924.50 max 88.00 bar 0.00 colour none
+    107 "Desktop 7" on 2560,904 1728x1117 at 3332.00,924.50 max 88.00 bar 0.00 colour none
+    108 "Desktop 8" on 2560,904 1728x1117 at 3424.00,924.50 max 88.00 bar 0.00 colour none
+    109 "Desktop 9" on 2560,904 1728x1117 at 3516.00,924.50 max 88.00 bar 0.00 colour none
+    110 "Desktop 10" on 2560,904 1728x1117 at 3608.00,924.50 max 88.00 bar 0.00 colour none
+    111 "Desktop 11" on 2560,904 1728x1117 at 3700.00,924.50 max 88.00 bar 0.00 colour none
+    112 "Desktop 12" on 2560,904 1728x1117 at 3792.00,924.50 max 88.00 bar 0.00 colour none
+    113 "Desktop 13" on 2560,904 1728x1117 at 3884.00,924.50 max 88.00 bar 0.00 colour none
+    114 "Desktop 14" on 2560,904 1728x1117 at 3976.00,924.50 max 88.00 bar 0.00 colour none
+    115 "Desktop 15" on 2560,904 1728x1117 at 4068.00,924.50 max 88.00 bar 0.00 colour none
+    drawn 101 634.25,20.50 102 726.25,20.50 103 818.25,20.50 104 910.25,20.50 105 1002.25,20.50 106 1094.25,20.50
+      107 1186.25,20.50 108 1278.25,20.50 109 1370.25,20.50 110 1462.25,20.50 111 1554.25,20.50 112 1646.25,20.50
+      113 1738.25,20.50 114 1830.25,20.50 115 1922.25,20.50 101 2780.00,924.50 102 2872.00,924.50
+      103 2964.00,924.50 104 3056.00,924.50 105 3148.00,924.50 106 3240.00,924.50 107 3332.00,924.50
+      108 3424.00,924.50 109 3516.00,924.50 110 3608.00,924.50 111 3700.00,924.50 112 3792.00,924.50
+      113 3884.00,924.50 114 3976.00,924.50 115 4068.00,924.50
+0.1030 poll: finds a bar, reads bar 1's 15 buttons, render r0.0000, same labels
