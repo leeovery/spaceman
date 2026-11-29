@@ -54,6 +54,14 @@ enum SpacesBarHost {
         }
     }
 
+    /// How the host moves the bar where it reports only where the bar ends up, as the labels replay it.
+    var motion: BarMotion {
+        switch self {
+        case .dock: return DockMotion.motion
+        case .windowManager: return WindowManagerMotion.motion
+        }
+    }
+
     /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
     /// as the poll does. Any thread.
     func bars(in app: AXUIElement) -> [AXUIElement] {

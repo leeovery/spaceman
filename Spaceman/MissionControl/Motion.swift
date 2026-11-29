@@ -3,7 +3,7 @@
 //  Spaceman
 //
 //  What a replayed motion is made of: when it starts after the event it is timed from, how long it
-//  takes and the curve it follows, and the moves, shifts and slides that one timing drives.
+//  takes and the curve it follows, and the moves, shifts and slides those timings drive.
 //
 
 import Foundation
@@ -36,10 +36,53 @@ struct MotionTiming: Equatable {
     }
 }
 
+/// When a move runs on each axis: on one timing across and down alike, or on one each.
+enum MoveTiming: Equatable {
+    case both(MotionTiming)
+    case perAxis(x: MotionTiming, y: MotionTiming)
+
+    /// The timing across.
+    var x: MotionTiming {
+        switch self {
+        case .both(let timing), .perAxis(let timing, _): return timing
+        }
+    }
+
+    /// The timing down.
+    var y: MotionTiming {
+        switch self {
+        case .both(let timing), .perAxis(_, let timing): return timing
+        }
+    }
+
+    /// How long after the event it is timed from the move starts on either axis.
+    var delay: TimeInterval {
+        switch self {
+        case .both(let timing): return timing.delay
+        case .perAxis(let x, let y): return min(x.delay, y.delay)
+        }
+    }
+
+    /// How long the move takes from its start until it has ended on both axes.
+    var duration: TimeInterval {
+        switch self {
+        case .both(let timing): return timing.duration
+        case .perAxis(let x, let y): return max(x.delay + x.duration, y.delay + y.duration) - delay
+        }
+    }
+
+    func end(from reference: TimeInterval) -> TimeInterval {
+        switch self {
+        case .both(let timing): return timing.end(from: reference)
+        case .perAxis(let x, let y): return max(x.end(from: reference), y.end(from: reference))
+        }
+    }
+}
+
 /// A replayed move of one label, as an offset in points from where it is placed (y down, as in
 /// Accessibility): `from` at the start, nothing at the end.
 struct TimedMove: Equatable {
-    let timing: MotionTiming
+    let timing: MoveTiming
     let reference: TimeInterval
     let from: CGVector
 
@@ -52,8 +95,8 @@ struct TimedMove: Equatable {
 
     /// The offset at `time`.
     func offset(at time: TimeInterval) -> CGVector {
-        let left = 1 - timing.progress(at: time, from: reference)
-        return CGVector(dx: from.dx * left, dy: from.dy * left)
+        CGVector(dx: from.dx * (1 - timing.x.progress(at: time, from: reference)),
+                 dy: from.dy * (1 - timing.y.progress(at: time, from: reference)))
     }
 
     func earlier(by lead: TimeInterval) -> TimedMove {
@@ -63,9 +106,18 @@ struct TimedMove: Equatable {
     /// The offset at `steps + 1` evenly spaced moments from the move's start to its end.
     func keyframes(steps: Int) -> [CGVector] {
         (0...steps).map { step in
-            let left = 1 - CGFloat(timing.curve.value(at: Double(step) / Double(steps)))
+            let fraction = Double(step) / Double(steps)
+            guard case .both(let both) = timing else { return offset(at: start + fraction * timing.duration) }
+            let left = 1 - CGFloat(both.curve.value(at: fraction))
             return CGVector(dx: from.dx * left, dy: from.dy * left)
         }
+    }
+}
+
+extension TimedMove {
+    /// A move on `timing` across and down alike.
+    init(timing: MotionTiming, reference: TimeInterval, from: CGVector) {
+        self.init(timing: .both(timing), reference: reference, from: from)
     }
 }
 

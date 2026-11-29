@@ -156,6 +156,7 @@ final class FakeSystem {
             geometry: host.geometry(tunedBy: defaults) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             },
+            motion: host.motion,
             spacesBars: { _ in [] },
             barButtons: { _ in [] },
             defaults: defaults,

@@ -127,6 +127,13 @@ struct TraceFormat {
         return "[\(TraceLog.number(timing.delay, 3))+\(TraceLog.number(timing.duration, 3)) c\(points)]"
     }
 
+    func timing(_ timing: MoveTiming) -> String {
+        switch timing {
+        case .both(let both): return self.timing(both)
+        case .perAxis(let x, let y): return "x" + self.timing(x) + " y" + self.timing(y)
+        }
+    }
+
     func slide(_ slide: TimedSlide) -> String {
         "\(TraceLog.number(slide.from, 4))>\(TraceLog.number(slide.to, 4)) at \(log.seconds(slide.reference)) "
             + timing(slide.timing)

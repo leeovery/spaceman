@@ -66,4 +66,13 @@ enum DockMotion {
     /// when each caption went under it: evenly over 0.2s, three starting 42-54ms after the click and
     /// two later, at 94 and 134ms, so this starts with the earlier ones.
     static let zoom = MotionTiming(delay: 0.048, duration: 0.196, curve: CubicBezier(0, 0, 1, 1))
+    /// How long after a dragged thumbnail is let go its caption shows: when it has settled in its place.
+    /// Filmed on macOS 26.7 at 0.24-0.27s after two drops, before the window server says so.
+    static let dropSettle: TimeInterval = 0.25
+
+    /// The Dock's motion, every one replayed.
+    static let motion = BarMotion(
+        open: open, close: close, closeExpanded: closeExpanded, clickClose: clickClose, choose: choose,
+        reverse: reverse, shift: shift, grow: GrowMotion(thumbnails: .both(expand), captions: .both(growCaptions)),
+        add: add, remove: remove, makeRoom: makeRoom, zoom: zoom, dropSettle: dropSettle)
 }
