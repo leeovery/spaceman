@@ -16,12 +16,14 @@ extension MissionControlLabels {
         mirrorToOtherScreens mirror: Bool,
         screens: [ScreenInfo]
     ) -> [Caption] {
-        // WindowManager's Accessibility puts each button's centre at its frame's origin.
-        let found = environment.source.buttons(in: bar).map {
-            (element: $0.element, frame: $0.frame.centredOnOrigin(), title: $0.title)
+        let host = environment.source
+        guard let barFrame = host.ax.frame(of: bar) else { return [] }
+        let raw = host.buttons(in: bar)
+        let found = zip(raw, host.normaliser.rects(of: raw.map(\.frame), on: barFrame)).map {
+            (element: $0.element, frame: $1, title: $0.title)
         }
-        let centres = environment.source.geometry.captionCentres(
-            below: found.map(\.frame), labelHeight: environment.textMetrics.labelHeight)
+        let centres = host.geometry.captionCentres(
+            below: found.map(\.frame), on: barFrame, labelHeight: environment.textMetrics.labelHeight)
         guard let first = centres.first, let last = centres.last else { return [] }
         let source = screens.first { $0.frame.contains(first) }
         let fallbackWidth = found.first?.frame.width ?? 0

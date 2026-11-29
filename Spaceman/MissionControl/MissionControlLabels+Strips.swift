@@ -49,7 +49,8 @@ extension MissionControlLabels {
         let hovered = CaptionToMatch(
             key: capture.key,
             centre: environment.source.geometry.captionCentres(
-                below: bar.buttons.map(\.frame), labelHeight: environment.textMetrics.labelHeight)[capture.place],
+                below: bar.buttons.map(\.frame), on: bar.frame, labelHeight: environment.textMetrics.labelHeight
+            )[capture.place],
             barTop: CaptionStrips.depthTop(of: bar, geometry: environment.source.geometry), barBottom: bar.frame.maxY,
             maxWidth: 2 * thumbnail.frame.width,
             covers: thumbnail.title, name: "")

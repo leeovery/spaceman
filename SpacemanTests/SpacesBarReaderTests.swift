@@ -2,7 +2,8 @@
 //  SpacesBarReaderTests.swift
 //  SpacemanTests
 //
-//  The reader as it runs live, its read queue, read logic and clock together, over a fake Dock's Accessibility.
+//  The reader as it runs live, its read queue, read logic and clock together, over a fake Dock's Accessibility and a
+//  fake WindowManager's.
 //
 
 import XCTest
@@ -185,6 +186,121 @@ final class SpacesBarReaderTests: XCTestCase {
         XCTAssertEqual(screen(CGRect(x: 0, y: -1117, width: 1728, height: 40)), "FAKE-ABOVE")
         XCTAssertEqual(screen(CGRect(x: 2560, y: 868, width: 1728, height: 72)), "FAKE-BUILT-IN")
         XCTAssertNil(screen(CGRect(x: 9000, y: 9000, width: 100, height: 40)))
+    }
+
+    // MARK: - WindowManager
+
+    /// The spaces of a bar of `count` desktops, by place.
+    private func spaces(_ count: Int) -> [String] {
+        (1...count).map { "\(100 + $0)" }
+    }
+
+    /// The environment of `system`, which the test keeps, as on WindowManager, read through `windowManager`, listing
+    /// `count` spaces, every one labelled.
+    private func windowManagersEnvironment(
+        _ windowManager: FakeWindowManagerAccessibility, spaces count: Int, of system: FakeSystem
+    ) -> TrackerEnvironment {
+        system.host = .windowManager
+        var environment = system.environment()
+        let spaces = spaces(count)
+        environment.spaceOrder = { _ in spaces }
+        environment.storedNames = { [:] }
+        environment.source.ax = windowManager
+        return environment
+    }
+
+    private let windowManagersSubject = ReadingQueue.Subject(
+        pid: FakeWindowManagerAccessibility.pid, screens: [FakeSystem.screen], labelsUnnamed: true)
+
+    /// The reader built by WindowManager's own source, on its queue, reads its names row at 16 as B0's probe found it,
+    /// through the source's finding and normaliser: the bar's group as it is, on the screen holding its foot, though
+    /// its names reach above it; each name the rect about its centre, its label 53pt below that; the current desktop
+    /// selected; no button that adds a desktop.
+    func testWindowManagersReaderReadsItsNamesRowAsItsSourceHasIt() throws {
+        let windowManager = FakeWindowManagerAccessibility()
+        let names = WindowManagerBar.names(16)
+        windowManager.shown = .init(bars: [names], selected: [FakeSystem.screen.displayID: 14])
+        let system = FakeSystem(defaults: defaults)
+        var environment = windowManagersEnvironment(windowManager, spaces: 16, of: system)
+        environment.now = TickingClock().now
+        let make = try XCTUnwrap(environment.source.makeReader)
+        let reader = make(environment)
+
+        reader.begin(windowManagersSubject)
+        reader.request(remeasure: true) { _ in false }
+        let reading = reader.latest(waitingUpTo: 5)
+
+        let layout = try XCTUnwrap(reading.layouts.first)
+        XCTAssertEqual(reading.layouts.count, 1)
+        XCTAssertEqual(layout.frame, CGRect(x: 0, y: 0, width: 2560, height: 40))
+        XCTAssertEqual(layout.screen, FakeSystem.screen.frame)
+        XCTAssertEqual(layout.buttons.map(\.frame), names.buttonFrames.map { $0.centredOnOrigin() })
+        XCTAssertEqual(layout.buttons.map(\.title), names.titles)
+        XCTAssertEqual(layout.firstButtonX, 586.5)
+        XCTAssertEqual(layout.lastButtonX, 1970)
+        XCTAssertEqual(layout.captions.map(\.centre), names.buttonFrames.map { CGPoint(x: $0.minX, y: 20.5) })
+        XCTAssertEqual(layout.captions.map(\.name), names.titles)
+        XCTAssertEqual(layout.spaceIDs, spaces(16))
+        XCTAssertEqual(reading.selected, [14])
+        XCTAssertNil(layout.addButton)
+        XCTAssertNil(reading.mismatch)
+    }
+
+    /// Over the fake reader, its read timed by the fake WindowManager's calls: 15's thumbnails, read as measured,
+    /// are moved to where the film has them, their captions under them, and the strip sliding back from where it was
+    /// entered at x 600 is a shift by as far as Accessibility has it slide, its rects moved with it, as the measure
+    /// would place them.
+    func testFifteensThumbnailsAreReadWhereTheFilmHasThemAndSlideBackAsAShift() throws {
+        let windowManager = FakeWindowManagerAccessibility()
+        let entered = WindowManagerBar.thumbnails(15, dx: 456)
+        windowManager.shown.bars = [entered]
+        let system = FakeSystem(defaults: defaults)
+        let environment = windowManagersEnvironment(windowManager, spaces: 15, of: system)
+        let reader = FakeWindowManagerReader(environment: environment, accessibility: windowManager)
+        var notes: [String] = []
+        reader.onRead = { notes.append($0) }
+        let normalised = { (bar: WindowManagerBar) in
+            RowNormaliser.windowManager.rects(of: bar.buttonFrames, on: bar.frame)
+        }
+
+        reader.begin(windowManagersSubject)
+        reader.request(remeasure: false) { _ in false }
+        let measured = try XCTUnwrap(reader.latest(waitingUpTo: 0.01).layouts.first)
+        XCTAssertEqual(measured.buttons.map(\.frame), normalised(entered))
+        XCTAssertEqual(measured.buttons.first?.frame.midX ?? 0, 600 - 0.75, accuracy: 1e-9)
+        XCTAssertEqual(measured.captions.map(\.centre.x), measured.buttons.map(\.frame.midX))
+
+        reader.show { $0.bars = [.thumbnails(15)] }
+        reader.request(remeasure: false) { _ in false }
+        let slid = try XCTUnwrap(reader.latest(waitingUpTo: 0.01).layouts.first)
+
+        XCTAssertEqual(notes, ["window manager measures", "window manager answers in 1ms",
+                               "window manager moves the layout -456.0"])
+        for (rect, expected) in zip(slid.buttons.map(\.frame), normalised(.thumbnails(15))) {
+            XCTAssertEqual(rect.minX, expected.minX, accuracy: 1e-9)
+        }
+        XCTAssertEqual(slid.buttons.first?.frame.midX ?? 0, 143.2, accuracy: 0.1)
+    }
+
+    /// 16's magnified row, as the probe read it, is read where Accessibility centres it, unmoved, a caption under each
+    /// thumbnail, and is a bar of thumbnails the reader follows one by one until it is known not to magnify.
+    func testSixteensMagnifiedRowIsReadAsAccessibilityCentresIt() throws {
+        let windowManager = FakeWindowManagerAccessibility()
+        let magnified = WindowManagerBar.thumbnails(16)
+        windowManager.shown.bars = [magnified]
+        let system = FakeSystem(defaults: defaults)
+        let environment = windowManagersEnvironment(windowManager, spaces: 16, of: system)
+        let reader = FakeWindowManagerReader(environment: environment, accessibility: windowManager)
+        let follows = BarMagnification(geometry: environment.source.geometry).follows
+
+        reader.begin(windowManagersSubject)
+        reader.request(remeasure: false, follows: follows)
+        let layout = try XCTUnwrap(reader.latest(waitingUpTo: 0.01).layouts.first)
+
+        XCTAssertTrue(follows(layout))
+        XCTAssertEqual(layout.buttons.map(\.frame), magnified.buttonFrames.map { $0.centredOnOrigin() })
+        XCTAssertEqual(layout.captions.count, 16)
+        XCTAssertNil(layout.addButton)
     }
 
     /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from

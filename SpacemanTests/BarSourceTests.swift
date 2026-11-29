@@ -100,8 +100,18 @@ final class BarSourceTests: XCTestCase {
         }
     }
 
+    /// The Dock's frames are rects already; WindowManager's are turned from centres, and moved at 15.
+    func testEachHostsSourceNormalisesItsFramesAsItsAccessibilityGivesThem() {
+        let raw = CGRect(x: 144, y: 77.5, width: 160.27, height: 108.81)
+        let bar = CGRect(x: 0, y: 0, width: 2560, height: 146)
+        XCTAssertEqual(BarSource.dock().normaliser.rects(of: [raw], on: bar), [raw])
+        XCTAssertEqual(windowManager.normaliser.rects(of: [raw], on: bar),
+                       RowNormaliser.windowManager.rects(of: [raw], on: bar))
+        XCTAssertNotEqual(windowManager.normaliser.rects(of: [raw], on: bar), [raw])
+    }
+
     /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
-    /// B1a gives WindowManager its reader before B1b turns tracking on.
+    /// WindowManager has its reader before B1b turns tracking on.
     func testEveryHostThatTracksPerFrameHasAReader() {
         for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
             XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")

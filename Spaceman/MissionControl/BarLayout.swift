@@ -76,7 +76,7 @@ struct BarLayout {
     func placing(_ bar: BarLayout, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout {
         var placed = self
         placed.spaceIDs = bar.spaceIDs
-        let centres = geometry.captionCentres(below: buttons.map(\.frame), labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: buttons.map(\.frame), on: frame, labelHeight: labelHeight)
         placed.captions = bar.captions.compactMap { caption in
             guard centres.indices.contains(caption.index) else { return nil }
             var moved = caption
@@ -102,7 +102,7 @@ struct BarLayout {
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = raw.first?.minX
         followed.lastButtonX = raw.last?.minX
-        let centres = geometry.captionCentres(below: frames, labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: frames, on: frame, labelHeight: labelHeight)
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
@@ -153,8 +153,8 @@ struct BarLayout {
     ) -> BarLayout {
         var layout = self
         layout.captions = CaptionMatcher.captions(
-            buttons.map { ($0.element, $0.frame, $0.title) }, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed,
-            storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
+            buttons.map { ($0.element, $0.frame, $0.title) }, in: frame, spaceIDs: spaceIDs,
+            labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
         ).captions
         return layout
     }

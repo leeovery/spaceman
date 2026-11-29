@@ -25,29 +25,30 @@ struct CaptionMatcher {
     /// The names and colours given to spaces, by ManagedSpaceID.
     let storedNames: () -> [String: SpaceNameInfo]
 
-    /// The captions of one Spaces Bar on `screen`, and every thumbnail's space when they match; a caption can sit above
-    /// its screen while the bar slides in or out.
+    /// The captions of the thumbnails `found` in one Spaces Bar, whose frame is `bar`, on `screen`, and every
+    /// thumbnail's space when they match; a caption can sit above its screen while the bar slides in or out.
     func captions(
-        _ found: [AXButton], on screen: ScreenInfo, labelsUnnamed: Bool
+        _ found: [AXButton], in bar: CGRect, on screen: ScreenInfo, labelsUnnamed: Bool
     ) -> (captions: [Caption], spaceIDs: [String], mismatch: String?) {
         let spaceIDs = spaceOrder(screen.uuid)
         let result = Self.captions(
-            found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames(), geometry: geometry,
-            labelHeight: labelHeight)
+            found, in: bar, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames(),
+            geometry: geometry, labelHeight: labelHeight)
         return (result.captions, spaceIDs.count == found.count ? spaceIDs : [], result.mismatch)
     }
 
-    /// The captions of thumbnails `found` showing the spaces `spaceIDs`, placed by `geometry`, a label being
-    /// `labelHeight` tall.
+    /// The captions of thumbnails `found` in a bar whose frame is `bar`, showing the spaces `spaceIDs`, placed by
+    /// `geometry`, a label being `labelHeight` tall.
     static func captions(
         _ found: [AXButton],
+        in bar: CGRect,
         spaceIDs: [String],
         labelsUnnamed: Bool,
         storedNames: [String: SpaceNameInfo],
         geometry: BarGeometry,
         labelHeight: CGFloat
     ) -> (captions: [Caption], mismatch: String?) {
-        let centres = geometry.captionCentres(below: found.map(\.frame), labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: found.map(\.frame), on: bar, labelHeight: labelHeight)
         return match(found, centres: centres, fallbackWidth: found.first?.frame.width ?? 0, spaceIDs: spaceIDs,
                      labelsUnnamed: labelsUnnamed, storedNames: storedNames)
     }

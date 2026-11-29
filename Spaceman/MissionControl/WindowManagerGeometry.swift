@@ -7,16 +7,15 @@
 
 import AppKit
 
-/// WindowManager's Spaces Bar on macOS 27, its frames rects on screen as its row normaliser is to turn them from
-/// Accessibility's, whose origins are each button's centre. Only where the poll draws the labels of a bar at rest is
-/// answered yet.
+/// WindowManager's Spaces Bar on macOS 27, as filmed at 15 and 16 desktops on a 2560x1440 primary
+/// (`tools/measure/notes/macos27-bar.md`). Its frames are rects on screen, as its row normaliser makes them from
+/// Accessibility's, whose origins are each button's centre; which row a bar shows is its `WindowManagerRow`'s.
 ///
 /// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
-/// with the step that films it, and a fail-safe answer comes back. Some fail-safes hide labels: `hover` and
-/// `hoverPasses`, and `retraction` with `travel`. `hoverCaptionDelay`'s draws none beside the hovered one. The rest
-/// would misplace them if reached: `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`,
-/// `closeButton`, whose nil falls through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels
-/// put with no reflow.
+/// with the step that films it, and a fail-safe answer comes back. `hoverCaptionDelay`'s draws no label beside the
+/// hovered one. The rest would misplace labels if reached: `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`,
+/// whose nil falls through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no
+/// reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -26,16 +25,26 @@ struct WindowManagerGeometry: BarGeometry {
     /// `BarSource.windowManager` has it.
     let reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void
 
-    /// How far below a button's centre its caption sits, measured by ActiveSpace on macOS 27.0.
+    /// How far below a name's centre its caption's label sits, measured by ActiveSpace on macOS 27.0. The tuning key
+    /// moves every caption as far off its place as it is off this.
     static let captionDrop: CGFloat = 53
+    /// How far above a caption's baseline its label's middle sits, on every row: where `captionDrop` puts it under a
+    /// name, whose 129pt cell's bottom the film has 6.0pt below the baseline, and which cover.py passes at rest.
+    static let labelAboveBaseline: CGFloat = 5.5
+    /// How far the names row's labels rise as it closes: fitted on its band's edge over four closes, the end left free
+    /// (inferred; the band shows until 38pt of rise).
+    static let namesTravel: CGFloat = 44
 
     // MARK: Captions
 
-    /// `captionDrop` below each button's centre, or as far as the tuning key says, read each time a row is placed.
-    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint] {
-        let offset = tuning.object(forKey: "missionControlCaptionOffset") as? Double
-        let drop = offset.map { CGFloat($0) } ?? Self.captionDrop
-        return frames.map { CGPoint(x: $0.midX, y: $0.midY + drop) }
+    /// Each caption `labelAboveBaseline` above its baseline as the bar's row has it, across at its cell's middle, as
+    /// far moved as the tuning key says, read each time a row is placed. The film has a name's caption within 0.2pt of
+    /// its cell's middle, and a thumbnail's within 0.5pt of its picture's, which is its cell's once normalised.
+    func captionCentres(below frames: [CGRect], on bar: CGRect, labelHeight: CGFloat) -> [CGPoint] {
+        let row = WindowManagerRow(cells: frames, bar: bar)
+        let tuned = (tuning.object(forKey: "missionControlCaptionOffset") as? Double).map { CGFloat($0) }
+        let moved = (tuned ?? Self.captionDrop) - Self.captionDrop
+        return frames.map { CGPoint(x: $0.midX, y: row.captionBaseline(under: $0) - Self.labelAboveBaseline + moved) }
     }
 
     /// No ceiling: a plate starts at the bar's top, as where its thumbnail isn't known.
@@ -46,34 +55,51 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: The bar
 
-    /// The names row, which never magnifies, grows or closes as thumbnails do.
     func showsThumbnails(_ bar: BarLayout) -> Bool {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: false)
+        !WindowManagerRow.showsNames(bar.frame)
     }
 
-    /// Gone, so the labels go with it.
+    /// How far the bar's group has risen off `screen`, as a fraction of its travel: 0 at rest, where the film has the
+    /// group's top at the screen's, 1 gone. What AX's group does as the bar closes is unfilmed (R28).
     func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: 1)
+        min(max((screen.minY - bar.minY) / travel(ofBar: bar), 0), 1)
     }
 
+    /// The names row's `namesTravel`; the thumbnails' the bar's height, their band 146.5pt tall in the film, rising
+    /// under the menu bar.
     func travel(ofBar bar: CGRect) -> CGFloat {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: bar.height)
+        WindowManagerRow.showsNames(bar) ? Self.namesTravel : bar.height
     }
 
     // MARK: Hover
 
+    /// Over the bar while the pointer is within its height and width, and on the thumbnail whose picture it is over,
+    /// across alone: the film shows the caption at 16 while the pointer's x is over the picture, on the pictures' row
+    /// and above it alike, and none between two pictures or beside the end ones. A names row has none.
     func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: .off)
+        let top = bar.screen.minY
+        guard (top...(top + bar.frame.height)).contains(pointer.y),
+              (bar.frame.minX...bar.frame.maxX).contains(pointer.x)
+        else { return .off }
+        return .over(pictures(on: bar).firstIndex { $0.contains(pointer.x) })
     }
 
+    /// Each picture's edges, where the hover passes between it and the gap beside it.
     func hoverPasses(on bar: BarLayout) -> [HoverPass] {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: [])
+        pictures(on: bar).enumerated().flatMap { place, picture in
+            [HoverPass(x: picture.lowerBound, from: nil, to: place),
+             HoverPass(x: picture.upperBound, from: place, to: nil)]
+        }
     }
 
     /// Unmeasured: none, so no label is drawn beside the hovered one, until a 120fps film times the caption against
     /// the pointer's crossing. The films so far show it change in one frame, not when.
     var hoverCaptionDelay: Int? {
-        notYetMeasured(until: "B0's 120fps film", answering: nil)
+        notYetMeasured(until: "the 120fps film of the hover's edges", answering: nil)
+    }
+
+    private func pictures(on bar: BarLayout) -> [Range<CGFloat>] {
+        WindowManagerRow(bar).pictures(in: bar.buttons.map(\.frame))
     }
 
     // MARK: Buttons on the thumbnails
@@ -84,9 +110,16 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: Where WindowManager puts the thumbnails
 
-    /// Where they are.
+    /// At 15, the row as Accessibility has it centred on the screen, as the film shows it slide back after the pointer
+    /// leaves a row entered off centre, to Desktop 1 at 143.2. At 16 where they are, as the strip never slides; the
+    /// names row where it is, its middle 1.75pt left of the screen's.
     func centred(_ bar: BarLayout) -> BarLayout {
-        notYetMeasured(until: "B1a, the bar at rest, per frame", answering: bar)
+        let row = WindowManagerRow(bar)
+        guard row == .thumbnails, let first = bar.buttons.first?.frame, let last = bar.buttons.last?.frame
+        else { return bar }
+        let left = first.minX - row.filmShift(at: 0) - bar.screen.minX
+        let right = bar.screen.maxX - (last.maxX - row.filmShift(at: bar.buttons.count - 1))
+        return bar.offsetBy(dx: (right - left) / 2)
     }
 
     /// None, so no move is predicted.

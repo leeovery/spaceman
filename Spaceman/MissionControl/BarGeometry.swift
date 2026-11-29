@@ -18,15 +18,16 @@ import AppKit
 /// frame its own, the bar's its group's. Whether a host's Accessibility frames are corners or centres is its
 /// `RowNormaliser`'s business, which the reader applies before anything else sees them, so the shared middles, hit
 /// tests and containment are right everywhere. So is any correction of where a host's Accessibility puts its
-/// thumbnails against where they show, such as WindowManager's at 15 desktops: there the film has them at
-/// AX − (0.25 + 0.5·n) for Desktop n, which its normaliser is to correct.
+/// thumbnails against where they show, such as WindowManager's at 15 desktops, where the film has them at
+/// AX − (0.25 + 0.5·n) for Desktop n.
 protocol BarGeometry: Sendable {
 
     // MARK: Captions
 
-    /// Where the captions sit under a row of buttons with frames `frames`, left to right, one each, for a label
-    /// `labelHeight` tall: the whole row, as a host can place a caption by the others.
-    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint]
+    /// Where the captions sit under a row of buttons with frames `frames`, left to right, one each, on a bar whose
+    /// frame is `bar`, for a label `labelHeight` tall: the whole row, as a host can place a caption by the others and
+    /// by which kind of bar it is.
+    func captionCentres(below frames: [CGRect], on bar: CGRect, labelHeight: CGFloat) -> [CGPoint]
 
     /// How far below a magnifying bar's top, the bar `barHeight` tall on a screen of `screen`'s size, a label's plate
     /// may start under a thumbnail `thumbnailWidth` wide without cutting into it, its space `current` or not.

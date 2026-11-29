@@ -143,6 +143,7 @@
 		702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ca83cf12a3294746396fb1c /* DockGeometry.swift */; };
 		07d2f9beaea9a9d0c4d25c4c /* WindowManagerGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */; };
 		578f3b1cbebac147174d00ea /* WindowManagerMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */; };
+		1ccce2f80b76b1b8825ce0d6 /* WindowManagerRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3a5cedc4d4e689b0377de62b /* WindowManagerRow.swift */; };
 		9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */; };
 		5fa89d071cee16faf90e1039 /* MissionControlLabels+Tracking.swift in Sources */ = {isa = PBXBuildFile; fileRef = 374bad0f18454b288a486817 /* MissionControlLabels+Tracking.swift */; };
 		940152555e3c675122ace1fa /* MissionControlLabels+Readings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 159a518647a0706f4d31a0c5 /* MissionControlLabels+Readings.swift */; };
@@ -306,6 +307,7 @@
 		1ca83cf12a3294746396fb1c /* DockGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockGeometry.swift; sourceTree = "<group>"; };
 		8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManagerGeometry.swift; sourceTree = "<group>"; };
 		5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManagerMotion.swift; sourceTree = "<group>"; };
+		3a5cedc4d4e689b0377de62b /* WindowManagerRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowManagerRow.swift; sourceTree = "<group>"; };
 		d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarFeatures.swift; sourceTree = "<group>"; };
 		374bad0f18454b288a486817 /* MissionControlLabels+Tracking.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Tracking.swift"; sourceTree = "<group>"; };
 		159a518647a0706f4d31a0c5 /* MissionControlLabels+Readings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Readings.swift"; sourceTree = "<group>"; };
@@ -501,6 +503,7 @@
 				1ca83cf12a3294746396fb1c /* DockGeometry.swift */,
 				8829a5930fd33db2fbdf4324 /* WindowManagerGeometry.swift */,
 				5c47c7d50259da6cebd30acd /* WindowManagerMotion.swift */,
+				3a5cedc4d4e689b0377de62b /* WindowManagerRow.swift */,
 				d9c135a7bc0c6a64cb0d3fe4 /* BarFeatures.swift */,
 				374bad0f18454b288a486817 /* MissionControlLabels+Tracking.swift */,
 				159a518647a0706f4d31a0c5 /* MissionControlLabels+Readings.swift */,
@@ -856,6 +859,7 @@
 				702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */,
 				07d2f9beaea9a9d0c4d25c4c /* WindowManagerGeometry.swift in Sources */,
 				578f3b1cbebac147174d00ea /* WindowManagerMotion.swift in Sources */,
+				1ccce2f80b76b1b8825ce0d6 /* WindowManagerRow.swift in Sources */,
 				9d7ab8aa9d0e2e83188b6400 /* BarFeatures.swift in Sources */,
 				5fa89d071cee16faf90e1039 /* MissionControlLabels+Tracking.swift in Sources */,
 				940152555e3c675122ace1fa /* MissionControlLabels+Readings.swift in Sources */,
