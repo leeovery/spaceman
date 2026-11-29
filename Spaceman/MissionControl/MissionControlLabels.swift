@@ -70,12 +70,12 @@ final class MissionControlLabels {
     var slide: TimedSlide? {
         didSet {
             guard let slide, slide != oldValue else { return }
-            holdHides(until: slide.timing.end(from: slide.reference), on: nil)
+            hides.hold(until: slide.timing.end(from: slide.reference), on: nil)
         }
     }
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
     /// reader has it.
-    var hides: [Hide] = []
+    var hides = Hides()
     /// When the window server last said Mission Control was starting (system uptime).
     var missionControlBeganAt: TimeInterval?
     /// Whether the window server's Mission Control events reach Spaceman.
@@ -129,7 +129,7 @@ final class MissionControlLabels {
     var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)? {
         didSet {
             guard let zoom else { return }
-            holdHides(until: zoom.timing.end(from: zoom.reference), on: zoom.screen)
+            hides.hold(until: zoom.timing.end(from: zoom.reference), on: zoom.screen)
         }
     }
     /// How far that desktop has zoomed over its screen, for this frame.

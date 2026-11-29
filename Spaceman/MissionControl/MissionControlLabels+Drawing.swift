@@ -131,7 +131,7 @@ extension MissionControlLabels {
             }
         }
         // A screen a motion hides is drawn empty, its window kept in so its labels come back on time.
-        let held = heldScreens(of: bars)
+        let held = hides.held(among: bars.map(\.screen))
         labels.removeAll { held.contains($0.screen) }
         overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil, held: held)
         recordDrawn(at: frameTime)

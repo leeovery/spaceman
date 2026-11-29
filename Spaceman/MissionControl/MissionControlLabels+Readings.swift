@@ -125,7 +125,7 @@ extension MissionControlLabels {
         shift = answer?.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        hide(for: answer?.span, from: time, on: after.screen)
+        hides.add(for: answer?.span, from: time, on: after.screen)
         record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
     }
 

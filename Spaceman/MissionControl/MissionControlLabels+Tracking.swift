@@ -148,7 +148,7 @@ extension MissionControlLabels {
         isTracking = true
         trackingStarted = environment.now()
         if let span = environment.source.motion.open?.span {
-            hide(for: span, from: trackingStarted, on: nil)
+            hides.add(for: span, from: trackingStarted, on: nil)
             record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
         }
         let screens = environment.screens()
@@ -201,7 +201,7 @@ extension MissionControlLabels {
         guard isTracking else { return }
         isTracking = false
         slide = nil
-        hides = []
+        hides = Hides()
         shift = nil
         grow = nil
         pendingGrow = nil
@@ -263,7 +263,7 @@ extension MissionControlLabels {
         // A replayed slide doesn't need it, so it never waits.
         let reading = reader.latest(waitingUpTo: slide == nil ? Self.readingWait : 0)
         take(reading)
-        hides.removeAll { !$0.isInForce(at: frameTime, read: latestReadingTaken) }
+        hides.prune(at: frameTime, read: latestReadingTaken)
         if let shot = shotStrip { finishStripCapture(shot, reading: reading) }
         learnMagnification(from: reading, at: now)
         watchCaptions(frameTime: frameTime)
@@ -301,7 +301,7 @@ extension MissionControlLabels {
         if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {
             confirmedGesture = swipe.gesture
             // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
-            hides.removeAll { $0.screen == nil }
+            hides.endAllScreen()
         }
         recordSwipe()
 
@@ -310,8 +310,9 @@ extension MissionControlLabels {
             if hides.isEmpty {
                 overlay.hide()
             } else {
+                let bars = layouts.isEmpty ? restingLayouts : layouts
                 overlay.render([], retraction: retraction, slide: nil, redrawing: false,
-                               held: heldScreens(of: layouts.isEmpty ? restingLayouts : layouts))
+                               held: hides.held(among: bars.map(\.screen)))
             }
             recordDrawn(at: frameTime)
         case .gone:
