@@ -231,12 +231,17 @@ struct HoverTrail: Equatable {
     private(set) var leftAt: TimeInterval = 0
 
     /// Notes `place` hovered, or none, in the frame reaching the screen at `time`, the pointer `overBar` or not. The
-    /// hover moving on to another thumbnail, or off the thumbnails into a gap of the bar, keeps the one it left; moving
-    /// off the bar keeps none.
+    /// hover moving on from a thumbnail, to the next or into a gap of the bar, keeps the one it left, and goes on
+    /// keeping it as it passes from the gap onto a thumbnail; moving off the bar keeps none.
     mutating func note(_ place: Int?, overBar: Bool, at time: TimeInterval) {
         guard place != hovered else { return }
-        left = place == nil && !overBar ? nil : hovered
-        leftAt = time
+        if !overBar {
+            left = nil
+            leftAt = time
+        } else if let hovered {
+            left = hovered
+            leftAt = time
+        }
         hovered = place
     }
 

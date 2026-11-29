@@ -1575,6 +1575,17 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertNil(trail.kept(at: 4 * frameDuration, frameDuration: frameDuration))
     }
 
+    /// The hover crossing a gap from the sixth thumbnail onto the seventh keeps the sixth's label for the frames
+    /// after it left the sixth, not only while in the gap.
+    func testTheHoverCrossingAGapOntoTheNextThumbnailKeepsTheOneItLeft() {
+        var trail = HoverTrail()
+        trail.note(5, overBar: true, at: 0)
+        trail.note(nil, overBar: true, at: frameDuration)
+        trail.note(6, overBar: true, at: 2 * frameDuration)
+        XCTAssertEqual(trail.kept(at: 3 * frameDuration, frameDuration: frameDuration), 5)
+        XCTAssertNil(trail.kept(at: 4 * frameDuration, frameDuration: frameDuration))
+    }
+
     /// On a host whose bar has gaps in which none is hovered, the pointer in one shows no thumbnail's label but those
     /// beside a point within reach where the hover passes on, and the one just left; off the bar, none.
     func testThePointerBetweenPicturesShowsOnlyTheLabelsNearOrJustLeft() {
