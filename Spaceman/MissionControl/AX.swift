@@ -2,19 +2,35 @@
 //  AX.swift
 //  Spaceman
 //
-//  Stateless Accessibility reads of other apps' elements: their children, titles, identifiers and frames.
+//  The Accessibility calls the Spaces Bars' readers make of other apps' elements, and the system's answers to them.
 //
 
 import AppKit
 import ApplicationServices
 
-/// Stateless Accessibility reads, safe from any thread.
-enum AX {
+/// The Accessibility calls made of another app's elements to read its Spaces Bars: live, the system's, `AX`; in a
+/// test, a fake app's. A call that fails, as on an element gone or an app that doesn't answer in time, answers nil or
+/// no children.
+protocol AXClient {
+    /// The element of the app whose process is `pid`, its calls answering within `AXApps.axMessagingTimeout`.
+    func element(ofProcess pid: pid_t) -> AXUIElement
+    func children(of element: AXUIElement) -> [AXUIElement]
+    func title(of element: AXUIElement) -> String?
+    func identifier(of element: AXUIElement) -> String?
+    func childCount(of element: AXUIElement) -> Int?
+    func selectedChild(of list: AXUIElement) -> AXUIElement?
+    func position(of element: AXUIElement) -> CGPoint?
+    func frame(of element: AXUIElement) -> CGRect?
+    /// Each element's frame, its position and size read in one call; nil if any can't be read.
+    func frames(of elements: [AXUIElement]) -> [CGRect]?
+}
 
-    typealias Button = (element: AXUIElement, frame: CGRect, title: String)
+extension AXClient {
 
-    static func spacesBars(in root: AXUIElement, depthLimit: Int,
-                           matching isBar: (AXUIElement) -> Bool) -> [AXUIElement] {
+    /// The elements below `root` that `isBar` picks out, looked for no further than `depthLimit` levels below its
+    /// children, and never inside one picked.
+    func spacesBars(in root: AXUIElement, depthLimit: Int,
+                    matching isBar: (AXUIElement) -> Bool) -> [AXUIElement] {
         var found: [AXUIElement] = []
         func walk(_ element: AXUIElement, depth: Int) {
             guard depth <= depthLimit else { return }
@@ -27,14 +43,14 @@ enum AX {
         return found
     }
 
-    static func buttons(in bar: AXUIElement) -> [Button] {
+    func buttons(in bar: AXUIElement) -> [AX.Button] {
         list(in: bar)?.buttons ?? []
     }
 
     /// The bar's list of thumbnails, and its buttons.
-    static func list(in bar: AXUIElement) -> (element: AXUIElement, buttons: [Button])? {
+    func list(in bar: AXUIElement) -> (element: AXUIElement, buttons: [AX.Button])? {
         for list in children(of: bar) {
-            let found = children(of: list).compactMap { button -> Button? in
+            let found = children(of: list).compactMap { button -> AX.Button? in
                 guard let buttonFrame = frame(of: button) else { return nil }
                 return (button, buttonFrame, title(of: button) ?? "")
             }
@@ -42,8 +58,18 @@ enum AX {
         }
         return nil
     }
+}
 
-    static func selectedChild(of list: AXUIElement) -> AXUIElement? {
+/// The system's Accessibility: stateless calls, safe from any thread.
+struct AX: AXClient {
+
+    typealias Button = (element: AXUIElement, frame: CGRect, title: String)
+
+    func element(ofProcess pid: pid_t) -> AXUIElement {
+        AXApps.element(ofProcess: pid)
+    }
+
+    func selectedChild(of list: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
             list, kAXSelectedChildrenAttribute as CFString, &value) == .success
@@ -51,7 +77,7 @@ enum AX {
         return (value as? [AXUIElement])?.first
     }
 
-    static func children(of element: AXUIElement) -> [AXUIElement] {
+    func children(of element: AXUIElement) -> [AXUIElement] {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
             element, kAXChildrenAttribute as CFString, &value) == .success
@@ -59,7 +85,7 @@ enum AX {
         return value as? [AXUIElement] ?? []
     }
 
-    static func title(of element: AXUIElement) -> String? {
+    func title(of element: AXUIElement) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
             element, kAXTitleAttribute as CFString, &value) == .success
@@ -67,7 +93,7 @@ enum AX {
         return value as? String
     }
 
-    static func identifier(of element: AXUIElement) -> String? {
+    func identifier(of element: AXUIElement) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
             element, kAXIdentifierAttribute as CFString, &value) == .success
@@ -75,15 +101,14 @@ enum AX {
         return value as? String
     }
 
-    static func childCount(of element: AXUIElement) -> Int? {
+    func childCount(of element: AXUIElement) -> Int? {
         var count: CFIndex = 0
         guard AXUIElementGetAttributeValueCount(element, kAXChildrenAttribute as CFString, &count) == .success
         else { return nil }
         return count
     }
 
-    /// Each element's frame, its position and size read in one call; nil if any can't be read.
-    static func frames(of elements: [AXUIElement]) -> [CGRect]? {
+    func frames(of elements: [AXUIElement]) -> [CGRect]? {
         let attributes = [kAXPositionAttribute, kAXSizeAttribute] as CFArray
         var frames: [CGRect] = []
         frames.reserveCapacity(elements.count)
@@ -92,8 +117,8 @@ enum AX {
             guard AXUIElementCopyMultipleAttributeValues(
                 element, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &values) == .success,
                   let pair = values as? [AnyObject], pair.count == 2,
-                  let position = value(pair[0], .cgPoint, as: CGPoint.zero),
-                  let size = value(pair[1], .cgSize, as: CGSize.zero), size.width > 0, size.height > 0
+                  let position = Self.value(pair[0], .cgPoint, as: CGPoint.zero),
+                  let size = Self.value(pair[1], .cgSize, as: CGSize.zero), size.width > 0, size.height > 0
             else { return nil }
             frames.append(CGRect(origin: position, size: size))
         }
@@ -108,7 +133,7 @@ enum AX {
         return AXValueGetType(axValue) == type && AXValueGetValue(axValue, type, &result) ? result : nil
     }
 
-    static func position(of element: AXUIElement) -> CGPoint? {
+    func position(of element: AXUIElement) -> CGPoint? {
         var posRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(
             element, kAXPositionAttribute as CFString, &posRef) == .success,
@@ -120,7 +145,7 @@ enum AX {
         return position
     }
 
-    static func frame(of element: AXUIElement) -> CGRect? {
+    func frame(of element: AXUIElement) -> CGRect? {
         var posRef: CFTypeRef?
         var sizeRef: CFTypeRef?
         guard AXUIElementCopyAttributeValue(

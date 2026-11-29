@@ -63,11 +63,11 @@ final class SpacesBarProbe {
         }
         guard let app else { return }
         let started = ProcessInfo.processInfo.systemUptime
-        var found = bars.map(AX.buttons(in:)).filter { !$0.isEmpty }
+        var found = bars.map(AX().buttons(in:)).filter { !$0.isEmpty }
         // The bars found last are gone, as when Mission Control has closed since: look for them afresh.
         if found.isEmpty {
             bars = findBars(app.element)
-            found = bars.map(AX.buttons(in:)).filter { !$0.isEmpty }
+            found = bars.map(AX().buttons(in:)).filter { !$0.isEmpty }
         }
         guard !found.isEmpty else { return }
         let finished = ProcessInfo.processInfo.systemUptime

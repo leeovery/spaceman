@@ -134,8 +134,8 @@ extension TrackerEnvironment {
             features: host.features,
             geometry: host.geometry(tunedBy: defaults),
             motion: host.motion,
-            spacesBars: host.bars(in:),
-            barButtons: AX.buttons(in:),
+            spacesBars: { host.bars(in: $0, through: AX()) },
+            barButtons: AX().buttons(in:),
             defaults: defaults,
             labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
             storedNames: { SpaceNameStore.shared.loadAll() },
@@ -165,7 +165,7 @@ extension TrackerEnvironment {
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },
-            showsMissionControl: host.showsMissionControl(in:),
+            showsMissionControl: { host.showsMissionControl(in: $0, through: AX()) },
             textMetrics: .system)
     }
 }

@@ -62,25 +62,29 @@ enum SpacesBarHost {
         }
     }
 
-    /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
-    /// as the poll does. Any thread.
-    func bars(in app: AXUIElement) -> [AXUIElement] {
+    /// The host's Spaces Bars, found from its app's element through `ax`: the Dock's in its Mission Control, as its
+    /// reader and the debug probe find them, WindowManager's as the poll does. Any thread.
+    func bars(in app: AXUIElement, through ax: AXClient) -> [AXUIElement] {
         switch self {
         case .dock:
-            return AX.children(of: app).filter { AX.title(of: $0) == "Mission Control" }.flatMap { missionControl in
-                AX.spacesBars(in: missionControl, depthLimit: 3) { AX.title(of: $0) == "Spaces Bar" }
-            }
+            guard let missionControl = Self.dockMissionControl(in: app, through: ax) else { return [] }
+            return ax.spacesBars(in: missionControl, depthLimit: 3) { ax.title(of: $0) == "Spaces Bar" }
         case .windowManager:
-            return AX.spacesBars(in: app, depthLimit: 2) { AX.identifier(of: $0) == "mc.spaces" }
+            return ax.spacesBars(in: app, depthLimit: 2) { ax.identifier(of: $0) == "mc.spaces" }
         }
     }
 
     /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it. WindowManager
     /// never says so, as the poll never started tracking it before: it needs its own check before it is tracked.
-    func showsMissionControl(in app: AXUIElement) -> Bool {
+    func showsMissionControl(in app: AXUIElement, through ax: AXClient) -> Bool {
         switch self {
-        case .dock: return AX.children(of: app).contains { AX.title(of: $0) == "Mission Control" }
+        case .dock: return Self.dockMissionControl(in: app, through: ax) != nil
         case .windowManager: return false
         }
+    }
+
+    /// The Dock's Mission Control, by its app's element: the first of the app's children of that title.
+    private static func dockMissionControl(in app: AXUIElement, through ax: AXClient) -> AXUIElement? {
+        ax.children(of: app).first { ax.title(of: $0) == "Mission Control" }
     }
 }

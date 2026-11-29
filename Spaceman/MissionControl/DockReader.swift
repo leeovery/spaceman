@@ -14,13 +14,16 @@ import ApplicationServices
 final class DockReader: BarReader {
 
     private let readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader")
+    private let ax = AX()
+    /// The app that draws the bars it reads, which finds them in its app's element.
+    private let host: SpacesBarHost
     /// The height of one label, which places each caption below its thumbnail.
     private let labelHeight: CGFloat
     /// Where the host of the bars it reads puts their parts: the tracker's own, so a reading and its drawing agree.
     private let geometry: BarGeometry
 
     // Used only on `readings`' queue.
-    private var dock: (pid: pid_t, element: AXUIElement)?
+    private var app: (pid: pid_t, element: AXUIElement)?
     private var layouts: [BarLayout] = []
     private var layoutsVersion = 0
     private var mismatch: String?
@@ -29,11 +32,12 @@ final class DockReader: BarReader {
     /// Each followed bar's frame at the last reading, by its place among the bars, to tell it has come to rest.
     private var followedBarFrames: [Int: CGRect] = [:]
 
-    /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread, as
-    /// `geometry` places them.
-    init(labelHeight: CGFloat, geometry: BarGeometry) {
-        self.labelHeight = labelHeight
-        self.geometry = geometry
+    /// A reader of the bars `environment`'s host draws, placing captions below thumbnails as its geometry places them,
+    /// for labels as tall as its text metrics, measured on the main thread, have them.
+    init(environment: TrackerEnvironment) {
+        host = environment.host
+        labelHeight = environment.textMetrics.labelHeight
+        geometry = environment.geometry
     }
 
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives
@@ -81,19 +85,19 @@ final class DockReader: BarReader {
 
         // Follow the bars measured already: the first bar's frame, and every thumbnail of a bar whose
         // thumbnails resize under the pointer, or else the first bar's first thumbnail to notice a shift.
-        if let layout = layouts.first, let bar = layout.bar, let barFrame = AX.frame(of: bar) {
+        if let layout = layouts.first, let bar = layout.bar, let barFrame = ax.frame(of: bar) {
             let reshaped = abs(barFrame.width - layout.frame.width) > 0.5
                 || abs(barFrame.height - layout.frame.height) > 0.5
             var shifted = false
             if !magnification.follows(layout), let button = layout.firstButton,
-               let measuredX = layout.firstButtonX, let buttonX = AX.position(of: button)?.x {
+               let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
                 shifted = abs(buttonX - measuredX) > 0.5
                 // The thumbnails sliding together, as the Dock moves them back to the middle: move the
                 // layout with them rather than measure it all again, which takes many calls to a Dock
                 // that is slow to answer as it starts the slide.
                 let dx = buttonX - measuredX
                 if shifted, !reshaped, let last = layout.lastButton, let lastX = layout.lastButtonX,
-                   let lastNow = AX.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
+                   let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
                     layouts[0] = layout.offsetBy(dx: dx)
                     layoutsVersion += 1
                     lastMeasured = now
@@ -123,7 +127,7 @@ final class DockReader: BarReader {
     private func followThumbnails(_ magnification: BarMagnification, firstBarFrame: CGRect) -> Bool {
         var changed = false
         for (index, layout) in layouts.enumerated() where magnification.follows(layout) {
-            guard let barFrame = index == 0 ? firstBarFrame : layout.bar.flatMap(AX.frame) else { continue }
+            guard let barFrame = index == 0 ? firstBarFrame : layout.bar.flatMap(ax.frame(of:)) else { continue }
             let before = followedBarFrames[index]
             followedBarFrames[index] = barFrame
             guard layout.isWhereMeasured(now: barFrame) else {
@@ -131,8 +135,8 @@ final class DockReader: BarReader {
                 continue
             }
             guard let followed = layout.following(
-                count: layout.list.flatMap(AX.childCount), frames: AX.frames(of: layout.buttons.map(\.element)),
-                geometry: geometry, labelHeight: labelHeight)
+                count: layout.list.flatMap(ax.childCount(of:)),
+                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: geometry, labelHeight: labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -146,7 +150,7 @@ final class DockReader: BarReader {
     /// before macOS announces the new space.
     private func selected() -> [Int?] {
         layouts.map { layout in
-            guard let list = layout.list, let chosen = AX.selectedChild(of: list) else { return nil }
+            guard let list = layout.list, let chosen = ax.selectedChild(of: list) else { return nil }
             return layout.buttons.firstIndex { CFEqual($0.element, chosen) }
         }
     }
@@ -157,24 +161,13 @@ final class DockReader: BarReader {
         screens: [ScreenInfo], dockPID: pid_t, labelsUnnamed: Bool, now: TimeInterval
     ) -> String? {
         lastMeasured = now
-        if dock?.pid != dockPID {
-            dock = (dockPID, AXApps.element(ofProcess: dockPID))
-        }
-        guard let dock,
-              let missionControl = AX.children(of: dock.element).first(where: {
-                  AX.title(of: $0) == "Mission Control"
-              })
-        else {
-            layouts = []
-            return nil
-        }
         var measured: [BarLayout] = []
         var mismatch: String?
-        for bar in AX.spacesBars(in: missionControl, depthLimit: 3, matching: { AX.title(of: $0) == "Spaces Bar" }) {
-            guard let barFrame = AX.frame(of: bar) else { continue }
+        for bar in host.bars(in: appElement(dockPID), through: ax) {
+            guard let barFrame = ax.frame(of: bar) else { continue }
             let foot = CGPoint(x: barFrame.midX, y: barFrame.maxY)
             guard let screen = screens.first(where: { $0.frame.contains(foot) }) else { continue }
-            let list = AX.list(in: bar)
+            let list = ax.list(in: bar)
             let found = list?.buttons ?? []
             let result = MissionControlLabels.captions(
                 found, screen: screen, labelsUnnamed: labelsUnnamed, geometry: geometry, labelHeight: labelHeight)
@@ -192,10 +185,18 @@ final class DockReader: BarReader {
                 spaceIDs: result.spaceIDs,
                 lastButton: found.last?.element,
                 lastButtonX: found.last?.frame.minX,
-                addButton: AX.children(of: bar).first { AX.identifier(of: $0) == "mc.spaces.add" }
-                    .flatMap(AX.frame)))
+                addButton: ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
+                    .flatMap(ax.frame(of:))))
         }
         layouts = measured
         return mismatch
+    }
+
+    /// The element of the host's app, whose process is `pid`: made once, and again only for another process.
+    private func appElement(_ pid: pid_t) -> AXUIElement {
+        if let app, app.pid == pid { return app.element }
+        let element = ax.element(ofProcess: pid)
+        app = (pid, element)
+        return element
     }
 }
