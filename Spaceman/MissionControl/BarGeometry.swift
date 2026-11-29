@@ -1,0 +1,72 @@
+//
+//  BarGeometry.swift
+//  Spaceman
+//
+//  Where the host of Mission Control's Spaces Bar puts what the labels follow: captions, thumbnails and the buttons
+//  on them.
+//
+
+import AppKit
+
+/// The Spaces Bar's geometry as its host lays it out, in AX coordinates: origin at the top-left of the primary display,
+/// y down. Where a caption sits, which bar shows thumbnails, how far the labels lift with the bar, which thumbnail the
+/// pointer hovers, where a thumbnail's close button is, and where the host puts its thumbnails. The tracker asks only
+/// this, so each host answers as it was measured on it, and an answer not yet measured on a host is said so in its own.
+protocol BarGeometry {
+
+    // MARK: Captions
+
+    /// Where the caption sits under the button whose Accessibility frame is `frame`, for a label `labelHeight` tall.
+    func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint
+
+    /// How far below a magnifying bar's top, the bar `barHeight` tall on a screen of `screen`'s size, a label's plate
+    /// may start under a thumbnail `thumbnailWidth` wide without cutting into it, its space `current` or not.
+    func plateCeiling(underThumbnailWidth thumbnailWidth: CGFloat, barHeight: CGFloat, screen: CGSize, current: Bool)
+        -> CGFloat
+
+    // MARK: The bar
+
+    /// Whether `bar` shows thumbnails, not the row of names.
+    func showsThumbnails(_ bar: BarLayout) -> Bool
+
+    /// How far a bar with frame `bar` has slid up off `screen`, as a fraction of its travel: 0 at rest, 1 gone.
+    func retraction(bar: CGRect, screen: CGRect) -> CGFloat
+
+    /// How far the labels of a bar with frame `bar` rise as it slides from rest to gone.
+    func travel(ofBar bar: CGRect) -> CGFloat
+
+    // MARK: Hover
+
+    /// The place of the thumbnail of `bar`'s the pointer at `pointer` hovers, the one whose caption shows on a bar
+    /// that magnifies; nil for none.
+    func hoveredThumbnail(on bar: BarLayout, pointer: CGPoint) -> Int?
+
+    /// Where across `bar`, left to right, the hover passes from each thumbnail to the next.
+    func hoverBoundaries(on bar: BarLayout) -> [CGFloat]
+
+    // MARK: Buttons on the thumbnails
+
+    /// Whether a click at `point` is on the close button of the thumbnail whose frame is `thumbnail`.
+    func closesDesktop(clickedAt point: CGPoint, thumbnail: CGRect) -> Bool
+
+    // MARK: Where the host puts the thumbnails
+
+    /// `bar` with its thumbnails where the host settles them.
+    func centred(_ bar: BarLayout) -> BarLayout
+
+    /// Where the host puts the middles of `count` thumbnails on a screen, from a strip of `shown` thumbnails `width`
+    /// wide and `spacing` apart.
+    func predictedCentres(
+        count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
+    ) -> [CGFloat]
+
+    // MARK: A thumbnail dragged
+
+    /// How far the pointer at `pointerX` is across from where the host reckons the middle of the thumbnail it picks up,
+    /// whose middle is at `thumbnailMidX`.
+    func grabOffset(pointerX: CGFloat, thumbnailMidX: CGFloat) -> CGFloat
+
+    /// Where a dragged thumbnail goes, its place having been `gap`, with its middle reckoned at `middleX` over
+    /// thumbnails with middles at `centres`, left to right.
+    func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int
+}

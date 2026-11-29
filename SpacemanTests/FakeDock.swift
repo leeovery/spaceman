@@ -14,7 +14,7 @@ import XCTest
 /// How the Dock lays a screen's Spaces Bar out on macOS 26, and where each figure comes from: measured on the owner's
 /// 2560x1440 primary and 1728x1117 built-in displays, as `MissionControlLabelsTests` and `DockMotion` record, or
 /// invented where nothing was measured.
-struct DockGeometry {
+struct DockMeasures {
     /// The bar of names' height (measured), and how far below the bar's top its captions' middles sit.
     let namesHeight: CGFloat
     let namesCaptionY: CGFloat
@@ -39,7 +39,7 @@ struct DockGeometry {
     /// down onto a magnified thumbnail, to 136, is about the 112pt `DockMotion.growCaptions` was filmed riding; the
     /// thumbnails' bar 146pt (measured); 16, 15 and 14 thumbnails as measured; at most as wide as at 14 (invented);
     /// magnified to 164 with neighbours at 104 (measured at 16, held at every number, invented).
-    static let primary = DockGeometry(
+    static let primary = DockMeasures(
         namesHeight: 40, namesCaptionY: 20, thumbnailsHeight: 146,
         measuredWidths: [16: (127, 152), 15: (135, 162), 14: (145, 174)], widestThumbnail: 145,
         magnifiedWidths: { _ in (164, 104) })
@@ -51,19 +51,19 @@ struct DockGeometry {
     /// primary: captions 20pt above the names row's foot, thumbnails filling the screen as there, at most 140 wide
     /// (`testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
     /// primary's measurements, 107 with neighbours at 68 for the 83 of 16.
-    static let builtIn = DockGeometry(
+    static let builtIn = DockMeasures(
         namesHeight: 72, namesCaptionY: 52, thumbnailsHeight: 164, measuredWidths: [:], widestThumbnail: 140,
         magnifiedWidths: { width in
             ((width * measuredMagnification.magnified).rounded(), (width * measuredMagnification.beside).rounded())
         })
 
-    static func of(_ screen: ScreenInfo) -> DockGeometry {
+    static func of(_ screen: ScreenInfo) -> DockMeasures {
         screen.frame.width == 2560 ? primary : builtIn
     }
 }
 
 /// A Spaces Bar on one of the fake system's screens as the Dock lays it out on macOS 26: a row of names, or
-/// thumbnails across the screen, magnified about the hovered one where the bar magnifies, as `DockGeometry` has them.
+/// thumbnails across the screen, magnified about the hovered one where the bar magnifies, as `DockMeasures` has them.
 /// Thumbnails stand centred down the bar, as tall for their width as their screen, as filmed (`plateCeiling`).
 struct DockBar: CustomStringConvertible {
     let screen: ScreenInfo
@@ -87,7 +87,7 @@ struct DockBar: CustomStringConvertible {
         DockBar(screen: screen, count: count, expanded: true, dx: dx, magnified: magnified)
     }
 
-    var geometry: DockGeometry { .of(screen) }
+    var measures: DockMeasures { .of(screen) }
     var frame: CGRect { screen.frame }
 
     var description: String {
@@ -99,19 +99,19 @@ struct DockBar: CustomStringConvertible {
                 + " untitled")
     }
 
-    var height: CGFloat { expanded ? geometry.thumbnailsHeight : geometry.namesHeight }
+    var height: CGFloat { expanded ? measures.thumbnailsHeight : measures.namesHeight }
 
     /// The thumbnails' width and pitch: as measured for as many, else filling the screen, no wider than they grow.
     var thumbnailWidth: CGFloat {
-        if let measured = geometry.measuredWidths[count] { return measured.width }
-        let filling = (frame.width - 2 * DockGeometry.fullMargin)
-            / (CGFloat(count) + CGFloat(count - 1) * DockGeometry.gapRatio)
-        return min(geometry.widestThumbnail, filling.rounded())
+        if let measured = measures.measuredWidths[count] { return measured.width }
+        let filling = (frame.width - 2 * DockMeasures.fullMargin)
+            / (CGFloat(count) + CGFloat(count - 1) * DockMeasures.gapRatio)
+        return min(measures.widestThumbnail, filling.rounded())
     }
 
     var pitch: CGFloat {
-        guard expanded else { return DockGeometry.namesPitch }
-        return geometry.measuredWidths[count]?.pitch ?? (thumbnailWidth * (1 + DockGeometry.gapRatio)).rounded()
+        guard expanded else { return DockMeasures.namesPitch }
+        return measures.measuredWidths[count]?.pitch ?? (thumbnailWidth * (1 + DockMeasures.gapRatio)).rounded()
     }
 
     /// The middle of the thumbnail or name at `place`.
@@ -121,7 +121,7 @@ struct DockBar: CustomStringConvertible {
 
     /// Where the pointer reaches the name at `place`, or the middle of the thumbnail there.
     func point(at place: Int) -> CGPoint {
-        CGPoint(x: middle(of: place), y: frame.minY + (expanded ? height / 2 : geometry.namesCaptionY))
+        CGPoint(x: middle(of: place), y: frame.minY + (expanded ? height / 2 : measures.namesCaptionY))
     }
 
     /// Each thumbnail's or name's frame, with the bar at rest. A name's sits above its caption, as
@@ -129,14 +129,14 @@ struct DockBar: CustomStringConvertible {
     var frames: [CGRect] {
         (0..<count).map { place in
             guard expanded else {
-                let size = DockGeometry.nameSize
-                let bottom = frame.minY + geometry.namesCaptionY - 18 - FakeText.labelHeight / 2
+                let size = DockMeasures.nameSize
+                let bottom = frame.minY + measures.namesCaptionY - 18 - FakeText.labelHeight / 2
                 return CGRect(x: middle(of: place) - size.width / 2, y: bottom - size.height, width: size.width,
                               height: size.height)
             }
             var width = thumbnailWidth
             if let magnified {
-                let widths = geometry.magnifiedWidths(width)
+                let widths = measures.magnifiedWidths(width)
                 if place == magnified { width = widths.magnified }
                 if abs(place - magnified) == 1 { width = widths.beside }
             }

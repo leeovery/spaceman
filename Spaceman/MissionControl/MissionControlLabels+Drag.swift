@@ -258,23 +258,10 @@ extension MissionControlLabels {
     /// Where a dragged thumbnail goes, its place having been `gap`, with its middle reckoned at `middleX`
     /// over thumbnails with middles at `centres`, left to right.
     static func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int {
-        guard centres.count > 1 else { return gap }
-        let crossing = middleX - makeRoomLead
-        var gap = min(max(gap, 0), centres.count - 1)
-        while gap + 1 < centres.count, crossing > centres[gap + 1] { gap += 1 }
-        while gap > 0, crossing < centres[gap - 1] { gap -= 1 }
-        return gap
+        DockGeometry().dragGap(from: gap, centres: centres, middleX: middleX)
     }
 
-    /// How far right of a thumbnail's middle, in points, the Dock's reckoning of another dragged over it
-    /// comes for the Dock to move it aside, whichever way the drag goes: 25-28 on macOS 26.7, over nine
-    /// filmed moves with the thumbnails 162 and 174 apart.
-    static let makeRoomLead: CGFloat = 26
-
-    /// How much of the pointer's distance from a picked-up thumbnail's middle, as the drag starts, the
-    /// Dock keeps between the pointer and its reckoning of the thumbnail's middle: fitted on macOS 26.7 to
-    /// drags held 2 to 52 points off the middle, to within about 2 points.
-    static let dragHold: CGFloat = 0.82
+    static let dragHold = DockGeometry.dragHold
 
     /// How long after a drop the Dock has surely reordered the desktops, as Accessibility reports them:
     /// seen done within 40ms.

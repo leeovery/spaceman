@@ -34,6 +34,8 @@ struct TrackerEnvironment {
     var host: SpacesBarHost
     /// Which of the tracker's features are on.
     var features: BarFeatures
+    /// Where the host puts the bar's captions, thumbnails and buttons.
+    var geometry: BarGeometry
     /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
     var spacesBars: (AXUIElement) -> [AXUIElement]
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
@@ -114,6 +116,7 @@ extension TrackerEnvironment {
     /// Recording they ask for follow whether the native look is one of them.
     static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
         let nativeLookAvailable = host.features.contains(.nativeLook)
+        let defaults = UserDefaults.standard
         return TrackerEnvironment(
             now: { ProcessInfo.processInfo.systemUptime },
             mouseLocation: { NSEvent.mouseLocation },
@@ -126,9 +129,10 @@ extension TrackerEnvironment {
             displaysShareSpaces: MissionControlLabels.displaysShareSpaces,
             host: host,
             features: host.features,
+            geometry: host.geometry(tunedBy: defaults),
             spacesBars: host.bars(in:),
             barButtons: AX.buttons(in:),
-            defaults: .standard,
+            defaults: defaults,
             labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
             storedNames: { SpaceNameStore.shared.loadAll() },
             backgrounds: CaptionLooks.currentBackgrounds,

@@ -40,6 +40,14 @@ enum SpacesBarHost {
         }
     }
 
+    /// Where the host puts the bar's captions, thumbnails and buttons, with any tuning of it read from `defaults`.
+    func geometry(tunedBy defaults: UserDefaults) -> BarGeometry {
+        switch self {
+        case .dock: return DockGeometry()
+        case .windowManager: return WindowManagerGeometry(tuning: defaults)
+        }
+    }
+
     /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
     /// as the poll does. Any thread.
     func bars(in app: AXUIElement) -> [AXUIElement] {

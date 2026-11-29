@@ -6,7 +6,7 @@
 //  frame at a time, with everything it draws and asks of the world written down and compared with the golden kept
 //  for each script in `Traces/Dock`, as `GoldenTraces.dock` keeps them and records them afresh.
 //
-//  The scripts' inputs follow macOS 26's measurements where they exist (see `DockGeometry`, `DockMotion` and
+//  The scripts' inputs follow macOS 26's measurements where they exist (see `DockMeasures`, `DockMotion` and
 //  `MissionControlLabelsTests`); where one is invented, its comment says so. Text is measured by `FakeText`'s fixed
 //  metrics, never the system's fonts.
 //

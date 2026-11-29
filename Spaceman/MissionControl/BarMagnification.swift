@@ -161,26 +161,13 @@ enum ShownLabels: Equatable {
         return max(leastReach, speed * CGFloat(frameDuration) * CGFloat(framesBehind))
     }
 
-    /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side
-    /// holds `x`. macOS moves the caption on as the pointer crosses the middle of a gap: from there on it
-    /// is the next thumbnail's. The end thumbnails' spans reach as far outwards, half the bar's gap past their
-    /// outer edges; past those, none.
     static func hoveredThumbnail(_ frames: [CGRect], at x: CGFloat) -> Int? {
-        guard let first = frames.first, let last = frames.last,
-              first.minX - gap(frames.prefix(2)) / 2 <= x, x < last.maxX + gap(frames.suffix(2)) / 2
-        else { return nil }
-        return frames.indices.dropLast().first { x < gapMiddle(after: $0, in: frames) } ?? frames.endIndex - 1
+        DockGeometry.hoveredThumbnail(frames, at: x)
     }
 
     /// The middle of the gap between the thumbnail at `index` of `frames` and the next.
     private static func gapMiddle(after index: Int, in frames: [CGRect]) -> CGFloat {
         (frames[index].maxX + frames[index + 1].minX) / 2
-    }
-
-    /// The gap between the two thumbnails of `pair`: none for a lone thumbnail.
-    private static func gap(_ pair: ArraySlice<CGRect>) -> CGFloat {
-        guard pair.count == 2, let left = pair.first, let right = pair.last else { return 0 }
-        return max(0, right.minX - left.maxX)
     }
 
     /// The hovered thumbnail's place, on a magnifying bar.

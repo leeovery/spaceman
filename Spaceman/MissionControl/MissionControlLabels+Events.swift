@@ -13,8 +13,7 @@ extension MissionControlLabels {
     /// The window server posts each event twice, this close together.
     private static let repeatedEventWindow: TimeInterval = 0.1
 
-    /// How far from a thumbnail's top-left corner a click counts as on its close button.
-    static let closeCornerReach: CGFloat = 14
+    static let closeCornerReach = DockGeometry.closeCornerReach
     /// How long after the window server's event a change of desktops is still timed from it.
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
@@ -178,29 +177,13 @@ extension MissionControlLabels {
         Dictionary(bar.captions.map { ($0.spaceID, $0.centre) }) { first, _ in first }
     }
 
-    /// Where the Dock centres `count` thumbnails on a screen, from a strip of `shown` thumbnails
-    /// `width` wide and `spacing` apart. Filling the screen, they keep the gaps between them in
-    /// proportion and the same margin at each end, narrowing as desktops are added; with room to spare
-    /// they keep their size. Measured on macOS 26.7 with 14 and 15 desktops on a 2560-point screen.
     static func predictedCentres(
         count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
     ) -> [CGFloat] {
-        guard count > 0, shown > 0, width > 0 else { return [] }
-        let gapRatio = max(spacing - width, 0) / width
-        // The margin at each end of the strip it came from, if it filled the screen.
-        let margin = (screenWidth - (CGFloat(shown - 1) * spacing + width)) / 2
-        let fills = margin <= fullStripMargin + fullStripSlack
-        let fitted = (screenWidth - 2 * min(margin, fullStripMargin + fullStripSlack))
-            / (CGFloat(count) + CGFloat(count - 1) * gapRatio)
-        let newWidth = fills ? fitted : min(width, fitted)
-        let newSpacing = newWidth * (1 + gapRatio)
-        let first = screenMinX + screenWidth / 2 - CGFloat(count - 1) * newSpacing / 2
-        return (0..<count).map { first + CGFloat($0) * newSpacing }
+        DockGeometry().predictedCentres(
+            count: count, shown: shown, screenMinX: screenMinX, screenWidth: screenWidth, width: width,
+            spacing: spacing)
     }
-
-    /// The margin at each end of a strip of thumbnails that fills the screen, as measured.
-    private static let fullStripMargin: CGFloat = 77.5
-    private static let fullStripSlack: CGFloat = 8
 
     func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {
         record("window server \(type) " + payload.map { String(format: "%02x", $0) }.joined(), at: time)

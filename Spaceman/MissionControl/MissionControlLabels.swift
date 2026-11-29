@@ -206,8 +206,7 @@ final class MissionControlLabels {
     /// How far off rest, as a fraction of the bar's height, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    /// Bars taller than this show thumbnails.
-    static let expandedBarHeight: CGFloat = 60
+    static let expandedBarHeight = DockGeometry.expandedBarHeight
     /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
     private static let growAnswerLimit: TimeInterval = 1.0
 
@@ -1156,23 +1155,12 @@ final class MissionControlLabels {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// How far a Dock Spaces Bar has slid up off its screen, as a fraction of its height:
-    /// 0 at rest, 1 entirely above the screen's top edge.
-    ///
-    /// While a trackpad swipe opens or closes Mission Control, the Dock reports the bar's position
-    /// as it slides, in step with the fingers and through the Dock's own finishing animation.
-    /// Keyboard opens and closes report only the end position. Measured on macOS 26.7 on two
-    /// displays. Frames are in AX coordinates: origin at the top-left of the primary display, y down.
     static func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        guard bar.height > 0 else { return 0 }
-        return min(max((screen.minY - bar.minY) / bar.height, 0), 1)
+        DockGeometry().retraction(bar: bar, screen: screen)
     }
 
-    /// `retraction(bar:screen:)` on the screen that holds the middle of the bar's bottom edge.
     static func retraction(bar: CGRect, screens: [CGRect]) -> CGFloat? {
-        let foot = CGPoint(x: bar.midX, y: bar.maxY)
-        guard bar.height > 0, let screen = screens.first(where: { $0.contains(foot) }) else { return nil }
-        return retraction(bar: bar, screen: screen)
+        DockGeometry().retraction(bar: bar, screens: screens)
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where

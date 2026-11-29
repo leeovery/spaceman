@@ -46,10 +46,8 @@ struct BarLayout {
         return moved
     }
 
-    /// This layout with its thumbnails in the middle of the screen, as the Dock settles them.
     func centred() -> BarLayout {
-        guard let first = buttons.first?.frame, let last = buttons.last?.frame else { return self }
-        return offsetBy(dx: ((screen.maxX - last.maxX) - (first.minX - screen.minX)) / 2)
+        DockGeometry().centred(self)
     }
 
     /// This layout with the bar at rest, for showing before the Dock reports a bar.

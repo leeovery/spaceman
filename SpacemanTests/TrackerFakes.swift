@@ -153,6 +153,7 @@ final class FakeSystem {
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
             host: host,
             features: host.features,
+            geometry: host.geometry(tunedBy: defaults),
             spacesBars: { _ in [] },
             barButtons: { _ in [] },
             defaults: defaults,

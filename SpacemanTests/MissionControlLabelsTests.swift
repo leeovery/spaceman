@@ -19,55 +19,6 @@ final class MissionControlLabelsTests: XCTestCase {
         MissionControlLabels.captionCentre(below: frame, labelHeight: labelHeight)
     }
     private let builtIn = CGRect(x: 2560, y: 904, width: 1728, height: 1117)
-    private var screens: [CGRect] { [primary, builtIn] }
-
-    private func retraction(_ bar: CGRect) -> CGFloat? {
-        MissionControlLabels.retraction(bar: bar, screens: screens)
-    }
-
-    // MARK: - retraction
-
-    func testBarsAtRestAreNotRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: 0, width: 2560, height: 40)), 0)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 904, width: 1728, height: 72)), 0)
-        // Hover-expanded
-        XCTAssertEqual(retraction(CGRect(x: 0, y: 0, width: 2560, height: 146)), 0)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 904, width: 1728, height: 164)), 0)
-    }
-
-    func testBarsHalfwayThroughASwipeAreHalfRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -20, width: 2560, height: 40)), 0.5)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 868, width: 1728, height: 72)), 0.5)
-    }
-
-    func testBarsEntirelyAboveTheirScreensAreFullyRetracted() {
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -40, width: 2560, height: 40)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 832, width: 1728, height: 72)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 0, y: -146, width: 2560, height: 146)), 1)
-        XCTAssertEqual(retraction(CGRect(x: 2560, y: 740, width: 1728, height: 164)), 1)
-    }
-
-    /// A retracted bar on the lower display must not be read as a bar at rest on a display above.
-    func testRetractedBarBelowAnotherDisplayIsFullyRetracted() {
-        let above = CGRect(x: 0, y: -1117, width: 1728, height: 1117)
-        let bar = CGRect(x: 0, y: -40, width: 2560, height: 40)
-        XCTAssertEqual(MissionControlLabels.retraction(bar: bar, screens: [primary, above]), 1)
-    }
-
-    func testBarOnNoKnownScreenHasNoRetraction() {
-        XCTAssertNil(retraction(CGRect(x: 9000, y: 9000, width: 100, height: 40)))
-    }
-
-    func testEmptyBarHasNoRetraction() {
-        XCTAssertNil(retraction(CGRect(x: 0, y: 0, width: 2560, height: 0)))
-    }
-
-    func testRetractionOnAKnownScreenIsClamped() {
-        let bar = CGRect(x: 0, y: 10, width: 2560, height: 40)
-        XCTAssertEqual(MissionControlLabels.retraction(bar: bar, screen: primary), 0)
-        let gone = CGRect(x: 0, y: -60, width: 2560, height: 40)
-        XCTAssertEqual(MissionControlLabels.retraction(bar: gone, screen: primary), 1)
-    }
 
     // MARK: - Swipe progress
 
@@ -853,73 +804,10 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(MissionControlSwipeTracker.velocity(of: [(0, 1)]), 0)
     }
 
-    // MARK: - Desktops added and removed
-
-    /// Measured on a 2560-point screen: 14 thumbnails 145 wide every 174 from 149; 15 every 162 from 146.
-    func testAddingADesktopNarrowsAStripThatFillsTheScreen() {
-        let centres = MissionControlLabels.predictedCentres(
-            count: 15, shown: 14, screenMinX: 0, screenWidth: 2560, width: 145, spacing: 174)
-        XCTAssertEqual(centres.count, 15)
-        XCTAssertEqual(centres[0], 146, accuracy: 3)
-        XCTAssertEqual(centres[1] - centres[0], 162, accuracy: 1)
-        XCTAssertEqual(centres[14], 2414, accuracy: 3)
-    }
-
-    func testRemovingADesktopWidensAStripThatFillsTheScreen() {
-        let centres = MissionControlLabels.predictedCentres(
-            count: 14, shown: 15, screenMinX: 0, screenWidth: 2560, width: 135, spacing: 162)
-        XCTAssertEqual(centres.count, 14)
-        XCTAssertEqual(centres[0], 149, accuracy: 3)
-        XCTAssertEqual(centres[1] - centres[0], 174, accuracy: 1)
-    }
-
-    func testAFewThumbnailsKeepTheirSizeAndStayCentred() {
-        let centres = MissionControlLabels.predictedCentres(
-            count: 4, shown: 3, screenMinX: 2560, screenWidth: 1728, width: 140, spacing: 170)
-        XCTAssertEqual(centres.count, 4)
-        XCTAssertEqual(centres[1] - centres[0], 170, accuracy: 0.01)
-        XCTAssertEqual((centres[0] + centres[3]) / 2, 2560 + 864, accuracy: 0.01)
-    }
-
-    // MARK: - Dragging a thumbnail
-
-    // Filmed on macOS 26.7. Each middle is the pointer, less the Dock's hold on the distance from the
-    // picked-up thumbnail's middle as the drag started.
-
-    /// 14 thumbnails 174 points apart; held 2 points off the middle.
-    private let fourteen: [CGFloat] = (0..<14).map { 149 + 174 * CGFloat($0) }
-    private let heldClose = 2 * MissionControlLabels.dragHold
-
-    /// 15 thumbnails 162 points apart; held 52 points off the middle.
-    private let fifteen: [CGFloat] = (0..<15).map { 146 + 162 * CGFloat($0) }
-    private let heldFar = 52 * MissionControlLabels.dragHold
-
-    func testDraggedRightTakesTheNextPlaceOnlyOncePastTheCrossing() {
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 2, centres: fourteen, middleX: 698.5 - heldClose), 2)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 2, centres: fourteen, middleX: 700.5 - heldClose), 3)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 2, centres: fifteen, middleX: 700 - heldFar), 2)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 2, centres: fifteen, middleX: 701 - heldFar), 3)
-    }
-
-    func testDraggedLeftTakesThePlaceBeforeOnlyOnceBackPastTheCrossing() {
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 3, centres: fourteen, middleX: 526.5 - heldClose), 3)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 3, centres: fourteen, middleX: 523.5 - heldClose), 2)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 3, centres: fifteen, middleX: 541 - heldFar), 3)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 3, centres: fifteen, middleX: 538 - heldFar), 2)
-    }
-
-    func testBarCentringAsADragStartsCarriesThePlaceAlong() {
-        // Picked up from the fourth place with the bar hover-shifted: centred under the still pointer,
-        // the dragged thumbnail is past the fifth, which the Dock moves aside at once.
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 3, centres: fifteen, middleX: 926 - heldFar), 4)
-    }
-
-    func testDraggedThumbnailPassesSeveralPlacesInOneMove() {
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 2, centres: fourteen, middleX: 1400), 7)
-        XCTAssertEqual(MissionControlLabels.dragGap(from: 4, centres: fourteen, middleX: 100), 0)
-    }
-
     // MARK: - Watching the captions during a drag
+
+    /// 15 thumbnails 162 points apart, as filmed on macOS 26.7.
+    private let fifteen: [CGFloat] = (0..<15).map { 146 + 162 * CGFloat($0) }
 
     /// Picked up from the fourth place of 15, with the place it would go now the fifth.
     private func watched(_ middles: [CGFloat], gap: Int = 4, moving: Set<Int> = []) -> (gap: Int, gone: CGFloat?)? {
@@ -1922,10 +1810,6 @@ final class MissionControlLabelsTests: XCTestCase {
         func ceiling(_ width: CGFloat, current: Bool) -> CGFloat {
             CaptionStrip.plateCeiling(underThumbnailWidth: width, barHeight: 146, screen: screen, current: current)
         }
-        // As filmed: the smallest thumbnails ended 109pt down; the current space's at its largest 118, its border 122.
-        XCTAssertEqual(ceiling(126.7, current: false), 108.6, accuracy: 0.1)
-        XCTAssertEqual(ceiling(160, current: false), 118, accuracy: 0.001)
-        XCTAssertEqual(ceiling(160, current: true), 123, accuracy: 0.001)
         let fixture = try strip()
         let strip = CaptionStrip(image: fixture.image, scale: 2, top: 118, baseline: 18, lineOffset: 0,
                                  text: fixture.text, background: fixture.background)

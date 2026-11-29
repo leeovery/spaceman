@@ -95,11 +95,8 @@ extension MissionControlLabels {
                      labelsUnnamed: labelsUnnamed, storedNames: storedNames)
     }
 
-    /// Where the Dock's caption sits under a thumbnail with AX frame `frame`, top-left origin, for a label
-    /// `labelHeight` tall: about 15pt below a bar of names (~24pt high), 8pt below thumbnails (~77pt high).
     static func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint {
-        let gapToCaption: CGFloat = frame.height < 40 ? 18 : 8
-        return CGPoint(x: frame.midX, y: frame.maxY + gapToCaption + labelHeight / 2)
+        DockGeometry().captionCentre(below: frame, labelHeight: labelHeight)
     }
 
     /// How wide the label over the caption at `centres[index]` may be: up to the nearest neighbour's.
