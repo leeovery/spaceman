@@ -159,10 +159,10 @@ extension NativeCaptionLook.Variant {
     }
 }
 
-/// The captions' looks kept on disk, a file a screen, by display and size, with what the screen showed behind them.
+/// The captions' looks kept in a folder on disk, a file a screen, by display and size, with what the screen showed
+/// behind them.
 enum CaptionLookStore {
 
-    private static let folder = "CaptionLooks"
     private static let version = 2
 
     /// A look as written: its images as PNG, its colours as sRGB components.
@@ -190,19 +190,23 @@ enum CaptionLookStore {
         let looks: [Look]
     }
 
-    /// What each file holds, as read or written: on the caches' queue only.
-    private static var written = WrittenFiles<CaptionLooks.ScreenLooks> { $0.holdsSame(as: $1) }
+    /// What each folder's files hold, as read or written: on the caches' queue only.
+    private static var written: [String: WrittenFiles<CaptionLooks.ScreenLooks>] = [:]
+    private static var unwritten: WrittenFiles<CaptionLooks.ScreenLooks> { WrittenFiles { $0.holdsSame(as: $1) } }
 
-    /// Writes `looks` in place of those kept in `file`, unless it holds them already.
-    static func save(_ looks: CaptionLooks.ScreenLooks, file: String) {
+    /// Writes `looks` in place of those kept in `file` in `folder`, unless it holds them already.
+    static func save(_ looks: CaptionLooks.ScreenLooks, file: String, in folder: String) {
         CacheFiles.later {
-            written.write(looks, as: file) { CacheFiles.store(encode($0), as: file, in: folder) }
+            written[folder, default: unwritten].write(looks, as: file) {
+                CacheFiles.store(encode($0), as: file, in: folder)
+            }
         }
     }
 
-    /// Reads every screen's looks kept, by file, and hands them to `done` on the main thread.
-    static func load(_ done: @escaping ([String: CaptionLooks.ScreenLooks]) -> Void) {
-        CacheFiles.readAll(in: folder, decode: decode, noting: { written.read($0) }, done: done)
+    /// Reads every screen's looks kept in `folder`, by file, and hands them to `done` on the main thread.
+    static func load(in folder: String, _ done: @escaping ([String: CaptionLooks.ScreenLooks]) -> Void) {
+        CacheFiles.readAll(
+            in: folder, decode: decode, noting: { written[folder, default: unwritten].read($0) }, done: done)
     }
 
     static func encode(_ looks: CaptionLooks.ScreenLooks) -> Data? {
@@ -258,10 +262,9 @@ enum CaptionLookStore {
 
 // MARK: - Magnification
 
-/// Which bars magnify, as learned, kept on disk in one file.
+/// Which bars magnify, as learned, kept on disk in one file of a folder.
 enum BarMagnificationStore {
 
-    private static let folder = "Bars"
     private static let file = "magnification"
     private static let version = 1
 
@@ -271,12 +274,12 @@ enum BarMagnificationStore {
         let magnifies: [String: Bool]
     }
 
-    static func save(_ learned: [String: BarMagnification.Learned]) {
+    static func save(_ learned: [String: BarMagnification.Learned], in folder: String) {
         CacheFiles.write(file, in: folder) { encode(learned) }
     }
 
-    /// Reads what was learned and hands it to `done` on the main thread: nothing when none was kept.
-    static func load(_ done: @escaping ([String: BarMagnification.Learned]) -> Void) {
+    /// Reads what was learned, kept in `folder`, and hands it to `done` on the main thread: nothing when none was kept.
+    static func load(in folder: String, _ done: @escaping ([String: BarMagnification.Learned]) -> Void) {
         CacheFiles.readAll(in: folder, decode: decode) { read in done(read[file] ?? [:]) }
     }
 

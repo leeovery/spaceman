@@ -218,7 +218,7 @@ final class MissionControlTraceTests: XCTestCase {
     private func traceParts(by scenario: () throws -> Void, with change: (inout BarMotion) -> Void) rethrows -> Bool {
         defaults.removePersistentDomain(forName: suiteName)
         useFreshDefaults()
-        var changed = SpacesBarHost.dock.motion
+        var changed = BarSource.dock().motion
         change(&changed)
         motion = changed
         parted = []

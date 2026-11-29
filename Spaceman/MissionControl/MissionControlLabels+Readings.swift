@@ -25,8 +25,8 @@ extension MissionControlLabels {
                 settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
-                    if environment.geometry.showsThumbnails(layout) {
-                        let centred = environment.geometry.centred(layout.atRest())
+                    if environment.source.geometry.showsThumbnails(layout) {
+                        let centred = environment.source.geometry.centred(layout.atRest())
                         let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
                         expandedLayoutsByCount[key] = centred
                     } else {
@@ -34,7 +34,7 @@ extension MissionControlLabels {
                     }
                 }
                 if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && environment.geometry.showsThumbnails($0)
+                    $0.screen == running.screen && environment.source.geometry.showsThumbnails($0)
                 }) {
                     // The Dock reports the thumbnails it is growing: take their places from it.
                     var to = reported.atRest()
@@ -103,7 +103,7 @@ extension MissionControlLabels {
             let labelling = learned == .magnifies ? "only the hovered one" : "every thumbnail"
             Self.log.log("\(found, privacy: .public): labelling \(labelling, privacy: .public)")
             record(found, at: time)
-            environment.saveMagnification(magnification.kept)
+            environment.kept.saveMagnification(magnification.kept)
         }
     }
 
@@ -119,7 +119,7 @@ extension MissionControlLabels {
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = environment.motion.shift.map { timing in
+        shift = environment.source.motion.shift.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
         record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)

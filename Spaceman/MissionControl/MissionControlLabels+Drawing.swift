@@ -114,7 +114,7 @@ extension MissionControlLabels {
                 guard var label = dressed(
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
-                label.barHeight = environment.geometry.travel(ofBar: bar.frame)
+                label.barHeight = environment.source.geometry.travel(ofBar: bar.frame)
                 label.shift = sliding
                 label.grow = dragged ?? reflowing ?? growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)
@@ -242,7 +242,7 @@ extension MissionControlLabels {
     /// the top for a caption with no thumbnail.
     private func plateCeiling(under caption: Caption, on bar: BarLayout, current: Bool) -> CGFloat {
         guard bar.buttons.indices.contains(caption.index) else { return 0 }
-        return environment.geometry.plateCeiling(
+        return environment.source.geometry.plateCeiling(
             underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
             screen: bar.screen.size, current: current)
     }
@@ -290,14 +290,16 @@ extension MissionControlLabels {
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
         let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
         return ShownLabels.on(
-            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
+            bar, geometry: environment.source.geometry, magnifies: magnification.magnifies(bar),
+            pointer: pointer?.point,
             reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
         let shown = ShownLabels.on(
-            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point)
+            bar, geometry: environment.source.geometry, magnifies: magnification.magnifies(bar),
+            pointer: pointer?.point)
         hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(shown.hovered, overBar: shown.isOverBar, at: time)
     }
 

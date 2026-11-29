@@ -41,11 +41,11 @@ final class DockTraceHarness: TraceRun {
         windowServerTells: Bool = true, on: Bool = true, geometry: BarGeometry? = nil, motion: BarMotion? = nil
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
-        system.labelStyle = style
+        system.grantedStyle = style
         system.storedNames = Self.storedNames
         system.takesWindowServerEvents = windowServerTells
         // As before Screen Recording is granted: the native look asks for it.
-        system.needsScreenRecording = style == .nativeLook
+        system.lacksScreenRecording = style == .nativeLook
         let spaces = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
         self.spaces = spaces
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
@@ -53,13 +53,13 @@ final class DockTraceHarness: TraceRun {
             (CaptionLooks.screenKey(screen.frame), index == 0 ? "hills" : "sea")
         })
         super.init(system: system, frameRate: frameRate)
-        if let geometry { environment.geometry = geometry }
-        if let motion { environment.motion = motion }
+        if let geometry { environment.source.geometry = geometry }
+        if let motion { environment.source.motion = motion }
         environment.spaceOrder = { [unowned self] in self.spaces(ofDisplay: $0) }
         dock = FakeDockReader(environment: environment) { [unowned self] in self.spaces[$0] ?? [] }
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
-        environment.showsMissionControl = { [dock] in dock.showsMissionControl(in: $0) }
+        environment.source.showsMissionControl = { [dock] in dock.showsMissionControl(in: $0) }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }
@@ -80,7 +80,7 @@ final class DockTraceHarness: TraceRun {
 
     func styleChanged(to style: MissionControlLabelStyle, at ms: Double) {
         wait(until: ms)
-        step("labels' style now \(style)") { system.labelStyle = style }
+        step("labels' style now \(style)") { system.grantedStyle = style }
     }
 
     /// The space `id` named `name` from now, in its colour as it was.

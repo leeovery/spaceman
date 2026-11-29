@@ -105,6 +105,7 @@
 		aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60d1d019c0c127baccfa5b50 /* TraceCore.swift */; };
 		ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */; };
 		b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */; };
+		82d9b83f5dfd077f3f79ae13 /* BarSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7b8dfd8b3565be2fd681d2b1 /* BarSourceTests.swift */; };
 		070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */; };
 		d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */; };
 		584278200f56e99ec9746ece /* AppSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = fd81c1ed5194ea035722c88b /* AppSources.swift */; };
@@ -130,6 +131,8 @@
 		f8efe12b109ce8d9cdd34854 /* TrackerEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1883cec9030903c41496d07e /* TrackerEnvironment.swift */; };
 		fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */; };
 		c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764eb1bb8315aff734991981 /* SpacesBarHost.swift */; };
+		5b5ce27aa7570cf8230a1598 /* BarSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8c99d2856afdc89c50823284 /* BarSource.swift */; };
+		79fdc8fe3c224d92836ac6b9 /* KeptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = c339df74172b2f5d9cf4b2ba /* KeptStore.swift */; };
 		76db7eb50ff1295ed8c5fc62 /* BarGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10c5b982419efb42a2c63b24 /* BarGeometry.swift */; };
 		0a0638c2257df3860e8c9728 /* BarMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */; };
 		702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ca83cf12a3294746396fb1c /* DockGeometry.swift */; };
@@ -178,6 +181,7 @@
 		60d1d019c0c127baccfa5b50 /* TraceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TraceCore.swift; path = SpacemanTests/TraceCore.swift; sourceTree = "<group>"; };
 		23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MissionControlLabelStyleTests.swift; path = SpacemanTests/MissionControlLabelStyleTests.swift; sourceTree = "<group>"; };
 		0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpacesBarHostTests.swift; path = SpacemanTests/SpacesBarHostTests.swift; sourceTree = "<group>"; };
+		7b8dfd8b3565be2fd681d2b1 /* BarSourceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarSourceTests.swift; path = SpacemanTests/BarSourceTests.swift; sourceTree = "<group>"; };
 		3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarGeometryTests.swift; path = SpacemanTests/BarGeometryTests.swift; sourceTree = "<group>"; };
 		68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarMotionTests.swift; path = SpacemanTests/BarMotionTests.swift; sourceTree = "<group>"; };
 		fd81c1ed5194ea035722c88b /* AppSources.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppSources.swift; path = SpacemanTests/AppSources.swift; sourceTree = "<group>"; };
@@ -285,6 +289,8 @@
 		1883cec9030903c41496d07e /* TrackerEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerEnvironment.swift; sourceTree = "<group>"; };
 		2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackerCollaborators.swift; sourceTree = "<group>"; };
 		764eb1bb8315aff734991981 /* SpacesBarHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpacesBarHost.swift; sourceTree = "<group>"; };
+		8c99d2856afdc89c50823284 /* BarSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarSource.swift; sourceTree = "<group>"; };
+		c339df74172b2f5d9cf4b2ba /* KeptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeptStore.swift; sourceTree = "<group>"; };
 		10c5b982419efb42a2c63b24 /* BarGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarGeometry.swift; sourceTree = "<group>"; };
 		5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarMotion.swift; sourceTree = "<group>"; };
 		1ca83cf12a3294746396fb1c /* DockGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DockGeometry.swift; sourceTree = "<group>"; };
@@ -350,6 +356,7 @@
 				60d1d019c0c127baccfa5b50 /* TraceCore.swift */,
 				23417470774e972a8c1ecd98 /* MissionControlLabelStyleTests.swift */,
 				0dccfa97fe0f1fb87886ba21 /* SpacesBarHostTests.swift */,
+				7b8dfd8b3565be2fd681d2b1 /* BarSourceTests.swift */,
 				3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */,
 				68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */,
 				fd81c1ed5194ea035722c88b /* AppSources.swift */,
@@ -472,6 +479,8 @@
 				1883cec9030903c41496d07e /* TrackerEnvironment.swift */,
 				2de8b59626daf5ed7dfaa963 /* TrackerCollaborators.swift */,
 				764eb1bb8315aff734991981 /* SpacesBarHost.swift */,
+				8c99d2856afdc89c50823284 /* BarSource.swift */,
+				c339df74172b2f5d9cf4b2ba /* KeptStore.swift */,
 				10c5b982419efb42a2c63b24 /* BarGeometry.swift */,
 				5c81e7ba5f355b0fc0c0f9dd /* BarMotion.swift */,
 				1ca83cf12a3294746396fb1c /* DockGeometry.swift */,
@@ -726,6 +735,7 @@
 				aaf52c67e335a57265482a7c /* TraceCore.swift in Sources */,
 				ab5115722ceb3aa12cf47ab9 /* MissionControlLabelStyleTests.swift in Sources */,
 				b89361acd1a23895661b2f41 /* SpacesBarHostTests.swift in Sources */,
+				82d9b83f5dfd077f3f79ae13 /* BarSourceTests.swift in Sources */,
 				070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */,
 				d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */,
 				584278200f56e99ec9746ece /* AppSources.swift in Sources */,
@@ -819,6 +829,8 @@
 				f8efe12b109ce8d9cdd34854 /* TrackerEnvironment.swift in Sources */,
 				fcd2d98b720bd3517212932d /* TrackerCollaborators.swift in Sources */,
 				c4ec82929c9790efed2ed88d /* SpacesBarHost.swift in Sources */,
+				5b5ce27aa7570cf8230a1598 /* BarSource.swift in Sources */,
+				79fdc8fe3c224d92836ac6b9 /* KeptStore.swift in Sources */,
 				76db7eb50ff1295ed8c5fc62 /* BarGeometry.swift in Sources */,
 				0a0638c2257df3860e8c9728 /* BarMotion.swift in Sources */,
 				702fd38b48e05265784dc40d /* DockGeometry.swift in Sources */,

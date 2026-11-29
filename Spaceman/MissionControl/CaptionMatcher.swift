@@ -105,7 +105,7 @@ extension CaptionMatcher {
 
     /// The environment's: its geometry, its label height, its order of the spaces and the names stored for them.
     init(environment: TrackerEnvironment) {
-        self.init(geometry: environment.geometry, labelHeight: environment.textMetrics.labelHeight,
+        self.init(geometry: environment.source.geometry, labelHeight: environment.textMetrics.labelHeight,
                   spaceOrder: environment.spaceOrder, storedNames: environment.storedNames)
     }
 }

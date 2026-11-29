@@ -34,13 +34,13 @@ extension MissionControlLabels {
     /// Turns the labels on.
     func start() {
         guard !isRunning else { return }
-        if environment.features.contains(.windowServerEvents) { observeWindowServer() }
+        if environment.source.features.contains(.windowServerEvents) { observeWindowServer() }
         // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
-        let eventBacked = seesMissionControlBegin && environment.features.contains(.perFrameTracking)
+        let eventBacked = seesMissionControlBegin && environment.source.features.contains(.perFrameTracking)
         let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
-        if environment.features.contains(.swipes) { swipe.start() }
+        if environment.source.features.contains(.swipes) { swipe.start() }
         requestCaptureAccessIfNeeded()
         environment.startRecorder()
     }
@@ -77,7 +77,7 @@ extension MissionControlLabels {
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if isRunning, environment.features.contains(.swipes) {
+        if isRunning, environment.source.features.contains(.swipes) {
             swipe.stop()
             swipe.start()
         }
@@ -98,16 +98,17 @@ extension MissionControlLabels {
         }
         guard !isTracking else { return }
         // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if environment.features.contains(.swipes) { swipe.start() }
+        if environment.source.features.contains(.swipes) { swipe.start() }
 
-        let tracksPerFrame = environment.features.contains(.perFrameTracking)
-        if !tracksPerFrame, let app = apps.appElement(environment.host.bundleID), drawRestingBars(in: app) { return }
+        let tracksPerFrame = environment.source.features.contains(.perFrameTracking)
+        if !tracksPerFrame, let app = apps.appElement(environment.source.bundleID), drawRestingBars(in: app) { return }
         if showingRestingLabels {
             showingRestingLabels = false
             overlay.hide()
         }
 
-        if tracksPerFrame, let app = apps.appElement(environment.host.bundleID), environment.showsMissionControl(app) {
+        if tracksPerFrame, let app = apps.appElement(environment.source.bundleID),
+           environment.source.showsMissionControl(app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
@@ -118,7 +119,7 @@ extension MissionControlLabels {
     /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
     /// there were any.
     private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.spacesBars(app)
+        let bars = environment.source.bars(app)
         guard !bars.isEmpty else { return false }
         if !showingRestingLabels { lastMismatch = nil }
         let screens = environment.screens()
@@ -140,8 +141,8 @@ extension MissionControlLabels {
     // MARK: - Tracking, from Mission Control appearing until it is gone
 
     func beginTracking() {
-        let bundleID = environment.host.bundleID
-        guard !isTracking, environment.features.contains(.perFrameTracking), environment.isTrusted(),
+        let bundleID = environment.source.bundleID
+        guard !isTracking, environment.source.features.contains(.perFrameTracking), let reader, environment.isTrusted(),
               apps.appElement(bundleID) != nil, let pid = apps.keptPID(of: bundleID)
         else { return }
         isTracking = true
@@ -157,7 +158,7 @@ extension MissionControlLabels {
         currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0
-        reader.begin(dockPID: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed)
+        reader.begin(ReadingQueue.Subject(pid: pid, screens: screens, labelsUnnamed: labelStyle.labelsUnnamed))
         pointer = (trackingStarted, environment.axMouseLocation())
         pointerPace = PointerPace()
         hoverTrails = [:]
@@ -172,7 +173,7 @@ extension MissionControlLabels {
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
         let storedNames = environment.storedNames()
-        let geometry = environment.geometry, labelHeight = environment.textMetrics.labelHeight
+        let geometry = environment.source.geometry, labelHeight = environment.textMetrics.labelHeight
         let rematch = { (layout: BarLayout) in
             layout.rematched(
                 labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
@@ -212,7 +213,7 @@ extension MissionControlLabels {
         shownLayouts = []
         sawBar = false
         clock.stop()
-        reader.end()
+        reader?.end()
         overlay.hide()
         recordDrawn(at: environment.now())
         retraction = 1
@@ -226,7 +227,7 @@ extension MissionControlLabels {
     /// far the Spaces Bar is off its screen and draws the labels there. It only reads what the
     /// Dock reader last learned, and asks it for more, so it never waits on the Dock.
     func tick() {
-        guard isTracking else { return }
+        guard isTracking, let reader else { return }
         // A frame that doesn't find the bars fully in and still counts as motion for the capture. One that finds them
         // within `restSlack` of fully in, with nothing moving them, counts as still for a strip's.
         var resting = false
@@ -247,9 +248,10 @@ extension MissionControlLabels {
         recordBars()
         followPointer(at: now)
         pointerPace.note(pointer?.point, at: now)
-        // Re-measure only while nothing moves, so a measurement never holds up a slide.
-        reader.request(
-            remeasure: retraction <= 0 && swipe.state == .idle && slide == nil, magnification: magnification)
+        // Re-measure only while nothing moves, so a measurement never holds up a slide. The reader follows the
+        // policy as it is now, a copy its queue asks while this thread goes on learning.
+        let policy = magnification
+        reader.request(remeasure: retraction <= 0 && swipe.state == .idle && slide == nil) { policy.follows($0) }
         // A reading usually takes about a millisecond: wait briefly for this frame's, so the labels
         // stay in step with the Dock, but draw with the last one rather than wait on a busy Dock.
         // A replayed slide doesn't need it, so it never waits.
@@ -283,7 +285,7 @@ extension MissionControlLabels {
             return
         }
         let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
-            layouts.first.map { environment.geometry.retraction(bar: barFrame, screen: $0.screen) }
+            layouts.first.map { environment.source.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
         if dock != nil, !sawBar {
             sawBar = true

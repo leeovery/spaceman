@@ -308,7 +308,7 @@ final class TracingOverlay: LabelDrawing {
 }
 
 /// A reader each call to which is written to the trace: how long a frame waits for the latest reading when that
-/// changes, and the bars its readings show that the magnification passed with each request follows, when they change.
+/// changes, and the bars its readings show that each request has followed, when they change.
 final class TracingReader: BarReader {
     let inner: BarReader
     private let log: TraceLog
@@ -323,9 +323,9 @@ final class TracingReader: BarReader {
         self.log = log
     }
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
-        self.labelsUnnamed = labelsUnnamed
-        inner.begin(dockPID: dockPID, screens: screens, labelsUnnamed: labelsUnnamed)
+    func begin(_ subject: ReadingQueue.Subject) {
+        labelsUnnamed = subject.labelsUnnamed
+        inner.begin(subject)
         latestBars = []
         log.call("reader begins" + (labelsUnnamed ? " labelling unnamed spaces" : ""))
     }
@@ -346,10 +346,10 @@ final class TracingReader: BarReader {
         return reading
     }
 
-    func request(remeasure: Bool, magnification: BarMagnification) {
-        inner.request(remeasure: remeasure, magnification: magnification)
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
+        inner.request(remeasure: remeasure, follows: follows)
         log.call(remeasure ? "request remeasure" : "request")
-        let followed = latestBars.filter(magnification.follows)
+        let followed = latestBars.filter(follows)
             .map { "display \($0.displayID)'s \($0.buttons.count)" }.joined(separator: ", ")
         if followed != lastFollowed {
             lastFollowed = followed
@@ -432,15 +432,16 @@ extension TrackerEnvironment {
                                  "  " + format.caption(hovered)])
             captureStrip(displayID, screen, hovered, background, done)
         }
-        traced.saveMagnification = { [saveMagnification] kept in
-            log.call("keep " + kept.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
-            saveMagnification(kept)
+        traced.kept.saveMagnification = { [saveMagnification = kept.saveMagnification] learned in
+            log.call(
+                "keep " + learned.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
+            saveMagnification(learned)
         }
-        traced.saveStrip = { [saveStrip] strip, key in
+        traced.kept.saveStrip = { [saveStrip = kept.saveStrip] strip, key in
             log.call("keep strip \(key) over \(strip.background) \(TraceLog.number(strip.top, 2)) down")
             saveStrip(strip, key)
         }
-        traced.saveLooks = { [saveLooks] looks, file in
+        traced.kept.saveLooks = { [saveLooks = kept.saveLooks] looks, file in
             log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
             log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
             saveLooks(looks, file)

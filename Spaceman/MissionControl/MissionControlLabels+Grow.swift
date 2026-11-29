@@ -34,7 +34,7 @@ extension MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              !environment.geometry.showsThumbnails(bar), let motion = environment.motion.grow
+              !environment.source.geometry.showsThumbnails(bar), let motion = environment.source.motion.grow
         else { return }
         pendingGrow = (time, bar, motion)
         record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
@@ -47,7 +47,7 @@ extension MissionControlLabels {
                         reading: BarReading, frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
-            $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
+            $0.screen == bar.screen && environment.source.geometry.showsThumbnails($0)
         }
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
@@ -65,7 +65,7 @@ extension MissionControlLabels {
             let hovered = bar.buttons.firstIndex { $0.frame.minX <= point.x && point.x <= $0.frame.maxX }
             let dx = hovered.map { point.x - layout.buttons[$0].frame.midX } ?? 0
             to = layout.offsetBy(dx: dx).placing(
-                bar, geometry: environment.geometry, labelHeight: environment.textMetrics.labelHeight)
+                bar, geometry: environment.source.geometry, labelHeight: environment.textMetrics.labelHeight)
         } else {
             return
         }
@@ -83,7 +83,7 @@ extension MissionControlLabels {
 
     /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
     /// as the Dock has `reported` them, or failing that as an earlier expansion laid them out (`known`).
-    static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: BarMagnification)
+    static func growMagnifies(onto reported: BarLayout?, known: BarLayout?, by magnification: MagnificationPolicy)
         -> Bool {
         (reported ?? known).map(magnification.magnifies) ?? false
     }
@@ -127,7 +127,7 @@ extension MissionControlLabels {
         reading: BarReading, frameTime: TimeInterval
     ) -> Bool {
         let reported = reading.layouts.contains {
-            $0.screen == running.screen && environment.geometry.showsThumbnails($0)
+            $0.screen == running.screen && environment.source.geometry.showsThumbnails($0)
         }
         if reported, frameTime >= running.motion.thumbnails.end(from: running.reference) { return true }
         return frameTime >= running.reference + Self.growAnswerLimit

@@ -142,7 +142,7 @@ extension MissionControlLabels {
             // A close turned back: the Dock reports the bar coming back in.
             if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
-                slide = environment.motion.reverse.map {
+                slide = environment.source.motion.reverse.map {
                     TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
                                to: 0)
                 }
@@ -167,8 +167,9 @@ extension MissionControlLabels {
 
     /// Starts replaying the close the Dock has just begun, timed from `reference`; nil when the host's isn't replayed.
     private func startClose(reference: TimeInterval) -> Placement? {
-        let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
-        guard let timing = expanded ? environment.motion.closeExpanded : environment.motion.close else { return nil }
+        let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
+        let motion = environment.source.motion
+        guard let timing = expanded ? motion.closeExpanded : motion.close else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
         record(expanded ? "close expanded" : "close", at: reference)

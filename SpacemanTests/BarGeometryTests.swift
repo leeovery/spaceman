@@ -435,25 +435,18 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - Each host's
 
-    /// Only the host makes its geometry: nowhere else in the app is the Dock's or WindowManager's made, or a static of
-    /// either asked, so every question of the bar's geometry goes to the one the environment hands on.
-    func testNothingInTheAppButTheHostMakesAGeometryOrAsksItsStatics() throws {
+    /// Only the host's bar source makes its geometry: nowhere else in the app is the Dock's or WindowManager's made,
+    /// or a static of either asked, so every question of the bar's geometry goes to the one the environment hands on,
+    /// which a test may change.
+    func testNothingInTheAppButTheBarSourceMakesAGeometryOrAsksItsStatics() throws {
         XCTAssertEqual(try AppSources.lines(
             using: ["DockGeometry", "WindowManagerGeometry"],
-            outside: ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
-    }
-
-    /// Nor is a host asked for its geometry anywhere but where the live environment is made: the tracker and its
-    /// reader ask the environment's, which a test may change.
-    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsGeometry() throws {
-        XCTAssertEqual(try AppSources.lines(
-            matching: [#"\bhost\.geometry\(tunedBy:"#, #"SpacesBarHost\.\w+\.geometry\b"#],
-            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
+            outside: ["BarSource.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
     }
 
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {
-        XCTAssertTrue(SpacesBarHost.dock.geometry(tunedBy: defaults) is DockGeometry)
-        let windowManager = SpacesBarHost.windowManager.geometry(tunedBy: defaults)
+        XCTAssertTrue(BarSource.dock().geometry is DockGeometry)
+        let windowManager = SpacesBarHost.windowManager.source(tunedBy: defaults).geometry
         XCTAssertTrue(windowManager is WindowManagerGeometry)
         defaults.set(60.0, forKey: "missionControlCaptionOffset")
         XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first?.y, 27.5)

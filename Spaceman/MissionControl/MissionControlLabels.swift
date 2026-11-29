@@ -39,7 +39,8 @@ final class MissionControlLabels {
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
     let swipe: SwipeSource
-    let reader: BarReader
+    /// Reads the host's bars while tracking, which never begins without one.
+    let reader: BarReader?
     let clock: FrameTicking
 
     var lastMismatch: String?
@@ -91,7 +92,7 @@ final class MissionControlLabels {
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
-    var magnification: BarMagnification
+    var magnification: MagnificationPolicy
     /// When the window server last said Mission Control was starting while it was already open, as it
     /// does as a desktop is added or removed.
     var spaceChangeBeganAt: TimeInterval?
@@ -181,11 +182,11 @@ final class MissionControlLabels {
     static let restSlack: CGFloat = 0.05
 
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
-    /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
-    /// does all three, so a test drives the events and frames itself, and seeds what was kept through
-    /// `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
+    /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
+    /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
+    /// kept through `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
     init(
-        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
+        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
         clock: FrameTicking
     ) {
         self.environment = environment
@@ -194,7 +195,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-        magnification = BarMagnification(geometry: environment.geometry)
+        magnification = environment.source.makeMagnification(environment.source.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -211,8 +212,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(environment: environment),
-            clock: FrameClock())
+            reader: environment.source.makeReader?(environment), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -299,12 +299,14 @@ final class MissionControlLabels {
         Kept.allCases.filter { features.contains($0.feature) }
     }
 
-    private func readKept() {
-        for kept in Self.kept(toReadWith: environment.features) {
+    /// Reads back what earlier runs kept, from the environment's store, for the features on.
+    func readKept() {
+        let store = environment.kept
+        for kept in Self.kept(toReadWith: environment.source.features) {
             switch kept {
-            case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
-            case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
-            case .looks: CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+            case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
+            case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks: store.loadLooks { [weak self] stored in self?.adoptLooks(stored) }
             }
         }
     }

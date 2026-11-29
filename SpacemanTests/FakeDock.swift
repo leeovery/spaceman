@@ -205,13 +205,15 @@ struct DockBar: CustomStringConvertible {
         let dock = FakeDockAccessibility { _ in spaces }
         dock.shown = FakeDockReader.Shown(bars: [self], retraction: retraction, missionControl: true)
         let geometry = DockGeometry()
-        var follower = BarFollower(ax: dock, host: .dock, matcher: CaptionMatcher(
-            geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
-            storedNames: { storedNames }))
+        var follower = BarFollower(
+            ax: dock, host: .dock,
+            matcher: CaptionMatcher(geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
+                                    storedNames: { storedNames }),
+            measureInterval: BarSource.dock().measureInterval)
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
             session: 1, subject: subject, remeasure: false, force: false,
-            magnification: BarMagnification(geometry: geometry), at: 0)
+            follows: BarMagnification(geometry: geometry).follows, at: 0)
         return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
     }
 }
@@ -469,7 +471,7 @@ final class FakeDockReader: BarReader {
         let hungUntil: TimeInterval
         let remeasure: Bool
         let force: Bool
-        let magnification: BarMagnification
+        let follows: (BarLayout) -> Bool
     }
 
     var shown: Shown { accessibility.shown }
@@ -505,7 +507,9 @@ final class FakeDockReader: BarReader {
     init(environment: TrackerEnvironment, spaces: @escaping (CGDirectDisplayID) -> [String]) {
         now = environment.now
         accessibility = FakeDockAccessibility(spaces: spaces)
-        follower = BarFollower(ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment))
+        follower = BarFollower(
+            ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment),
+            measureInterval: environment.source.measureInterval)
     }
 
     /// Whether the Dock, by its application element `app`, shows Mission Control as its host tells it for the poll:
@@ -554,10 +558,10 @@ final class FakeDockReader: BarReader {
 
     // MARK: BarReader
 
-    func begin(dockPID: pid_t, screens: [ScreenInfo], labelsUnnamed: Bool) {
+    func begin(_ subject: ReadingQueue.Subject) {
         session += 1
         reading = BarReading(session: session)
-        subject = ReadingQueue.Subject(pid: dockPID, screens: screens, labelsUnnamed: labelsUnnamed)
+        self.subject = subject
     }
 
     func end() {
@@ -570,12 +574,12 @@ final class FakeDockReader: BarReader {
         return reading
     }
 
-    func request(remeasure: Bool, magnification: BarMagnification) {
+    func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
         let asked = now()
         land(before: asked, including: true)
         guard inFlight == nil else { return }
         let read = Read(session: session, subject: subject, asked: asked, hungUntil: hungUntil, remeasure: remeasure,
-                        force: measureRequested, magnification: magnification)
+                        force: measureRequested, follows: follows)
         measureRequested = false
         // A call that times out fails, so the calls a read makes until the Dock answers one, and how long they take,
         // hang on what the follower measured alone, not on what the Dock shows: a copy making them now times the read
@@ -622,7 +626,7 @@ final class FakeDockReader: BarReader {
         accessibility.calls = DockCalls(from: read.asked, hungUntil: read.hungUntil)
         let (reading, change) = follower.read(
             session: read.session, subject: read.subject, remeasure: read.remeasure, force: read.force,
-            magnification: read.magnification, at: read.asked + Self.queueDelay)
+            follows: read.follows, at: read.asked + Self.queueDelay)
         return (reading, change, accessibility.calls)
     }
 
