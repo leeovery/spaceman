@@ -31,10 +31,8 @@ struct TrackerEnvironment {
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
-    /// The app that draws the Spaces Bar, as the tracker asks it.
+    /// The app that draws the Spaces Bar, as the tracker asks it, and the Accessibility its bars are read through.
     var source: BarSource
-    /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
-    var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style chosen for the labels, as Screen Recording grants it, whatever the host allows: `labelStyle()`
@@ -143,7 +141,6 @@ extension TrackerEnvironment {
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             displaysShareSpaces: SpaceOrder.displaysShareSpaces,
             source: host.source(tunedBy: defaults),
-            barButtons: AX().buttons(in:),
             defaults: defaults,
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },

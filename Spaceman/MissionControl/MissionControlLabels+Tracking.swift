@@ -108,7 +108,7 @@ extension MissionControlLabels {
         }
 
         if tracksPerFrame, let app = apps.appElement(environment.source.bundleID),
-           environment.source.showsMissionControl(app) {
+           environment.source.showsMissionControl(in: app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
@@ -119,7 +119,7 @@ extension MissionControlLabels {
     /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
     /// there were any.
     private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.source.bars(app)
+        let bars = environment.source.bars(in: app)
         guard !bars.isEmpty else { return false }
         if !showingRestingLabels { lastMismatch = nil }
         let screens = environment.screens()

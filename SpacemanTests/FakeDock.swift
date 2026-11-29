@@ -3,7 +3,7 @@
 //  SpacemanTests
 //
 //  The Dock of macOS 26 as a tracker test has it: its Spaces Bars laid out as measured, where measurements exist,
-//  its Accessibility answered from them, and a reader that reads them through `DockReader`'s own logic, the test
+//  its Accessibility answered from them, and a reader that reads them through `SpacesBarReader`'s own logic, the test
 //  deciding what the Dock shows and how slowly it answers.
 //
 
@@ -205,12 +205,10 @@ struct DockBar: CustomStringConvertible {
         let dock = FakeDockAccessibility { _ in spaces }
         dock.shown = FakeDockReader.Shown(bars: [self], retraction: retraction, missionControl: true)
         let geometry = DockGeometry()
-        let source = BarSource.dock()
         var follower = BarFollower(
-            ax: dock, host: .dock, normaliser: source.normaliser,
+            source: .dock(through: dock),
             matcher: CaptionMatcher(geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
-                                    storedNames: { storedNames }),
-            measureInterval: source.measureInterval)
+                                    storedNames: { storedNames }))
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
             session: 1, subject: subject, remeasure: false, force: false,
@@ -264,7 +262,7 @@ struct DockCalls: Equatable {
 /// of the Dock's process, as the poll finds it, the others' of processes no test runs. A call on one no longer shown
 /// fails.
 ///
-/// Each call is timed as `calls` has it. `DockReader` sets `axMessagingTimeout` on the Dock's application element
+/// Each call is timed as `calls` has it. `SpacesBarReader` sets `axMessagingTimeout` on the Dock's application element
 /// alone, as a timeout set on any element but the system-wide one holds for that element only (`AXUIElement.h`): a
 /// call on it to a Dock hung longer times out, and fails, and a read making one, as a measure's first does, lands
 /// empty then. A call on any other waits up to the global default, `defaultTimeout`, so a read following bars waits
@@ -277,7 +275,7 @@ final class FakeDockAccessibility: AXClient {
     /// The calls of the read under way, or of the poll's look for Mission Control.
     var calls = DockCalls()
 
-    /// How long a call on the Dock's application element waits: the AX timeout `DockReader` gives it.
+    /// How long a call on the Dock's application element waits: the AX timeout `SpacesBarReader` gives it.
     static let appTimeout = TimeInterval(AXApps.axMessagingTimeout)
 
     /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
@@ -444,9 +442,9 @@ final class FakeDockAccessibility: AXClient {
     }
 }
 
-/// The Dock's Spaces Bars as `DockReader` reads them, by its own `BarFollower` through `FakeDockAccessibility`, from a
+/// The Dock's Spaces Bars as the reader reads them, by its own `BarFollower` through `FakeDockAccessibility`, from a
 /// Dock the test moves. A request starts one read, unless one is under way, stamped just after it is asked for, as
-/// `DockReader` stamps it once on its queue. Its calls, timed by `DockCalls`, tell when it answers: `latency` after it
+/// the reader stamps it once on its queue. Its calls, timed by `DockCalls`, tell when it answers: `latency` after it
 /// is asked for, or once the Dock is no longer busy or hung, or as a call on a Dock hung longer times out. What it
 /// reads is the Dock as it answers. The latest reading is a read that lands within the wait, or else the one before:
 /// what the Dock showed as it answered, and the thumbnail it had selected on each bar measured, by its element.
@@ -493,6 +491,7 @@ final class FakeDockReader: BarReader {
 
     private let now: () -> TimeInterval
     private let accessibility: FakeDockAccessibility
+    private let finding: BarFinding
     private var follower: BarFollower
 
     private var reading = BarReading()
@@ -508,17 +507,17 @@ final class FakeDockReader: BarReader {
     init(environment: TrackerEnvironment, spaces: @escaping (CGDirectDisplayID) -> [String]) {
         now = environment.now
         accessibility = FakeDockAccessibility(spaces: spaces)
-        follower = BarFollower(
-            ax: accessibility, host: .dock, normaliser: environment.source.normaliser,
-            matcher: CaptionMatcher(environment: environment),
-            measureInterval: environment.source.measureInterval)
+        var source = environment.source
+        source.ax = accessibility
+        finding = source.finding
+        follower = BarFollower(source: source, matcher: CaptionMatcher(environment: environment))
     }
 
-    /// Whether the Dock, by its application element `app`, shows Mission Control as its host tells it for the poll:
-    /// the calls made now, the first waiting out a hang up to the AX timeout.
+    /// Whether the Dock, by its application element `app`, shows Mission Control as its bar finding tells it for the
+    /// poll: the calls made now, the first waiting out a hang up to the AX timeout.
     func showsMissionControl(in app: AXUIElement) -> Bool {
         accessibility.calls = DockCalls(from: now(), hungUntil: hungUntil)
-        return SpacesBarHost.dock.showsMissionControl(in: app, through: accessibility)
+        return finding.showsMissionControl(app, accessibility)
     }
 
     /// The Dock showing something else from now on: a read due to land before now answers with what it showed.
@@ -645,7 +644,7 @@ final class FakeDockReader: BarReader {
         }
     }
 
-    /// How long after it is asked for a read starts on `DockReader`'s queue, stamping its reading then: never in the
+    /// How long after it is asked for a read starts on the reader's queue, stamping its reading then: never in the
     /// same instant, invented.
     private static let queueDelay: TimeInterval = 0.000_001
 }

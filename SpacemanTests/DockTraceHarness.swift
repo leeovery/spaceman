@@ -59,7 +59,7 @@ final class DockTraceHarness: TraceRun {
         dock = FakeDockReader(environment: environment) { [unowned self] in self.spaces[$0] ?? [] }
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
-        environment.source.showsMissionControl = { [dock] in dock.showsMissionControl(in: $0) }
+        environment.source.finding.showsMissionControl = { [dock] app, _ in dock.showsMissionControl(in: app) }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }

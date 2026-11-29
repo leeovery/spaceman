@@ -81,6 +81,37 @@ final class SpacesBarHostTests: XCTestCase {
                        tree.places(of: [first, deep]))
     }
 
+    /// Each host's finding, which its bar source and so its reader hold, finds the bars and Mission Control as the host
+    /// does, through whichever Accessibility it is handed.
+    func testEachHostsFindingFindsItsBarsAsTheHostDoes() {
+        let tree = AXTree()
+        let missionControl = tree.add(title: "Mission Control", under: tree.app)
+        let dockBar = tree.add(title: "Spaces Bar", under: missionControl)
+        let windowManagerBar = tree.add(identifier: "mc.spaces", under: tree.app)
+
+        XCTAssertEqual(tree.places(of: SpacesBarHost.dock.finding.bars(tree.app, tree)), tree.places(of: [dockBar]))
+        XCTAssertEqual(tree.places(of: SpacesBarHost.windowManager.finding.bars(tree.app, tree)),
+                       tree.places(of: [windowManagerBar]))
+        XCTAssertTrue(SpacesBarHost.dock.finding.showsMissionControl(tree.app, tree))
+        XCTAssertFalse(SpacesBarHost.windowManager.finding.showsMissionControl(tree.app, tree))
+    }
+
+    /// A bar's button that adds a desktop is its own child identified `mc.spaces.add` on the Dock, and is taken to be
+    /// so on WindowManager until its tree is checked; none deeper, nor another's.
+    func testEachHostsAddButtonIsTheBarsChildIdentifiedForIt() {
+        let tree = AXTree()
+        let bar = tree.add(identifier: "mc.spaces", under: tree.app)
+        tree.add(identifier: "mc.spaces.add", under: tree.add(identifier: "mc.spaces.list", under: bar))
+        let add = tree.add(identifier: "mc.spaces.add", under: bar)
+        let bare = tree.add(identifier: "mc.spaces", under: tree.app)
+
+        for host in [SpacesBarHost.dock, .windowManager] {
+            let found = host.finding.addButton(bar, tree)
+            XCTAssertEqual(tree.places(of: found.map { [$0] } ?? []), tree.places(of: [add]))
+            XCTAssertNil(host.finding.addButton(bare, tree))
+        }
+    }
+
     func testTheNativeLookIsAllowedUpToMacOS26AsBefore() {
         XCTAssertEqual(
             TrackerEnvironment.live.allowsNativeLook, ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)

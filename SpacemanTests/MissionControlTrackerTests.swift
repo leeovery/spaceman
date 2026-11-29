@@ -102,7 +102,7 @@ final class MissionControlTrackerTests: XCTestCase {
         try DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
     }
 
-    func testTheFakeReaderStampsItsAnswersAsTheDockReaderDoes() throws {
+    func testTheFakeReaderStampsItsAnswersAsTheReaderDoes() throws {
         let bar = try namesRow(3)
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true))
 
@@ -602,14 +602,16 @@ final class MissionControlTrackerTests: XCTestCase {
         var bars = [bar]
         var asked: [String] = []
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.bars = { _ in
+            environment.source.finding.bars = { _, _ in
                 asked.append("bars")
                 return bars
             }
-            environment.barButtons = { found in
+            environment.source.finding.list = { found, _ in
                 asked.append(found === bar ? "buttons of the bar" : "buttons of another")
-                return [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1"),
-                        (bar, CGRect(x: 1092, y: -32.5, width: 190, height: 129), "Desktop 2")]
+                return (FakeSystem.element(4343), [
+                    (bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1"),
+                    (bar, CGRect(x: 1092, y: -32.5, width: 190, height: 129), "Desktop 2"),
+                ])
             }
         }
         labels.start()
@@ -640,8 +642,10 @@ final class MissionControlTrackerTests: XCTestCase {
         defer { tuning.removePersistentDomain(forName: tuningSuite) }
         tuning.set(40.0, forKey: "missionControlCaptionOffset")
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.bars = { _ in [bar] }
-            environment.barButtons = { _ in [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")] }
+            environment.source.finding.bars = { _, _ in [bar] }
+            environment.source.finding.list = { _, _ in
+                (FakeSystem.element(4343), [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")])
+            }
             environment.source.geometry = WindowManagerGeometry(tuning: tuning) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             }

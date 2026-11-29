@@ -1357,7 +1357,7 @@ extension MissionControlTraceTests {
     /// first, makes one call, which times out, and lands empty 100ms on, a reading with no bar, which an open never
     /// has, so it was not Mission Control and the session ends. The polls find nothing while the Dock hangs, and
     /// Mission Control once it answers again. The call times out as it is made on the Dock's application element,
-    /// the only one `DockReader` gives the AX timeout.
+    /// the only one `SpacesBarReader` gives the AX timeout.
     func testAnOpenTheDockHangsOnIsTakenForNotMissionControl() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -1372,7 +1372,7 @@ extension MissionControlTraceTests {
     }
 
     /// The Dock hanging 150ms mid-session, just after the periodic measure (invented), while the reader follows the
-    /// bar it measured: the read's call for the bar's frame, on the bar's element, which `DockReader` gives no timeout
+    /// bar it measured: the read's call for the bar's frame, on the bar's element, which the reader gives no timeout
     /// of its own, waits out the hang, and the read follows the bar once the Dock answers, measuring nothing, the
     /// labels holding meanwhile. On macOS 26, left as it is, a longer hang blocks the reader's queue as long, up to
     /// the default timeout of about 6 seconds.
@@ -1767,7 +1767,7 @@ extension MissionControlTraceTests {
     /// The Dock listing the built-in's bar first, the primary's second: the grow learned on the primary's names row
     /// in one session is replayed there in the next, on the second bar, its labels alone moving.
     ///
-    /// Known macOS 26 behaviour, pinned as it is: `DockReader` watches only the first bar, and the bars it follows,
+    /// Known macOS 26 behaviour, pinned as it is: the reader watches only the first bar, and the bars it follows,
     /// so the second bar's grow goes unseen until the reader next measures everything: in the first session the
     /// measure the followed first bar prompts at 0.9333, resting off its place as the escape moves it; in the second
     /// the periodic one at 2.5, at the escape.

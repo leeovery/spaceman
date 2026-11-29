@@ -1,21 +1,21 @@
 //
-//  DockReaderTests.swift
+//  SpacesBarReaderTests.swift
 //  SpacemanTests
 //
-//  The Dock reader as it runs live, its read queue, read logic and clock together, over a fake Dock's Accessibility.
+//  The reader as it runs live, its read queue, read logic and clock together, over a fake Dock's Accessibility.
 //
 
 import XCTest
 @testable import Spaceman
 
-final class DockReaderTests: XCTestCase {
+final class SpacesBarReaderTests: XCTestCase {
 
     private var suiteName: String!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "DockReaderTests.\(UUID().uuidString)"
+        suiteName = "SpacesBarReaderTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
     }
 
@@ -24,7 +24,7 @@ final class DockReaderTests: XCTestCase {
         super.tearDown()
     }
 
-    /// A request reads the Dock on the reader's own queue through the Accessibility it was given, the spaces and names
+    /// A request reads the Dock on the reader's own queue through its bar source's Accessibility, the spaces and names
     /// its environment's: the latest reading has what it measured, stamped by the environment's clock as asked for, as
     /// read and as answered, in that order.
     func testARequestReadsTheDockOnItsQueueStampedByTheEnvironmentsClock() {
@@ -39,7 +39,8 @@ final class DockReaderTests: XCTestCase {
         dock.shown = FakeDockReader.Shown(
             bars: [.names(3)], missionControl: true, selected: [display: "103"],
             lists: [display: ["101", "102", "103"]])
-        let reader = DockReader(environment: environment, ax: dock)
+        environment.source.ax = dock
+        let reader = SpacesBarReader(environment: environment)
 
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
         reader.request(remeasure: true, follows: BarMagnification(geometry: environment.source.geometry).follows)
@@ -63,7 +64,8 @@ final class DockReaderTests: XCTestCase {
         environment.source.measureInterval = 4
         let dock = FakeDockAccessibility { _ in [] }
         dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
-        let reader = DockReader(environment: environment, ax: dock)
+        environment.source.ax = dock
+        let reader = SpacesBarReader(environment: environment)
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
 
         // Each reading takes three ticks of the clock, read 2, 5 and 8 seconds in.
@@ -75,6 +77,63 @@ final class DockReaderTests: XCTestCase {
         XCTAssertEqual(versions, [1, 1, 2])
     }
 
+    /// The reader finds the bars as its bar source's finding has them, not as its host keeps them: a finding that
+    /// finds none measures none, though the Dock shows a bar.
+    func testTheReaderFindsTheBarsByItsBarSourcesFinding() {
+        let system = FakeSystem(defaults: defaults)
+        var environment = system.environment()
+        let dock = FakeDockAccessibility { _ in [] }
+        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        environment.source.ax = dock
+        var found = 0
+        environment.source.finding.bars = { _, ax in
+            found += 1
+            XCTAssertTrue(ax as AnyObject === dock)
+            return []
+        }
+        let reader = SpacesBarReader(environment: environment)
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
+
+        reader.request(remeasure: true) { _ in false }
+        let reading = reader.latest(waitingUpTo: 5)
+
+        XCTAssertEqual(found, 1)
+        XCTAssertEqual(reading.layoutsVersion, 1)
+        XCTAssertTrue(reading.layouts.isEmpty)
+    }
+
+    /// The reader reads on a queue of its own at the interactive QoS, named for its host from its app's bundle ID: the
+    /// Dock's as it always was, so instruments and logs read as before.
+    func testTheReaderReadsOnAQueueNamedForItsHost() {
+        let spaceman = Constants.AppInfo.bundleId
+        XCTAssertEqual(SpacesBarReader.queueLabel(reading: SpacesBarHost.dock.bundleID), "\(spaceman).dockReader")
+        XCTAssertEqual(SpacesBarReader.queueLabel(reading: SpacesBarHost.windowManager.bundleID),
+                       "\(spaceman).WindowManagerReader")
+
+        let system = FakeSystem(defaults: defaults)
+        var environment = system.environment()
+        let dock = FakeDockAccessibility { _ in [] }
+        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        environment.source.ax = dock
+        let lock = NSLock()
+        var queue: (label: String, qos: qos_class_t)?
+        environment.spaceOrder = { _ in
+            lock.lock()
+            queue = (String(cString: __dispatch_queue_get_label(nil)), qos_class_self())
+            lock.unlock()
+            return []
+        }
+        let reader = SpacesBarReader(environment: environment)
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
+        reader.request(remeasure: true) { _ in false }
+        _ = reader.latest(waitingUpTo: 5)
+
+        lock.lock()
+        defer { lock.unlock() }
+        XCTAssertEqual(queue?.label, "\(spaceman).dockReader")
+        XCTAssertEqual(queue?.qos, QOS_CLASS_USER_INTERACTIVE)
+    }
+
     /// A host's normaliser makes the rects a layout holds, its buttons' and its add button's, but never the positions
     /// a shift is told by: over a Dock whose frames a normaliser centres on their origins, a read after the measure
     /// finds no shift, though its rects sit half a thumbnail left of Accessibility's frames, and the thumbnails sliding
@@ -83,12 +142,12 @@ final class DockReaderTests: XCTestCase {
         let dock = FakeDockAccessibility { _ in ["101", "102", "103"] }
         dock.shown = FakeDockReader.Shown(bars: [.thumbnails(3)], missionControl: true)
         let centred = { (frame: CGRect) in frame.offsetBy(dx: -frame.width / 2, dy: -frame.height / 2) }
+        var source = BarSource.dock(through: dock)
+        source.normaliser = RowNormaliser(row: { raw, _ in raw.map(centred) }, button: { raw, _ in centred(raw) })
         var follower = BarFollower(
-            ax: dock, host: .dock,
-            normaliser: RowNormaliser(row: { raw, _ in raw.map(centred) }, button: { raw, _ in centred(raw) }),
+            source: source,
             matcher: CaptionMatcher(geometry: DockGeometry(), labelHeight: FakeText.labelHeight,
-                                    spaceOrder: { _ in ["101", "102", "103"] }, storedNames: { TraceRun.storedNames }),
-            measureInterval: 0.5)
+                                    spaceOrder: { _ in ["101", "102", "103"] }, storedNames: { TraceRun.storedNames }))
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false)
         func read(at time: TimeInterval) -> (reading: BarReading, change: BarFollower.Change?) {
             follower.read(
