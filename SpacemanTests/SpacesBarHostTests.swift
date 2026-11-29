@@ -29,7 +29,7 @@ final class SpacesBarHostTests: XCTestCase {
 
     func testTheDockHasEveryFeatureOn() {
         XCTAssertEqual(SpacesBarHost.dock.features, .all)
-        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook, .backgroundReads] {
+        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook] {
             XCTAssertTrue(SpacesBarHost.dock.features.contains(feature), "\(feature.rawValue) is off on the Dock")
         }
     }
@@ -38,8 +38,20 @@ final class SpacesBarHostTests: XCTestCase {
         XCTAssertEqual(SpacesBarHost.windowManager.features, [])
     }
 
-    func testTheNativeLookIsAvailableWhereThisMacsHostHasIt() {
+    /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
+    func testNoHostHasAFeatureOnWithoutPerFrameTracking() {
+        for host in [SpacesBarHost.dock, .windowManager] where !host.features.isEmpty {
+            XCTAssertTrue(host.features.contains(.perFrameTracking), "\(host) has features on without tracking")
+        }
+    }
+
+    func testWindowManagerNeverSaysItShowsMissionControl() {
+        XCTAssertFalse(SpacesBarHost.windowManager.showsMissionControl(in: FakeSystem.element(FakeWindowManager.pid)))
+    }
+
+    func testTheNativeLookIsAvailableUpToMacOS26AsBefore() {
         XCTAssertEqual(
-            MissionControlLabelStyle.nativeLookIsAvailable, SpacesBarHost.current.features.contains(.nativeLook))
+            MissionControlLabelStyle.nativeLookIsAvailable,
+            ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
     }
 }

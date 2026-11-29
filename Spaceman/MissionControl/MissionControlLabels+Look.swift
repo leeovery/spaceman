@@ -18,11 +18,13 @@ extension MissionControlLabels {
         environment.requestScreenRecording()
     }
 
-    /// Readies the native look for a session on `screens`: the style is decided afresh, captures start afresh,
-    /// and looks captured over another background, as last read while Mission Control was closed, are dropped,
-    /// so the native captions show until they are captured again. Caption strips are captured afresh too.
+    /// Readies the native look for a session on `screens`: the style is decided afresh, the spaces' colours unless the
+    /// native look is on, captures start afresh, and looks captured over another background, as last read while
+    /// Mission Control was closed, are dropped, so the native captions show until they are captured again. Caption
+    /// strips are captured afresh too.
     func beginLookSession(screens: [ScreenInfo]) {
-        labelStyle = environment.labelStyle()
+        let chosen = environment.labelStyle()
+        labelStyle = environment.features.contains(.nativeLook) ? chosen : .spaceColors
         restingSignature = nil
         capturedSignature = nil
         captureAttempts = [:]

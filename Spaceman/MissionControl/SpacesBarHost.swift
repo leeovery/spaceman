@@ -40,8 +40,8 @@ enum SpacesBarHost {
         }
     }
 
-    /// The host's Spaces Bars, found from its app's element: the Dock's as its reader finds them, WindowManager's as
-    /// the poll does. Any thread.
+    /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
+    /// as the poll does. Any thread.
     func bars(in app: AXUIElement) -> [AXUIElement] {
         switch self {
         case .dock:
@@ -50,6 +50,15 @@ enum SpacesBarHost {
             }
         case .windowManager:
             return AX.spacesBars(in: app, depthLimit: 2) { AX.identifier(of: $0) == "mc.spaces" }
+        }
+    }
+
+    /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it. WindowManager
+    /// never says so, as the poll never started tracking it before: it needs its own check before it is tracked.
+    func showsMissionControl(in app: AXUIElement) -> Bool {
+        switch self {
+        case .dock: return AX.children(of: app).contains { AX.title(of: $0) == "Mission Control" }
+        case .windowManager: return false
         }
     }
 }

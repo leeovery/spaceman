@@ -324,18 +324,31 @@ final class MissionControlLabels {
         }
     }
 
-    /// Reads back what earlier runs kept for the features that are on: the native look's strips and looks, and
-    /// which bars magnify, learned while tracking.
+    /// What earlier runs kept, in the order it is read back.
+    enum Kept: CaseIterable {
+        case strips, magnification, looks
+
+        /// The feature that uses it: the native look's strips and looks; which bars magnify, learned while tracking.
+        var feature: BarFeatures {
+            switch self {
+            case .strips, .looks: return .nativeLook
+            case .magnification: return .perFrameTracking
+            }
+        }
+    }
+
+    /// What earlier runs kept that a tracker with `features` on reads back, in order.
+    static func kept(toReadWith features: BarFeatures) -> [Kept] {
+        Kept.allCases.filter { features.contains($0.feature) }
+    }
+
     private func readKept() {
-        let features = environment.features
-        if features.contains(.nativeLook) {
-            CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
-        }
-        if features.contains(.perFrameTracking) {
-            BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
-        }
-        if features.contains(.nativeLook) {
-            CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+        for kept in Self.kept(toReadWith: environment.features) {
+            switch kept {
+            case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
+            case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks: CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+            }
         }
     }
 
@@ -370,7 +383,9 @@ final class MissionControlLabels {
     func start() {
         guard !isRunning else { return }
         if environment.features.contains(.windowServerEvents) { observeWindowServer() }
-        let interval = seesMissionControlBegin ? Self.eventBackedPollInterval : pollInterval
+        // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
+        let eventBacked = seesMissionControlBegin && environment.features.contains(.perFrameTracking)
+        let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
         if environment.features.contains(.swipes) { swipe.start() }
@@ -490,7 +505,7 @@ final class MissionControlLabels {
     /// the system is busy opening it, and nothing should hold up the labels' first frame.
     private func readBackgroundsIfDue() {
         let now = environment.now()
-        guard environment.features.contains(.backgroundReads),
+        guard environment.features.contains(.nativeLook),
               Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
               environment.labelStyle() == .nativeLook
         else { return }

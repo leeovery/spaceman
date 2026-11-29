@@ -422,15 +422,60 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertFalse(clock.isRunning)
     }
 
-    func testWithBackgroundReadsOffTheNativeLookReadsNoBackgrounds() {
+    func testWithPerFrameTrackingOffTheWindowServersEventsLeaveThePollAt50ms() {
+        let labels = makeLabels(features: .windowServerEvents)
+
+        labels.start()
+
+        XCTAssertNotNil(system.windowServerHandler)
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
+    }
+
+    func testWithTheNativeLookOffItsChosenStyleReadsNoBackgroundsAndASessionIsInTheSpacesColours() {
         system.labelStyle = .nativeLook
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.backgroundReads))
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
 
         labels.start()
         labels.activeSpaceChanged()
         system.main.drain()
-
         XCTAssertEqual(system.backgroundReads, 0)
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(labels.labelStyle, .spaceColors)
+        XCTAssertEqual(system.backgroundReads, 0)
+    }
+
+    func testWithTheNativeLookOnASessionIsInTheChosenStyle() {
+        system.labelStyle = .nativeLook
+        let labels = makeLabels()
+
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertEqual(labels.labelStyle, .nativeLook)
+    }
+
+    func testWhatWasKeptIsReadBackForTheFeaturesOnInItsOrder() {
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: SpacesBarHost.dock.features),
+                       [.strips, .magnification, .looks])
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: SpacesBarHost.windowManager.features), [])
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: .perFrameTracking), [.magnification])
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: [.perFrameTracking, .nativeLook]),
+                       [.strips, .magnification, .looks])
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: [.swipes, .windowServerEvents]), [])
+    }
+
+    func testTheLiveWorldFollowsItsHost() {
+        for host in [SpacesBarHost.dock, .windowManager] {
+            let live = TrackerEnvironment.live(on: host)
+            XCTAssertEqual(live.host, host)
+            XCTAssertEqual(live.features, host.features)
+        }
+        XCTAssertEqual(TrackerEnvironment.live.host, .current)
+        // Without the native look, whatever was chosen.
+        let windowManager = TrackerEnvironment.live(on: .windowManager)
+        XCTAssertEqual(windowManager.labelStyle(), .spaceColors)
+        XCTAssertFalse(windowManager.needsScreenRecording())
     }
 
     func testTrackingLooksForTheHostsApp() {
