@@ -24,9 +24,9 @@ struct BarFeatures: OptionSet {
     /// Following the trackpad's swipes that open and close Mission Control. Carries, for now, everything the swipe
     /// tracker's one event tap delivers: clicks, the closes they start, desktops added and removed, and drags.
     static let swipes = BarFeatures(rawValue: 1 << 1)
-    /// Listening for the window server's Mission Control events. Carries, for now, the timing of opens, reverses,
-    /// desktops added and removed and drags, and, with per-frame tracking, the 1s safety-net poll in place of the
-    /// 50ms one.
+    /// Listening for the window server's Mission Control events, the host's `events`. Carries, for now, the timing of
+    /// opens, reverses, desktops added and removed and drags, and, with per-frame tracking and events that announce
+    /// every open, the 1s safety-net poll in place of the 50ms one.
     static let windowServerEvents = BarFeatures(rawValue: 1 << 2)
     /// Labels drawn to match the native captions, from captures of the bar at rest. Carries, for now, magnifying bars'
     /// caption strips, and reading what the screens show behind their bars while Mission Control is closed, which

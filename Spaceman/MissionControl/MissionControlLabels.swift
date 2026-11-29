@@ -53,6 +53,8 @@ final class MissionControlLabels {
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
+    /// When tracking last ended, which an event announcing Mission Control's start and end alike is told apart by.
+    var trackingEndedAt: TimeInterval?
     /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
     var restingLayouts: [BarLayout] = []

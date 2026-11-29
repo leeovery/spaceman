@@ -65,6 +65,36 @@ final class BarSourceTests: XCTestCase {
         }
     }
 
+    // MARK: - Mission Control's events
+
+    /// The Dock announces Mission Control's start and its end, every open among them; WindowManager one event for
+    /// both, filmed for some opens only.
+    func testEachHostsSourceCarriesTheEventsItsMissionControlIsAnnouncedBy() {
+        XCTAssertEqual(BarSource.dock().events.types, [1327, 1328])
+        XCTAssertTrue(BarSource.dock().events.announcesEveryOpen)
+        XCTAssertEqual(windowManager.events.types, [1508])
+        XCTAssertFalse(windowManager.events.announcesEveryOpen)
+    }
+
+    /// The Dock's events say what they announce whether Mission Control shows or not.
+    func testAStartAndAnEndAreAnnouncedByTheirOwnEvents() {
+        let dock = MissionControlEvents.dock
+        for showing in [false, true] {
+            XCTAssertEqual(dock.announced(by: 1327, showing: showing), .began)
+            XCTAssertEqual(dock.announced(by: 1328, showing: showing), .ended)
+            XCTAssertNil(dock.announced(by: 1508, showing: showing))
+        }
+    }
+
+    /// WindowManager's one event announces Mission Control opening while it doesn't show, and closing while it does.
+    func testOneEventForBothIsToldApartByWhetherMissionControlShows() {
+        let windowManager = MissionControlEvents.windowManager
+        XCTAssertEqual(windowManager.announced(by: 1508, showing: false), .began)
+        XCTAssertEqual(windowManager.announced(by: 1508, showing: true), .ended)
+        XCTAssertNil(windowManager.announced(by: 1327, showing: false))
+        XCTAssertNil(windowManager.announced(by: 1328, showing: true))
+    }
+
     // MARK: - Reader
 
     /// Each host's reader measures its bars afresh twice a second while they rest, as the Dock's always has.

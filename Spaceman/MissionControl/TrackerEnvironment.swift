@@ -76,9 +76,9 @@ struct TrackerEnvironment {
     var offMain: (@escaping @Sendable () -> Void) -> Void
     /// Calls the poll on the main thread every interval given, until the stop it hands back is called.
     var schedulePoll: (TimeInterval, @escaping () -> Void) -> () -> Void
-    /// Hands the window server's Mission Control events, its start and its end, to the handler from now on; whether
-    /// the window server took them.
-    var observeWindowServer: (@escaping WindowServerEvents.Handler) -> Bool
+    /// Hands the window server's events of the types given, those announcing Mission Control, to the handler from now
+    /// on; whether the window server took them.
+    var observeWindowServer: ([Int32], @escaping WindowServerEvents.Handler) -> Bool
     /// Whether the labels lack the Screen Recording their style needs, whatever the host allows:
     /// `needsScreenRecording()` gates it.
     var lacksScreenRecording: () -> Bool
@@ -160,10 +160,7 @@ extension TrackerEnvironment {
             onMain: { DispatchQueue.main.async(execute: $0) },
             offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
             schedulePoll: MissionControlLabels.schedulePoll,
-            observeWindowServer: {
-                WindowServerEvents.observe(
-                    [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded], handler: $0)
-            },
+            observeWindowServer: { WindowServerEvents.observe($0, handler: $1) },
             lacksScreenRecording: { MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults) },
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },

@@ -12,13 +12,16 @@ import Foundation
 /// The host's facts as the tracker's environment carries them, made by `dock(through:)` or
 /// `windowManager(tunedBy:through:reportingUnmeasured:)`. The tracker and its reader ask these alone: the reader takes
 /// its Accessibility, its bar finding, its normaliser, its geometry and its cadence from them, as the poll takes the
-/// same Accessibility and finding. A test changes any of them before it makes the tracker and its reader, which take
-/// them as they are made: changed after, they change nothing.
+/// same Accessibility and finding, and the tracker the window server's events it listens for. A test changes any of
+/// them before it makes the tracker and its reader, which take them as they are made: changed after, they change
+/// nothing.
 struct BarSource {
     /// The host's app's bundle ID.
     var bundleID: String
     /// Which of the tracker's features are on.
     var features: BarFeatures
+    /// The window server's events that announce the host's Mission Control, listened for with `windowServerEvents`.
+    var events: MissionControlEvents
     /// Where the host puts the bar's captions, thumbnails and buttons. It reads its tuning live from the defaults it
     /// was made with; give it other defaults by making it again.
     var geometry: BarGeometry
@@ -61,14 +64,16 @@ extension BarSource {
 
 extension BarSource {
 
-    /// The Dock's, up to macOS 26: every feature on, its geometry and motion as measured on 26.7, its bars read
-    /// through `ax` where it keeps them, their frames taken as they are, every frame by a `SpacesBarReader`, measured
-    /// afresh twice a second, and which bars magnify learned, and kept across runs in the folders every run used.
+    /// The Dock's, up to macOS 26: every feature on, its Mission Control's start and end announced, its geometry and
+    /// motion as measured on 26.7, its bars read through `ax` where it keeps them, their frames taken as they are,
+    /// every frame by a `SpacesBarReader`, measured afresh twice a second, and which bars magnify learned, and kept
+    /// across runs in the folders every run used.
     static func dock(through ax: AXClient = AX()) -> BarSource {
         let dock = SpacesBarHost.dock
         return BarSource(
             bundleID: dock.bundleID,
             features: .all,
+            events: .dock,
             geometry: DockGeometry(),
             motion: DockMotion.motion,
             ax: ax,
@@ -80,12 +85,13 @@ extension BarSource {
             keptFolders: .dock)
     }
 
-    /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
-    /// that isn't yet measured told to `report` with the step that films it; its bars read through `ax` where it keeps
-    /// them, its buttons' frames turned from centres into rects and its thumbnails at 15 desktops moved to where the
-    /// film has them, by a `SpacesBarReader` once tracking is on. Which bars magnify is learned as on the Dock: AX at
-    /// 16 reports even widths once the pointer leaves, so no reading alone tells. Its cadence is the Dock's, unmeasured
-    /// on 27; what is kept is filed apart from the Dock's.
+    /// WindowManager's, from macOS 27: no feature on yet, Mission Control's opening and closing announced by one
+    /// event; its geometry tuned by `defaults`, each of its answers asked that isn't yet measured told to `report` with
+    /// the step that films it; its bars read through `ax` where it keeps them, its buttons' frames turned from centres
+    /// into rects and its thumbnails at 15 desktops moved to where the film has them, by a `SpacesBarReader` once
+    /// tracking is on. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer
+    /// leaves, so no reading alone tells. Its cadence is the Dock's, unmeasured on 27; what is kept is filed apart
+    /// from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
@@ -96,6 +102,7 @@ extension BarSource {
         return BarSource(
             bundleID: windowManager.bundleID,
             features: [],
+            events: .windowManager,
             geometry: WindowManagerGeometry(tuning: defaults, reportUnmeasured: report),
             motion: WindowManagerMotion.motion,
             ax: ax,

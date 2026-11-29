@@ -11,6 +11,11 @@
 //  Accessibility request. "Mission Control ended" arrives once it has finished closing. Each
 //  arrives twice, a few milliseconds apart. Both also come for App Exposé.
 //
+//  On macOS 27 neither comes. B0's probe found 1508 instead, once, with no payload, on every open and
+//  every close, by `open -a` and by Ctrl+Up: on Ctrl+Up 39ms after the key, within 5ms of
+//  WindowManager's Accessibility first reporting the bar; on a close, 2ms and 434ms after it reported
+//  the bar closed.
+//
 
 import Foundation
 import os
@@ -19,6 +24,8 @@ enum WindowServerEvents {
 
     static let missionControlBegan: Int32 = 1327
     static let missionControlEnded: Int32 = 1328
+    /// macOS 27's, for Mission Control opening and closing alike.
+    static let missionControlOpenedOrClosed: Int32 = 1508
 
     /// Called on the main thread with the event's type, the system uptime it arrived at and its
     /// payload's bytes.
@@ -72,5 +79,46 @@ enum WindowServerEvents {
             }
         }
         return nil
+    }
+}
+
+/// The window server's events that announce a host's Mission Control, as its bar source has them: its start and its
+/// end, or one event for both.
+struct MissionControlEvents: Equatable {
+
+    /// What one of them announces.
+    enum Announced: Equatable {
+        case began
+        case ended
+    }
+
+    /// The event Mission Control starting is announced by.
+    var began: Int32
+    /// The event its end is announced by; nil where `began`'s announces both, told apart by whether Mission Control
+    /// shows as it comes.
+    var ended: Int32?
+    /// Whether every way of opening Mission Control is announced, so that, with per-frame tracking, the poll looking
+    /// for it is only a safety net.
+    var announcesEveryOpen: Bool
+
+    /// The Dock's on macOS 26: a start and an end, the start announced for the keyboard, a hot corner and a swipe.
+    static let dock = MissionControlEvents(
+        began: WindowServerEvents.missionControlBegan, ended: WindowServerEvents.missionControlEnded,
+        announcesEveryOpen: true)
+    /// WindowManager's on macOS 27: one event for both, filmed only for `open -a` and Ctrl+Up, a hot corner's and a
+    /// trackpad swipe's unfilmed.
+    static let windowManager = MissionControlEvents(
+        began: WindowServerEvents.missionControlOpenedOrClosed, ended: nil, announcesEveryOpen: false)
+
+    /// Every event to listen for.
+    var types: [Int32] {
+        [began] + (ended.map { [$0] } ?? [])
+    }
+
+    /// What the event of `type` announces, Mission Control showing as it came or not; nil for none of these.
+    func announced(by type: Int32, showing: Bool) -> Announced? {
+        if type == ended { return .ended }
+        guard type == began else { return nil }
+        return ended == nil && showing ? .ended : .began
     }
 }

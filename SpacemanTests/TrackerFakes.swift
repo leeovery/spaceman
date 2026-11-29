@@ -124,6 +124,8 @@ final class FakeSystem {
     /// Each poll scheduled, run only when the test runs it.
     private(set) var polls: [Poll] = []
     private(set) var windowServerHandler: WindowServerEvents.Handler?
+    /// The event types the handler was handed for.
+    private(set) var windowServerTypes: [Int32] = []
     private(set) var screenRecordingRequests = 0
     private(set) var recorderStarts = 0
     private(set) var recorderStops = 0
@@ -193,7 +195,8 @@ final class FakeSystem {
                 self.polls.append(Poll(interval: interval, since: self.now, poll: poll))
                 return { [unowned self] in self.polls[index].stopped = true }
             },
-            observeWindowServer: { [unowned self] handler in
+            observeWindowServer: { [unowned self] types, handler in
+                self.windowServerTypes = types
                 self.windowServerHandler = handler
                 return self.takesWindowServerEvents
             },

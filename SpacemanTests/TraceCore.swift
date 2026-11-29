@@ -461,8 +461,8 @@ extension TrackerEnvironment {
                 stop()
             }
         }
-        traced.observeWindowServer = { [observeWindowServer] handler in
-            let taken = observeWindowServer(handler)
+        traced.observeWindowServer = { [observeWindowServer] types, handler in
+            let taken = observeWindowServer(types, handler)
             log.call("listens to the window server" + (taken ? "" : ", which won't tell"))
             return taken
         }

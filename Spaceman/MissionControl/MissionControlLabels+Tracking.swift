@@ -35,8 +35,9 @@ extension MissionControlLabels {
     func start() {
         guard !isRunning else { return }
         if environment.source.features.contains(.windowServerEvents) { observeWindowServer() }
-        // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
-        let eventBacked = seesMissionControlBegin && environment.source.features.contains(.perFrameTracking)
+        // The poll is a safety net only where tracking follows the opens and the events announce every one of them.
+        let eventBacked = seesMissionControlBegin && environment.source.events.announcesEveryOpen
+            && environment.source.features.contains(.perFrameTracking)
         let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
@@ -140,7 +141,9 @@ extension MissionControlLabels {
 
     // MARK: - Tracking, from Mission Control appearing until it is gone
 
-    func beginTracking() {
+    /// Starts following Mission Control every display frame, its open `announcedAt` the window server's event where
+    /// one started it: a hidden open is hidden from then, or else from now.
+    func beginTracking(announcedAt announced: TimeInterval? = nil) {
         let bundleID = environment.source.bundleID
         guard !isTracking, environment.source.features.contains(.perFrameTracking), let reader, environment.isTrusted(),
               apps.appElement(bundleID) != nil, let pid = apps.keptPID(of: bundleID)
@@ -148,8 +151,9 @@ extension MissionControlLabels {
         isTracking = true
         trackingStarted = environment.now()
         if let span = environment.source.motion.open?.span {
-            hides.add(for: span, from: trackingStarted, on: nil)
-            record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
+            let opened = announced ?? trackingStarted
+            hides.add(for: span, from: opened, on: nil)
+            record(Self.noted("open", environment.source.motion.open), at: opened)
         }
         let screens = environment.screens()
         overlay.prepare(screens: screens.map(\.frame))
@@ -200,6 +204,7 @@ extension MissionControlLabels {
     func endTracking() {
         guard isTracking else { return }
         isTracking = false
+        trackingEndedAt = environment.now()
         slide = nil
         hides = Hides()
         shift = nil

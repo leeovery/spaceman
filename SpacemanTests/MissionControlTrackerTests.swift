@@ -474,6 +474,83 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.polls.map(\.interval), [0.05])
     }
 
+    // MARK: - The window server's events
+
+    func testEachHostListensForItsOwnMissionControlEvents() {
+        makeLabels().start()
+        XCTAssertEqual(system.windowServerTypes, [1327, 1328])
+
+        system = FakeSystem(defaults: defaults)
+        makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents]).start()
+        XCTAssertEqual(system.windowServerTypes, [1508])
+    }
+
+    /// WindowManager's event is filmed only for `open -a` and Ctrl+Up: a swipe's open may come unannounced, so the
+    /// poll keeps its pace.
+    func testWithEventsThatMayMissAnOpenThePollKeepsItsPace() {
+        let labels = makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents])
+
+        labels.start()
+
+        XCTAssertNotNil(system.windowServerHandler)
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
+    }
+
+    /// WindowManager's labels, tracked every frame and listening for its event, its open hidden for `openSpan`.
+    private func windowManagersLabels(hidingTheOpenFor openSpan: TimeInterval = 0.2) -> MissionControlLabels {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
+        let labels = makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents]) {
+            $0.source.motion.open = .hide(for: openSpan, "the test hides it")
+        }
+        labels.start()
+        return labels
+    }
+
+    private let openedOrClosed = WindowServerEvents.missionControlOpenedOrClosed
+
+    /// Mission Control not showing, WindowManager's event is its open: tracking begins, the open hidden from the
+    /// event, which the window server stamped before it reached the main thread, not from tracking's start.
+    func testWindowManagersEventWithMissionControlClosedOpensItHiddenFromTheEvent() throws {
+        let labels = windowManagersLabels()
+        let announced = system.now - 0.01
+
+        labels.windowServerEvent(openedOrClosed, at: announced, payload: [])
+
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(labels.trackingStarted, system.now)
+        XCTAssertEqual(labels.hides.all.map(\.until), [announced + 0.2])
+    }
+
+    /// While Mission Control is tracked, the event is its close's: tracking goes on until the reader has the bar gone.
+    func testWindowManagersEventWhileTrackedIsTheClose() {
+        let labels = windowManagersLabels()
+        system.post(openedOrClosed)
+        system.now += 1
+
+        system.post(openedOrClosed)
+
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+    }
+
+    /// The close's own event can come once the reader has had the bar gone, 434ms after in B0's probe: within the
+    /// window after tracking ends it opens nothing, and only after it does an event open Mission Control.
+    func testWindowManagersEventSoonAfterTrackingEndsIsTheClosesOwn() {
+        let labels = windowManagersLabels()
+        system.post(openedOrClosed)
+        system.now += 1
+        labels.endTracking()
+
+        system.now += 0.45
+        system.post(openedOrClosed)
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+
+        system.now += 0.2
+        system.post(openedOrClosed)
+        XCTAssertTrue(labels.isTracking)
+    }
+
     func testWithTheNativeLookOffItsChosenStyleReadsNoBackgroundsAndASessionIsInTheSpacesColours() {
         system.grantedStyle = .nativeLook
         let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
