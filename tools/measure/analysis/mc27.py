@@ -100,10 +100,11 @@ class Run:
                 self.events.append((t, ' '.join(rest[:2]) if rest[0] == 'click' else ' '.join(rest)))
             elif rest[0] in self.frames and ('dropped' in rest or rest[1:3] == ['append', 'failed:']):
                 self.dropped.append((t, rest[0]))
-            elif rest[0] in self.frames and rest[1:] == ['stopping']:
-                self.stopping[rest[0]] = t
+            elif rest[0] in self.frames and (rest[1:] == ['stopping'] or rest[1:3] == ['stream', 'stopped:']):
+                # film27 stopping it, or its stream dying mid-run: the first of them
+                self.stopping[rest[0]] = min(self.stopping.get(rest[0], t), t)
             elif rest[:2] == ['main', 'display'] and 'refreshing' in rest:
-                self.refresh_hz = float(rest[rest.index('refreshing') + 2]) or None
+                self.refresh_hz = float(rest[rest.index('refreshing') + 2])  # 0 when macOS gave no rate
             else:
                 self.lines.append((t, ' '.join(rest)))
         self.bar_times = [b.t for b in self.bars]
@@ -371,8 +372,9 @@ def fit_series(series, delays=None, durations=None, curves=None, init=None):
 
 
 def describe_fit(name, fit, reference_name):
-    text = (f'{name}: delay {fit["delay"] * 1000:.0f}ms after {reference_name}, duration {fit["duration"] * 1000:.0f}ms, '
-            f'{fmt_bezier(fit["curve"])}; {fit["n"]} samples, rms {fit["rms"]:.2f}pt, worst {fit["worst"]:.2f}pt')
+    text = (f'{name}: delay {fit["delay"] * 1000:.0f}ms after {reference_name}, '
+            f'duration {fit["duration"] * 1000:.0f}ms, {fmt_bezier(fit["curve"])}; {fit["n"]} samples, '
+            f'rms {fit["rms"]:.2f}pt, worst {fit["worst"]:.2f}pt')
     if fit.get('dropped'):
         f0 = fit['first']
         text += (f' (after leaving out {fit["dropped"]} samples off by a refresh; on all {f0["n"]}: rms '
