@@ -391,6 +391,25 @@ class Refreshes(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.assertEqual([ok for _, _, ok in cover.refreshes(run, ('native', 'shown'))], [True, False])
 
+    def test_one_film_alone_new_while_the_bar_moves_is_not_judged_and_carries_a_run_on(self):
+        # At 1.0333 only native is new, at 1.05 only shown: while the bar moves, neither is judged.
+        moving = list(cover.classified(cover.refreshes(self.run, ('native', 'shown')), lambda t: 'grow'))
+        self.assertEqual([(judged, one_film) for _, _, _, judged, one_film in moving][:3],
+                         [(True, False), (False, True), (False, True)])
+        runs = cover.failure_runs([
+            cover.Refresh(t, phase, frames, judged, shows=[(cover.Caption([0, 0, 1, 1]), math.inf)] if k == 0 else [],
+                          one_film=one_film)
+            for k, (t, phase, frames, judged, one_film) in enumerate(moving[:4])])
+        self.assertEqual([len(r) for r in runs], [4])  # the drop at 1.0834 carries it on too
+
+    def test_one_film_alone_new_at_rest_is_judged(self):
+        still = list(cover.classified(cover.refreshes(self.run, ('native', 'shown')), lambda t: 'rest'))
+        self.assertEqual([judged for _, _, _, judged, _ in still][:3], [True, True, True])
+
+    def test_both_films_new_while_the_bar_moves_is_judged(self):
+        self.assertFalse(cover.one_film_new('grow', {'native': 1, 'shown': 1}, {'native': 2, 'shown': 2}))
+        self.assertTrue(cover.one_film_new('close', {'native': 1, 'shown': 1}, {'native': 1, 'shown': 2}))
+
     def test_a_refresh_a_film_has_no_frame_for_yet_is_not_judged(self):
         folder, run = run_from([(1.0, 'native frame 0'), (1.02, 'shown frame 0'), (1.1, 'native stopping'),
                                 (1.1, 'shown stopping')])

@@ -146,6 +146,9 @@ and asks of each caption whether the shown film hides it. It reports per phase (
 - the refreshes where a label covers no caption (each caption's cover is the label overlapping it most, so a second
   label beside the right one is over nothing), or reaches more than a plate's padding and 1pt past what it covers;
 - the refreshes with fewer captions than AX implies, where the search missed one;
+- the refreshes left unjudged because only one of the native and shown films had a new frame as the bar moved
+  (`one film`): one of them is a refresh stale there, so a mismatch is the capture's, and a label that really lags
+  shows where both are new. Such a refresh carries a run of failures on, as any unjudged one does;
 - the worst refreshes, and where each label sits against the caption it covers.
 
 A phase fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall

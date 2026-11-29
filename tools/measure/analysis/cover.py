@@ -36,7 +36,8 @@ tolerance. The pointer masks the pixels under it; it never excuses a label.
 
 Time: the refreshes are the films' frames, all together; at each, each film shows its latest frame at or before it.
 A refresh a film has no frame for yet, dropped one at, or comes after a film stopped, can't be judged, and carries
-on a failure it falls in.
+on a failure it falls in; nor can one where, as the bar moves, only one of native and shown has a new frame (`one
+film`): both see the bar move, so one is a refresh stale, and a label that really lags shows where both are new.
 Failing refreshes make runs over time, whatever the phase, each charged to every phase it touches. A phase fails if a
 run lasts longer than one refresh at the display's logged rate (60 Hz in runs that don't log it), or two failing
 refreshes fall within any three. The tolerance in space is 1pt: ink edges are measured to 0.25pt, a label is drawn on
@@ -84,6 +85,7 @@ PAD_PT = (13.0, 9.5)
 KEPT_NOISE_PX = 4  # inner ink pixels a hidden caption may keep by noise: see the docstring
 DEFAULT_HZ = 60  # the display's refresh rate when the run doesn't log it: r1, r2 and e2's films come at 16.7ms
 PHASES = ('close', 'open', 'grow', 'leave', 'hover', 'rest', 'closed')
+MOVING = ('close', 'open', 'grow', 'leave')  # the phases the bar moves in
 BAND_PT = 146.5  # the thumbnails' band's bottom edge: the pointer above it hovers them
 
 
@@ -658,12 +660,13 @@ def cursor_box(run, t):
 
 class Refresh:
     """One refresh of the screen: when, its phase, the frame each film shows, and what failed there; `judged` is
-    False where a film had no frame yet or dropped one, so nothing is known."""
-    __slots__ = ('t', 'phase', 'frames', 'judged', 'captions', 'labels', 'shows', 'nothing', 'oversized', 'short')
+    False where nothing is known (see `refreshes` and `one_film_new`), and `one_film` says it was for the latter."""
+    __slots__ = ('t', 'phase', 'frames', 'judged', 'one_film', 'captions', 'labels', 'shows', 'nothing', 'oversized',
+                 'short')
 
     def __init__(self, t, phase, frames, judged=True, captions=(), labels=(), shows=(), nothing=(), oversized=(),
-                 short=False):
-        self.t, self.phase, self.frames, self.judged = t, phase, frames, judged
+                 short=False, one_film=False):
+        self.t, self.phase, self.frames, self.judged, self.one_film = t, phase, frames, judged, one_film
         self.captions, self.labels, self.short = list(captions), list(labels), short
         self.shows, self.nothing, self.oversized = list(shows), list(nothing), list(oversized)
 
@@ -710,10 +713,9 @@ def check(run, words_found, start=-math.inf, end=math.inf, tolerance=1.0):
     finder = Words(words_found, native.shape[2], native.shape[1])
     phases = Phases(run)
     out, seen, last = [], {}, None
-    for t, frames, judged in refreshes(run, films, start, end):
-        phase = phases.at(t)
+    for t, phase, frames, judged, one_film in classified(refreshes(run, films, start, end), phases.at):
         if not judged:
-            out.append(Refresh(t, phase, frames, judged=False))
+            out.append(Refresh(t, phase, frames, judged=False, one_film=one_film))
             continue
         key = (phase,) + tuple(frames.values()) + (tuple(cursor_box(run, t) or ()),)
         if key != last:
@@ -731,6 +733,25 @@ def check(run, words_found, start=-math.inf, end=math.inf, tolerance=1.0):
         out.append(Refresh(t, phase, frames, True, found, [label.box for label in labels], shows, nothing, oversized,
                            short))
     return out, warning
+
+
+def classified(refreshes, phase_at):
+    """(t, phase, frames, judged, one_film) for each of `refreshes`: not judged where `refreshes` says so, nor where
+    `one_film_new`, which `one_film` marks."""
+    before = None
+    for t, frames, judged in refreshes:
+        phase = phase_at(t)
+        one_film = judged and one_film_new(phase, before, frames)
+        before = frames
+        yield t, phase, frames, judged and not one_film, one_film
+
+
+def one_film_new(phase, before, frames):
+    """Whether, while the bar moves, only one of the native and shown films has a new frame at this refresh, from
+    the frames shown at the one `before` it. Both see the bar move, so one of them is a refresh stale there: a
+    mismatch is the capture's, not the label's. A label that really lags shows where both are new."""
+    return (phase in MOVING and before is not None
+            and (frames['native'] != before['native']) != (frames['shown'] != before['shown']))
 
 
 def film_labels(run):
@@ -819,20 +840,22 @@ def report(run, refreshes, warning, notes, tolerance, worst, only=None):
         print(f'WARNING: {warning}\n')
     judged = [r for r in refreshes if r.judged]
     print(f'{len(refreshes)} refreshes, {len(refreshes) - len(judged)} not judged (a film had no frame yet, had '
-          f'dropped one or had stopped); labels in {sum(1 for r in judged if r.labels)}'
+          f'dropped one or had stopped, or one film alone was new as the bar moved: `one film`); labels in '
+          f'{sum(1 for r in judged if r.labels)}'
           + (f'; {", ".join(notes)}' if notes else ''))
     print(f'tolerance {tolerance:g}pt; a phase fails on a failure lasting longer than a refresh at '
           f'{hz:g} Hz{"" if run.refresh_hz else " (not logged: assumed)"}, or two failing refreshes within three\n')
-    print('phase  | refreshes | with captions | captions | short | caption shows | bare | over nothing | too big | '
-          'failing | result')
-    print('-------|-----------|---------------|----------|-------|---------------|------|--------------|---------|'
-          '---------|-------')
+    print('phase  | refreshes | with captions | captions | short | one film | caption shows | bare | over nothing | '
+          'too big | failing | result')
+    print('-------|-----------|---------------|----------|-------|----------|---------------|------|--------------|'
+          '---------|---------|-------')
     why = failing_phases(refreshes, hz)
     verdicts = []
     for phase in PHASES if only is None else (only,):
         mine = [r for r in judged if r.phase == phase]
         if mine:
-            verdicts.append(phase_row(phase, mine, why.get(phase)))
+            skewed = sum(1 for r in refreshes if r.one_film and r.phase == phase)
+            verdicts.append(phase_row(phase, mine, skewed, why.get(phase)))
     offsets(judged)
     for phase, reasons in why.items():
         if only is None or phase == only:
@@ -847,12 +870,13 @@ def report(run, refreshes, warning, notes, tolerance, worst, only=None):
     print(f'\n{run.name}: {"FAIL" if "FAIL" in verdicts else "PASS"}')
 
 
-def phase_row(phase, mine, why):
-    """Prints a phase's line of the table; its verdict."""
+def phase_row(phase, mine, skewed, why):
+    """Prints a phase's line of the table, `mine` its judged refreshes and `skewed` how many it left unjudged with
+    one film alone new; its verdict."""
     bare = sum(1 for r in mine if any(out == math.inf for _, out in r.shows))
     verdict = 'FAIL' if why else 'pass'
     print(f'{phase:6s} | {len(mine):9d} | {sum(1 for r in mine if r.captions):13d} | '
-          f'{sum(len(r.captions) for r in mine):8d} | {sum(1 for r in mine if r.short):5d} | '
+          f'{sum(len(r.captions) for r in mine):8d} | {sum(1 for r in mine if r.short):5d} | {skewed:8d} | '
           f'{sum(1 for r in mine if r.shows):13d} | {bare:4d} | {sum(1 for r in mine if r.nothing):12d} | '
           f'{sum(1 for r in mine if r.oversized):7d} | {sum(1 for r in mine if r.failed):7d} | {verdict}')
     return verdict
