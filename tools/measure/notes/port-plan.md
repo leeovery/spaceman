@@ -53,3 +53,22 @@ Left by A4a; each says the step that clears it.
   lands first.
 - R8. `PreferencesView` (~511, 521) says the native look "works only on macOS 26"; update it at D1.
 - R9. The `dockPID` parameters now carry the host's pid; rename them with the `BarReader` seam.
+
+Left by A4b.
+- R10. `WindowManagerGeometry` answers only the resting captions; `BarFeatures` keep 27 off the rest, whose fail-safes
+  are a last resort. Each step answers what it turns on first: B1 `showsThumbnails`, `hover`, `hoverPasses`,
+  `retraction`, `travel`, `centred`; D1 `plateCeiling`; E `closeButton`, `predictedCentres`, `grabOffset`, `dragGap`.
+- R11. Readers take the environment's geometry, as `DockReader(labelHeight:geometry:)` does; B1's WindowManager reader
+  must too, never a geometry of its own.
+- R12. The grow's placement in `startGrowIfDue` (the hovered place, `dx` from the entry x) is the Dock's rule in shared
+  code: B3/B4 move it into a GrowPolicy. On 27 at 16 the layout doesn't depend on the entry x; at 15 it follows it.
+- R13. `MissionControlLabel.barHeight` and the overlay's `lift(barHeight:)` carry the geometry's travel, not a height;
+  rename them at B2.
+- R14. The tests' `DockMeasures.fullMargin` copies `DockGeometry.fullStripMargin` (77.5); change both or neither.
+- R15. B1's reader turns WindowManager's Accessibility frames, centred on their origins, into rects (today
+  `windowManagerCaptions` does) and applies 15's x correction: film = AX − (0.25 + 0.5·n) for Desktop n.
+- R16. `BarLayout.frame` is the bar's group (`mc.spaces`), never the union of its buttons: 27's names buttons reach
+  y −97, above the screen.
+- R17. `BarMagnification.learn` keeps its own copy of the hover rule's pointer-over-the-bar test; B1's
+  MagnificationPolicy asks the geometry's `hover` instead.
+- R18. B2 needs a menu-bar question in `BarGeometry`: 27's thumbnails close showing only their part below the menu bar.
