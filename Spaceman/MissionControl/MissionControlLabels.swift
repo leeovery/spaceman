@@ -41,12 +41,10 @@ final class MissionControlLabels {
     let reader: BarReader
     let clock: FrameTicking
 
-    /// macOS 27 moved the Spaces Bar to WindowManager and left the Dock an empty stub.
-    static let spacesBarIsInDock =
-        ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27
     private var lastMismatch: String?
     private var lastOutcome: String?
-    private var showingWindowManagerLabels = false
+    /// Whether the poll has the bars' labels drawn at rest.
+    private var showingRestingLabels = false
 
     // Dock tracking: from when Mission Control appears until it is gone, the labels are drawn every
     // display frame, moved with the Spaces Bar.
@@ -171,8 +169,8 @@ final class MissionControlLabels {
     /// For the debug recording: which labels each bar last showed, to note only changes.
     var lastShownRecord: String?
     /// For the debug recording: what WindowManager and the Dock report of their Spaces Bars' buttons.
-    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm", findBars: Self.windowManagerBars)
-    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons", findBars: Self.dockBars)
+    lazy var windowManagerProbe = SpacesBarProbe(tag: "wm", findBars: SpacesBarHost.windowManager.bars(in:))
+    lazy var dockProbe = SpacesBarProbe(tag: "dockbuttons", findBars: SpacesBarHost.dock.bars(in:))
 
     var isEnabled: Bool {
         environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
@@ -318,15 +316,39 @@ final class MissionControlLabels {
             self?.activeSpaceChanged()
         }
 
-        if environment.spacesBarIsInDock {
-            CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
-            BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
-            CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
-        }
+        readKept()
 
         // Start if already enabled
         if isEnabled {
             start()
+        }
+    }
+
+    /// What earlier runs kept, in the order it is read back.
+    enum Kept: CaseIterable {
+        case strips, magnification, looks
+
+        /// The feature that uses it: the native look's strips and looks; which bars magnify, learned while tracking.
+        var feature: BarFeatures {
+            switch self {
+            case .strips, .looks: return .nativeLook
+            case .magnification: return .perFrameTracking
+            }
+        }
+    }
+
+    /// What earlier runs kept that a tracker with `features` on reads back, in order.
+    static func kept(toReadWith features: BarFeatures) -> [Kept] {
+        Kept.allCases.filter { features.contains($0.feature) }
+    }
+
+    private func readKept() {
+        for kept in Self.kept(toReadWith: environment.features) {
+            switch kept {
+            case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
+            case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks: CaptionLookStore.load { [weak self] stored in self?.adoptLooks(stored) }
+            }
         }
     }
 
@@ -360,11 +382,13 @@ final class MissionControlLabels {
     /// Turns the labels on.
     func start() {
         guard !isRunning else { return }
-        if environment.spacesBarIsInDock { observeWindowServer() }
-        let interval = seesMissionControlBegin ? Self.eventBackedPollInterval : pollInterval
+        if environment.features.contains(.windowServerEvents) { observeWindowServer() }
+        // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
+        let eventBacked = seesMissionControlBegin && environment.features.contains(.perFrameTracking)
+        let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
-        if environment.spacesBarIsInDock { swipe.start() }
+        if environment.features.contains(.swipes) { swipe.start() }
         requestCaptureAccessIfNeeded()
         environment.startRecorder()
     }
@@ -397,11 +421,11 @@ final class MissionControlLabels {
         namesRows = [:]
         closedBackgrounds = [:]
         closedBackgroundsReadAt = nil
-        showingWindowManagerLabels = false
+        showingRestingLabels = false
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if isRunning, environment.spacesBarIsInDock {
+        if isRunning, environment.features.contains(.swipes) {
             swipe.stop()
             swipe.start()
         }
@@ -424,8 +448,8 @@ final class MissionControlLabels {
 
     // MARK: - Poll
 
-    /// Looks for Mission Control while it is closed. The Dock's bar starts tracking, which then
-    /// runs every display frame until the bar is gone; WindowManager's bar is drawn here.
+    /// Looks for Mission Control while it is closed. With per-frame tracking, the host's Mission Control starts
+    /// tracking, which then runs every display frame until the bar is gone; without it, the bars are drawn here.
     private func poll() {
         guard environment.isTrusted() else {
             logOutcome("Not trusted for Accessibility")
@@ -435,46 +459,43 @@ final class MissionControlLabels {
         }
         guard !isTracking else { return }
         // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if environment.spacesBarIsInDock { swipe.start() }
+        if environment.features.contains(.swipes) { swipe.start() }
 
-        // macOS 27+: WindowManager. macOS 26.7's WindowManager shows the Spaces Bar too, at its resting place
-        // from the first moment of a swipe, so on 26 the Dock alone is followed.
-        if !environment.spacesBarIsInDock, let windowManager = appElement("com.apple.WindowManager") {
-            let bars = AX.spacesBars(in: windowManager, depthLimit: 2) {
-                AX.identifier(of: $0) == "mc.spaces"
-            }
-            if !bars.isEmpty {
-                if !showingWindowManagerLabels { lastMismatch = nil }
-                let screens = environment.screens()
-                let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
-                var labels: [MissionControlLabel] = []
-                for bar in bars {
-                    for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
-                        guard let screen = screens.first(where: { $0.frame.contains(caption.centre) }) ?? screens.first
-                        else { continue }
-                        labels.append(
-                            Self.label(for: caption, centre: caption.centre, screen: screen.frame, look: nil))
-                    }
-                }
-                logOutcome("Spaces Bar found, \(labels.count) labels shown")
-                overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
-                showingWindowManagerLabels = true
-                return
-            }
-        }
-        if showingWindowManagerLabels {
-            showingWindowManagerLabels = false
+        let tracksPerFrame = environment.features.contains(.perFrameTracking)
+        if !tracksPerFrame, let app = appElement(environment.host.bundleID), drawRestingBars(in: app) { return }
+        if showingRestingLabels {
+            showingRestingLabels = false
             overlay.hide()
         }
 
-        // Dock (macOS 26 and earlier)
-        if environment.spacesBarIsInDock, let dock = appElement("com.apple.dock"),
-           environment.showsMissionControl(dock) {
+        if tracksPerFrame, let app = appElement(environment.host.bundleID), environment.showsMissionControl(app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
             readBackgroundsIfDue()
         }
+    }
+
+    /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
+    /// there were any.
+    private func drawRestingBars(in app: AXUIElement) -> Bool {
+        let bars = environment.spacesBars(app)
+        guard !bars.isEmpty else { return false }
+        if !showingRestingLabels { lastMismatch = nil }
+        let screens = environment.screens()
+        let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
+        var labels: [MissionControlLabel] = []
+        for bar in bars {
+            for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
+                guard let screen = screens.first(where: { $0.frame.contains(caption.centre) }) ?? screens.first
+                else { continue }
+                labels.append(Self.label(for: caption, centre: caption.centre, screen: screen.frame, look: nil))
+            }
+        }
+        logOutcome("Spaces Bar found, \(labels.count) labels shown")
+        overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
+        showingRestingLabels = true
+        return true
     }
 
     // MARK: - Dock tracking
@@ -484,7 +505,7 @@ final class MissionControlLabels {
     /// the system is busy opening it, and nothing should hold up the labels' first frame.
     private func readBackgroundsIfDue() {
         let now = environment.now()
-        guard environment.spacesBarIsInDock,
+        guard environment.features.contains(.nativeLook),
               Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
               environment.labelStyle() == .nativeLook
         else { return }
@@ -508,8 +529,9 @@ final class MissionControlLabels {
     }
 
     func beginTracking() {
-        guard !isTracking, environment.spacesBarIsInDock, environment.isTrusted(),
-              appElement("com.apple.dock") != nil, let pid = apps["com.apple.dock"]?.pid
+        let bundleID = environment.host.bundleID
+        guard !isTracking, environment.features.contains(.perFrameTracking), environment.isTrusted(),
+              appElement(bundleID) != nil, let pid = apps[bundleID]?.pid
         else { return }
         isTracking = true
         trackingStarted = environment.now()
@@ -540,7 +562,7 @@ final class MissionControlLabels {
     /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
     /// window server.
     func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps["com.apple.dock"]?.pid else { return }
+        guard environment.isRecording(), let pid = dockPID ?? apps[environment.host.bundleID]?.pid else { return }
         let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(
                 width: screen.frame.width, height: min(MissionControlLabelOverlay.stripHeight, screen.frame.height)))

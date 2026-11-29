@@ -10,182 +10,62 @@ import AppKit
 import XCTest
 @testable import Spaceman
 
-/// The tracker on fakes, turned on as on macOS 26, driven over fake time with display frames `frameRate` times a
-/// second, each a frame ahead of the screen, and the poll run on its schedule. The Dock is read as `DockReader` reads
-/// it, by `FakeDockReader`. Every moment driven, and all the tracker draws and asks then, is written to `log`. The
-/// debug recording stays off, as it is but while debugging: with it on, the tracker has the Spaces Bars read by probes
-/// no fake stands in for.
+/// The tracker on fakes, turned on as on macOS 26, driven as `TraceRun` drives it. The Dock is read as `DockReader`
+/// reads it, by `FakeDockReader`. The debug recording stays off, as it is but while debugging: with it on, the tracker
+/// has the Spaces Bars read by probes no fake stands in for.
 ///
-/// A step scripted at a frame's instant runs before that frame. While a frame waits on the Dock reader the main
-/// thread is blocked, so no step may fall inside a read the wait landed ahead of the time; one that does fails its
-/// test. A Dock change scripted on a frame's instant is dated, by the reading that shows it, from the answer of the
-/// read before: the worst case of that dating window.
+/// While a frame waits on the Dock reader the main thread is blocked, so no step may fall inside a read the wait landed
+/// ahead of the time; one that does fails its test. A Dock change scripted on a frame's instant is dated, by the
+/// reading that shows it, from the answer of the read before: the worst case of that dating window.
 ///
 /// The inputs a script hands the fake Dock are checked against its geometry: a thumbnail magnified must be the one
 /// under the pointer, a click on a thumbnail or its close button must land on it as the Dock shows it, and a look or
 /// strip a capture hands back must take in the caption it covers.
-final class TraceHarness {
+final class DockTraceHarness: TraceRun {
 
-    let system: FakeSystem
-    let swipe: TracingSwipe
-    let clock = FakeFrameClock()
-    let log: TraceLog
     private(set) var dock: FakeDockReader!
-    let frameDuration: TimeInterval
-    private(set) var labels: MissionControlLabels!
-    private var reader: TracingReader!
-    private var overlay: TracingOverlay!
-    private var environment: TrackerEnvironment!
     /// Each display's spaces as Mission Control shows them, left to right.
     private(set) var spaces: [CGDirectDisplayID: [String]]
-    private let start: TimeInterval
-    /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
-    private var frames = 0
-    private var nextPolls: [Int: TimeInterval] = [:]
     private var answeredLookCaptures: Set<Int> = []
     private var stripCapturesDone = 0
 
-    /// Mail, Code and Music named and coloured on the primary, Notes, Photos and Chat on the built-in, the rest never
-    /// named; Music and Notes the current spaces.
-    static let storedNames = [
-        "101": SpaceNameInfo(spaceNum: 1, spaceName: "Mail", spaceLabel: "1", colorHex: "E5484D"),
-        "102": SpaceNameInfo(spaceNum: 2, spaceName: "Code", spaceLabel: "2", colorHex: "3E63DD"),
-        "103": SpaceNameInfo(spaceNum: 3, spaceName: "Music", spaceLabel: "3", colorHex: "30A46C"),
-        "201": SpaceNameInfo(spaceNum: 1, spaceName: "Notes", spaceLabel: "1", colorHex: "8E4EC6"),
-        "203": SpaceNameInfo(spaceNum: 3, spaceName: "Photos", spaceLabel: "3", colorHex: "F76B15"),
-        "206": SpaceNameInfo(spaceNum: 6, spaceName: "Chat", spaceLabel: "6", colorHex: "12A594"),
-    ]
-
-    /// `desktops` desktops on the first of `screens`, spaces 101 on, and `otherDesktops` on each other, 201 on,
-    /// drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, and the
-    /// labels turned on when the trace starts unless not `on`.
+    /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
+    /// them, drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, and
+    /// the labels turned on when the trace starts unless not `on`.
     init(
         defaults: UserDefaults, desktops: Int, style: MissionControlLabelStyle,
         screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4, frameRate: Double = 60,
         windowServerTells: Bool = true, on: Bool = true
     ) {
-        system = FakeSystem(defaults: defaults, screens: screens)
+        let system = FakeSystem(defaults: defaults, screens: screens)
         system.labelStyle = style
         system.storedNames = Self.storedNames
         system.takesWindowServerEvents = windowServerTells
         // As before Screen Recording is granted: the native look asks for it.
         system.needsScreenRecording = style == .nativeLook
-        frameDuration = 1 / frameRate
-        var spaces: [CGDirectDisplayID: [String]] = [:]
-        for (index, screen) in screens.enumerated() {
-            let count = index == 0 ? desktops : otherDesktops
-            spaces[screen.displayID] = (1...count).map { "\(100 * (index + 1) + $0)" }
-        }
+        let spaces = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
         self.spaces = spaces
-        system.currentSpaceIDs = Set(["103", "201"].filter { id in spaces.values.contains { $0.contains(id) } })
+        system.currentSpaceIDs = Self.currentSpaces(among: spaces)
         system.backgrounds = Dictionary(uniqueKeysWithValues: screens.enumerated().map { index, screen in
             (CaptionLooks.screenKey(screen.frame), index == 0 ? "hills" : "sea")
         })
-        start = system.now
-        log = TraceLog(origin: start)
-        swipe = TracingSwipe(log: log)
-        let system = system
+        super.init(system: system, frameRate: frameRate)
         dock = FakeDockReader(
             now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
             storedNames: { system.storedNames })
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
-        reader = TracingReader(dock, log: log)
-        let format = TraceFormat(
-            log: log, style: { [unowned self] in self.labels.labelStyle }, name: system.text.name(of:),
-            strip: FakeCaptures.strip(of:))
-        overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
-        environment = system.environment().tracing(to: log, format: format)
-        environment.spacesBarIsInDock = true
         environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }
-        labels = MissionControlLabels(
-            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+        attach(reader: TracingReader(dock, log: log))
         if on { labelsOn(at: 0) }
     }
 
-    // MARK: Time
-
-    /// Runs the display's frames and the polls due until `ms` into the trace, in turn, and moves the time there.
-    func wait(until ms: Double) {
-        let target = start + ms / 1000
-        guard target >= system.now - 1e-9 else {
-            return XCTFail("A script runs forwards in time: \(ms)ms is before \(log.seconds(system.now))s")
-        }
-        while true {
-            let frameAt = start + Double(frames + 1) * frameDuration
-            let poll = nextPoll()
-            // What a script does at a frame's or a poll's instant comes first, as an event handled before the
-            // display link fires.
-            if let poll, poll.time < frameAt - 1e-9, poll.time < target - 1e-9 {
-                system.now = poll.time
-                nextPolls[poll.index] = poll.time + system.polls[poll.index].interval
-                step("poll", scripted: false) { system.polls[poll.index].poll() }
-            } else if frameAt < target - 1e-9 {
-                system.now = frameAt
-                frames += 1
-                frame()
-            } else {
-                break
-            }
-        }
-        system.now = target
-    }
-
-    /// The poll due soonest, and when, of those scheduled and not stopped.
-    private func nextPoll() -> (index: Int, time: TimeInterval)? {
-        system.polls.indices.filter { !system.polls[$0].stopped }.map { index in
-            (index, nextPolls[index] ?? system.polls[index].since + system.polls[index].interval + Self.pollLate)
-        }.min { $0.time < $1.time }
-    }
-
-    /// How late each poll runs, within its timer's tolerance, so none falls on a display frame (invented).
-    private static let pollLate: TimeInterval = 0.003
-
-    /// One display frame, if the tracker's clock is running, reaching the screen a frame from now.
-    private func frame() {
-        guard clock.isRunning else { return }
-        step("frame", scripted: false) { clock.frame(target: system.now + frameDuration, duration: frameDuration) }
-    }
-
-    /// A moment: written to the trace, acted, and the work it handed the queues run, and what that work hands on,
-    /// until neither has any left, as the run loop would.
-    private func step(_ what: String, scripted: Bool = true, _ action: () -> Void) {
-        if system.now <= dock.answeredAhead + 1e-9 {
-            let fix = scripted ? "move it off the wait" : "the harness runs it while the main thread is still blocked"
-            XCTFail("\(what) at \(log.seconds(system.now)) falls inside a frame's wait, which landed a read answered "
-                    + "at \(log.seconds(dock.answeredAhead)): " + fix)
-        }
-        log.moment(system.now, what)
-        action()
-        repeat {
-            system.main.drain()
-            system.background.drain()
-        } while !system.main.pending.isEmpty || !system.background.pending.isEmpty
-    }
+    override var blockedUntil: TimeInterval { dock.answeredAhead }
 
     // MARK: The labels
-
-    // The preference's own observer answers on the real main queue, which a script never runs: each turn of it is
-    // done here as the observer would do it.
-
-    func labelsOn(at ms: Double) {
-        wait(until: ms)
-        step("labels on") {
-            system.defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
-            labels.start()
-        }
-    }
-
-    func labelsOff(at ms: Double) {
-        wait(until: ms)
-        step("labels off") {
-            system.defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
-            labels.stop()
-        }
-    }
 
     func styleChanged(to style: MissionControlLabelStyle, at ms: Double) {
         wait(until: ms)
@@ -467,15 +347,6 @@ final class TraceHarness {
             system.currentSpaceIDs = system.currentSpaceIDs.subtracting(first).union([id])
             dock.select(id, on: display)
             labels.activeSpaceChanged()
-        }
-    }
-
-    /// The screens changing, to `screens` where given, as macOS announces it.
-    func screensChanged(to screens: [ScreenInfo]? = nil, at ms: Double) {
-        wait(until: ms)
-        step("screens changed") {
-            if let screens { system.screens = screens }
-            labels.reset(reason: "screens changed")
         }
     }
 

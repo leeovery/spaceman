@@ -26,9 +26,9 @@ final class FakeQueue {
     }
 }
 
-/// The system as a tracker test has it: its screens, the Dock running, Accessibility granted, nothing named or kept,
-/// the debug recording off, text measured by `FakeText`, and the main and background queues, the poll and the window
-/// server's events driven by the test.
+/// The system as a tracker test has it: its screens, the Dock running and hosting the Spaces Bar, Accessibility
+/// granted, nothing named or kept, the debug recording off, text measured by `FakeText`, and the main and background
+/// queues, the poll and the window server's events driven by the test.
 final class FakeSystem {
     static let dockPID: pid_t = 4242
     /// The owner's displays: a 2560x1440 primary, and a 1728x1117 built-in to its right, its top 904pt below the
@@ -78,6 +78,12 @@ final class FakeSystem {
     }
 
     var now: TimeInterval = 1000
+    /// The app drawing the Spaces Bar, whose features are on.
+    var host = SpacesBarHost.dock
+    /// The apps running, by bundle ID, with their processes.
+    var runningApps = [SpacesBarHost.dock.bundleID: dockPID]
+    /// Whether every display shows the same spaces, as when mirrored.
+    var displaysShareSpaces = false
     var mouseLocation = NSPoint(x: 1280, y: 720)
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
@@ -138,17 +144,17 @@ final class FakeSystem {
             },
             runningApp: { [unowned self] bundleID in
                 self.appsAsked.append(bundleID)
-                guard bundleID == "com.apple.dock" else { return nil }
-                // No process has this pid, and nothing a test drives messages it: the timeout only bounds a stray call.
-                let element = AXUIElementCreateApplication(Self.dockPID)
-                AXUIElementSetMessagingTimeout(element, 0.01)
-                return (Self.dockPID, element)
+                guard let pid = self.runningApps[bundleID] else { return nil }
+                return (pid, Self.element(pid))
             },
             screens: { [unowned self] in self.screens },
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
-            displaysShareSpaces: { false },
-            spacesBarIsInDock: true,
+            displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
+            host: host,
+            features: host.features,
+            spacesBars: { _ in [] },
+            barButtons: { _ in [] },
             defaults: defaults,
             labelStyle: { [unowned self] in self.labelStyle },
             storedNames: { [unowned self] in self.storedNames },
@@ -196,6 +202,14 @@ final class FakeSystem {
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
             showsMissionControl: { [unowned self] _ in self.dockShowsMissionControl },
             textMetrics: text.metrics)
+    }
+
+    /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'
+    /// pids, and the timeout only bounds a stray call.
+    static func element(_ pid: pid_t) -> AXUIElement {
+        let element = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(element, 0.01)
+        return element
     }
 }
 

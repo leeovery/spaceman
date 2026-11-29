@@ -30,8 +30,14 @@ struct TrackerEnvironment {
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
-    /// Whether the Spaces Bar is the Dock's, as it is up to macOS 26.
-    var spacesBarIsInDock: Bool
+    /// The app that draws the Spaces Bar.
+    var host: SpacesBarHost
+    /// Which of the tracker's features are on.
+    var features: BarFeatures
+    /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
+    var spacesBars: (AXUIElement) -> [AXUIElement]
+    /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
+    var barButtons: (AXUIElement) -> [AX.Button]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
     /// The style labels are drawn in now.
@@ -102,46 +108,58 @@ struct TrackerEnvironment {
 
 extension TrackerEnvironment {
 
-    static let live = TrackerEnvironment(
-        now: { ProcessInfo.processInfo.systemUptime },
-        mouseLocation: { NSEvent.mouseLocation },
-        axPoint: MissionControlLabels.axPoint,
-        isTrusted: { AXIsProcessTrusted() },
-        runningApp: findRunningApp,
-        screens: ScreenInfo.current,
-        currentSpaceIDs: MissionControlLabels.currentSpaceIDs,
-        spaceOrder: MissionControlLabels.orderedSpaceIDs,
-        displaysShareSpaces: MissionControlLabels.displaysShareSpaces,
-        spacesBarIsInDock: MissionControlLabels.spacesBarIsInDock,
-        defaults: .standard,
-        labelStyle: { MissionControlLabelStyle.current() },
-        storedNames: { SpaceNameStore.shared.loadAll() },
-        backgrounds: CaptionLooks.currentBackgrounds,
-        captureLooks: MissionControlLabels.captureLooks,
-        captureStrip: MissionControlLabels.captureStrip,
-        makeCaptionWatcher: { MissionControlCaptionWatcher() },
-        saveMagnification: BarMagnificationStore.save,
-        saveStrip: { CaptionStripStore.save($0, key: $1) },
-        saveLooks: { CaptionLookStore.save($0, file: $1) },
-        spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
-        isRecording: { MissionControlMotionRecorder.isEnabled },
-        note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
-        noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },
-        windowsOnScreen: { ListedWindow.onScreen() },
-        isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
-        onMain: { DispatchQueue.main.async(execute: $0) },
-        offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
-        schedulePoll: MissionControlLabels.schedulePoll,
-        observeWindowServer: {
-            WindowServerEvents.observe(
-                [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded], handler: $0)
-        },
-        needsScreenRecording: { MissionControlLabelStyle.needsScreenRecordingNow() },
-        requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
-        startRecorder: { MissionControlMotionRecorder.shared.start() },
-        stopRecorder: { MissionControlMotionRecorder.shared.stop() },
-        showsMissionControl: { AX.children(of: $0).contains { AX.title(of: $0) == "Mission Control" } },
-        textMetrics: .system)
+    static let live = live()
+
+    /// The system's, its Spaces Bar drawn by `host`, with the host's features on: the labels' style and the Screen
+    /// Recording they ask for follow whether the native look is one of them.
+    static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
+        let nativeLookAvailable = host.features.contains(.nativeLook)
+        return TrackerEnvironment(
+            now: { ProcessInfo.processInfo.systemUptime },
+            mouseLocation: { NSEvent.mouseLocation },
+            axPoint: MissionControlLabels.axPoint,
+            isTrusted: { AXIsProcessTrusted() },
+            runningApp: findRunningApp,
+            screens: ScreenInfo.current,
+            currentSpaceIDs: MissionControlLabels.currentSpaceIDs,
+            spaceOrder: MissionControlLabels.orderedSpaceIDs,
+            displaysShareSpaces: MissionControlLabels.displaysShareSpaces,
+            host: host,
+            features: host.features,
+            spacesBars: host.bars(in:),
+            barButtons: AX.buttons(in:),
+            defaults: .standard,
+            labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
+            storedNames: { SpaceNameStore.shared.loadAll() },
+            backgrounds: CaptionLooks.currentBackgrounds,
+            captureLooks: MissionControlLabels.captureLooks,
+            captureStrip: MissionControlLabels.captureStrip,
+            makeCaptionWatcher: { MissionControlCaptionWatcher() },
+            saveMagnification: BarMagnificationStore.save,
+            saveStrip: { CaptionStripStore.save($0, key: $1) },
+            saveLooks: { CaptionLookStore.save($0, file: $1) },
+            spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
+            isRecording: { MissionControlMotionRecorder.isEnabled },
+            note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
+            noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },
+            windowsOnScreen: { ListedWindow.onScreen() },
+            isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
+            onMain: { DispatchQueue.main.async(execute: $0) },
+            offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
+            schedulePoll: MissionControlLabels.schedulePoll,
+            observeWindowServer: {
+                WindowServerEvents.observe(
+                    [WindowServerEvents.missionControlBegan, WindowServerEvents.missionControlEnded], handler: $0)
+            },
+            needsScreenRecording: {
+                MissionControlLabelStyle.needsScreenRecordingNow(nativeLookAvailable: nativeLookAvailable)
+            },
+            requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
+            startRecorder: { MissionControlMotionRecorder.shared.start() },
+            stopRecorder: { MissionControlMotionRecorder.shared.stop() },
+            showsMissionControl: host.showsMissionControl(in:),
+            textMetrics: .system)
+    }
 
     /// The running app's process, and its element, answering within `MissionControlLabels.axMessagingTimeout`.
     private static func findRunningApp(_ bundleID: String) -> (pid: pid_t, element: AXUIElement)? {

@@ -356,8 +356,8 @@ final class FakeDockReader: BarReader {
     }
 
     /// The Dock, or the spaces or names it shows, about to change: a read due to land before now answers with them as
-    /// they were. `TraceHarness` fails a change scripted inside a read landed ahead, which answered with them as they
-    /// were later.
+    /// they were. `DockTraceHarness` fails a change scripted inside a read landed ahead, which answered with them as
+    /// they were later.
     func changing() {
         land(before: now())
     }

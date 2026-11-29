@@ -66,21 +66,10 @@ extension MissionControlLabels {
     /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
     func recordBars() {
         guard environment.isRecording() else { return }
-        if let pid = pid(of: "com.apple.WindowManager") { windowManagerProbe.request(pid: pid) }
-        if environment.defaults.bool(forKey: "missionControlMotionDockButtons"), let pid = pid(of: "com.apple.dock") {
+        if let pid = pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
+        if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
+           let pid = pid(of: SpacesBarHost.dock.bundleID) {
             dockProbe.request(pid: pid)
-        }
-    }
-
-    /// WindowManager's Spaces Bars, found as `poll()` finds them on macOS 27. Any thread.
-    static func windowManagerBars(in windowManager: AXUIElement) -> [AXUIElement] {
-        AX.spacesBars(in: windowManager, depthLimit: 2) { AX.identifier(of: $0) == "mc.spaces" }
-    }
-
-    /// The Dock's Spaces Bars, found as the Dock reader finds them. Any thread.
-    static func dockBars(in dock: AXUIElement) -> [AXUIElement] {
-        AX.children(of: dock).filter { AX.title(of: $0) == "Mission Control" }.flatMap { missionControl in
-            AX.spacesBars(in: missionControl, depthLimit: 3) { AX.title(of: $0) == "Spaces Bar" }
         }
     }
 

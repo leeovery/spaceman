@@ -30,9 +30,8 @@ enum MissionControlLabelStyle: String, CaseIterable {
         defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? .nativeLook
     }
 
-    /// Whether the native look can apply on this macOS: it captures the Dock's Spaces Bar, which macOS 27
-    /// moved to WindowManager.
-    static var nativeLookIsAvailable: Bool { MissionControlLabels.spacesBarIsInDock }
+    /// Whether the native look can apply on this macOS: whether this Mac's Spaces Bar host has it.
+    static var nativeLookIsAvailable: Bool { SpacesBarHost.current.features.contains(.nativeLook) }
 
     /// The style labels are drawn in: the native look only where it is available and Screen Recording is
     /// granted, which macOS only reports to a relaunched app. Otherwise the spaces' colours.

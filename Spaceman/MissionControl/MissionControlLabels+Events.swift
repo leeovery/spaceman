@@ -227,7 +227,7 @@ extension MissionControlLabels {
         // It comes twice for each start.
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
-        guard isEnabled, environment.spacesBarIsInDock else { return }
+        guard isEnabled, environment.features.contains(.windowServerEvents) else { return }
         // A swipe opening Mission Control confirms itself with this time (see `dockTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
         if isTracking, let timed = slide, timed.to > timed.from,
