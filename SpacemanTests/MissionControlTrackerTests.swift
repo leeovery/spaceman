@@ -39,7 +39,7 @@ final class MissionControlTrackerTests: XCTestCase {
     ) -> MissionControlLabels {
         if let host { system.host = host }
         var environment = system.environment()
-        if let features { environment.features = features }
+        if let features { environment.bar.features = features }
         adjust(&environment)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
@@ -511,16 +511,29 @@ final class MissionControlTrackerTests: XCTestCase {
     func testTheLiveWorldFollowsItsHost() {
         for host in [SpacesBarHost.dock, .windowManager] {
             let live = TrackerEnvironment.live(on: host)
-            XCTAssertEqual(live.host, host)
-            XCTAssertEqual(live.features, host.features)
+            XCTAssertEqual(live.bar.bundleID, host.bundleID)
+            XCTAssertEqual(live.bar.features, host.features)
         }
-        XCTAssertEqual(TrackerEnvironment.live.host, .current)
-        XCTAssertTrue(TrackerEnvironment.live(on: .dock).geometry is DockGeometry)
-        XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).geometry is WindowManagerGeometry)
+        XCTAssertEqual(TrackerEnvironment.live.bar.bundleID, SpacesBarHost.current.bundleID)
+        XCTAssertTrue(TrackerEnvironment.live(on: .dock).bar.geometry is DockGeometry)
+        XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).bar.geometry is WindowManagerGeometry)
         // Without the native look, whatever was chosen.
         let windowManager = TrackerEnvironment.live(on: .windowManager)
         XCTAssertEqual(windowManager.labelStyle(), .spaceColors)
         XCTAssertFalse(windowManager.needsScreenRecording())
+    }
+
+    /// Tracking reads the bars every frame, so never begins without a reader, as on a host with none yet.
+    func testTrackingNeverBeginsWithoutAReader() {
+        let labels = MissionControlLabels(
+            environment: system.environment(), overlay: overlay, swipe: swipe, reader: nil, clock: clock)
+
+        swipe.onSwipe?()
+        labels.missionControlBegan(at: system.now)
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertFalse(clock.isRunning)
+        XCTAssertEqual(overlay.prepared, [])
     }
 
     func testTrackingLooksForTheHostsApp() {
@@ -540,7 +553,7 @@ final class MissionControlTrackerTests: XCTestCase {
         var bars = [bar]
         var asked: [String] = []
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.spacesBars = { _ in
+            environment.bar.bars = { _ in
                 asked.append("bars")
                 return bars
             }
@@ -578,9 +591,9 @@ final class MissionControlTrackerTests: XCTestCase {
         defer { tuning.removePersistentDomain(forName: tuningSuite) }
         tuning.set(40.0, forKey: "missionControlCaptionOffset")
         let labels = makeLabels(host: .windowManager) { environment in
-            environment.spacesBars = { _ in [bar] }
+            environment.bar.bars = { _ in [bar] }
             environment.barButtons = { _ in [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")] }
-            environment.geometry = WindowManagerGeometry(tuning: tuning) {
+            environment.bar.geometry = WindowManagerGeometry(tuning: tuning) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             }
         }
@@ -594,14 +607,14 @@ final class MissionControlTrackerTests: XCTestCase {
     /// the environment hands the tracker, not its host's.
     func testTheTrackersMagnificationTellsBarsByTheEnvironmentsGeometry() {
         let geometry = SpyGeometry()
-        let labels = makeLabels { $0.geometry = geometry }
+        let labels = makeLabels { $0.bar.geometry = geometry }
         XCTAssertIdentical((labels.magnification as? BarMagnification)?.geometry as? SpyGeometry, geometry)
     }
 
     /// A fake WindowManager asked an answer not yet measured fails the test that asked, not the whole run.
     func testAnUnmeasuredAnswerAskedOfTheFakesFailsOnlyItsTest() {
         system.host = .windowManager
-        let geometry = system.environment().geometry
+        let geometry = system.environment().bar.geometry
         XCTExpectFailure("WindowManager's travel is not yet measured") {
             XCTAssertEqual(geometry.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)), 146)
         }

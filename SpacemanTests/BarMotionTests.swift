@@ -66,12 +66,12 @@ final class BarMotionTests: XCTestCase {
             outside: ["SpacesBarHost.swift", "DockMotion.swift", "WindowManagerMotion.swift"]), [])
     }
 
-    /// Nor is a host asked for its motion anywhere but where the live environment is made: the tracker replays the
+    /// Nor is a host asked for its motion anywhere but where its bar source is made: the tracker replays the
     /// environment's, which a test may change.
-    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsMotion() throws {
+    func testNothingInTheAppButTheBarSourceAsksAHostForItsMotion() throws {
         XCTAssertEqual(try AppSources.lines(
             matching: [#"\bhost\.motion\b"#, #"SpacesBarHost\.\w+\.motion\b"#],
-            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
+            outside: ["BarSource.swift", "SpacesBarHost.swift"]), [])
     }
 
     // MARK: - The motions each feature reaches
@@ -155,13 +155,13 @@ final class BarMotionTests: XCTestCase {
     }
 
     func testTheEnvironmentCarriesItsHostsMotionLiveAndOnFakes() {
-        XCTAssertEqual(TrackerEnvironment.live(on: .dock).motion, SpacesBarHost.dock.motion)
-        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).motion, SpacesBarHost.windowManager.motion)
+        XCTAssertEqual(TrackerEnvironment.live(on: .dock).bar.motion, SpacesBarHost.dock.motion)
+        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).bar.motion, SpacesBarHost.windowManager.motion)
         let defaults = UserDefaults(suiteName: "BarMotionTests.\(UUID().uuidString)")!
         let system = FakeSystem(defaults: defaults)
-        XCTAssertEqual(system.environment().motion, SpacesBarHost.dock.motion)
+        XCTAssertEqual(system.environment().bar.motion, SpacesBarHost.dock.motion)
         system.host = .windowManager
-        XCTAssertEqual(system.environment().motion, SpacesBarHost.windowManager.motion)
+        XCTAssertEqual(system.environment().bar.motion, SpacesBarHost.windowManager.motion)
     }
 
     // MARK: - A move on each axis
@@ -261,7 +261,7 @@ final class MotionNotReplayedTests: XCTestCase {
     /// A tracker on the Dock, its motion as `adjust` leaves it.
     private func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
         var environment = system.environment()
-        adjust(&environment.motion)
+        adjust(&environment.bar.motion)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }

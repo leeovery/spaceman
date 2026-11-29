@@ -20,9 +20,9 @@ extension MissionControlLabels {
         drag?.dropped = true
         drag?.droppedAt = now
         // Shown on the host's timing, not when its caption is seen to come back, which would be a frame or two late.
-        drag?.settlesAt = environment.motion.dropSettle.map { now + $0 }
+        drag?.settlesAt = environment.bar.motion.dropSettle.map { now + $0 }
         droppedSpace = drag?.spaceID.map { ($0, now) }
-        reader.remeasureSoon()
+        reader?.remeasureSoon()
     }
 
     /// The window server announces a thumbnail picked up to drag as it announces Mission Control
@@ -34,7 +34,7 @@ extension MissionControlLabels {
         else { return }
         // Reckoned from where the pointer is as the drag starts, a few points on from the press.
         let pointer = environment.axMouseLocation()
-        let grabOffset = environment.geometry.grabOffset(
+        let grabOffset = environment.bar.geometry.grabOffset(
             pointerX: pointer.x, thumbnailMidX: bar.buttons[origin].frame.midX)
         let started = ThumbnailDrag(bar: bar, origin: origin, grabOffset: grabOffset, at: time)
         drag = started
@@ -51,7 +51,7 @@ extension MissionControlLabels {
         else { return }
         // Until its captions can be watched, the host is taken to go by where it reckons the dragged
         // thumbnail's middle, near where it was grabbed.
-        let gap = environment.geometry.dragGap(
+        let gap = environment.bar.geometry.dragGap(
             from: running.gap, centres: bar.buttons.map(\.frame.midX), middleX: point.x - running.grabOffset)
         guard gap != running.gap else { return }
         moveGap(of: &running, to: gap, in: bar, at: time)
@@ -62,7 +62,7 @@ extension MissionControlLabels {
     /// Moves the dragged thumbnail's place to `gap`, starting the labels it passes moving aside.
     private func moveGap(of running: inout ThumbnailDrag, to gap: Int, in bar: BarLayout, at time: TimeInterval) {
         let centres = bar.buttons.map(\.frame.midX)
-        let makeRoom = environment.motion.makeRoom
+        let makeRoom = environment.bar.motion.makeRoom
         let before = running
         running.gap = gap
         for index in bar.buttons.indices where index != running.origin {
@@ -91,7 +91,7 @@ extension MissionControlLabels {
         else { return }
         // A reading taken as the thumbnail was let go can predate the Dock's reordering: ask again.
         guard answered > dropped + Self.dropReorderTime else {
-            reader.remeasureSoon()
+            reader?.remeasureSoon()
             return
         }
         running.reported = true
@@ -148,7 +148,7 @@ extension MissionControlLabels {
     /// A frame of the captions showing a change has arrived, usually after this display frame's labels
     /// were drawn: if it shows the Dock making room, draw them again now, so they move a frame sooner.
     private func captionsChanged() {
-        guard isTracking, drag != nil, zoom == nil, slide == nil else { return }
+        guard isTracking, let reader, drag != nil, zoom == nil, slide == nil else { return }
         let now = environment.now()
         let frameTime = max(clock.targetTime ?? now, now)
         guard watchCaptions(frameTime: frameTime, wait: 0) else { return }
@@ -178,7 +178,7 @@ extension MissionControlLabels {
             // move isn't replayed, now. A caption seen only just off its place has barely begun: its move gets going a
             // little after.
             let spacing = abs(slots[1] - slots[0])
-            let makeRoom = environment.motion.makeRoom
+            let makeRoom = environment.bar.motion.makeRoom
             let elapsed = seen.gone.map { gone in
                 gone * spacing < Self.justStarted ? -Self.startAfterNudge : makeRoom?.time(toReach: gone) ?? 0
             } ?? clock.frameDuration / 2

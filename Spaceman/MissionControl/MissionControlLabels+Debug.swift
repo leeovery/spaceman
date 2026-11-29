@@ -144,7 +144,7 @@ extension MissionControlLabels {
             }
             let look = label.strip != nil ? "strip" : label.look == nil ? "box"
                 : captionLooks.look(for: caption, on: bar)?.exact == true ? "exact" : "borrowed"
-            let lift = retraction * environment.geometry.travel(ofBar: bar.frame)
+            let lift = retraction * environment.bar.geometry.travel(ofBar: bar.frame)
             let drawn = label.lookOrigin.map { "\(Int($0.x.rounded())),\(Int(($0.y - lift).rounded()))" } ?? "centred"
             return "\(caption.covers) at x \(Int(caption.centre.x.rounded())) drawn \(drawn) \(look)"
         }
@@ -168,7 +168,7 @@ extension MissionControlLabels {
     /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
     /// window server.
     func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.host.bundleID)
+        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.bar.bundleID)
         else { return }
         let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(

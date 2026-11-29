@@ -42,7 +42,7 @@ final class DockReaderTests: XCTestCase {
         let reader = DockReader(environment: environment, ax: dock)
 
         reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
-        reader.request(remeasure: true, follows: BarMagnification(geometry: environment.geometry).follows)
+        reader.request(remeasure: true, follows: BarMagnification(geometry: environment.bar.geometry).follows)
         let reading = reader.latest(waitingUpTo: 5)
 
         XCTAssertEqual(reading.session, 1)
@@ -50,6 +50,29 @@ final class DockReaderTests: XCTestCase {
         XCTAssertEqual(reading.layoutsVersion, 1)
         XCTAssertEqual(reading.layouts.first?.captions.map(\.name), ["Mail", "Code", "Music"])
         XCTAssertEqual(reading.selected, [2])
+    }
+
+    /// The reader measures the bars afresh as often as its environment's bar source has it, and follows them between.
+    func testTheReaderMeasuresAfreshAsOftenAsItsBarSourceHasIt() {
+        let system = FakeSystem(defaults: defaults)
+        let clock = TickingClock()
+        var environment = system.environment()
+        environment.now = clock.now
+        environment.spaceOrder = { _ in ["101", "102", "103"] }
+        environment.storedNames = { TraceRun.storedNames }
+        environment.bar.measureInterval = 4
+        let dock = FakeDockAccessibility { _ in [] }
+        dock.shown = FakeDockReader.Shown(bars: [.names(3)], missionControl: true)
+        let reader = DockReader(environment: environment, ax: dock)
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false))
+
+        // Each reading takes three ticks of the clock, read 2, 5 and 8 seconds in.
+        let versions = (1...3).map { _ in
+            reader.request(remeasure: true) { _ in false }
+            return reader.latest(waitingUpTo: 5).layoutsVersion
+        }
+
+        XCTAssertEqual(versions, [1, 1, 2])
     }
 
     /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from

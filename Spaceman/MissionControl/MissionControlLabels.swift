@@ -39,7 +39,8 @@ final class MissionControlLabels {
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
     let swipe: SwipeSource
-    let reader: BarReader
+    /// Reads the host's bars while tracking, which never begins without one.
+    let reader: BarReader?
     let clock: FrameTicking
 
     var lastMismatch: String?
@@ -181,11 +182,11 @@ final class MissionControlLabels {
     static let restSlack: CGFloat = 0.05
 
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
-    /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
-    /// does all three, so a test drives the events and frames itself, and seeds what was kept through
-    /// `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
+    /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
+    /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
+    /// kept through `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
     init(
-        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
+        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
         clock: FrameTicking
     ) {
         self.environment = environment
@@ -194,7 +195,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-        magnification = BarMagnification(geometry: environment.geometry)
+        magnification = environment.bar.makeMagnification(environment.bar.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -211,8 +212,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(environment: environment),
-            clock: FrameClock())
+            reader: environment.bar.makeReader?(environment), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -300,7 +300,7 @@ final class MissionControlLabels {
     }
 
     private func readKept() {
-        for kept in Self.kept(toReadWith: environment.features) {
+        for kept in Self.kept(toReadWith: environment.bar.features) {
             switch kept {
             case .strips: CaptionStripStore.load { [weak self] stored in self?.captionStrips.adopt(stored) }
             case .magnification: BarMagnificationStore.load { [weak self] stored in self?.magnification.adopt(stored) }

@@ -151,13 +151,7 @@ final class FakeSystem {
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
-            host: host,
-            features: host.features,
-            geometry: host.geometry(tunedBy: defaults) {
-                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-            },
-            motion: host.motion,
-            spacesBars: { _ in [] },
+            bar: bar,
             barButtons: { _ in [] },
             defaults: defaults,
             labelStyle: { [unowned self] in self.labelStyle },
@@ -204,8 +198,18 @@ final class FakeSystem {
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
-            showsMissionControl: { [unowned self] _ in self.dockShowsMissionControl },
             textMetrics: text.metrics)
+    }
+
+    /// The host's bar source, its geometry failing the test asking an answer not yet measured, no bar found, and
+    /// Mission Control shown as `dockShowsMissionControl` says.
+    private var bar: BarSource {
+        var bar = BarSource(host: host, tunedBy: defaults) {
+            XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+        }
+        bar.bars = { _ in [] }
+        bar.showsMissionControl = { [unowned self] _ in self.dockShowsMissionControl }
+        return bar
     }
 
     /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'

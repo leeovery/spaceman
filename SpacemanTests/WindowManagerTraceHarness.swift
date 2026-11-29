@@ -39,13 +39,13 @@ final class WindowManagerTraceHarness: TraceRun {
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
         super.init(system: system, frameRate: 60)
         windowManager.onRead = { [log] in log.call($0) }
-        environment.spacesBars = { [windowManager] in windowManager.spacesBars(in: $0) }
+        environment.bar.bars = { [windowManager] in windowManager.spacesBars(in: $0) }
         environment.barButtons = { [windowManager] in windowManager.buttons(in: $0) }
         environment.runningApp = { [log, runningApp = environment.runningApp] bundleID in
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
         }
-        environment.showsMissionControl = { _ in
+        environment.bar.showsMissionControl = { _ in
             XCTFail("Asked whether WindowManager shows Mission Control, which only tracking asks")
             return false
         }

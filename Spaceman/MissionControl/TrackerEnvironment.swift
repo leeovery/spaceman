@@ -2,9 +2,9 @@
 //  TrackerEnvironment.swift
 //  Spaceman
 //
-//  The world outside the Mission Control labels' tracker: what it reads of the system, the screen captures it
-//  takes, the files it keeps, the debug recording it writes and the queues it hands work to. `live` is the
-//  system's; a test hands in its own.
+//  The world outside the Mission Control labels' tracker: the app that draws the Spaces Bar, what it reads of the
+//  system, the screen captures it takes, the files it keeps, the debug recording it writes and the queues it hands
+//  work to. `live` is the system's; a test hands in its own.
 //
 
 import AppKit
@@ -31,17 +31,8 @@ struct TrackerEnvironment {
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
-    /// The app that draws the Spaces Bar.
-    var host: SpacesBarHost
-    /// Which of the tracker's features are on.
-    var features: BarFeatures
-    /// Where the host puts the bar's captions, thumbnails and buttons. It reads its tuning live from the defaults it
-    /// was made with; give it other defaults by making it again.
-    var geometry: BarGeometry
-    /// How the host moves the bar where it reports only where the bar ends up, for the labels to replay.
-    var motion: BarMotion
-    /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
-    var spacesBars: (AXUIElement) -> [AXUIElement]
+    /// The app that draws the Spaces Bar, as the tracker asks it.
+    var bar: BarSource
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
     var barButtons: (AXUIElement) -> [AXButton]
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
@@ -101,8 +92,6 @@ struct TrackerEnvironment {
     var startRecorder: () -> Void
     /// Stops the debug motion recording.
     var stopRecorder: () -> Void
-    /// Whether the Dock, by its element, shows Mission Control.
-    var showsMissionControl: (AXUIElement) -> Bool
     /// How the labels measure text.
     var textMetrics: TextMetrics
 
@@ -131,11 +120,7 @@ extension TrackerEnvironment {
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             displaysShareSpaces: SpaceOrder.displaysShareSpaces,
-            host: host,
-            features: host.features,
-            geometry: host.geometry(tunedBy: defaults),
-            motion: host.motion,
-            spacesBars: { host.bars(in: $0, through: AX()) },
+            bar: BarSource(host: host, tunedBy: defaults),
             barButtons: AX().buttons(in:),
             defaults: defaults,
             labelStyle: { MissionControlLabelStyle.current(nativeLookAvailable: nativeLookAvailable) },
@@ -166,7 +151,6 @@ extension TrackerEnvironment {
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },
-            showsMissionControl: { host.showsMissionControl(in: $0, through: AX()) },
             textMetrics: .system)
     }
 }

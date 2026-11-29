@@ -53,13 +53,13 @@ final class DockTraceHarness: TraceRun {
             (CaptionLooks.screenKey(screen.frame), index == 0 ? "hills" : "sea")
         })
         super.init(system: system, frameRate: frameRate)
-        if let geometry { environment.geometry = geometry }
-        if let motion { environment.motion = motion }
+        if let geometry { environment.bar.geometry = geometry }
+        if let motion { environment.bar.motion = motion }
         environment.spaceOrder = { [unowned self] in self.spaces(ofDisplay: $0) }
         dock = FakeDockReader(environment: environment) { [unowned self] in self.spaces[$0] ?? [] }
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
-        environment.showsMissionControl = { [dock] in dock.showsMissionControl(in: $0) }
+        environment.bar.showsMissionControl = { [dock] in dock.showsMissionControl(in: $0) }
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }

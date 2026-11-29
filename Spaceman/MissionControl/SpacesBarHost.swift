@@ -62,6 +62,30 @@ enum SpacesBarHost {
         }
     }
 
+    /// Makes the host's reader of its bars every frame, in the environment it is handed: the Dock's through
+    /// Accessibility. WindowManager has none until B1 makes one.
+    var readerFactory: ((TrackerEnvironment) -> BarReader)? {
+        switch self {
+        case .dock: return { DockReader(environment: $0) }
+        case .windowManager: return nil
+        }
+    }
+
+    /// How often the host's reader measures its bars afresh while they rest, for reorders and renames.
+    var measureInterval: TimeInterval {
+        switch self {
+        case .dock, .windowManager: return 0.5
+        }
+    }
+
+    /// How the host's bars are known to magnify, bars of thumbnails told by `geometry`: learned, and kept across
+    /// runs, on both. WindowManager's is never asked on 27, which has no per-frame tracking yet: B1 decides it (R3).
+    func magnification(tellingBarsBy geometry: BarGeometry) -> MagnificationPolicy {
+        switch self {
+        case .dock, .windowManager: return BarMagnification(geometry: geometry)
+        }
+    }
+
     /// The host's Spaces Bars, found from its app's element through `ax`: the Dock's in its Mission Control, as its
     /// reader and the debug probe find them, WindowManager's as the poll does. Any thread.
     func bars(in app: AXUIElement, through ax: AXClient) -> [AXUIElement] {

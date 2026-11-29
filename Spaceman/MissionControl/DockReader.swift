@@ -21,11 +21,13 @@ final class DockReader: BarReader {
 
     /// A reader of the Dock's bars through `ax`, the system's Accessibility unless given, their captions matched with
     /// `environment`'s spaces and names, and placed below thumbnails as its geometry places them, for labels as tall
-    /// as its text metrics, measured on the main thread, have them.
+    /// as its text metrics, measured on the main thread, have them, measured afresh as often as its bar source has it.
     init(environment: TrackerEnvironment, ax: AXClient = AX()) {
         readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader", now: environment.now)
         now = environment.now
-        follower = BarFollower(ax: ax, host: .dock, matcher: CaptionMatcher(environment: environment))
+        follower = BarFollower(
+            ax: ax, host: .dock, matcher: CaptionMatcher(environment: environment),
+            measureInterval: environment.bar.measureInterval)
     }
 
     func begin(_ subject: ReadingQueue.Subject) {

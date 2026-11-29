@@ -24,7 +24,7 @@ extension MissionControlLabels {
     /// strips are captured afresh too.
     func beginLookSession(screens: [ScreenInfo]) {
         let chosen = environment.labelStyle()
-        labelStyle = environment.features.contains(.nativeLook) ? chosen : .spaceColors
+        labelStyle = environment.bar.features.contains(.nativeLook) ? chosen : .spaceColors
         restingSignature = nil
         capturedSignature = nil
         captureAttempts = [:]
@@ -222,7 +222,7 @@ extension MissionControlLabels {
     /// the system is busy opening it, and nothing should hold up the labels' first frame.
     func readBackgroundsIfDue() {
         let now = environment.now()
-        guard environment.features.contains(.nativeLook),
+        guard environment.bar.features.contains(.nativeLook),
               Self.backgroundsDue(at: now, readAt: closedBackgroundsReadAt, tracking: isTracking),
               environment.labelStyle() == .nativeLook
         else { return }

@@ -205,9 +205,11 @@ struct DockBar: CustomStringConvertible {
         let dock = FakeDockAccessibility { _ in spaces }
         dock.shown = FakeDockReader.Shown(bars: [self], retraction: retraction, missionControl: true)
         let geometry = DockGeometry()
-        var follower = BarFollower(ax: dock, host: .dock, matcher: CaptionMatcher(
-            geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
-            storedNames: { storedNames }))
+        var follower = BarFollower(
+            ax: dock, host: .dock,
+            matcher: CaptionMatcher(geometry: geometry, labelHeight: FakeText.labelHeight, spaceOrder: { _ in spaces },
+                                    storedNames: { storedNames }),
+            measureInterval: SpacesBarHost.dock.measureInterval)
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
             session: 1, subject: subject, remeasure: false, force: false,
@@ -505,7 +507,9 @@ final class FakeDockReader: BarReader {
     init(environment: TrackerEnvironment, spaces: @escaping (CGDirectDisplayID) -> [String]) {
         now = environment.now
         accessibility = FakeDockAccessibility(spaces: spaces)
-        follower = BarFollower(ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment))
+        follower = BarFollower(
+            ax: accessibility, host: .dock, matcher: CaptionMatcher(environment: environment),
+            measureInterval: environment.bar.measureInterval)
     }
 
     /// Whether the Dock, by its application element `app`, shows Mission Control as its host tells it for the poll:
