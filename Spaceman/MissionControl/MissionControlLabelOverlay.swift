@@ -81,15 +81,19 @@ final class MissionControlLabelOverlay: LabelDrawing {
     /// Draws `labels`, moved up off their screens by `retraction` of their bars' heights, or by
     /// `slide` as it runs.
     /// With `redrawing`, every window is redrawn whole this frame, whatever changed: while a thumbnail is
-    /// dragged, macOS has been seen to keep showing a label that was hidden.
+    /// dragged, macOS has been seen to keep showing a label that was hidden. The windows of the `held` screens, which a
+    /// hidden motion keeps empty, are kept in and on top as a labelled screen's are, so their labels come back on time.
     func render(
-        _ labels: [MissionControlLabel], retraction: CGFloat = 0, slide: TimedSlide? = nil, redrawing: Bool = false
+        _ labels: [MissionControlLabel], retraction: CGFloat = 0, slide: TimedSlide? = nil, redrawing: Bool = false,
+        held: [CGRect] = []
     ) {
         let style = LabelLayer.Style.current
         var screens: [CGRect] = []
         for label in labels where !screens.contains(label.screen) {
             screens.append(label.screen)
         }
+        let held = held.filter { !screens.contains($0) }
+        for screen in held { _ = window(for: screen) }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -98,7 +102,8 @@ final class MissionControlLabelOverlay: LabelDrawing {
                 labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide,
                 redrawing: redrawing)
         }
-        for window in windows where window.isVisible && !screens.contains(window.axScreen) {
+        for window in windows
+        where (window.isVisible || held.contains(window.axScreen)) && !screens.contains(window.axScreen) {
             window.show([], style: style, retraction: retraction, slide: nil, redrawing: redrawing)
         }
         CATransaction.commit()
@@ -108,7 +113,7 @@ final class MissionControlLabelOverlay: LabelDrawing {
         let now = ProcessInfo.processInfo.systemUptime
         let raise = now - lastRaise >= Self.raiseInterval
         if raise { lastRaise = now }
-        for window in windows where screens.contains(window.axScreen) {
+        for window in windows where screens.contains(window.axScreen) || held.contains(window.axScreen) {
             if raise || !window.isVisible { window.orderFrontRegardless() }
         }
     }

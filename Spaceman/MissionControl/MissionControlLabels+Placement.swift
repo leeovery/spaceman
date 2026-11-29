@@ -142,11 +142,7 @@ extension MissionControlLabels {
             // A close turned back: the Dock reports the bar coming back in.
             if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
-                slide = environment.source.motion.reverse.map {
-                    TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
-                               to: 0)
-                }
-                record(Self.noted("reverse", replayed: slide != nil), at: readingChangedAt)
+                turnBack(timed, at: readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(dock)
             }
             return .slide(timed)
@@ -169,12 +165,70 @@ extension MissionControlLabels {
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
         let motion = environment.source.motion
-        guard let timing = expanded ? motion.closeExpanded : motion.close else { return nil }
+        guard let timing = (expanded ? motion.closeExpanded : motion.close)?.timing else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")
         return .slide(close)
+    }
+
+    /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close
+    /// has the labels, hidden, or followed.
+    func turnBack(_ timed: TimedSlide, at time: TimeInterval) {
+        let answer = environment.source.motion.reverse
+        slide = answer?.timing.map {
+            TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
+        }
+        hide(for: answer?.span, from: time, on: nil)
+        record(Self.noted("reverse", answer), at: time)
+    }
+
+    /// Labels drawn nowhere for a motion the host hides, on `screen`, or on every screen where nil: until `until`,
+    /// and until a reading taken after `trigger` is in hand, the reader having caught up with the motion.
+    struct Hide {
+        let screen: CGRect?
+        var trigger: TimeInterval
+        var until: TimeInterval
+
+        /// Whether it blanks the frame reaching the screen at `time`, the latest reading having been taken at `read`.
+        func isInForce(at time: TimeInterval, read: TimeInterval) -> Bool {
+            time < until || read <= trigger
+        }
+
+        func covers(_ screen: CGRect) -> Bool {
+            self.screen.map { $0 == screen } ?? true
+        }
+    }
+
+    /// Hides the labels on `screen`, or on every screen, for `span` from `time`, where a motion's answer hides it: a
+    /// hide already there carries on to whichever ends later, and waits for a reading taken after the later trigger.
+    func hide(for span: TimeInterval?, from time: TimeInterval, on screen: CGRect?) {
+        guard let span else { return }
+        guard let index = hides.firstIndex(where: { $0.screen == screen }) else {
+            hides.append(Hide(screen: screen, trigger: time, until: time + span))
+            return
+        }
+        hides[index].trigger = max(hides[index].trigger, time)
+        hides[index].until = max(hides[index].until, time + span)
+    }
+
+    /// Runs each hide of `screen`'s labels, or every hide where nil, on to `end`, as a replayed motion moving them
+    /// starts: the labels it blanks were never drawn where that motion would take them from. Every hide listed blanked
+    /// the last frame, the tick dropping each as it ends.
+    func holdHides(until end: TimeInterval, on screen: CGRect?) {
+        for index in hides.indices where screen.map(hides[index].covers) ?? true {
+            hides[index].until = max(hides[index].until, end)
+        }
+    }
+
+    /// Those of `bars`' screens a hide covers, whose labels are drawn nowhere and windows kept in.
+    func heldScreens(of bars: [BarLayout]) -> [CGRect] {
+        var held: [CGRect] = []
+        for bar in bars where !held.contains(bar.screen) && hides.contains(where: { $0.covers(bar.screen) }) {
+            held.append(bar.screen)
+        }
+        return held
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where

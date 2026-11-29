@@ -31,8 +31,9 @@ references (add files one PR at a time).
   A6b (done 2026-11-29) one BarSource per host in the environment: bundle ID, features, geometry, motion, bar finding,
   showsMissionControl, reader factory, MagnificationPolicy, kept stores (load and save, per-host folders, 26's
   folders byte-identical), reader cadence; the native-look gate applied once.
-  A6c motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens under per-frame
-  tracking, features only decide what can replay; gate covers all three.
+  A6c (done 2026-11-29) motion dispositions replay / follow(why) / hide(for: filmed span, why); every motion happens
+  under per-frame tracking, features only decide what can replay or hide; gate covers all three; the tracker hides
+  the open, the grow, the reverse, the shift and desktops added and removed.
   A6d renames (dock -> reported, dockPID, barHeight -> travel) and stale Dock wording in shared code; dead code.
   After B1, before B2: one Session struct reset by assignment (R37).
 - B0 read-only checks (AXSelectedChildren, add button id, second display, events on 27). Before B1.
@@ -61,7 +62,9 @@ Left by A4a; each says the step that clears it.
   `KeptStore.live` files them in the host's `KeptFolders`: the Dock's the folders every run used, WindowManager's under
   `WindowManager/`. Left for B1: 27's `MagnificationPolicy`. A6b gives WindowManager the Dock's learned one, never asked
   on 27 without per-frame tracking. The review's warning: "live" detection from widths fails at rest at 16, where AX
-  reports equal widths once the pointer leaves, so 27 probably keeps learning, filed per host as it now is.
+  reports equal widths once the pointer leaves, so 27 probably keeps learning, filed per host as it now is. Learning
+  carries on while a motion is hidden (A6c): AX's readings then are end states, not transients, and pausing it would
+  cost 27's first session at 16, whose unlearned bar labels all 16 thumbnails once a hide ends.
 - R4. `noteWindowsOverBars` → `MissionControlLabelOverlay.level(windows:over:dockPID:)` assumes the Dock's windows.
 - R5. `drawRestingBars` has a WindowManager-only body (centres + 53pt). B1 deletes it.
 - R6. `missionControlBegan` starts `DockMotion.open` slides once tracking is on; 27's open is unfilmed (B5).
@@ -104,15 +107,42 @@ Left by A4c.
 - R23. B1/B2/B5: with no close or open replayed the labels follow the geometry's `retraction`, whose WindowManager
   fail-safe is 1 (gone): B1 answers it before tracking turns on.
 - R24. E: with no `dropSettle` a dropped label waits for the window server's "ended"; check 27 sends it.
-- R25. A new `BarMotion` field needs a row in `testEveryReplayedMotionIsTheEnvironments`, a nil test in
-  `MotionNotReplayedTests`, and its features in `BarMotionTests.reach`, which fails until it has them.
-- R26. Nil coverage gate: `BarMotionTests` fails when a host has a feature on that reaches a motion it neither replays
-  nor lists in `followed` with why. Nil follows the reader, safe only where its end state trails the screen; 27's AX
-  leads (the open by 62-129ms, the grow at 15 ends in AX 27-41ms in against a 650-700ms ride, the slide-back at +23ms
-  against ~690ms). WindowManager follows only its closes, which end gone. B1 answers each motion, lists the follow, or
-  splits the feature so that motion stays off.
+- R25. A new `BarMotion` field needs a row in `testEveryReplayedMotionIsTheEnvironments`, a follow test in
+  `MotionNotReplayedTests`, a hide test in `MotionHiddenTests` if the tracker hides it, and its triggers in
+  `BarMotionTests.triggers` (A6c's name for `reach`), which fails until it has them.
+- R26. Rewritten by A6c. The gate (`BarMotionTests.faults`): every motion happens on screen once `.perFrameTracking`
+  is on, as the user causes it, whatever else is; other features only decide which triggers the tracker sees. Each
+  motion needs an answer; a `.replay` or `.hide` needs a trigger the tracker sees (`triggers`, `sees`); a `.follow` or
+  `.hide` always gives a why that isn't blank; a hide's span is more than 0. Splitting a feature can't keep a motion
+  off: it only decides what can be replayed or hidden. `testEveryHostAnswersEveryMotionAsTheGateHasIt` is the guard;
+  `testWindowManagerTrackingPerFrameWithItsMotionsAsTheyAreIsCaught` and
+  `testWindowManagerFollowsOnlyItsClosesUntilEachMotionIsFilmed` are snapshots of today's answers, which B1 rewrites.
+  WindowManager answers only its closes (followed), so B1, turning per-frame tracking on, answers the other eleven.
+  Following is wrong wherever 27's AX leads. B1's candidates, from `macos27-bar.md`, spans for cover.py to settle:
+  - open: hide from tracking's start. In one `open -a` warm-up the names row showed in part 62ms after AX first
+    reported the bar and was at rest by 129ms; the poll takes up to its interval to start tracking after AX reports.
+    Unfilmed from the keyboard (B5).
+  - grow: hide from the pointer entering the names. At 15 the captions ride until 650-700ms after the pointer (B4
+    replays it); at 16 the names cut out 35-68ms after the pointer, and the band settles about 525ms after (53+472).
+  - shift: 15's slide-back, hidden from the reading that shows it. AX reports the centred layout 23ms after the
+    pointer leaves; the film settles by about 690ms after (58+631), so about 670ms after AX.
+  - add, remove: start from the reader alone under per-frame tracking, and the user can add or remove a desktop at 15
+    without swipes (the add button, a thumbnail's close button). Unfilmed on 27 (E), so no span exists: B1 needs an
+    interim answer, a hide on a span it states as a guess, or film first.
+  - reverse: only a replayed close starts it, so while B1 follows the closes the gate refuses a replay or a hide of
+    it: B1 follows it, with why (no replayed close is ever turned back), until B2 replays the closes.
+  - clickClose, choose: follow, as the closes, with why: AX reports the bar closed 60-76ms after the click goes down,
+    and the first moved frame comes 101-127ms after.
+  - zoom, makeRoom, dropSettle: with `.swipes` off nothing sees a click or a drag, so only a follow passes; R34's zoom
+    leaves the labels over the zooming desktop until the reader reports the close. B1 follows them with why, or
+    turns clicks on first (a feature of their own) and builds the click's hide.
+  Not among the 13 motions, and still B1's: the hovered label at 16 follows AX, which leads the film by about 20ms
+  while magnifying, a reading lag for the reader rather than a motion to answer; and 16's draw-in after the pointer
+  leaves, the ends drawing in 28pt, where nothing is labelled.
 - R27. B5: `timedPlacement`'s "not Mission Control" assumes the Dock answers an open only once the bar is in;
-  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking.
+  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking. B1 also sizes
+  the open's hide to outlast the reader's first bar: a hide ended while the tracker still waits for the bar (the
+  `.hidden` wait) orders the windows out, and the labels then arrive about 3 frames late.
 - R28. B2: `dock >= 0.9` is the Dock's "fully up at once"; decide what 27's "bar closed" means.
 - R29. B2: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
   returns; suppress it until the reader reports the bar in.
@@ -197,3 +227,43 @@ Left by A6b.
 - R54. On 27 the environment's gate short-circuits: `labelStyle()` and `needsScreenRecording()` never call
   `CGPreflightScreenCaptureAccess`, nor does the launch's permission check, where before A6b each preflighted. Harmless
   now; D1 checks nothing it adds relies on the preflight having run. Preferences still preflights, as its argument.
+
+Left by A6c.
+- R55. A hide starts at its trigger and has no delay: it uncovers the native captions from then until they move.
+  Hiding the grow at 16 from the pointer shows "Desktop N" for the 35-68ms until the names cut; at 15 the captions
+  hold for 41-55ms. If cover.py prefers labels over still captions for those frames, `Disposition.hide` needs a delay
+  as well as a span.
+- R56. Where each hide's span is measured from, which B1's spans must be fitted against: the open from tracking's
+  start (`trackingStarted`, the poll's or the event's `now`, not the window server's event time); the grow from the
+  frame's `now` the pointer is first seen in the names; the shift, and an add or remove without the window server,
+  from when the reader noticed the change (halfway between its last two readings); an add or remove with it from
+  its "began"; the reverse from the window server's event or when the reader noticed the bar coming back in.
+- R57. A hide draws its screens empty, their windows kept in: `render`'s `held` screens, never `hide()`'s
+  `orderOut`, as a window ordered back in reaches the screen about 3 frames late. The overlay shows a held screen's
+  window empty, orders it back in if it is out (a hide starting after the `.hidden` wait ordered the windows out), and
+  raises it with the labelled ones, so Mission Control reordering its windows can't bury it. A frame waiting on the
+  reader under a hide renders held too. While hidden the tracker still places the bar where the reader has it
+  (`retraction`), undrawn, so a close, a grow or a remeasure starts as it would; magnification is still learned (R3),
+  and a hidden frame counts as motion, so no capture or strip is taken. The real overlay's raise and order-in of held
+  windows are reviewed, not tested: the fakes record `held`, not windows.
+- R58. A hide ends once past its span and once a reading taken after its trigger is in hand: a stalled reader keeps
+  the labels empty. Hides on the same screen merge: the later trigger and the later end. The open's and the
+  reverse's cover every screen (`on: nil`, passed explicitly); the grow's, the shift's and a desktop added or removed
+  cover only their bar's. A replayed motion starting under a hide is replayed as it would be, but holds the hides of
+  the screens it moves until it ends, so labels never drawn there never move from there. That happens in one place,
+  the `didSet` of `slide` and of `zoom`: a slide (the open, the closes, the click close, the choice, the reverse)
+  moves every bar and holds every hide; the zoom holds its screen's and every screen's. B4's grow and shift replays,
+  once they start under hides, go through the same site (a `didSet` on `grow` and `shift`, holding their screen's). A
+  followed close leaves the labels hidden as the bar goes. A swipe the host has taken, whether while the fingers are
+  down or as they lift, ends the hides of every screen, its motion being up and down; a bar's sideways hides stay. One
+  it hasn't taken ends none. Tracking's end clears them.
+- R59. `BarMotionTests.triggers` copies by hand where the tracker starts each replay and hide. A new trigger, or a
+  hide at a new site, needs its row there and a `MotionHiddenTests` test. The add and remove hides time their span
+  from the window server's "began" where it came, as R56 has it, even when the reading shows them later. A hidden add
+  or remove from a click (`startReflow`) is noted "(hidden)" at the click but hides only from the reading that shows
+  it. The gate models triggers, not geometry: WindowManager's fail-safe answers (`showsThumbnails` false,
+  `retraction` 1) would silently skew the grow's and the closes' triggers, and with them their replays and hides,
+  while the gate passes, until B1 answers them (R10, R23).
+- R60. One answer per motion can't hold 27's grow and shift: replayed at 15, where the captions ride, and cut at 16,
+  where the names cut out and nothing rides. B3/B4 make the answer depend on the bar kind (a disposition per kind,
+  or asked of the bar), and the gate checks each kind.

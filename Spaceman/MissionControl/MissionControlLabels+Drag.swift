@@ -20,7 +20,7 @@ extension MissionControlLabels {
         drag?.dropped = true
         drag?.droppedAt = now
         // Shown on the host's timing, not when its caption is seen to come back, which would be a frame or two late.
-        drag?.settlesAt = environment.source.motion.dropSettle.map { now + $0 }
+        drag?.settlesAt = environment.source.motion.dropSettle?.timing.map { now + $0 }
         droppedSpace = drag?.spaceID.map { ($0, now) }
         reader?.remeasureSoon()
     }
@@ -62,7 +62,7 @@ extension MissionControlLabels {
     /// Moves the dragged thumbnail's place to `gap`, starting the labels it passes moving aside.
     private func moveGap(of running: inout ThumbnailDrag, to gap: Int, in bar: BarLayout, at time: TimeInterval) {
         let centres = bar.buttons.map(\.frame.midX)
-        let makeRoom = environment.source.motion.makeRoom
+        let makeRoom = environment.source.motion.makeRoom?.timing
         let before = running
         running.gap = gap
         for index in bar.buttons.indices where index != running.origin {
@@ -178,7 +178,7 @@ extension MissionControlLabels {
             // move isn't replayed, now. A caption seen only just off its place has barely begun: its move gets going a
             // little after.
             let spacing = abs(slots[1] - slots[0])
-            let makeRoom = environment.source.motion.makeRoom
+            let makeRoom = environment.source.motion.makeRoom?.timing
             let elapsed = seen.gone.map { gone in
                 gone * spacing < Self.justStarted ? -Self.startAfterNudge : makeRoom?.time(toReach: gone) ?? 0
             } ?? clock.frameDuration / 2

@@ -25,8 +25,8 @@ extension MissionControlLabels {
         }
     }
 
-    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed if the
-    /// host's grow is.
+    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed or
+    /// hidden as the host answers its grow.
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
         let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
@@ -34,10 +34,17 @@ extension MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              !environment.source.geometry.showsThumbnails(bar), let motion = environment.source.motion.grow
+              !environment.source.geometry.showsThumbnails(bar)
         else { return }
-        pendingGrow = (time, bar, motion)
-        record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
+        let answer = environment.source.motion.grow
+        if let motion = answer?.timing {
+            pendingGrow = (time, bar, motion)
+        } else if let span = answer?.span {
+            hide(for: span, from: time, on: bar.screen)
+        } else {
+            return
+        }
+        record(Self.noted(String(format: "pointer into the bar at x %.0f", point.x), answer), at: time)
     }
 
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the

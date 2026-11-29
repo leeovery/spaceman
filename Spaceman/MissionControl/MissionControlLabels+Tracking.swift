@@ -133,7 +133,7 @@ extension MissionControlLabels {
             }
         }
         logOutcome("Spaces Bar found, \(labels.count) labels shown")
-        overlay.render(labels, retraction: 0, slide: nil, redrawing: false)
+        overlay.render(labels, retraction: 0, slide: nil, redrawing: false, held: [])
         showingRestingLabels = true
         return true
     }
@@ -147,6 +147,10 @@ extension MissionControlLabels {
         else { return }
         isTracking = true
         trackingStarted = environment.now()
+        if let span = environment.source.motion.open?.span {
+            hide(for: span, from: trackingStarted, on: nil)
+            record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
+        }
         let screens = environment.screens()
         overlay.prepare(screens: screens.map(\.frame))
         beginLookSession(screens: screens)
@@ -155,6 +159,7 @@ extension MissionControlLabels {
         sawBar = false
         latestReadingTime = 0
         previousReadingTime = 0
+        latestReadingTaken = 0
         currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0
@@ -196,6 +201,7 @@ extension MissionControlLabels {
         guard isTracking else { return }
         isTracking = false
         slide = nil
+        hides = []
         shift = nil
         grow = nil
         pendingGrow = nil
@@ -257,6 +263,7 @@ extension MissionControlLabels {
         // A replayed slide doesn't need it, so it never waits.
         let reading = reader.latest(waitingUpTo: slide == nil ? Self.readingWait : 0)
         take(reading)
+        hides.removeAll { !$0.isInForce(at: frameTime, read: latestReadingTaken) }
         if let shot = shotStrip { finishStripCapture(shot, reading: reading) }
         learnMagnification(from: reading, at: now)
         watchCaptions(frameTime: frameTime)
@@ -293,12 +300,19 @@ extension MissionControlLabels {
         }
         if swipe.gesture != confirmedGesture, swipe.state != .idle, dockTookSwipe(dock: dock) {
             confirmedGesture = swipe.gesture
+            // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
+            hides.removeAll { $0.screen == nil }
         }
         recordSwipe()
 
         switch placement(reading: reading, dock: dock, now: now, frameTime: frameTime) {
         case .hidden:
-            overlay.hide()
+            if hides.isEmpty {
+                overlay.hide()
+            } else {
+                overlay.render([], retraction: retraction, slide: nil, redrawing: false,
+                               held: heldScreens(of: layouts.isEmpty ? restingLayouts : layouts))
+            }
             recordDrawn(at: frameTime)
         case .gone:
             endTracking()
@@ -314,7 +328,8 @@ extension MissionControlLabels {
                 overlay.showOnEveryDesktop(false)
             }
             if current <= Self.restSlack, swipe.state == .idle, slide == nil, shift == nil, grow == nil,
-               pendingGrow == nil, reflow == nil, drag == nil, swipe.pressedAt == nil, !layouts.isEmpty {
+               pendingGrow == nil, reflow == nil, drag == nil, swipe.pressedAt == nil, hides.isEmpty,
+               !layouts.isEmpty {
                 still = true
                 if stillSince == nil { stillSince = now }
                 if current <= 0 {
@@ -326,6 +341,9 @@ extension MissionControlLabels {
         }
     }
 
+    /// Draws the labels with the bar `current` of the way off its screen, or moving with `slide`, none on a screen
+    /// a motion hides; the bar placed there all the same, so what it does meanwhile, a close or a grow, starts as it
+    /// would.
     func place(at current: CGFloat, slide: TimedSlide?, reading: BarReading, frameTime: TimeInterval) {
         retraction = current
         if reading.layouts.isEmpty {

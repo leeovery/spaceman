@@ -236,6 +236,17 @@ final class MissionControlTraceTests: XCTestCase {
         MotionTiming(delay: timing.delay + 0.025, duration: timing.duration, curve: timing.curve)
     }
 
+    /// A change of a motion's grow, as `change` leaves the grow it replays.
+    private static func changingGrow(_ change: @escaping (inout GrowMotion) -> Void) -> (inout BarMotion) -> Void {
+        { motion in
+            motion.grow = motion.grow?.map { grow in
+                var changed = grow
+                change(&changed)
+                return changed
+            }
+        }
+    }
+
     /// A site in the tracker that replays a motion, a scenario of a golden trace that reaches it, and a change of the
     /// Dock's motion there.
     private typealias MotionSite = (site: String, scenario: () throws -> Void, change: (inout BarMotion) -> Void)
@@ -247,40 +258,42 @@ final class MissionControlTraceTests: XCTestCase {
     func testEveryReplayedMotionIsTheEnvironments() throws {
         let later = Self.later
         let sites: [MotionSite] = [
-            ("open", testKeyboardOpenThenEscapeClose, { $0.open = $0.open.map(later) }),
-            ("close, reported fully up", testKeyboardOpenThenEscapeClose, { $0.close = $0.close.map(later) }),
-            ("close, reported gone", testOpensAndClosesByTheWindowServersEvents, { $0.close = $0.close.map(later) }),
-            ("closeExpanded", testAClickDuringARunningGrow, { $0.closeExpanded = $0.closeExpanded.map(later) }),
+            ("open", testKeyboardOpenThenEscapeClose, { $0.open = $0.open?.map(later) }),
+            ("close, reported fully up", testKeyboardOpenThenEscapeClose, { $0.close = $0.close?.map(later) }),
+            ("close, reported gone", testOpensAndClosesByTheWindowServersEvents, { $0.close = $0.close?.map(later) }),
+            ("closeExpanded", testAClickDuringARunningGrow, { $0.closeExpanded = $0.closeExpanded?.map(later) }),
             ("clickClose", testAClickOffTheThumbnailsClosesMissionControl, {
-                $0.clickClose = $0.clickClose.map(later)
+                $0.clickClose = $0.clickClose?.map(later)
             }),
-            ("choose", testAClickChoosesTheCurrentDesktop, { $0.choose = $0.choose.map(later) }),
-            ("reverse, asked back", testOpensAndClosesByTheWindowServersEvents, { $0.reverse = $0.reverse.map(later) }),
+            ("choose", testAClickChoosesTheCurrentDesktop, { $0.choose = $0.choose?.map(later) }),
+            ("reverse, asked back", testOpensAndClosesByTheWindowServersEvents, {
+                $0.reverse = $0.reverse?.map(later)
+            }),
             ("reverse, reported coming back", testAKeyboardCloseTheDockTurnsBackByItsOwnReports, {
-                $0.reverse = $0.reverse.map(later)
+                $0.reverse = $0.reverse?.map(later)
             }),
-            ("shift", testThumbnailsSlideBackToTheMiddle, { $0.shift = $0.shift.map(later) }),
-            ("grow, thumbnails", testGrowsOntoABarThatDoesNotMagnify, { motion in
-                if let grow = motion.grow { motion.grow?.thumbnails = .both(later(grow.thumbnails.x)) }
+            ("shift", testThumbnailsSlideBackToTheMiddle, { $0.shift = $0.shift?.map(later) }),
+            ("grow, thumbnails", testGrowsOntoABarThatDoesNotMagnify, Self.changingGrow {
+                $0.thumbnails = .both(later($0.thumbnails.x))
             }),
-            ("grow, captions", testGrowsOntoAMagnifyingBar, { motion in
-                if let grow = motion.grow { motion.grow?.captions = .both(later(grow.captions.x)) }
+            ("grow, captions", testGrowsOntoAMagnifyingBar, Self.changingGrow {
+                $0.captions = .both(later($0.captions.x))
             }),
-            ("grow, captions gone", testGrowsOntoAMagnifyingBar, { $0.grow?.captionsGone += 0.025 }),
-            ("grow, pill gone", testTheNativeLook, { $0.grow?.pillGone = 0.8 }),
-            ("grow, ride spread", testTheNativeLook, { $0.grow?.rideSpread = 0.05 }),
-            ("add, from the click", testDesktopsAddedAndRemoved, { $0.add = $0.add.map(later) }),
-            ("remove, from the click", testDesktopsAddedAndRemoved, { $0.remove = $0.remove.map(later) }),
-            ("add, reported", testADesktopAddedWithNeitherAClickNorAnEvent, { $0.add = $0.add.map(later) }),
+            ("grow, captions gone", testGrowsOntoAMagnifyingBar, Self.changingGrow { $0.captionsGone += 0.025 }),
+            ("grow, pill gone", testTheNativeLook, Self.changingGrow { $0.pillGone = 0.8 }),
+            ("grow, ride spread", testTheNativeLook, Self.changingGrow { $0.rideSpread = 0.05 }),
+            ("add, from the click", testDesktopsAddedAndRemoved, { $0.add = $0.add?.map(later) }),
+            ("remove, from the click", testDesktopsAddedAndRemoved, { $0.remove = $0.remove?.map(later) }),
+            ("add, reported", testADesktopAddedWithNeitherAClickNorAnEvent, { $0.add = $0.add?.map(later) }),
             ("remove, reported", testTheFirstDesktopRemovedUnseenWaitsForTheMeasure, {
-                $0.remove = $0.remove.map(later)
+                $0.remove = $0.remove?.map(later)
             }),
-            ("zoom", testAClickZoomsIntoAnotherDesktop, { $0.zoom = $0.zoom.map(later) }),
-            ("makeRoom, by the pointer", testADragReordersTheDesktops, { $0.makeRoom = $0.makeRoom.map(later) }),
+            ("zoom", testAClickZoomsIntoAnotherDesktop, { $0.zoom = $0.zoom?.map(later) }),
+            ("makeRoom, by the pointer", testADragReordersTheDesktops, { $0.makeRoom = $0.makeRoom?.map(later) }),
             ("makeRoom, by the captions", testANativeLookDragWatchedThroughItsCaptionsAndDroppedWhereItWasPickedUp, {
-                $0.makeRoom = $0.makeRoom.map(later)
+                $0.makeRoom = $0.makeRoom?.map(later)
             }),
-            ("dropSettle", testADragReordersTheDesktops, { $0.dropSettle = $0.dropSettle.map { $0 + 0.025 } }),
+            ("dropSettle", testADragReordersTheDesktops, { $0.dropSettle = $0.dropSettle?.map { $0 + 0.025 } }),
         ]
         for site in sites {
             XCTAssertFalse(try traceParts(by: site.scenario) { _ in }, "\(site.site), unchanged")

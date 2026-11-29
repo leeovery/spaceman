@@ -46,7 +46,7 @@ extension MissionControlLabels {
         else {
             if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
-                slide = environment.source.motion.clickClose.map {
+                slide = environment.source.motion.clickClose?.timing.map {
                     TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
                 }
                 record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
@@ -63,7 +63,7 @@ extension MissionControlLabels {
         noteMotion()
         if current {
             // This desktop: Mission Control closes, the bar sliding up.
-            slide = environment.source.motion.choose.map {
+            slide = environment.source.motion.choose?.timing.map {
                 TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
             }
             record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
@@ -72,7 +72,7 @@ extension MissionControlLabels {
         }
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
-        zoom = environment.source.motion.zoom.map { (bar.screen, button.frame, time, $0) }
+        zoom = environment.source.motion.zoom?.timing.map { (bar.screen, button.frame, time, $0) }
         record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 
@@ -107,15 +107,16 @@ extension MissionControlLabels {
             return true
         }
         let added = after.buttons.count > before.buttons.count
-        let timing = added ? environment.source.motion.add : environment.source.motion.remove
+        let answer = added ? environment.source.motion.add : environment.source.motion.remove
         let began = spaceChangeBeganAt.flatMap { time - $0 < Self.spaceChangeWindow ? $0 : nil }
         spaceChangeBeganAt = nil
-        reflow = timing.map { timing in
+        reflow = answer?.timing.map { timing in
             Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
                    from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
         }
         shift = nil
-        record(Self.noted(added ? "desktop added" : "desktop removed", replayed: reflow != nil), at: began ?? time)
+        hide(for: answer?.span, from: began ?? time, on: after.screen)
+        record(Self.noted(added ? "desktop added" : "desktop removed", answer), at: began ?? time)
         return true
     }
 
@@ -127,20 +128,20 @@ extension MissionControlLabels {
         else { return }
         let count: Int
         let removed: Int?
-        let timing: MotionTiming?
+        let answer: Disposition<MotionTiming>?
         switch change {
         case .add:
             count = before.buttons.count + 1
             removed = nil
-            timing = environment.source.motion.add
+            answer = environment.source.motion.add
         case .remove(_, let index):
             guard before.buttons.indices.contains(index) else { return }
             count = before.buttons.count - 1
             removed = index
-            timing = environment.source.motion.remove
+            answer = environment.source.motion.remove
         }
-        guard let timing else {
-            record(Self.noted("\(change) from the click", replayed: false), at: time)
+        guard let timing = answer?.timing else {
+            record(Self.noted("\(change) from the click", answer), at: time)
             return
         }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
@@ -221,10 +222,7 @@ extension MissionControlLabels {
         if isTracking {
             // Asked back while closing: the Dock turns the bar around from where it is.
             if let timed = slide, timed.to > timed.from {
-                slide = environment.source.motion.reverse.map {
-                    TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
-                }
-                record(Self.noted("reverse", replayed: slide != nil), at: time)
+                turnBack(timed, at: time)
             } else if slide == nil {
                 // Open already: a desktop is being added or removed, or a thumbnail dragged.
                 spaceChangeBeganAt = time
@@ -239,7 +237,7 @@ extension MissionControlLabels {
         }
         // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
         // the Dock.
-        if !restingLayouts.isEmpty, let open = environment.source.motion.open {
+        if !restingLayouts.isEmpty, let open = environment.source.motion.open?.timing {
             slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }

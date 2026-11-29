@@ -249,11 +249,14 @@ final class TracingOverlay: LabelDrawing {
     var isShowing: Bool { fake.isShowing }
     var debugState: String { fake.debugState }
 
-    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool) {
-        fake.render(labels, retraction: retraction, slide: slide, redrawing: redrawing)
+    func render(
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+    ) {
+        fake.render(labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held)
         var header = "render r" + TraceLog.number(retraction, 4)
         if let slide { header += slide == lastSlide ? ", same slide" : ", slide " + format.slide(slide) }
         if redrawing { header += ", redrawing" }
+        if !held.isEmpty { header += ", held " + held.map(TraceLog.rect).joined(separator: " ") }
         let lines = labels.flatMap(format.label)
         let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
         if labels.isEmpty {

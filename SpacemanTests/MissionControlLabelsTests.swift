@@ -17,7 +17,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     private let geometry = DockGeometry()
     /// The Dock's grow, on one timing across and down alike.
-    private let dockGrow = BarSource.dock().motion.grow!
+    private let dockGrow = BarSource.dock().motion.grow!.timing!
 
     private func captionCentre(_ frame: CGRect) -> CGPoint {
         geometry.captionCentre(below: frame, labelHeight: labelHeight)

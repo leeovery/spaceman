@@ -27,6 +27,11 @@ extension MissionControlLabels {
         replayed ? text : text + " (not replayed)"
     }
 
+    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it.
+    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>?) -> String {
+        answer?.span == nil ? noted(text, replayed: answer?.timing != nil) : text + " (hidden)"
+    }
+
     /// Notes in the debug motion recording, when it is on, where each label is placed for the frame
     /// reaching the screen at `frameTime`; none, once they are hidden.
     func recordDrawn(at frameTime: TimeInterval) {

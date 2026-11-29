@@ -55,6 +55,7 @@ extension MissionControlLabels {
         guard reading.answered != latestReadingTime else { return }
         previousReadingTime = latestReadingTime
         latestReadingTime = reading.answered
+        latestReadingTaken = reading.time
         record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
                + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)
                + reading.layouts.filter(magnification.follows).map { ", " + Self.thumbnailFrames(of: $0) }.joined(),
@@ -108,7 +109,8 @@ extension MissionControlLabels {
     }
 
     /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
+    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed, or
+    /// hide them for it where it is hidden.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         guard let before = old.first, let after = new.first,
               let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
@@ -119,10 +121,12 @@ extension MissionControlLabels {
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = environment.source.motion.shift.map { timing in
+        let answer = environment.source.motion.shift
+        shift = answer?.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
+        hide(for: answer?.span, from: time, on: after.screen)
+        record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
     }
 
     /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
