@@ -73,17 +73,22 @@ struct DockGeometry: BarGeometry {
 
     // MARK: Hover
 
-    /// While the pointer is within the bar's height, the thumbnail `hoveredThumbnail(_:at:)` finds under it.
-    func hoveredThumbnail(on bar: BarLayout, pointer: CGPoint) -> Int? {
+    /// Over the bar while the pointer is within its height and the span of a thumbnail `hoveredThumbnail(_:at:)`
+    /// finds under it, always on one: the Dock has no gap in which none is hovered.
+    func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover {
         let top = bar.screen.minY
-        guard (top...(top + bar.frame.height)).contains(pointer.y) else { return nil }
-        return Self.hoveredThumbnail(bar.buttons.map(\.frame), at: pointer.x)
+        guard (top...(top + bar.frame.height)).contains(pointer.y),
+              let place = Self.hoveredThumbnail(bar.buttons.map(\.frame), at: pointer.x)
+        else { return .off }
+        return .over(place)
     }
 
-    /// The middle of each gap between neighbouring thumbnails.
-    func hoverBoundaries(on bar: BarLayout) -> [CGFloat] {
+    /// The middle of each gap, from the thumbnail before it to the one after.
+    func hoverPasses(on bar: BarLayout) -> [HoverPass] {
         let frames = bar.buttons.map(\.frame)
-        return frames.indices.dropLast().map { Self.gapMiddle(after: $0, in: frames) }
+        return frames.indices.dropLast().map {
+            HoverPass(x: Self.gapMiddle(after: $0, in: frames), from: $0, to: $0 + 1)
+        }
     }
 
     /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side

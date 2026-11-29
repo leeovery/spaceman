@@ -46,12 +46,12 @@ protocol BarGeometry {
 
     // MARK: Hover
 
-    /// The place of the thumbnail of `bar`'s the pointer at `pointer` hovers, the one whose caption shows on a bar
-    /// that magnifies; nil for none.
-    func hoveredThumbnail(on bar: BarLayout, pointer: CGPoint) -> Int?
+    /// Whether the pointer at `pointer` is over `bar`, and on which thumbnail there, if any: the one whose caption
+    /// shows on a bar that magnifies.
+    func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover
 
-    /// Where across `bar`, left to right, the hover passes from each thumbnail to the next.
-    func hoverBoundaries(on bar: BarLayout) -> [CGFloat]
+    /// Every point across `bar` where the hover passes on, one entry each, left to right, with the places either side.
+    func hoverPasses(on bar: BarLayout) -> [HoverPass]
 
     // MARK: Buttons on the thumbnails
 
@@ -78,4 +78,21 @@ protocol BarGeometry {
     /// Where a dragged thumbnail goes, its place having been `gap`, with its middle reckoned at `middleX` over
     /// thumbnails with middles at `centres`, left to right.
     func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int
+}
+
+/// Where the pointer is against a bar, as its host's hover rule has it.
+enum BarHover: Equatable {
+    /// Off the bar: no thumbnail's caption shows, nor any beside where the hover passes on.
+    case off
+    /// Over the bar, on the thumbnail at the place given, or on none, as between two pictures.
+    case over(Int?)
+}
+
+/// A point `x` across a bar where the hover passes from the thumbnail at the place `from`, on its left, to the one at
+/// `to`, on its right; either nil where the hover passes to or from no thumbnail, as at the edge of a picture with a
+/// gap beside it in which none is hovered.
+struct HoverPass: Equatable {
+    let x: CGFloat
+    let from: Int?
+    let to: Int?
 }

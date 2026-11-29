@@ -128,10 +128,11 @@ struct BarMagnification {
 /// Which of a bar's labels are drawn.
 enum ShownLabels: Equatable {
     case all
-    /// Only the label of the thumbnail at this place, the hovered one on a magnifying bar, and those at the places
-    /// `also`: either side of where the hover is about to pass on, and the one it has just left, so whichever macOS
-    /// captions in the frames the pointer is ahead of the labels is covered.
-    case only(Int, also: Set<Int> = [])
+    /// Only the label of the thumbnail at this place, the hovered one on a magnifying bar, or none with the pointer on
+    /// the bar between thumbnails; and those at the places `also`: either side of where the hover is about to pass on,
+    /// and the one it has just left, so whichever macOS captions in the frames the pointer is ahead of the labels is
+    /// covered.
+    case only(Int?, also: Set<Int> = [])
     /// None: the pointer is off a magnifying bar.
     case none
 
@@ -142,20 +143,19 @@ enum ShownLabels: Equatable {
     /// labels.
     static let leastReach: CGFloat = 3
 
-    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then the thumbnail `geometry` has `pointer` (AX
-    /// coordinates) hover; with both thumbnails beside each place the hover passes on within `reach` of the pointer,
-    /// and the one at `kept`, which the hover has just left.
+    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then, while `geometry` has `pointer` (AX
+    /// coordinates) over the bar, the thumbnail it hovers, if any; with those beside each point the hover passes on
+    /// within `reach` of the pointer, and the one at `kept`, which the hover has just left.
     static func on(
         _ bar: BarLayout, geometry: BarGeometry, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0,
         keeping kept: Int? = nil
     ) -> ShownLabels {
         guard magnifies else { return .all }
-        guard let pointer, let place = geometry.hoveredThumbnail(on: bar, pointer: pointer) else { return .none }
-        let boundaries = geometry.hoverBoundaries(on: bar)
-        let near = boundaries.indices.filter { abs(boundaries[$0] - pointer.x) < reach }
-        var also = Set(near.flatMap { [$0, $0 + 1] })
+        guard let pointer, case .over(let place) = geometry.hover(on: bar, pointer: pointer) else { return .none }
+        let near = geometry.hoverPasses(on: bar).filter { abs($0.x - pointer.x) < reach }
+        var also = Set(near.flatMap { [$0.from, $0.to].compactMap { $0 } })
         if let kept, bar.buttons.indices.contains(kept) { also.insert(kept) }
-        also.remove(place)
+        if let place { also.remove(place) }
         return .only(place, also: also)
     }
 
@@ -173,10 +173,16 @@ enum ShownLabels: Equatable {
         return place
     }
 
+    /// Whether the pointer is over a magnifying bar, on a thumbnail or between them.
+    var isOverBar: Bool {
+        guard case .only = self else { return false }
+        return true
+    }
+
     /// Every place whose label is drawn on a magnifying bar, left to right.
     var places: [Int] {
         guard case .only(let place, let also) = self else { return [] }
-        return also.union([place]).sorted()
+        return also.union(place.map { [$0] } ?? []).sorted()
     }
 
     func shows(_ caption: Caption) -> Bool {
@@ -224,11 +230,12 @@ struct HoverTrail: Equatable {
     private(set) var left: Int?
     private(set) var leftAt: TimeInterval = 0
 
-    /// Notes `place` hovered, or none, in the frame reaching the screen at `time`. The hover moving on to another
-    /// thumbnail keeps the one it left; moving off the thumbnails keeps none.
-    mutating func note(_ place: Int?, at time: TimeInterval) {
+    /// Notes `place` hovered, or none, in the frame reaching the screen at `time`, the pointer `overBar` or not. The
+    /// hover moving on to another thumbnail, or off the thumbnails into a gap of the bar, keeps the one it left; moving
+    /// off the bar keeps none.
+    mutating func note(_ place: Int?, overBar: Bool, at time: TimeInterval) {
         guard place != hovered else { return }
-        left = place == nil ? nil : hovered
+        left = place == nil && !overBar ? nil : hovered
         leftAt = time
         hovered = place
     }

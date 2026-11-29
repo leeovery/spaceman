@@ -1543,9 +1543,9 @@ final class MissionControlLabelsTests: XCTestCase {
     /// stays in the frame of the crossing and the two after, then goes.
     func testTheLabelTheHoverLeftIsKeptForExactlyTwoFramesAfterTheCrossing() {
         var trail = HoverTrail()
-        trail.note(5, at: 0)
+        trail.note(5, overBar: true, at: 0)
         XCTAssertNil(trail.kept(at: 0, frameDuration: frameDuration))
-        trail.note(6, at: frameDuration)
+        trail.note(6, overBar: true, at: frameDuration)
         let farPast = middle(of: 6, on: magnifiedBar)
         let shownByFrame = (1...5).map { frame in
             shown(at: farPast, speed: 0,
@@ -1555,14 +1555,45 @@ final class MissionControlLabelsTests: XCTestCase {
                                       .only(6)])
     }
 
-    func testTheHoverLeavingTheThumbnailsKeepsNoLabel() {
+    func testTheHoverLeavingTheBarKeepsNoLabel() {
         var trail = HoverTrail()
-        trail.note(5, at: 0)
-        trail.note(nil, at: frameDuration)
+        trail.note(5, overBar: true, at: 0)
+        trail.note(nil, overBar: false, at: frameDuration)
         XCTAssertNil(trail.kept(at: frameDuration, frameDuration: frameDuration))
-        trail.note(nil, at: 2 * frameDuration)
-        trail.note(6, at: 3 * frameDuration)
+        trail.note(nil, overBar: false, at: 2 * frameDuration)
+        trail.note(6, overBar: true, at: 3 * frameDuration)
         XCTAssertNil(trail.kept(at: 3 * frameDuration, frameDuration: frameDuration))
+    }
+
+    /// On a host whose bar has gaps in which none is hovered, the hover leaving a thumbnail for one keeps its label
+    /// as it would moving on to the next thumbnail, then lets it go.
+    func testTheHoverLeavingAThumbnailForAGapOfTheBarKeepsItsLabel() {
+        var trail = HoverTrail()
+        trail.note(5, overBar: true, at: 0)
+        trail.note(nil, overBar: true, at: frameDuration)
+        XCTAssertEqual(trail.kept(at: 3 * frameDuration, frameDuration: frameDuration), 5)
+        XCTAssertNil(trail.kept(at: 4 * frameDuration, frameDuration: frameDuration))
+    }
+
+    /// On a host whose bar has gaps in which none is hovered, the pointer in one shows no thumbnail's label but those
+    /// beside a point within reach where the hover passes on, and the one just left; off the bar, none.
+    func testThePointerBetweenPicturesShowsOnlyTheLabelsNearOrJustLeft() {
+        let gapped = SpyGeometry()
+        gapped.hover = { _, pointer in pointer.y > 200 ? .off : .over(nil) }
+        gapped.hoverPasses = { _ in [HoverPass(x: 100, from: 5, to: nil), HoverPass(x: 140, from: nil, to: 6)] }
+        func shown(at x: CGFloat, y: CGFloat = 60, keeping kept: Int? = nil) -> ShownLabels {
+            ShownLabels.on(magnifiedBar, geometry: gapped, magnifies: true, pointer: CGPoint(x: x, y: y), reach: 10,
+                           keeping: kept)
+        }
+        XCTAssertEqual(shown(at: 105), .only(nil, also: [5]))
+        XCTAssertEqual(shown(at: 120), .only(nil))
+        XCTAssertEqual(shown(at: 120, keeping: 5), .only(nil, also: [5]))
+        XCTAssertEqual(shown(at: 135), .only(nil, also: [6]))
+        XCTAssertEqual(shown(at: 105, y: 300, keeping: 5), .none)
+        XCTAssertTrue(shown(at: 120).isOverBar)
+        XCTAssertFalse(shown(at: 120, y: 300).isOverBar)
+        XCTAssertNil(shown(at: 105).hovered)
+        XCTAssertEqual(magnifiedBar.captions.filter(shown(at: 105).shows).map(\.spaceID), ["6"])
     }
 
     func testThePointersSpeedComesFromItsLastFewFramesAndFallsToNoneAtRest() {

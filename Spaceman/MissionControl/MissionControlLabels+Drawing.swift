@@ -300,10 +300,9 @@ extension MissionControlLabels {
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
-        let hovered = ShownLabels.on(
-            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point
-        ).hovered
-        hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(hovered, at: time)
+        let shown = ShownLabels.on(
+            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point)
+        hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(shown.hovered, overBar: shown.isOverBar, at: time)
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the

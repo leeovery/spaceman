@@ -144,22 +144,25 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - The Dock: hover
 
-    /// The hover is told across the thumbnails only while the pointer is within the bar's height.
+    /// The hover is told across the thumbnails only while the pointer is within the bar's height, and always on one
+    /// there: the Dock has no gap in which none is hovered, only beyond the end thumbnails' spans, off the bar.
     func testTheDocksHoverIsToldOnlyWithinTheBarsHeight() {
         let thumbnails = bar(height: 146, frames: sixteen)
-        XCTAssertEqual(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 100, y: 0)), 0)
-        XCTAssertEqual(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 100, y: 146)), 0)
-        XCTAssertNil(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 100, y: 146.5)))
-        XCTAssertNil(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 100, y: -0.5)))
-        XCTAssertEqual(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 176, y: 60)), 1)
-        XCTAssertEqual(dock.hoveredThumbnail(on: thumbnails, pointer: CGPoint(x: 175.5, y: 60)), 0)
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 100, y: 0)), .over(0))
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 100, y: 146)), .over(0))
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 100, y: 146.5)), .off)
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 100, y: -0.5)), .off)
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 176, y: 60)), .over(1))
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: 175.5, y: 60)), .over(0))
+        XCTAssertEqual(dock.hover(on: thumbnails, pointer: CGPoint(x: sixteen[15].maxX + 13, y: 60)), .off)
     }
 
-    /// The hover passes on at the middle of each gap: 25pt gaps every 152pt, the first's middle 76pt along.
+    /// The hover passes on at the middle of each gap, from the thumbnail before it to the one after: 25pt gaps every
+    /// 152pt, the first's middle 76pt along.
     func testTheDocksHoverPassesOnAtTheMiddleOfEachGap() {
-        let boundaries = dock.hoverBoundaries(on: bar(height: 146, frames: sixteen))
-        XCTAssertEqual(boundaries, (0..<15).map { 176 + CGFloat($0) * 152 })
-        XCTAssertEqual(dock.hoverBoundaries(on: bar(height: 146, frames: [sixteen[0]])), [])
+        let passes = dock.hoverPasses(on: bar(height: 146, frames: sixteen))
+        XCTAssertEqual(passes, (0..<15).map { HoverPass(x: 176 + CGFloat($0) * 152, from: $0, to: $0 + 1) })
+        XCTAssertEqual(dock.hoverPasses(on: bar(height: 146, frames: [sixteen[0]])), [])
     }
 
     // MARK: - The Dock: buttons on the thumbnails
@@ -352,16 +355,16 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(reports, ["travel(ofBar:) until B2, the closes"])
     }
 
-    func testAnUnmeasuredHoverHoversNothing() {
-        let (hovered, reports) = failSafe { $0.hoveredThumbnail(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
-        XCTAssertNil(hovered)
-        XCTAssertEqual(reports, ["hoveredThumbnail(on:pointer:) until B1, the bar at rest, per frame"])
+    func testAnUnmeasuredHoverIsOffTheBar() {
+        let (hover, reports) = failSafe { $0.hover(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
+        XCTAssertEqual(hover, .off)
+        XCTAssertEqual(reports, ["hover(on:pointer:) until B1, the bar at rest, per frame"])
     }
 
-    func testUnmeasuredHoverBoundariesAreNone() {
-        let (boundaries, reports) = failSafe { $0.hoverBoundaries(on: self.namesRow) }
-        XCTAssertEqual(boundaries, [])
-        XCTAssertEqual(reports, ["hoverBoundaries(on:) until B1, the bar at rest, per frame"])
+    func testUnmeasuredHoverPassesAreNone() {
+        let (passes, reports) = failSafe { $0.hoverPasses(on: self.namesRow) }
+        XCTAssertEqual(passes, [])
+        XCTAssertEqual(reports, ["hoverPasses(on:) until B1, the bar at rest, per frame"])
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {

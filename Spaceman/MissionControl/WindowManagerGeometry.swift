@@ -55,11 +55,11 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: Hover
 
-    func hoveredThumbnail(on bar: BarLayout, pointer: CGPoint) -> Int? {
-        notYetMeasured(until: "B1, the bar at rest, per frame", answering: nil)
+    func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover {
+        notYetMeasured(until: "B1, the bar at rest, per frame", answering: .off)
     }
 
-    func hoverBoundaries(on bar: BarLayout) -> [CGFloat] {
+    func hoverPasses(on bar: BarLayout) -> [HoverPass] {
         notYetMeasured(until: "B1, the bar at rest, per frame", answering: [])
     }
 
