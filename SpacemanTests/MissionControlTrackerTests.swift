@@ -141,6 +141,48 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(labels.restingLayouts.map(\.buttons.count), [3])
     }
 
+    // MARK: - Closes turned back
+
+    private func thumbnails(_ count: Int) -> BarLayout {
+        DockBar.thumbnails(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+    }
+
+    /// A close timed from a click, off the bars or on the current desktop, carries on though the Dock still reports
+    /// the bar at rest just after.
+    func testAClosesTimedFromAClickAreNeverTurnedBack() {
+        let bar = thumbnails(3)
+        for click in [CGPoint(x: 1259, y: 623), DockBar.thumbnails(3).point(at: 0)] {
+            let labels = makeLabels()
+            labels.missionControlBegan(at: system.now)
+            frames(for: 0.4, showing: bar)
+
+            labels.handleClick(at: click)
+            XCTAssertEqual(labels.slide?.turnsBack, false, "clicked at \(click)")
+            frames(for: 0.05, showing: bar)
+            XCTAssertEqual(labels.slide?.to, 1, "clicked at \(click)")
+            labels.endTracking()
+        }
+    }
+
+    /// A close from the keyboard turns back as the Dock reports the bar coming back in.
+    func testAKeyboardCloseTurnsBackAsTheDockReportsTheBarComingBackIn() {
+        let labels = makeLabels()
+        let bar = thumbnails(3)
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.4, showing: bar)
+
+        let up = DockBar.thumbnails(3).layout(
+            spaces: ["1", "2", "3"], retraction: 1, labelsUnnamed: true, storedNames: [:])
+        system.now += clock.frameDuration
+        reader.answer(layouts: [up], barFrame: up.frame, selected: [0], at: system.now, measured: false)
+        clock.frame(target: system.now + clock.frameDuration)
+        XCTAssertEqual(labels.slide?.turnsBack, true)
+        XCTAssertEqual(labels.slide?.to, 1)
+
+        frames(for: 0.02, showing: bar)
+        XCTAssertEqual(labels.slide?.to, 0)
+    }
+
     // MARK: - Captures
 
     private let screenKey = CaptionLooks.screenKey(FakeSystem.screen.frame)

@@ -994,7 +994,7 @@ final class MissionControlLabels {
         shift = environment.motion.shift.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        record(String(format: "shift %.1f", dx), at: time)
+        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
     }
 
     /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
@@ -1121,13 +1121,13 @@ final class MissionControlLabels {
         }
         if !timed.isFinished(at: frameTime) {
             // A close turned back: the Dock reports the bar coming back in.
-            if closing, !environment.motion.clickTimings.contains(timed.timing), let dock, dock <= Self.restSlack,
+            if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
                 slide = environment.motion.reverse.map {
                     TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
                                to: 0)
                 }
-                record("reverse", at: readingChangedAt)
+                record(Self.noted("reverse", replayed: slide != nil), at: readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(dock)
             }
             return .slide(timed)

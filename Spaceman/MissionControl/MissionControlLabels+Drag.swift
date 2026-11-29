@@ -19,8 +19,7 @@ extension MissionControlLabels {
         stopWatching()
         drag?.dropped = true
         drag?.droppedAt = now
-        // Shown just before the Dock's caption comes back, 0.26-0.29s after the drop: watching for it
-        // would show it a frame or two after.
+        // Shown on the host's timing, not when its caption is seen to come back, which would be a frame or two late.
         drag?.settlesAt = environment.motion.dropSettle.map { now + $0 }
         droppedSpace = drag?.spaceID.map { ($0, now) }
         reader.remeasureSoon()

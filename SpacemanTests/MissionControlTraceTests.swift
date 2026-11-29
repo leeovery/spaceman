@@ -140,7 +140,11 @@ final class MissionControlTraceTests: XCTestCase {
         _ harness: DockTraceHarness, test: String = #function, file: StaticString = #filePath, line: UInt = #line
     ) {
         if parted != nil {
-            parted?.append(GoldenTraces.dock.golden(of: test) != harness.log.lines)
+            guard let golden = GoldenTraces.dock.golden(of: test) else {
+                XCTFail("No golden trace for \(test) to part from", file: file, line: line)
+                return
+            }
+            parted?.append(golden != harness.log.lines)
             return
         }
         GoldenTraces.dock.check(harness.log, test: test, file: file, line: line)
@@ -231,37 +235,56 @@ final class MissionControlTraceTests: XCTestCase {
         MotionTiming(delay: timing.delay + 0.025, duration: timing.duration, curve: timing.curve)
     }
 
-    /// Each motion the labels replay is the environment's: given the Dock's with one of them 25ms later, a scenario
-    /// replaying it traces otherwise than its golden; given the Dock's as it is, it traces its golden.
+    /// A site in the tracker that replays a motion, a scenario of a golden trace that reaches it, and a change of the
+    /// Dock's motion there.
+    private typealias MotionSite = (site: String, scenario: () throws -> Void, change: (inout BarMotion) -> Void)
+
+    /// Each motion the labels replay is the environment's: given the Dock's as it is, each scenario traces its golden;
+    /// given it with the motion one site replays changed, as 25ms later, the scenario reaching that site traces
+    /// otherwise. A scenario may reach the changed motion elsewhere first, so for each site the guarantee is the scans,
+    /// which keep every host's motion out of the tracker, and review.
     func testEveryReplayedMotionIsTheEnvironments() throws {
         let later = Self.later
-        XCTAssertFalse(traceParts(by: testKeyboardOpenThenEscapeClose) { _ in })
-        XCTAssertTrue(traceParts(by: testKeyboardOpenThenEscapeClose) { $0.open = $0.open.map(later) })
-        XCTAssertTrue(traceParts(by: testKeyboardOpenThenEscapeClose) { $0.close = $0.close.map(later) })
-        XCTAssertTrue(traceParts(by: testAClickDuringARunningGrow) { $0.closeExpanded = $0.closeExpanded.map(later) })
-        XCTAssertTrue(traceParts(by: testAClickOffTheThumbnailsClosesMissionControl) {
-            $0.clickClose = $0.clickClose.map(later)
-        })
-        XCTAssertTrue(traceParts(by: testAClickChoosesTheCurrentDesktop) { $0.choose = $0.choose.map(later) })
-        XCTAssertTrue(traceParts(by: testOpensAndClosesByTheWindowServersEvents) {
-            $0.reverse = $0.reverse.map(later)
-        })
-        XCTAssertTrue(traceParts(by: testThumbnailsSlideBackToTheMiddle) { $0.shift = $0.shift.map(later) })
-        XCTAssertTrue(traceParts(by: testGrowsOntoABarThatDoesNotMagnify) { motion in
-            motion.grow = motion.grow.map { grow in
-                GrowMotion(thumbnails: .both(later(grow.thumbnails.x)), captions: grow.captions)
-            }
-        })
-        XCTAssertTrue(traceParts(by: testGrowsOntoAMagnifyingBar) { motion in
-            motion.grow = motion.grow.map { grow in
-                GrowMotion(thumbnails: grow.thumbnails, captions: .both(later(grow.captions.x)))
-            }
-        })
-        XCTAssertTrue(traceParts(by: testDesktopsAddedAndRemoved) { $0.add = $0.add.map(later) })
-        XCTAssertTrue(traceParts(by: testDesktopsAddedAndRemoved) { $0.remove = $0.remove.map(later) })
-        XCTAssertTrue(traceParts(by: testAClickZoomsIntoAnotherDesktop) { $0.zoom = $0.zoom.map(later) })
-        XCTAssertTrue(traceParts(by: testADragReordersTheDesktops) { $0.makeRoom = $0.makeRoom.map(later) })
-        XCTAssertTrue(traceParts(by: testADragReordersTheDesktops) { $0.dropSettle = $0.dropSettle.map { $0 + 0.025 } })
+        let sites: [MotionSite] = [
+            ("open", testKeyboardOpenThenEscapeClose, { $0.open = $0.open.map(later) }),
+            ("close, reported fully up", testKeyboardOpenThenEscapeClose, { $0.close = $0.close.map(later) }),
+            ("close, reported gone", testOpensAndClosesByTheWindowServersEvents, { $0.close = $0.close.map(later) }),
+            ("closeExpanded", testAClickDuringARunningGrow, { $0.closeExpanded = $0.closeExpanded.map(later) }),
+            ("clickClose", testAClickOffTheThumbnailsClosesMissionControl, {
+                $0.clickClose = $0.clickClose.map(later)
+            }),
+            ("choose", testAClickChoosesTheCurrentDesktop, { $0.choose = $0.choose.map(later) }),
+            ("reverse, asked back", testOpensAndClosesByTheWindowServersEvents, { $0.reverse = $0.reverse.map(later) }),
+            ("reverse, reported coming back", testAKeyboardCloseTheDockTurnsBackByItsOwnReports, {
+                $0.reverse = $0.reverse.map(later)
+            }),
+            ("shift", testThumbnailsSlideBackToTheMiddle, { $0.shift = $0.shift.map(later) }),
+            ("grow, thumbnails", testGrowsOntoABarThatDoesNotMagnify, { motion in
+                if let grow = motion.grow { motion.grow?.thumbnails = .both(later(grow.thumbnails.x)) }
+            }),
+            ("grow, captions", testGrowsOntoAMagnifyingBar, { motion in
+                if let grow = motion.grow { motion.grow?.captions = .both(later(grow.captions.x)) }
+            }),
+            ("grow, captions gone", testGrowsOntoAMagnifyingBar, { $0.grow?.captionsGone += 0.025 }),
+            ("grow, pill gone", testTheNativeLook, { $0.grow?.pillGone = 0.8 }),
+            ("grow, ride spread", testTheNativeLook, { $0.grow?.rideSpread = 0.05 }),
+            ("add, from the click", testDesktopsAddedAndRemoved, { $0.add = $0.add.map(later) }),
+            ("remove, from the click", testDesktopsAddedAndRemoved, { $0.remove = $0.remove.map(later) }),
+            ("add, reported", testADesktopAddedWithNeitherAClickNorAnEvent, { $0.add = $0.add.map(later) }),
+            ("remove, reported", testTheFirstDesktopRemovedUnseenWaitsForTheMeasure, {
+                $0.remove = $0.remove.map(later)
+            }),
+            ("zoom", testAClickZoomsIntoAnotherDesktop, { $0.zoom = $0.zoom.map(later) }),
+            ("makeRoom, by the pointer", testADragReordersTheDesktops, { $0.makeRoom = $0.makeRoom.map(later) }),
+            ("makeRoom, by the captions", testANativeLookDragWatchedThroughItsCaptionsAndDroppedWhereItWasPickedUp, {
+                $0.makeRoom = $0.makeRoom.map(later)
+            }),
+            ("dropSettle", testADragReordersTheDesktops, { $0.dropSettle = $0.dropSettle.map { $0 + 0.025 } }),
+        ]
+        for site in sites {
+            XCTAssertFalse(try traceParts(by: site.scenario) { _ in }, "\(site.site), unchanged")
+            XCTAssertTrue(try traceParts(by: site.scenario, with: site.change), site.site)
+        }
     }
 
     // MARK: Opening and closing

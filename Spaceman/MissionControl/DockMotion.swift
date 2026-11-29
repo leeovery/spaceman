@@ -67,12 +67,33 @@ enum DockMotion {
     /// two later, at 94 and 134ms, so this starts with the earlier ones.
     static let zoom = MotionTiming(delay: 0.048, duration: 0.196, curve: CubicBezier(0, 0, 1, 1))
     /// How long after a dragged thumbnail is let go its caption shows: when it has settled in its place.
-    /// Filmed on macOS 26.7 at 0.24-0.27s after two drops, before the window server says so.
+    /// Filmed on macOS 26.7 at 0.24-0.27s after two drops, before the window server says so. Its label shows
+    /// then, just before the caption comes back, which an earlier film put 0.26-0.29s after the drop: watching
+    /// for the caption would show the label a frame or two after it.
     static let dropSettle: TimeInterval = 0.25
+
+    /// How long after the pointer enters the bar of names macOS's captions under a magnifying bar's thumbnails
+    /// not hovered are gone. They ride the grow down with the hovered one's, fading, and vanish once landed: filmed
+    /// on macOS 26.7 with 16 desktops, the last frame showing them came 0.204-0.217s after, in three expansions,
+    /// and the first without them 0.221-0.234s after. Labels never fade: every one stays until a frame past that,
+    /// the pointer's entry being noticed up to a frame late.
+    static let growCaptionsGone: TimeInterval = 0.25
+    /// How far through the ride down onto a magnifying bar the current space's caption loses its pill. macOS fades
+    /// the pill out as it rides, its opacity close to the share of the ride still to go, and draws none under the
+    /// thumbnails: filmed on macOS 26.7, half of it was gone 0.117-0.134s after the pointer entered, as the ride
+    /// passed halfway, and none was left by 0.217s. Labels never fade: theirs goes at once, halfway.
+    static let ridePillGone: CGFloat = 0.5
+    /// How far a label riding the grow onto a magnifying bar reaches past its look either side, as a share of its
+    /// travel: macOS's ride starts up to 4ms sooner or later from one expansion to the next (filmed on macOS 26.7),
+    /// which puts its captions up to 1.7% of the way across off the labels' and out past their plates on the longest.
+    static let rideSpread: CGFloat = 0.02
 
     /// The Dock's motion, every one replayed.
     static let motion = BarMotion(
         open: open, close: close, closeExpanded: closeExpanded, clickClose: clickClose, choose: choose,
-        reverse: reverse, shift: shift, grow: GrowMotion(thumbnails: .both(expand), captions: .both(growCaptions)),
+        reverse: reverse, shift: shift,
+        grow: GrowMotion(
+            thumbnails: .both(expand), captions: .both(growCaptions), captionsGone: growCaptionsGone,
+            pillGone: ridePillGone, rideSpread: rideSpread),
         add: add, remove: remove, makeRoom: makeRoom, zoom: zoom, dropSettle: dropSettle)
 }

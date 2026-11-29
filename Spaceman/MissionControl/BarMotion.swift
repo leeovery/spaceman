@@ -13,6 +13,9 @@ import Foundation
 /// motion and of nothing else.
 ///
 /// A motion with no timing isn't replayed: the labels follow the reader's end state as it comes, as each one says.
+/// That is safe only where the reader's end state trails the screen, as the Dock's does. Where it leads, as
+/// WindowManager's does, following it puts labels over nothing: a host may leave a motion it has a feature for to the
+/// reader only by listing it in `followed`, with why.
 struct BarMotion: Equatable {
 
     // MARK: Opening and closing
@@ -58,9 +61,15 @@ struct BarMotion: Equatable {
     /// label shows once the drag is over.
     var dropSettle: TimeInterval?
 
-    /// The closes timed from a click, which the reader may still report at rest just after: never turned back.
-    var clickTimings: [MotionTiming] {
-        [choose, clickClose].compactMap { $0 }
+    // MARK: Left to the reader
+
+    /// The motions with no timing the host leaves to the reader on purpose, each with why following it is safe there.
+    var followed: [Replay: String] = [:]
+
+    /// Each of the motions above, by name.
+    enum Replay: String, CaseIterable {
+        case open, close, closeExpanded, clickClose, choose, reverse
+        case shift, grow, add, remove, makeRoom, zoom, dropSettle
     }
 }
 
@@ -68,7 +77,14 @@ struct BarMotion: Equatable {
 struct GrowMotion: Equatable {
     /// The thumbnails growing: when they start and are grown, and the labels' move with them onto a bar that doesn't
     /// magnify.
-    let thumbnails: MoveTiming
+    var thumbnails: MoveTiming
     /// The captions riding the grow onto a bar that magnifies, from the names down to under the thumbnails.
-    let captions: MoveTiming
+    var captions: MoveTiming
+    /// How long after the pointer enters the names the host's captions under a magnifying bar's thumbnails not hovered
+    /// are gone, every label staying until then.
+    var captionsGone: TimeInterval
+    /// How far down its ride the current space's label riding onto a magnifying bar loses its pill.
+    var pillGone: CGFloat
+    /// How far, as a share of its travel, a label riding onto a magnifying bar reaches past its look either side.
+    var rideSpread: CGFloat
 }

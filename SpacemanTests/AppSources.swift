@@ -13,9 +13,17 @@ enum AppSources {
     /// as `file:line`, failing if the sources weren't found.
     static func lines(using types: [String], outside homes: Set<String>, file: StaticString = #filePath,
                       line: UInt = #line) throws -> [String] {
+        try lines(matching: types.map { NSRegularExpression.escapedPattern(for: $0) + "[(.]" }, outside: homes,
+                  file: file, line: line)
+    }
+
+    /// Each line of the app's sources, outside the files `homes`, that any of the regular expressions `patterns`
+    /// matches, as `file:line`, failing if the sources weren't found.
+    static func lines(matching patterns: [String], outside homes: Set<String>, file: StaticString = #filePath,
+                      line: UInt = #line) throws -> [String] {
+        let expressions = try patterns.map { try NSRegularExpression(pattern: $0) }
         let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Spaceman")
-        let uses = types.flatMap { [$0 + "(", $0 + "."] }
         let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
         var read = 0
         var found: [String] = []
@@ -23,11 +31,17 @@ enum AppSources {
             if homes.contains(source.lastPathComponent) { continue }
             read += 1
             let lines = try String(contentsOf: source, encoding: .utf8).components(separatedBy: "\n")
-            for (number, text) in lines.enumerated() where uses.contains(where: text.contains) {
+            for (number, text) in lines.enumerated() where expressions.contains(where: { $0.matches(text) }) {
                 found.append("\(source.lastPathComponent):\(number + 1)")
             }
         }
         XCTAssertGreaterThan(read, 50, "the app's sources weren't found at \(app.path)", file: file, line: line)
         return found
+    }
+}
+
+private extension NSRegularExpression {
+    func matches(_ text: String) -> Bool {
+        firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 }

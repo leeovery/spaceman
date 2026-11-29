@@ -443,6 +443,14 @@ final class BarGeometryTests: XCTestCase {
             outside: ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
     }
 
+    /// Nor is a host asked for its geometry anywhere but where the live environment is made: the tracker and its
+    /// reader ask the environment's, which a test may change.
+    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsGeometry() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bhost\.geometry\(tunedBy:"#, #"SpacesBarHost\.\w+\.geometry\b"#],
+            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
+    }
+
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {
         XCTAssertTrue(SpacesBarHost.dock.geometry(tunedBy: defaults) is DockGeometry)
         let windowManager = SpacesBarHost.windowManager.geometry(tunedBy: defaults)

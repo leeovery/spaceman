@@ -41,19 +41,21 @@ final class BarMotionTests: XCTestCase {
     func testTheDockGrowsTheNamesOnOneTimingAcrossAndDownAlike() {
         XCTAssertEqual(SpacesBarHost.dock.motion.grow, GrowMotion(
             thumbnails: .both(timing(0.092, 0.200, 0.1, 0.4, 0.6, 1.05)),
-            captions: .both(timing(0.044, 0.197, 0.778, 0.857, 0.59, 0.898))))
+            captions: .both(timing(0.044, 0.197, 0.778, 0.857, 0.59, 0.898)),
+            captionsGone: 0.25, pillGone: 0.5, rideSpread: 0.02))
     }
 
-    /// The Dock's closes timed from a click are the choice of the current desktop and the click off the bars.
-    func testTheDocksClosesTimedFromAClickAreTheChoiceAndTheClickOffTheBars() {
-        let motion = SpacesBarHost.dock.motion
-        XCTAssertEqual(motion.clickTimings, [DockMotion.choose, DockMotion.clickClose])
+    /// The Dock leaves no motion to its reader.
+    func testTheDockFollowsNoMotion() {
+        XCTAssertEqual(SpacesBarHost.dock.motion.followed, [:])
     }
 
-    /// No film of WindowManager has measured a motion the labels replay yet: none is.
-    func testWindowManagerReplaysNoMotionUntilEachIsFilmed() {
-        XCTAssertEqual(SpacesBarHost.windowManager.motion, BarMotion())
-        XCTAssertEqual(BarMotion().clickTimings, [])
+    /// No film of WindowManager has measured a motion the labels replay yet: none is, and only its closes, which end
+    /// with the bar gone, are left to the reader on purpose.
+    func testWindowManagerReplaysNoMotionUntilEachIsFilmedAndFollowsOnlyItsCloses() {
+        let motion = SpacesBarHost.windowManager.motion
+        XCTAssertEqual(motion, BarMotion(followed: motion.followed))
+        XCTAssertEqual(Set(motion.followed.keys), [.close, .closeExpanded])
     }
 
     /// Only the host makes its motion: nowhere else in the app is the Dock's or WindowManager's asked, so every motion
@@ -64,14 +66,102 @@ final class BarMotionTests: XCTestCase {
             outside: ["SpacesBarHost.swift", "DockMotion.swift", "WindowManagerMotion.swift"]), [])
     }
 
+    /// Nor is a host asked for its motion anywhere but where the live environment is made: the tracker replays the
+    /// environment's, which a test may change.
+    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsMotion() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bhost\.motion\b"#, #"SpacesBarHost\.\w+\.motion\b"#],
+            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
+    }
+
+    // MARK: - The motions each feature reaches
+
+    /// The least set of features that reaches each motion, every one with per-frame tracking.
+    private let reach: [BarMotion.Replay: BarFeatures] = [
+        .open: [.perFrameTracking, .windowServerEvents],
+        .close: .perFrameTracking,
+        .closeExpanded: .perFrameTracking,
+        .clickClose: [.perFrameTracking, .swipes],
+        .choose: [.perFrameTracking, .swipes],
+        .reverse: .perFrameTracking,
+        .shift: .perFrameTracking,
+        .grow: .perFrameTracking,
+        .add: .perFrameTracking,
+        .remove: .perFrameTracking,
+        .makeRoom: [.perFrameTracking, .swipes, .windowServerEvents],
+        .zoom: [.perFrameTracking, .swipes],
+        .dropSettle: [.perFrameTracking, .swipes, .windowServerEvents],
+    ]
+
+    /// Whether `motion` has a timing for `replay`.
+    private func replays(_ replay: BarMotion.Replay, in motion: BarMotion) -> Bool {
+        switch replay {
+        case .open: return motion.open != nil
+        case .close: return motion.close != nil
+        case .closeExpanded: return motion.closeExpanded != nil
+        case .clickClose: return motion.clickClose != nil
+        case .choose: return motion.choose != nil
+        case .reverse: return motion.reverse != nil
+        case .shift: return motion.shift != nil
+        case .grow: return motion.grow != nil
+        case .add: return motion.add != nil
+        case .remove: return motion.remove != nil
+        case .makeRoom: return motion.makeRoom != nil
+        case .zoom: return motion.zoom != nil
+        case .dropSettle: return motion.dropSettle != nil
+        }
+    }
+
+    /// The motions a host with `features` on reaches that `motion` neither replays nor leaves to the reader on purpose.
+    private func unanswered(_ motion: BarMotion, features: BarFeatures) -> [BarMotion.Replay] {
+        BarMotion.Replay.allCases.filter { replay in
+            features.isSuperset(of: reach[replay] ?? []) && !replays(replay, in: motion)
+                && motion.followed[replay] == nil
+        }
+    }
+
+    /// Every motion is named, and mapped to the features that reach it, so a new one can't slip past the gate.
+    func testEveryMotionIsMappedToTheFeaturesThatReachIt() {
+        let fields = Mirror(reflecting: BarMotion()).children.compactMap(\.label).filter { $0 != "followed" }
+        XCTAssertEqual(fields, BarMotion.Replay.allCases.map(\.rawValue))
+        XCTAssertEqual(Set(reach.keys), Set(BarMotion.Replay.allCases))
+    }
+
+    /// Following the reader is safe only where its end state trails the screen: a host with a feature on replays
+    /// every motion that feature reaches, or lists it as followed with why.
+    func testNoHostHasAFeatureOnWhoseMotionsItNeitherReplaysNorFollows() {
+        for host in [SpacesBarHost.dock, .windowManager] {
+            XCTAssertEqual(unanswered(host.motion, features: host.features), [], "\(host)")
+        }
+    }
+
+    func testAHostFollowsOnlyMotionsItDoesntReplay() {
+        for host in [SpacesBarHost.dock, .windowManager] {
+            XCTAssertEqual(host.motion.followed.keys.filter { replays($0, in: host.motion) }, [], "\(host)")
+        }
+    }
+
+    /// Turning a feature on WindowManager calls for its motions: per-frame tracking alone for the reverse, the shift,
+    /// the grow and desktops added and removed, its closes being followed; every feature for all but those.
+    func testAFeatureTurnedOnWithItsMotionsUnansweredIsCaught() {
+        let motion = SpacesBarHost.windowManager.motion
+        XCTAssertEqual(unanswered(motion, features: .perFrameTracking), [.reverse, .shift, .grow, .add, .remove])
+        XCTAssertEqual(unanswered(motion, features: .all), [
+            .open, .clickClose, .choose, .reverse, .shift, .grow, .add, .remove, .makeRoom, .zoom, .dropSettle,
+        ])
+        var followed = motion
+        followed.followed[.grow] = "a reason"
+        XCTAssertEqual(unanswered(followed, features: .perFrameTracking), [.reverse, .shift, .add, .remove])
+    }
+
     func testTheEnvironmentCarriesItsHostsMotionLiveAndOnFakes() {
         XCTAssertEqual(TrackerEnvironment.live(on: .dock).motion, SpacesBarHost.dock.motion)
-        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).motion, BarMotion())
+        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).motion, SpacesBarHost.windowManager.motion)
         let defaults = UserDefaults(suiteName: "BarMotionTests.\(UUID().uuidString)")!
         let system = FakeSystem(defaults: defaults)
         XCTAssertEqual(system.environment().motion, SpacesBarHost.dock.motion)
         system.host = .windowManager
-        XCTAssertEqual(system.environment().motion, BarMotion())
+        XCTAssertEqual(system.environment().motion, SpacesBarHost.windowManager.motion)
     }
 
     // MARK: - A move on each axis
@@ -155,11 +245,17 @@ final class MotionNotReplayedTests: XCTestCase {
         defaults = UserDefaults(suiteName: suiteName)
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         system = FakeSystem(defaults: defaults)
+        system.isRecording = true
     }
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
         super.tearDown()
+    }
+
+    /// Whether the debug recording noted `text`.
+    private func noted(_ text: String) -> Bool {
+        system.notes.contains { $0.text == text }
     }
 
     /// A tracker on the Dock, its motion as `adjust` leaves it.
@@ -260,6 +356,7 @@ final class MotionNotReplayedTests: XCTestCase {
 
         labels.handleClick(at: offTheBars)
         XCTAssertNil(labels.slide)
+        XCTAssertTrue(noted("close expanded from a click (not replayed)"))
         frame(showing: [thumbnails])
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
@@ -272,6 +369,7 @@ final class MotionNotReplayedTests: XCTestCase {
         labels.handleClick(at: DockBar.thumbnails(3).point(at: 0))
         XCTAssertNil(labels.slide)
         XCTAssertNil(labels.zoom)
+        XCTAssertTrue(noted("chose this desktop (not replayed)"))
         frame(showing: [thumbnails])
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
@@ -286,6 +384,7 @@ final class MotionNotReplayedTests: XCTestCase {
 
         frame(showing: [names])
         XCTAssertNil(labels.slide)
+        XCTAssertTrue(noted("reverse (not replayed)"))
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
         XCTAssertNil(overlay.renders.last?.slide)
     }
@@ -301,6 +400,7 @@ final class MotionNotReplayedTests: XCTestCase {
 
         labels.missionControlBegan(at: system.now)
         XCTAssertNil(labels.slide)
+        XCTAssertTrue(noted("reverse (not replayed)"))
         XCTAssertTrue(labels.isTracking)
         frame(showing: [names])
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
@@ -334,6 +434,7 @@ final class MotionNotReplayedTests: XCTestCase {
         let shifted = layout(.thumbnails(3, dx: 87))
         frame(showing: [shifted], measured: true)
         XCTAssertNil(labels.shift)
+        XCTAssertTrue(noted("shift 87.0 (not replayed)"))
         XCTAssertEqual(drawnCentres, shifted.captions.map(\.centre))
         XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.shift), [])
     }
@@ -345,6 +446,7 @@ final class MotionNotReplayedTests: XCTestCase {
         let added = layout(.thumbnails(4))
         frame(showing: [added], measured: true)
         XCTAssertNil(labels.reflow)
+        XCTAssertTrue(noted("desktop added (not replayed)"))
         XCTAssertEqual(drawnCentres, added.captions.map(\.centre))
     }
 
@@ -355,6 +457,7 @@ final class MotionNotReplayedTests: XCTestCase {
         let removed = layout(.thumbnails(2))
         frame(showing: [removed], measured: true)
         XCTAssertNil(labels.reflow)
+        XCTAssertTrue(noted("desktop removed (not replayed)"))
         XCTAssertEqual(drawnCentres, removed.captions.map(\.centre))
     }
 
@@ -368,6 +471,7 @@ final class MotionNotReplayedTests: XCTestCase {
         labels.handleClick(at: CGPoint(x: add.midX, y: add.midY))
         labels.missionControlBegan(at: system.now)
         XCTAssertNil(labels.reflow)
+        XCTAssertTrue(noted("add from the click (not replayed)"))
         frame(showing: [thumbnails])
         XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
     }
@@ -380,6 +484,7 @@ final class MotionNotReplayedTests: XCTestCase {
 
         labels.handleClick(at: DockBar.thumbnails(3).point(at: 1))
         XCTAssertNil(labels.zoom)
+        XCTAssertTrue(noted("chose Desktop 2 (not replayed)"))
         frame(showing: [thumbnails])
         XCTAssertTrue(labels.isTracking)
         XCTAssertNil(labels.zoomCover)

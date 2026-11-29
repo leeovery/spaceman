@@ -46,8 +46,10 @@ extension MissionControlLabels {
         else {
             if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
-                slide = environment.motion.clickClose.map { TimedSlide(timing: $0, reference: time, from: 0, to: 1) }
-                record("close expanded from a click", at: time)
+                slide = environment.motion.clickClose.map {
+                    TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
+                }
+                record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
                 noteWindowsOverBars(at: "closing")
             }
             return
@@ -61,15 +63,17 @@ extension MissionControlLabels {
         noteMotion()
         if current {
             // This desktop: Mission Control closes, the bar sliding up.
-            slide = environment.motion.choose.map { TimedSlide(timing: $0, reference: time, from: 0, to: 1) }
-            record("chose this desktop", at: time)
+            slide = environment.motion.choose.map {
+                TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
+            }
+            record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
             noteWindowsOverBars(at: "closing")
             return
         }
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
         zoom = environment.motion.zoom.map { (bar.screen, button.frame, time, $0) }
-        record("chose \(button.title)", at: time)
+        record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
@@ -111,7 +115,7 @@ extension MissionControlLabels {
                    from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
         }
         shift = nil
-        record(added ? "desktop added" : "desktop removed", at: began ?? time)
+        record(Self.noted(added ? "desktop added" : "desktop removed", replayed: reflow != nil), at: began ?? time)
         return true
     }
 
@@ -135,7 +139,10 @@ extension MissionControlLabels {
             removed = index
             timing = environment.motion.remove
         }
-        guard let timing else { return }
+        guard let timing else {
+            record(Self.noted("\(change) from the click", replayed: false), at: time)
+            return
+        }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
         let centres = known.map { $0.buttons.map(\.frame.midX) } ?? before.buttons.first.map { first in
             environment.geometry.predictedCentres(
@@ -216,7 +223,7 @@ extension MissionControlLabels {
                 slide = environment.motion.reverse.map {
                     TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
                 }
-                record("reverse", at: time)
+                record(Self.noted("reverse", replayed: slide != nil), at: time)
             } else if slide == nil {
                 // Open already: a desktop is being added or removed, or a thumbnail dragged.
                 spaceChangeBeganAt = time

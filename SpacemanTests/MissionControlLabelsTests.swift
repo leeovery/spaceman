@@ -17,7 +17,7 @@ final class MissionControlLabelsTests: XCTestCase {
 
     private let geometry = DockGeometry()
     /// The Dock's grow, on one timing across and down alike.
-    private let dockGrow = GrowMotion(thumbnails: .both(DockMotion.expand), captions: .both(DockMotion.growCaptions))
+    private let dockGrow = SpacesBarHost.dock.motion.grow!
 
     private func captionCentre(_ frame: CGRect) -> CGPoint {
         geometry.captionCentre(below: frame, labelHeight: labelHeight)
@@ -701,7 +701,6 @@ final class MissionControlLabelsTests: XCTestCase {
             clickedAt: CGPoint(x: 600, y: 140), bars: [thumbnails], geometry: geometry))
         XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [names], geometry: geometry))
         XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [], geometry: geometry))
-        XCTAssertTrue(SpacesBarHost.dock.motion.clickTimings.contains(DockMotion.clickClose))
     }
 
     /// As Mission Control closes, macOS brings the menu bar back over its captions: the label windows sit just above
@@ -2208,18 +2207,21 @@ final class MissionControlLabelsTests: XCTestCase {
     /// furthest, 648 and 696pt across, came out 10.3 and 11.8pt past the labels' plates. A riding label's plate
     /// reaches past its look by 2% of its travel either side.
     func testARidingLabelsPlateReachesFurtherTheFurtherItTravels() {
-        XCTAssertEqual(MissionControlLabels.ridePadding(travel: 648), 13)
-        XCTAssertEqual(MissionControlLabels.ridePadding(travel: -696), 14)
-        XCTAssertGreaterThanOrEqual(MissionControlLabels.ridePadding(travel: 648), 10.3)
-        XCTAssertGreaterThanOrEqual(MissionControlLabels.ridePadding(travel: -696), 11.8)
-        XCTAssertEqual(MissionControlLabels.ridePadding(travel: 0), 0)
+        func padding(_ travel: CGFloat) -> CGFloat {
+            MissionControlLabels.ridePadding(travel: travel, spread: dockGrow.rideSpread)
+        }
+        XCTAssertEqual(padding(648), 13)
+        XCTAssertEqual(padding(-696), 14)
+        XCTAssertGreaterThanOrEqual(padding(648), 10.3)
+        XCTAssertGreaterThanOrEqual(padding(-696), 11.8)
+        XCTAssertEqual(padding(0), 0)
     }
 
     /// Every label rides down, then stays landed under its thumbnail while macOS's captions under the thumbnails
     /// not hovered are there; then only the hovered one's is drawn.
     func testEveryLabelStaysThroughTheGrowUntilMacOSsOtherCaptionsHaveGone() {
         func phase(at time: TimeInterval) -> MissionControlLabels.GrowPhase {
-            MissionControlLabels.growPhase(at: time, reference: 10, ride: dockGrow.captions)
+            MissionControlLabels.growPhase(at: time, reference: 10, motion: dockGrow)
         }
         XCTAssertEqual(phase(at: 10.1), .riding)
         XCTAssertEqual(phase(at: 10 + DockMotion.growCaptions.end(from: 0) - 0.001), .riding)
@@ -2240,9 +2242,9 @@ final class MissionControlLabelsTests: XCTestCase {
         func wears(_ source: Labels.LookSource, current: Bool = true, at time: TimeInterval,
                    growReference: TimeInterval? = 10) -> Bool {
             Labels.wearsPill(current: current, source: source, at: time,
-                             grow: growReference.map { ($0, dockGrow.captions) })
+                             grow: growReference.map { ($0, dockGrow) })
         }
-        let drops = DockMotion.growCaptions.time(toReach: Labels.ridePillGone)
+        let drops = DockMotion.growCaptions.time(toReach: dockGrow.pillGone)
         XCTAssertGreaterThan(drops, 0.117)
         XCTAssertLessThan(drops, 0.134)
         XCTAssertTrue(wears(riding, at: 10 + drops - 0.001))

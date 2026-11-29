@@ -107,6 +107,8 @@ struct TimedMove: Equatable {
     func keyframes(steps: Int) -> [CGVector] {
         (0...steps).map { step in
             let fraction = Double(step) / Double(steps)
+            // On one timing, straight off its curve: sampled by time instead, the Dock's keyframes would round
+            // differently, and they stay bit-identical to before moves had a timing each way.
             guard case .both(let both) = timing else { return offset(at: start + fraction * timing.duration) }
             let left = 1 - CGFloat(both.curve.value(at: fraction))
             return CGVector(dx: from.dx * left, dy: from.dy * left)
@@ -155,6 +157,9 @@ struct TimedSlide: Equatable {
     let reference: TimeInterval
     let from: CGFloat
     let to: CGFloat
+    /// Whether a close turns back as the reader reports the bar coming back in: not one timed from a click, which the
+    /// reader may still report at rest just after.
+    var turnsBack = true
 
     func retraction(at time: TimeInterval) -> CGFloat {
         from + (to - from) * timing.progress(at: time, from: reference)
@@ -166,7 +171,7 @@ struct TimedSlide: Equatable {
 
     /// The same slide, `lead` seconds sooner.
     func earlier(by lead: TimeInterval) -> TimedSlide {
-        TimedSlide(timing: timing, reference: reference - lead, from: from, to: to)
+        TimedSlide(timing: timing, reference: reference - lead, from: from, to: to, turnsBack: turnsBack)
     }
 
     /// When the slide starts moving (system uptime).
