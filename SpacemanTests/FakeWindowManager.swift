@@ -22,10 +22,12 @@ struct WindowManagerBar: CustomStringConvertible {
     /// A name's button, its centre 32.5pt above the screen's top (measured, at 15 and 16 alike).
     static let nameSize = CGSize(width: 190, height: 129)
     static let nameCentreY: CGFloat = -32.5
-    /// The names' pitch, and how far left of the screen's middle they are centred: within 0.25pt of the rows of 15 and
-    /// 16 measured, 634.5 to 1922 and 586.5 to 1970.
-    static let namesPitch: CGFloat = 92
-    static let namesOffCentre: CGFloat = -1.75
+    /// The first and last names' centres on the 2560-point primary, from its left, by how many there are (measured).
+    static let measuredEnds: [Int: (first: CGFloat, last: CGFloat)] = [15: (634.5, 1922), 16: (586.5, 1970)]
+    /// For any other number, or any other screen, the names 92 apart about a middle 1.75pt left of the screen's, as
+    /// both measured rows' middles are (extrapolated).
+    static let extrapolatedPitch: CGFloat = 92
+    static let middleOffCentre: CGFloat = -1.75
 
     static func names(_ count: Int, on screen: ScreenInfo = FakeSystem.screen) -> WindowManagerBar {
         WindowManagerBar(screen: screen, count: count)
@@ -36,12 +38,27 @@ struct WindowManagerBar: CustomStringConvertible {
         CGRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width, height: Self.namesHeight)
     }
 
-    /// Each name's button's frame, as Accessibility gives it: its origin the button's centre.
+    /// The ends measured for this row, if it was measured.
+    private var measured: (first: CGFloat, last: CGFloat)? {
+        screen.frame.width == 2560 ? Self.measuredEnds[count] : nil
+    }
+
+    /// The first and last names' centres across the screen.
+    private var ends: (first: CGFloat, last: CGFloat) {
+        if let measured { return (screen.frame.minX + measured.first, screen.frame.minX + measured.last) }
+        let middle = screen.frame.midX + Self.middleOffCentre
+        let half = CGFloat(count - 1) / 2 * Self.extrapolatedPitch
+        return (middle - half, middle + half)
+    }
+
+    /// Each name's button's frame, as Accessibility gives it: its origin the button's centre. The names are evenly
+    /// spaced between the ends (assumed: only the ends were measured, and AX's thumbnails at 15 alternate 162 and
+    /// 162.5 apart).
     var buttonFrames: [CGRect] {
-        (0..<count).map { place in
-            let fromMiddle = (CGFloat(place) - CGFloat(count - 1) / 2) * Self.namesPitch
-            let centre = CGPoint(x: screen.frame.midX + Self.namesOffCentre + fromMiddle,
-                                 y: screen.frame.minY + Self.nameCentreY)
+        let (first, last) = ends
+        let pitch = count > 1 ? (last - first) / CGFloat(count - 1) : 0
+        return (0..<count).map { place in
+            let centre = CGPoint(x: first + CGFloat(place) * pitch, y: screen.frame.minY + Self.nameCentreY)
             return CGRect(origin: centre, size: Self.nameSize)
         }
     }
@@ -52,7 +69,8 @@ struct WindowManagerBar: CustomStringConvertible {
 
     var description: String {
         let place = screen.displayID == FakeSystem.screen.displayID ? "" : " on display \(screen.displayID)"
-        return "names row of \(count)" + place + " in " + TraceLog.rect(frame)
+        let extrapolated = measured == nil ? ", extrapolated" : ""
+        return "names row of \(count)" + place + " in " + TraceLog.rect(frame) + extrapolated
     }
 }
 

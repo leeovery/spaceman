@@ -78,7 +78,8 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// The bar going between two polls: the next hides the labels, and those after find nothing to hide. The bar shown
-    /// again, its elements new, has every label drawn afresh; the labels turned off then stop the poll.
+    /// again has every label listed afresh, as the hide in between forgot what was drawn; the labels turned off then
+    /// stop the poll.
     func testTheLabelsHideOnThePollAfterTheBarGoes() {
         let trace = harness(desktops: 15)
         trace.windowManagerShows([.names(15)], at: 10)
@@ -89,12 +90,34 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// Two screens sharing their spaces, WindowManager showing a single bar on the primary: its labels are drawn on the
-    /// built-in too, centred on it at the same height below its top.
+    /// Two screens sharing their spaces, WindowManager showing a single bar on the primary (assumed: two screens on
+    /// macOS 27 are unfilmed): its labels are drawn on the built-in too, centred on it at the same height below its
+    /// top.
     func testTwoScreensSharingSpacesShowTheOneBarsLabelsOnBoth() {
         let trace = harness(desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], sharingSpaces: true)
         trace.windowManagerShows([.names(15)], at: 10)
         trace.wait(until: 120)
+        assertTrace(trace)
+    }
+
+    /// The screens changing while the bar shows: the reset closes the labels' windows and forgets WindowManager, which
+    /// the next poll asks for again, drawing every label afresh.
+    func testAResetWhileTheBarShowsDrawsItAfreshOnTheNextPoll() {
+        let trace = harness(desktops: 15)
+        trace.windowManagerShows([.names(15)], at: 10)
+        trace.screensChanged(at: 80)
+        trace.wait(until: 170)
+        assertTrace(trace)
+    }
+
+    /// A bar of 15 names over 14 spaces, macOS's order of them and WindowManager's bar disagreeing: no label is drawn,
+    /// though the poll goes on counting the bar as shown, so the next poll without it hides the labels' windows. Pinned
+    /// as it is.
+    func testABarWithMoreNamesThanSpacesDrawsNoLabels() {
+        let trace = harness(desktops: 14)
+        trace.windowManagerShows([.names(15)], at: 10)
+        trace.windowManagerShowsNoBar(at: 120)
+        trace.wait(until: 170)
         assertTrace(trace)
     }
 }

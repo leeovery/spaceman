@@ -484,7 +484,9 @@ extension TrackerEnvironment {
 /// The tracker on fakes, driven over fake time whichever macOS's Spaces Bar a harness fakes: display frames `frameRate`
 /// times a second, each a frame ahead of the screen, and the polls run on their schedule. Every moment driven, and all
 /// the tracker draws and asks then, is written to `log`, through the tracing overlay, trackpad and world it is given.
-/// A harness fakes its host in `system` and `environment`, then makes the tracker with its reader (`attach(reader:)`).
+/// A harness sets `system.host`, and the rest of its fake system, before `super.init`, which builds `environment` from
+/// it; adjusts `environment`; then makes the tracker with its reader (`attach(reader:)`). The tracker keeps the world
+/// it was made with: changes to `environment` after `attach(reader:)` never reach it.
 ///
 /// A step scripted at a frame's instant runs before that frame.
 class TraceRun {
@@ -631,6 +633,15 @@ class TraceRun {
         step("labels off") {
             system.defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
             labels.stop()
+        }
+    }
+
+    /// The screens changing, to `screens` where given, as macOS announces it.
+    func screensChanged(to screens: [ScreenInfo]? = nil, at ms: Double) {
+        wait(until: ms)
+        step("screens changed") {
+            if let screens { system.screens = screens }
+            labels.reset(reason: "screens changed")
         }
     }
 }

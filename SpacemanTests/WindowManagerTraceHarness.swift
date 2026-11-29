@@ -45,6 +45,10 @@ final class WindowManagerTraceHarness: TraceRun {
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
         }
+        environment.showsMissionControl = { _ in
+            XCTFail("Asked whether WindowManager shows Mission Control, which only tracking asks")
+            return false
+        }
         attach(reader: TracingReader(FakeBarReader(), log: log))
         if on { labelsOn(at: 0) }
     }

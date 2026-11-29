@@ -30,8 +30,8 @@ final class DockTraceHarness: TraceRun {
     private var stripCapturesDone = 0
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
-    /// them, drawn in `style`,`frameRate` frames a second; the window server telling of Mission Control or not, and the
-    /// labels turned on when the trace starts unless not `on`.
+    /// them, drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, and
+    /// the labels turned on when the trace starts unless not `on`.
     init(
         defaults: UserDefaults, desktops: Int, style: MissionControlLabelStyle,
         screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4, frameRate: Double = 60,
@@ -347,15 +347,6 @@ final class DockTraceHarness: TraceRun {
             system.currentSpaceIDs = system.currentSpaceIDs.subtracting(first).union([id])
             dock.select(id, on: display)
             labels.activeSpaceChanged()
-        }
-    }
-
-    /// The screens changing, to `screens` where given, as macOS announces it.
-    func screensChanged(to screens: [ScreenInfo]? = nil, at ms: Double) {
-        wait(until: ms)
-        step("screens changed") {
-            if let screens { system.screens = screens }
-            labels.reset(reason: "screens changed")
         }
     }
 
