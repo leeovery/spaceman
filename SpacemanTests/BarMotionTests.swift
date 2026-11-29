@@ -300,20 +300,126 @@ final class MotionNotReplayedTests: XCTestCase {
 
     // MARK: The thumbnails moving
 
+    /// The pointer into the names, and the reader reporting the thumbnails two frames later, as a grow under way: the
+    /// labels move to them only once reported, and ride nothing there.
     func testWithoutAGrowTheLabelsStayOnTheNamesUntilTheReaderReportsTheThumbnails() {
         let labels = makeLabels { $0.grow = nil }
         let names = layout(.names(3)), thumbnails = layout(.thumbnails(3))
         open(labels, onto: names)
 
         movePointer(to: DockBar.names(3).point(at: 1))
-        for _ in 0..<12 { frame(showing: [names]) }
+        frame(showing: [names])
         XCTAssertNil(labels.pendingGrow)
-        XCTAssertNil(labels.grow)
         XCTAssertEqual(drawnCentres, names.captions.map(\.centre))
 
         frame(showing: [thumbnails], measured: true)
+        for _ in 0..<6 { frame(showing: [thumbnails]) }
         XCTAssertNil(labels.grow)
         XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
         XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.grow), [])
+    }
+
+    func testWithoutAShiftTheLabelsGoStraightToTheThumbnailsNewPlaces() {
+        let labels = makeLabels { $0.shift = nil }
+        open(labels, onto: layout(.thumbnails(3)))
+
+        let shifted = layout(.thumbnails(3, dx: 87))
+        frame(showing: [shifted], measured: true)
+        XCTAssertNil(labels.shift)
+        XCTAssertEqual(drawnCentres, shifted.captions.map(\.centre))
+        XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.shift), [])
+    }
+
+    func testWithoutAnAddTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() {
+        let labels = makeLabels { $0.add = nil }
+        open(labels, onto: layout(.thumbnails(3)))
+
+        let added = layout(.thumbnails(4))
+        frame(showing: [added], measured: true)
+        XCTAssertNil(labels.reflow)
+        XCTAssertEqual(drawnCentres, added.captions.map(\.centre))
+    }
+
+    func testWithoutARemoveTheLabelsGoStraightToWhereTheReaderReportsTheThumbnails() {
+        let labels = makeLabels { $0.remove = nil }
+        open(labels, onto: layout(.thumbnails(3)))
+
+        let removed = layout(.thumbnails(2))
+        frame(showing: [removed], measured: true)
+        XCTAssertNil(labels.reflow)
+        XCTAssertEqual(drawnCentres, removed.captions.map(\.centre))
+    }
+
+    /// A click on the add button, which the window server confirms: no move towards where the thumbnails will go.
+    func testWithoutAnAddAClickOnTheAddButtonMovesNoLabels() throws {
+        let labels = makeLabels { $0.add = nil }
+        let thumbnails = layout(.thumbnails(3))
+        open(labels, onto: thumbnails)
+
+        let add = try XCTUnwrap(thumbnails.addButton)
+        labels.handleClick(at: CGPoint(x: add.midX, y: add.midY))
+        labels.missionControlBegan(at: system.now)
+        XCTAssertNil(labels.reflow)
+        frame(showing: [thumbnails])
+        XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
+    }
+
+    /// Another desktop chosen: the labels stay with the bar, uncovered, until the reader reports the close.
+    func testWithoutAZoomAClickOnAnotherDesktopLeavesTheLabelsWithTheBar() {
+        let labels = makeLabels { $0.zoom = nil }
+        let thumbnails = layout(.thumbnails(3))
+        open(labels, onto: thumbnails)
+
+        labels.handleClick(at: DockBar.thumbnails(3).point(at: 1))
+        XCTAssertNil(labels.zoom)
+        frame(showing: [thumbnails])
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertNil(labels.zoomCover)
+        XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
+    }
+
+    /// The first thumbnail picked up, as the window server announces it, with the pointer on it.
+    private func pickUpTheFirstThumbnail(_ labels: MissionControlLabels, of thumbnails: BarLayout) {
+        open(labels, onto: thumbnails)
+        let first = DockBar.thumbnails(3).point(at: 0)
+        movePointer(to: first)
+        frame(showing: [thumbnails])
+        swipe.press(at: first)
+        labels.missionControlBegan(at: system.now)
+        XCTAssertNotNil(labels.drag)
+    }
+
+    func testWithoutMakingRoomTheThumbnailsADragPassesGoAsideAtOnce() {
+        let labels = makeLabels { $0.makeRoom = nil }
+        let thumbnails = layout(.thumbnails(3))
+        pickUpTheFirstThumbnail(labels, of: thumbnails)
+
+        movePointer(to: DockBar.thumbnails(3).point(at: 2))
+        frame(showing: [thumbnails])
+        // Taken one place along, the second thumbnail moves aside into the first's place.
+        XCTAssertEqual(labels.drag?.gap, 1)
+        XCTAssertEqual(labels.drag?.moves.isEmpty, true)
+        XCTAssertEqual(labels.drag?.movingUntil.isEmpty, true)
+        let centres = thumbnails.buttons.map(\.frame.midX)
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["2", "3"])
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre.x), [centres[0], centres[2]])
+        XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.grow), [])
+    }
+
+    /// A dragged thumbnail let go: its label shows once the window server says the drag is over.
+    func testWithoutADropSettleTheDroppedLabelShowsOnceTheDragIsOver() {
+        let labels = makeLabels { $0.dropSettle = nil }
+        let thumbnails = layout(.thumbnails(3))
+        pickUpTheFirstThumbnail(labels, of: thumbnails)
+
+        labels.handleDrop(at: DockBar.thumbnails(3).point(at: 0))
+        XCTAssertEqual(labels.drag?.dropped, true)
+        XCTAssertNil(labels.drag?.settlesAt)
+        for _ in 0..<30 { frame(showing: [thumbnails]) }
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["2", "3"])
+
+        labels.windowServerEvent(WindowServerEvents.missionControlEnded, at: system.now, payload: [])
+        frame(showing: [thumbnails])
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["1", "2", "3"])
     }
 }

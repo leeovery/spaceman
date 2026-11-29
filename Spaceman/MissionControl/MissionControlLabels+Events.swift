@@ -68,7 +68,7 @@ extension MissionControlLabels {
         }
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
-        zoom = (bar.screen, button.frame, time)
+        zoom = environment.motion.zoom.map { (bar.screen, button.frame, time, $0) }
         record("chose \(button.title)", at: time)
     }
 
@@ -103,12 +103,13 @@ extension MissionControlLabels {
             return true
         }
         let added = after.buttons.count > before.buttons.count
-        let timing = added ? DockMotion.add : DockMotion.remove
+        let timing = added ? environment.motion.add : environment.motion.remove
         let began = spaceChangeBeganAt.flatMap { time - $0 < Self.spaceChangeWindow ? $0 : nil }
         spaceChangeBeganAt = nil
-        reflow = Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
-                        from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs,
-                        count: after.buttons.count)
+        reflow = timing.map { timing in
+            Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
+                   from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
+        }
         shift = nil
         record(added ? "desktop added" : "desktop removed", at: began ?? time)
         return true
@@ -122,15 +123,19 @@ extension MissionControlLabels {
         else { return }
         let count: Int
         let removed: Int?
+        let timing: MotionTiming?
         switch change {
         case .add:
             count = before.buttons.count + 1
             removed = nil
+            timing = environment.motion.add
         case .remove(_, let index):
             guard before.buttons.indices.contains(index) else { return }
             count = before.buttons.count - 1
             removed = index
+            timing = environment.motion.remove
         }
+        guard let timing else { return }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
         let centres = known.map { $0.buttons.map(\.frame.midX) } ?? before.buttons.first.map { first in
             environment.geometry.predictedCentres(
@@ -141,8 +146,6 @@ extension MissionControlLabels {
         guard centres.count == count,
               let predicted = Self.predictedLayout(before, centres: centres, removing: removed)
         else { return }
-        let timing: MotionTiming
-        if case .add = change { timing = DockMotion.add } else { timing = DockMotion.remove }
         reflow = Reflow(screen: before.screen, timing: timing, reference: time, from: Self.centres(of: before),
                         spacesBefore: before.spaceIDs, count: count, predicted: predicted)
         shift = nil

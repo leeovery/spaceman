@@ -110,8 +110,8 @@ final class MissionControlLabels {
     /// windows of every desktop into the zoom to a desktop chosen by its thumbnail, at the click: a tap
     /// gives no warning, so they are kept to this one from when the bar is in.
     private var keptToThisDesktop = false
-    /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen.
-    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval)?
+    /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen, on `timing`.
+    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)?
     /// How far that desktop has zoomed over its screen, for this frame.
     var zoomCover: CGRect?
     /// A desktop added or removed: the labels move from where each space's thumbnail was, on the Dock's
@@ -821,11 +821,11 @@ final class MissionControlLabels {
         let layouts = reading.layouts
         if let running = zoom {
             // Gone once the chosen desktop fills the screen; until then the bar stays where it is.
-            guard frameTime < DockMotion.zoom.end(from: running.reference) else {
+            guard frameTime < running.timing.end(from: running.reference) else {
                 endTracking()
                 return
             }
-            let progress = DockMotion.zoom.progress(at: frameTime, from: running.reference)
+            let progress = running.timing.progress(at: frameTime, from: running.reference)
             zoomCover = Self.interpolate(running.from, running.screen, progress)
             place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
             return
@@ -980,7 +980,7 @@ final class MissionControlLabels {
     }
 
     /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now.
+    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         guard let before = old.first, let after = new.first,
               let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
@@ -991,7 +991,9 @@ final class MissionControlLabels {
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = (after.screen, TimedShift(timing: DockMotion.shift, reference: time, from: left - dx))
+        shift = environment.motion.shift.map { timing in
+            (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
+        }
         record(String(format: "shift %.1f", dx), at: time)
     }
 

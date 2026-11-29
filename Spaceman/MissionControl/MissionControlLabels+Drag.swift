@@ -21,7 +21,7 @@ extension MissionControlLabels {
         drag?.droppedAt = now
         // Shown just before the Dock's caption comes back, 0.26-0.29s after the drop: watching for it
         // would show it a frame or two after.
-        drag?.settlesAt = now + Self.dropSettle
+        drag?.settlesAt = environment.motion.dropSettle.map { now + $0 }
         droppedSpace = drag?.spaceID.map { ($0, now) }
         reader.remeasureSoon()
     }
@@ -63,12 +63,13 @@ extension MissionControlLabels {
     /// Moves the dragged thumbnail's place to `gap`, starting the labels it passes moving aside.
     private func moveGap(of running: inout ThumbnailDrag, to gap: Int, in bar: BarLayout, at time: TimeInterval) {
         let centres = bar.buttons.map(\.frame.midX)
+        let makeRoom = environment.motion.makeRoom
         let before = running
         running.gap = gap
         for index in bar.buttons.indices where index != running.origin {
             if Self.place(of: index, origin: running.origin, gap: before.gap)
                 != Self.place(of: index, origin: running.origin, gap: gap) {
-                running.movingUntil[index] = DockMotion.makeRoom.end(from: time)
+                running.movingUntil[index] = makeRoom?.end(from: time)
             }
         }
         for caption in bar.captions where caption.spaceID != running.spaceID {
@@ -77,9 +78,9 @@ extension MissionControlLabels {
                   centres.indices.contains(from), centres.indices.contains(to)
             else { continue }
             let still = before.moves[caption.spaceID]?.offset(at: time).dx ?? 0
-            running.moves[caption.spaceID] = TimedMove(
-                timing: DockMotion.makeRoom, reference: time,
-                from: CGVector(dx: centres[from] + still - centres[to], dy: 0))
+            running.moves[caption.spaceID] = makeRoom.map {
+                TimedMove(timing: $0, reference: time, from: CGVector(dx: centres[from] + still - centres[to], dy: 0))
+            }
         }
     }
 
@@ -174,11 +175,13 @@ extension MissionControlLabels {
             record("captions watched", at: shown)
         }
         if seen.gap != running.gap {
-            // Started as long before the frame as the captions took to go as far as they have. A caption
-            // seen only just off its place has barely begun: its move gets going a little after.
+            // Started as long before the frame as the captions took to go as far as they have, or, where the host's
+            // move isn't replayed, now. A caption seen only just off its place has barely begun: its move gets going a
+            // little after.
             let spacing = abs(slots[1] - slots[0])
+            let makeRoom = environment.motion.makeRoom
             let elapsed = seen.gone.map { gone in
-                gone * spacing < Self.justStarted ? -Self.startAfterNudge : DockMotion.makeRoom.time(toReach: gone)
+                gone * spacing < Self.justStarted ? -Self.startAfterNudge : makeRoom?.time(toReach: gone) ?? 0
             } ?? clock.frameDuration / 2
             moveGap(of: &running, to: seen.gap, in: bar, at: shown - elapsed)
             record(String(format: "captions show room made at %d, %.0fms ago", seen.gap + 1, elapsed * 1000),
@@ -256,10 +259,6 @@ extension MissionControlLabels {
     /// How long after a drop the Dock has surely reordered the desktops, as Accessibility reports them:
     /// seen done within 40ms.
     private static let dropReorderTime: TimeInterval = 0.1
-
-    /// How long after a dragged thumbnail is let go its caption shows: when it has settled in its place.
-    /// Filmed on macOS 26.7 at 0.24-0.27s after two drops, before the window server says so.
-    private static let dropSettle: TimeInterval = 0.25
 }
 
 /// A thumbnail dragged along its bar, and the others moving aside to make room for it.
