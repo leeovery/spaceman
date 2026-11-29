@@ -75,6 +75,44 @@ final class DockReaderTests: XCTestCase {
         XCTAssertEqual(versions, [1, 1, 2])
     }
 
+    /// A host's normaliser makes the rects a layout holds, its buttons' and its add button's, but never the positions
+    /// a shift is told by: over a Dock whose frames a normaliser centres on their origins, a read after the measure
+    /// finds no shift, though its rects sit half a thumbnail left of Accessibility's frames, and the thumbnails sliding
+    /// together are a shift by as far as Accessibility has them slide.
+    func testANormalisersRectsNeverMakeAShiftOfTheirOwn() throws {
+        let dock = FakeDockAccessibility { _ in ["101", "102", "103"] }
+        dock.shown = FakeDockReader.Shown(bars: [.thumbnails(3)], missionControl: true)
+        let centred = { (frame: CGRect) in frame.offsetBy(dx: -frame.width / 2, dy: -frame.height / 2) }
+        var follower = BarFollower(
+            ax: dock, host: .dock,
+            normaliser: RowNormaliser(row: { raw, _ in raw.map(centred) }, button: { raw, _ in centred(raw) }),
+            matcher: CaptionMatcher(geometry: DockGeometry(), labelHeight: FakeText.labelHeight,
+                                    spaceOrder: { _ in ["101", "102", "103"] }, storedNames: { TraceRun.storedNames }),
+            measureInterval: 0.5)
+        let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false)
+        func read(at time: TimeInterval) -> (reading: BarReading, change: BarFollower.Change?) {
+            follower.read(
+                session: 1, subject: subject, remeasure: true, force: false, follows: { _ in false }, at: time)
+        }
+
+        let measured = read(at: 0)
+        let layout = try XCTUnwrap(measured.reading.layouts.first)
+        XCTAssertEqual(layout.buttons.map(\.frame), DockBar.thumbnails(3).frames.map(centred))
+        XCTAssertEqual(layout.addButton, centred(DockBar.thumbnails(3).addButton))
+        let followed = read(at: 0.1)
+        XCTAssertNil(followed.change)
+        XCTAssertEqual(followed.reading.layoutsVersion, 1)
+
+        dock.shown.bars = [.thumbnails(3, dx: 87)]
+        let slid = read(at: 0.2)
+        guard case .shifted(let dx)? = slid.change else {
+            return XCTFail("no shift but \(String(describing: slid.change))")
+        }
+        XCTAssertEqual(dx, 87)
+        XCTAssertEqual(slid.reading.layouts.first?.buttons.map(\.frame),
+                       DockBar.thumbnails(3, dx: 87).frames.map(centred))
+    }
+
     /// A bar is on the screen holding the middle of its bottom edge: one slid up off the primary is the primary's, not
     /// a bar at rest on a display above it, and one on no screen is measured on none.
     func testABarIsOnTheScreenHoldingTheMiddleOfItsBottomEdge() {

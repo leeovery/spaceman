@@ -27,7 +27,8 @@ final class DockReader: BarReader {
         readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader", now: environment.now)
         now = environment.now
         follower = BarFollower(
-            ax: ax, host: .dock, matcher: CaptionMatcher(environment: environment),
+            ax: ax, host: .dock, normaliser: environment.source.normaliser,
+            matcher: CaptionMatcher(environment: environment),
             measureInterval: environment.source.measureInterval)
     }
 

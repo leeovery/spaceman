@@ -1348,7 +1348,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let bar = thumbnailBar()
         let frames = magnifiedBar.buttons.map(\.frame)
         let followed = try XCTUnwrap(
-            bar.following(count: 16, frames: frames, geometry: geometry, labelHeight: labelHeight))
+            bar.following(count: 16, frames: frames))
         XCTAssertEqual(followed.buttons.map(\.frame), frames)
         XCTAssertEqual(followed.captions.map(\.centre), frames.map(captionCentre))
         XCTAssertEqual(followed.captions.map(\.spaceID), bar.captions.map(\.spaceID))
@@ -1364,7 +1364,7 @@ final class MissionControlLabelsTests: XCTestCase {
         bar.captions = [bar.captions[2], bar.captions[9]]
         let frames = magnifiedBar.buttons.map(\.frame)
         let followed = try XCTUnwrap(
-            bar.following(count: 16, frames: frames, geometry: geometry, labelHeight: labelHeight))
+            bar.following(count: 16, frames: frames))
         XCTAssertEqual(followed.captions.map(\.centre),
                        [frames[2], frames[9]].map(captionCentre))
     }
@@ -1372,20 +1372,38 @@ final class MissionControlLabelsTests: XCTestCase {
     func testThumbnailsThatCannotBeReReadOrChangedInNumberAreMeasuredAgain() {
         let bar = thumbnailBar()
         let frames = magnifiedBar.buttons.map(\.frame)
-        XCTAssertNil(bar.following(count: 16, frames: nil, geometry: geometry, labelHeight: labelHeight))
-        XCTAssertNil(bar.following(count: nil, frames: frames, geometry: geometry, labelHeight: labelHeight))
-        XCTAssertNil(bar.following(count: 17, frames: frames, geometry: geometry, labelHeight: labelHeight))
-        XCTAssertNil(bar.following(
-            count: 16, frames: Array(frames.dropLast()), geometry: geometry, labelHeight: labelHeight))
+        XCTAssertNil(bar.following(count: 16, frames: nil))
+        XCTAssertNil(bar.following(count: nil, frames: frames))
+        XCTAssertNil(bar.following(count: 17, frames: frames))
+        XCTAssertNil(bar.following(count: 16, frames: Array(frames.dropLast())))
     }
 
     /// So the reader's test for the strip sliding compares with the thumbnails as last read.
     func testReReadThumbnailsMoveTheFirstAndLastMarkers() throws {
         let frames = magnifiedBar.buttons.map(\.frame)
-        let followed = try XCTUnwrap(
-            thumbnailBar().following(count: 16, frames: frames, geometry: geometry, labelHeight: labelHeight))
+        let followed = try XCTUnwrap(thumbnailBar().following(count: 16, frames: frames))
         XCTAssertEqual(followed.firstButtonX, frames[0].minX)
         XCTAssertEqual(followed.lastButtonX, frames[15].minX)
+    }
+
+    /// Re-read thumbnails are made rects by the host's normaliser, given the bar's frame, but their markers stay
+    /// where Accessibility has them, which the reader's test for the strip sliding reads again.
+    func testReReadThumbnailsAreTheNormalisersRectsTheirMarkersAccessibilitys() throws {
+        let bar = thumbnailBar()
+        let raw = magnifiedBar.buttons.map(\.frame)
+        var given: CGRect?
+        let normaliser = RowNormaliser(row: { frames, barFrame in
+            given = barFrame
+            return frames.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
+        }, button: { frame, _ in frame })
+        let followed = try XCTUnwrap(bar.following(
+            count: 16, frames: raw, normalisedBy: normaliser, geometry: geometry, labelHeight: labelHeight))
+        let rects = raw.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
+        XCTAssertEqual(given, bar.frame)
+        XCTAssertEqual(followed.buttons.map(\.frame), rects)
+        XCTAssertEqual(followed.captions.map(\.centre), rects.map(captionCentre))
+        XCTAssertEqual(followed.firstButtonX, raw[0].minX)
+        XCTAssertEqual(followed.lastButtonX, raw[15].minX)
     }
 
     /// Sliding in or out, the bar carries its thumbnails: they are followed only with the bar where it was
@@ -1417,7 +1435,7 @@ final class MissionControlLabelsTests: XCTestCase {
                 : index > 5 ? frame.offsetBy(dx: 30, dy: 0) : frame
         }
         let after = try XCTUnwrap(
-            before.following(count: 16, frames: frames, geometry: geometry, labelHeight: labelHeight))
+            before.following(count: 16, frames: frames))
         XCTAssertEqual(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: false), 15)
         XCTAssertNil(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: true))
         let slid = before.offsetBy(dx: -40)
@@ -3406,5 +3424,13 @@ final class MissionControlLabelsTests: XCTestCase {
             report.line(attempt: 4, outcome: .moved, moved: true),
             "capture display 1 attempt 4 moved, bars moved, bar h 40, shot in 30ms: matched none; "
                 + "missed \"Desktop 1\" (cut off at the screen's edge)")
+    }
+}
+
+private extension BarLayout {
+    /// This layout following its thumbnails to `frames`, taken as they are, placed by the Dock's geometry.
+    func following(count: Int?, frames: [CGRect]?) -> BarLayout? {
+        following(count: count, frames: frames, normalisedBy: .identity, geometry: DockGeometry(),
+                  labelHeight: MissionControlLabelOverlay.labelHeight)
     }
 }

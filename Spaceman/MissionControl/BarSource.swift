@@ -28,6 +28,8 @@ struct BarSource {
     var bars: (AXUIElement) -> [AXUIElement]
     /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it.
     var showsMissionControl: (AXUIElement) -> Bool
+    /// How the host's Accessibility frames of a bar's buttons become the rects the reader's layouts hold.
+    var normaliser: RowNormaliser
     /// Makes the host's reader of its bars every frame, in the environment handed it; nil while the host has none.
     var makeReader: ((TrackerEnvironment) -> BarReader)?
     /// Makes how the host's bars are known to magnify, bars of thumbnails told by the geometry handed it.
@@ -50,6 +52,7 @@ extension BarSource {
             motion: DockMotion.motion,
             bars: { dock.bars(in: $0, through: ax) },
             showsMissionControl: { dock.showsMissionControl(in: $0, through: ax) },
+            normaliser: .identity,
             makeReader: { DockReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5)
@@ -57,8 +60,10 @@ extension BarSource {
 
     /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
     /// that isn't yet measured told to `report` with the step that films it; its bars and its Mission Control found
-    /// through `ax`. No reader yet (R44). Which bars magnify is learned as on the Dock, never asked on 27 without
-    /// per-frame tracking, and undecided (R3). Its cadence is the Dock's, unmeasured (R51).
+    /// through `ax`. Its frames are taken as they are until its reader is made: they are to be turned from centres
+    /// into rects, the bar's own frame apart, and its thumbnails at 15 desktops moved to where the film has them. No
+    /// reader yet (R44). Which bars magnify is learned as on the Dock, never asked on 27 without per-frame tracking,
+    /// and undecided (R3). Its cadence is the Dock's, unmeasured (R51).
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
@@ -73,6 +78,7 @@ extension BarSource {
             motion: WindowManagerMotion.motion,
             bars: { windowManager.bars(in: $0, through: ax) },
             showsMissionControl: { windowManager.showsMissionControl(in: $0, through: ax) },
+            normaliser: .identity,
             makeReader: nil,
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5)
