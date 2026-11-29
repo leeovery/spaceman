@@ -180,9 +180,6 @@ final class MissionControlLabels {
     /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    /// Gap between neighbouring labels.
-    static let labelGap: CGFloat = 4
-
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
     /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()`
     /// does all three, so a test drives the events and frames itself, and seeds what was kept through

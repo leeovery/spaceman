@@ -166,13 +166,14 @@ extension MissionControlLabels {
         // Which space each thumbnail shows is known only once the Dock reports them.
         predicted.spaceIDs = []
         var captions: [Caption] = []
+        let gap = CaptionMatcher.labelGap
         for caption in before.captions where caption.index != removed {
             let place = removed.map { caption.index > $0 ? caption.index - 1 : caption.index } ?? caption.index
             guard centres.indices.contains(place) else { return nil }
-            let spacing = centres.count > 1 ? abs(centres[1] - centres[0]) : caption.maxWidth + labelGap
+            let spacing = centres.count > 1 ? abs(centres[1] - centres[0]) : caption.maxWidth + gap
             var moved = caption
             moved.centre.x = centres[place]
-            moved.maxWidth = spacing - labelGap
+            moved.maxWidth = spacing - gap
             moved.index = place
             captions.append(moved)
         }

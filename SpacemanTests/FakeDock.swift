@@ -213,7 +213,7 @@ struct DockBar: CustomStringConvertible {
             return (element(key), frame.offsetBy(dx: 0, dy: -lift),
                     untitled.contains(place) ? "" : "Desktop \(place + 1)")
         }
-        let matched = MissionControlLabels.captions(
+        let matched = CaptionMatcher.captions(
             found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry,
             labelHeight: FakeText.labelHeight)
         let layout = BarLayout(

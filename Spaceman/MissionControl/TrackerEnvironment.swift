@@ -26,7 +26,8 @@ struct TrackerEnvironment {
     var screens: () -> [ScreenInfo]
     /// Each display's current space, as ManagedSpaceIDs.
     var currentSpaceIDs: () -> Set<String>
-    /// A display's spaces, by its UUID, in the order Mission Control shows them.
+    /// A display's spaces, by its UUID, in the order Mission Control shows them. Any thread: the reader matches its
+    /// captions by them on its queue.
     var spaceOrder: (String?) -> [String]
     /// Whether every display shows the same spaces, as when mirrored.
     var displaysShareSpaces: () -> Bool
@@ -47,7 +48,7 @@ struct TrackerEnvironment {
     var defaults: UserDefaults
     /// The style labels are drawn in now.
     var labelStyle: () -> MissionControlLabelStyle
-    /// The names and colours given to spaces, by ManagedSpaceID.
+    /// The names and colours given to spaces, by ManagedSpaceID. Any thread, as `spaceOrder`.
     var storedNames: () -> [String: SpaceNameInfo]
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
     var backgrounds: () -> [String: String]

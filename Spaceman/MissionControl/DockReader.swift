@@ -19,10 +19,8 @@ final class DockReader: BarReader {
     private let ax = AX()
     /// The app that draws the bars it reads, which finds them in its app's element.
     private let host: SpacesBarHost
-    /// The height of one label, which places each caption below its thumbnail.
-    private let labelHeight: CGFloat
-    /// Where the host of the bars it reads puts their parts: the tracker's own, so a reading and its drawing agree.
-    private let geometry: BarGeometry
+    /// The environment's matching of captions, by the tracker's own geometry, so a reading and its drawing agree.
+    private let captions: CaptionMatcher
 
     // Used only on `readings`' queue.
     private var app: (pid: pid_t, element: AXUIElement)?
@@ -34,14 +32,14 @@ final class DockReader: BarReader {
     /// Each followed bar's frame at the last reading, by its place among the bars, to tell it has come to rest.
     private var followedBarFrames: [Int: CGRect] = [:]
 
-    /// A reader of the bars `environment`'s host draws, placing captions below thumbnails as its geometry places them,
-    /// for labels as tall as its text metrics, measured on the main thread, have them.
+    /// A reader of the bars `environment`'s host draws, their captions matched with its spaces and names, and placed
+    /// below thumbnails as its geometry places them, for labels as tall as its text metrics, measured on the main
+    /// thread, have them.
     init(environment: TrackerEnvironment) {
         readings = ReadingQueue(label: "\(Constants.AppInfo.bundleId).dockReader", now: environment.now)
         now = environment.now
         host = environment.host
-        labelHeight = environment.textMetrics.labelHeight
-        geometry = environment.geometry
+        captions = CaptionMatcher(environment: environment)
     }
 
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives
@@ -140,7 +138,8 @@ final class DockReader: BarReader {
             }
             guard let followed = layout.following(
                 count: layout.list.flatMap(ax.childCount(of:)),
-                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: geometry, labelHeight: labelHeight)
+                frames: ax.frames(of: layout.buttons.map(\.element)), geometry: captions.geometry,
+                labelHeight: captions.labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -173,8 +172,7 @@ final class DockReader: BarReader {
             guard let screen = screens.first(where: { $0.frame.contains(foot) }) else { continue }
             let list = ax.list(in: bar)
             let found = list?.buttons ?? []
-            let result = MissionControlLabels.captions(
-                found, screen: screen, labelsUnnamed: labelsUnnamed, geometry: geometry, labelHeight: labelHeight)
+            let result = captions.captions(found, on: screen, labelsUnnamed: labelsUnnamed)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
                 bar: bar,
