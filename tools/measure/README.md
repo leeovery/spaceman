@@ -7,7 +7,7 @@ its code. Findings live in `notes/`.
 
 | Tool | What it does | Touches the screen? |
 |------|--------------|---------------------|
-| `film27` | Films the top of the main display while driving Mission Control, with a 10ms AX sampler of the bar and the window server's events, all on one clock | Every mode but `--selftest` takes over the pointer and Mission Control |
+| `film27` | Films the top of the main display while driving Mission Control, with a 10ms AX sampler of the bar and the window server's events, all on one clock | Every mode but `--selftest` and `--watch` takes over the pointer and Mission Control |
 | `look27` | A first look at Mission Control's AX tree: opens it, dumps the tree, sweeps the pointer over the bar | Takes over the pointer and Mission Control |
 | `wmtree` | Prints WindowManager's and the Dock's accessibility trees | Read-only |
 | `displays` | Lists the displays Core Graphics, AppKit and ScreenCaptureKit each report | Read-only |
@@ -65,6 +65,7 @@ finishes.
 | `film27 <dir> <desktops> --entries [entry-x ...]` | Where the thumbnails lay out for each entry x, no sweeps | Takes over both, about 4s an entry x |
 | `film27 <dir> <desktops> --opens [repeats]` | Opens Mission Control each way this Mac can, `repeats` rounds (5 by default), each closed by Escape a second later | Takes over both, about 2.5s an open: 25s for two ways, 37s with a hot corner |
 | `film27 <dir> --probe` | Opens Mission Control twice, recording the bar's AX, the windows over it and Spaceman's state, below | Takes over both, about 9s |
+| `film27 <dir> --watch [seconds]` | Films while the owner swipes, for 20s by default or until Ctrl+C, logging the trackpad's swipes too (below) | Films only; drives nothing |
 | `film27 --selftest <dir>` | Films for 2s | Films only; never touches Mission Control or the pointer |
 
 Any mode takes `--band <points>` to film a taller strip than the default 200pt, for the thumbnails' whole close
@@ -80,6 +81,37 @@ unlogged ones included. They reach the tool only through AppKit's event loop, so
 it far off every display, moves it and takes it away, all on the main thread, and logs `ws: delivery check` with the
 events that came of it. That says the tool got its own window's events; compare with Spaceman's own record before
 concluding that a run without 1327 and 1328 means macOS didn't send them.
+
+### --watch
+
+```bash
+tools/measure/bin/film27 tools/measure/runs/<run> --watch [seconds]
+```
+
+Films the three films and logs the bar's AX sampler and the window-server events as every mode does, but drives
+nothing: no pointer, no keys, no Mission Control. Spaceman must be running, as for every mode. Once filming, it logs
+`watch: swipe now: filming for <seconds>s`, and the owner swipes on the trackpad. It ends after `seconds` (20 by
+default) or on Ctrl+C, either way finishing the films and logging `watch: ended after <s> by its time` (or `by
+Ctrl+C`); in this mode alone Ctrl+C ends the run rather than aborting it. The other signals still abort.
+
+A listen-only event tap takes the trackpad's dock-control events (CGEvent type 30), those the app's
+`MissionControlSwipeTracker` follows on macOS 26, and logs each dock swipe (IOHID type 23) on the run's clock as it
+arrives:
+
+```
+<uptime> swipe <phase> <progress> motion <motion> hid 23
+```
+
+- `phase`: field 132, named `began` (1), `changed` (2), `ended` (4) or `cancelled` (8), otherwise `phase-<n>`;
+- `progress`: field 124, a double; on macOS 26 it runs from 0 towards -1 as a swipe up opens Mission Control and
+  towards 1 as a swipe down closes it;
+- `motion`: field 123, 2 for vertical, the only motion the tracker follows;
+- `hid`: field 110, the IOHID type.
+
+The log's end counts every type-30 event, dock swipes or not, so a run that got none says so: `swipe: counts: <n>
+type-30 events, <m> of them dock swipes; by hid type: <type>:<count> ...`. If the tap can't be made, the log says
+`swipe: no event tap`, with whether the terminal has Accessibility and Input Monitoring, and the run films on
+without it. The tap is re-enabled if macOS disables it, which is logged.
 
 ### --opens
 

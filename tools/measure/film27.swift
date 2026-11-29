@@ -14,6 +14,8 @@
 //                                       opens Mission Control each way it can (5 times by default), closing each
 //   film27 <out-dir> --probe            opens Mission Control twice, recording in both layouts the bar's AX on
 //                                       every display, the windows over the bar and Spaceman's state
+//   film27 <out-dir> --watch [seconds]  films for 20s (or `seconds`), or until Ctrl+C, while the owner swipes;
+//                                       drives nothing, and logs the trackpad's dock-swipe events too
 //   film27 --selftest <out-dir>        films for 2s; never touches Mission Control or the pointer
 //
 // Any of them also takes:
@@ -481,6 +483,80 @@ enum WindowServer {
         let all = lock.withLock { counts }.sorted { $0.key < $1.key }
         log.line("ws: counts, each type's first \(logged) logged and \(names.keys.sorted()) every time: "
                  + (all.isEmpty ? "none" : all.map { "\($0.key):\($0.value)" }.joined(separator: " ")))
+    }
+}
+
+// MARK: - Trackpad swipes
+
+/// The trackpad's dock-control events (CGEvent type 30), which carry the swipe that opens and closes Mission
+/// Control, from a listen-only tap. Each dock swipe (IOHID type 23) is logged as it arrives, on the run's clock:
+/// `swipe <phase> <progress> motion <motion> hid <hid type>`, read from the fields the app's
+/// `MissionControlSwipeTracker` reads. Every type-30 event is counted, a dock swipe or not, so a run with none
+/// says so. The tap's events arrive on the main thread's run loop, which AppKit's event loop runs.
+enum SwipeTap {
+    // CGEventField(rawValue:) wraps any UInt32, so these never fail.
+    // swiftlint:disable force_unwrapping
+    private static let hidType = CGEventField(rawValue: 110)!
+    private static let motion = CGEventField(rawValue: 123)!
+    private static let progress = CGEventField(rawValue: 124)!
+    private static let phase = CGEventField(rawValue: 132)!
+    // swiftlint:enable force_unwrapping
+    private static let dockControlType: UInt32 = 30
+    private static let hidDockSwipe: Int64 = 23
+    private static let phases: [Int64: String] = [1: "began", 2: "changed", 4: "ended", 8: "cancelled"]
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var tap: CFMachPort?
+    /// Every type-30 event, by its IOHID type.
+    nonisolated(unsafe) private static var counts: [Int64: Int] = [:]
+
+    private static let callback: CGEventTapCallBack = { _, type, event, _ in
+        let time = up()
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            log.line("swipe: the tap was disabled (\(type == .tapDisabledByTimeout ? "timeout" : "user input")): "
+                     + "enabling it again", at: time)
+            if let tap = lock.withLock({ tap }) { CGEvent.tapEnable(tap: tap, enable: true) }
+        } else if type.rawValue == dockControlType {
+            record(event, at: time)
+        }
+        return Unmanaged.passUnretained(event)
+    }
+
+    private static func record(_ event: CGEvent, at time: Double) {
+        let hid = event.getIntegerValueField(hidType)
+        lock.withLock { counts[hid, default: 0] += 1 }
+        guard hid == hidDockSwipe else { return }
+        let raw = event.getIntegerValueField(phase)
+        log.line(String(format: "swipe %@ %.6f motion %lld hid %lld", phases[raw] ?? "phase-\(raw)",
+                        event.getDoubleValueField(progress), event.getIntegerValueField(motion), hid), at: time)
+    }
+
+    /// Starts the tap, or logs why it couldn't and lets the run carry on without it.
+    static func listen() {
+        let mask = CGEventMask(1) << CGEventMask(dockControlType)
+        guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap,
+                                              options: .listenOnly, eventsOfInterest: mask,
+                                              callback: callback, userInfo: nil)
+        else {
+            return log.line("swipe: no event tap: CGEvent.tapCreate failed; Accessibility "
+                            + "\(AXIsProcessTrusted() ? "granted" : "not granted"), Input Monitoring "
+                            + "\(CGPreflightListenEventAccess() ? "granted" : "not granted")")
+        }
+        let source = CFMachPortCreateRunLoopSource(nil, created, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: created, enable: true)
+        lock.withLock { tap = created }
+        log.line("swipe: listening for type-\(dockControlType) events, dock swipes (hid \(hidDockSwipe)) logged")
+    }
+
+    /// Only if the tap was made, so other modes' logs are unchanged.
+    static func logCounts() {
+        guard lock.withLock({ tap }) != nil else { return }
+        let all = lock.withLock { counts }
+        let total = all.values.reduce(0, +)
+        let byType = all.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " ")
+        log.line("swipe: counts: \(total) type-\(dockControlType) events, \(all[hidDockSwipe, default: 0]) of them "
+                 + "dock swipes; by hid type: " + (byType.isEmpty ? "none" : byType))
     }
 }
 
@@ -966,6 +1042,7 @@ func abortRun(_ why: String) -> Never {
     if driving { closeAfterAbort() }
     sampler?.stop()
     WindowServer.logCounts()
+    SwipeTap.logCounts()
     pointer.restore()
     log.close()
     exit(1)
@@ -1453,6 +1530,7 @@ enum Mode {
     case mapEntries(expected: Int, entries: [CGFloat])
     case opens(expected: Int, repeats: Int)
     case probe
+    case watch(seconds: Double)
 }
 
 func usage() -> Never {
@@ -1460,6 +1538,7 @@ func usage() -> Never {
     print("       film27 <out-dir> <expected-desktop-count> --entries [entry-x ...] [--band <points>] [--corners]")
     print("       film27 <out-dir> <expected-desktop-count> --opens [repeats] [--band <points>] [--corners]")
     print("       film27 <out-dir> --probe [--band <points>] [--corners]")
+    print("       film27 <out-dir> --watch [seconds] [--band <points>] [--corners]")
     print("       film27 --selftest <out-dir> [--band <points>]")
     exit(2)
 }
@@ -1480,6 +1559,10 @@ func parse(_ arguments: [String]) -> (dir: URL, mode: Mode) {
     guard let first = args.first else { usage() }
     let dir = URL(fileURLWithPath: first)
     if args.count == 2, args[1] == "--probe" { return (dir, .probe) }
+    if args.count > 1, args[1] == "--watch" {
+        guard args.count <= 3, let seconds = args.count == 3 ? Double(args[2]) : 20, seconds > 0 else { usage() }
+        return (dir, .watch(seconds: seconds))
+    }
     guard args.count >= 2, let expected = Int(args[1]), expected > 0 else { usage() }
     if args.count > 2, args[2] == "--entries" {
         let entries = entryXs(args.dropFirst(3), default: [300, 600, 900, 1280, 1700, 2000, 2300])
@@ -1547,11 +1630,24 @@ func prepare(_ dir: URL) {
     rest(0.5)
 }
 
+/// Films and logs while the owner swipes, driving nothing, until `seconds` have passed or Ctrl+C.
+func watch(for seconds: Double) {
+    log.mark("watch")
+    SwipeTap.listen()
+    let start = up()
+    watching = true
+    log.line("watch: swipe now: filming for \(number(CGFloat(seconds)))s, Ctrl+C ends it sooner")
+    let byCtrlC = watchEnded.wait(timeout: .now() + seconds) == .success
+    watching = false
+    log.line(String(format: "watch: ended after %.3fs by %@", up() - start, byCtrlC ? "Ctrl+C" : "its time"))
+}
+
 func finish() -> Never {
     abortLock.lock()
     stopFilms()
     sampler?.stop()
     WindowServer.logCounts()
+    SwipeTap.logCounts()
     // An abort that came once this had the lock waits for good; the driver had finished, so the run ends as it would.
     if Input.aborting { log.line("an abort came as the run was finishing: it finished as it would have") }
     log.line("done")
@@ -1568,10 +1664,14 @@ let aborts = [
     (SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up"), (SIGQUIT, "quit"), (SIGTSTP, "suspended"),
 ]
 
+/// Signalled by Ctrl+C while watching, which ends the watch as its time running out would.
+let watchEnded = DispatchSemaphore(value: 0)
+nonisolated(unsafe) var watching = false
+
 let signals = aborts.map { signo, why in
     signal(signo, SIG_IGN)
     let source = DispatchSource.makeSignalSource(signal: signo, queue: .global())
-    source.setEventHandler { abortRun(why) }
+    source.setEventHandler { if signo == SIGINT, watching { watchEnded.signal() } else { abortRun(why) } }
     source.resume()
     return source
 }
@@ -1600,6 +1700,8 @@ Thread {
         driving = true
         guard let windowManager else { abortRun("WindowManager isn't readable") }
         runProbe(Probe(windowManager: windowManager))
+    case let .watch(seconds):
+        watch(for: seconds)
     }
     finish()
 }.start()
