@@ -120,12 +120,15 @@ final class BarSourceTests: XCTestCase {
 
     // MARK: - What is kept
 
-    /// The Dock files what it keeps in the folders every run filed it in before the host was known, so 26 reads back
-    /// what it kept; WindowManager files apart, never in or under the Dock's, so 27 never reads it.
+    /// Each host's source files what it keeps in the host's folders: the Dock in those every run filed it in before
+    /// the host was known, so 26 reads back what it kept; WindowManager apart, never in or under the Dock's, so 27
+    /// never reads it.
     func testTheDockFilesWhatItKeepsAsBeforeAndWindowManagerApart() {
-        let dock = KeptFolders.dock
+        let dock = BarSource.dock().keptFolders
+        XCTAssertEqual(dock, .dock)
         XCTAssertEqual(dock, KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars"))
-        let windowManager = KeptFolders.windowManager
+        let windowManager = self.windowManager.keptFolders
+        XCTAssertEqual(windowManager, .windowManager)
         let docks = [dock.strips, dock.looks, dock.magnification]
         for folder in [windowManager.strips, windowManager.looks, windowManager.magnification] {
             XCTAssertFalse(docks.contains { folder == $0 || folder.hasPrefix($0 + "/") }, folder)

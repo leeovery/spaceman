@@ -127,9 +127,11 @@ extension TrackerEnvironment {
 
     static let live = live()
 
-    /// The system's, its Spaces Bar drawn by `host`, with the host's features on.
+    /// The system's, its Spaces Bar drawn by `host`, with the host's features on, keeping what it keeps in the host's
+    /// folders.
     static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
         let defaults = UserDefaults.standard
+        let source = host.source(tunedBy: defaults)
         return TrackerEnvironment(
             now: { ProcessInfo.processInfo.systemUptime },
             mouseLocation: { NSEvent.mouseLocation },
@@ -140,7 +142,7 @@ extension TrackerEnvironment {
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             displaysShareSpaces: SpaceOrder.displaysShareSpaces,
-            source: host.source(tunedBy: defaults),
+            source: source,
             defaults: defaults,
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
@@ -148,7 +150,7 @@ extension TrackerEnvironment {
             captureLooks: MissionControlLabels.captureLooks,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
-            kept: .live(in: .of(host)),
+            kept: .live(in: source.keptFolders),
             spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },

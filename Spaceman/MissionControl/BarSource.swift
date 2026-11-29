@@ -37,6 +37,8 @@ struct BarSource {
     var makeMagnification: (BarGeometry) -> MagnificationPolicy
     /// How often the reader measures the bars afresh while they rest, for reorders and renames.
     var measureInterval: TimeInterval
+    /// The folders what the tracker keeps of the host's bars, from one run to the next, is filed in.
+    var keptFolders: KeptFolders
 }
 
 extension BarSource {
@@ -61,7 +63,7 @@ extension BarSource {
 
     /// The Dock's, up to macOS 26: every feature on, its geometry and motion as measured on 26.7, its bars read
     /// through `ax` where it keeps them, their frames taken as they are, every frame by a `SpacesBarReader`, measured
-    /// afresh twice a second, and which bars magnify learned, and kept across runs.
+    /// afresh twice a second, and which bars magnify learned, and kept across runs in the folders every run used.
     static func dock(through ax: AXClient = AX()) -> BarSource {
         let dock = SpacesBarHost.dock
         return BarSource(
@@ -74,7 +76,8 @@ extension BarSource {
             normaliser: .identity,
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
-            measureInterval: 0.5)
+            measureInterval: 0.5,
+            keptFolders: .dock)
     }
 
     /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
@@ -82,7 +85,7 @@ extension BarSource {
     /// them. Its frames are taken as they are until it has a reader: they are to be turned from centres into rects,
     /// the bar's own frame apart, and its thumbnails at 15 desktops moved to where the film has them. Which bars
     /// magnify is learned as on the Dock, never asked on 27 without per-frame tracking, and undecided; its cadence is
-    /// the Dock's, unmeasured on 27.
+    /// the Dock's, unmeasured on 27; what is kept is filed apart from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
@@ -100,7 +103,8 @@ extension BarSource {
             normaliser: .identity,
             makeReader: nil,
             makeMagnification: { BarMagnification(geometry: $0) },
-            measureInterval: 0.5)
+            measureInterval: 0.5,
+            keptFolders: .windowManager)
     }
 }
 
