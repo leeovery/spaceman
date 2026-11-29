@@ -121,13 +121,11 @@ extension MissionControlLabels {
                 let inPill = Self.wearsPill(
                     current: current, source: source, at: frameTime, growReference: growing?.reference)
                 let plain = Self.label(for: caption, centre: centre, screen: bar.screen, look: nil)
-                let ceiling = bar.buttons.indices.contains(caption.index) ? CaptionStrip.plateCeiling(
-                    underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
-                    screen: bar.screen.size, current: current) : 0
+                let ceiling = drawing == nil ? 0 : plateCeiling(under: caption, on: bar, current: current)
                 guard var label = dressed(
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
-                label.barHeight = bar.frame.height
+                label.barHeight = environment.geometry.travel(ofBar: bar.frame)
                 label.shift = sliding
                 label.grow = dragged ?? reflowing ?? growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)
@@ -251,6 +249,15 @@ extension MissionControlLabels {
         return looks.lookMayArrive(for: caption, on: bar) ? .awaited : .fallback(nil)
     }
 
+    /// How far below `bar`'s top the plate of `caption`'s label may start under its thumbnail, `current` or not: at
+    /// the top for a caption with no thumbnail.
+    private func plateCeiling(under caption: Caption, on bar: BarLayout, current: Bool) -> CGFloat {
+        guard bar.buttons.indices.contains(caption.index) else { return 0 }
+        return environment.geometry.plateCeiling(
+            underThumbnailWidth: bar.buttons[caption.index].frame.width, barHeight: bar.frame.height,
+            screen: bar.screen.size, current: current)
+    }
+
     /// `label` with its look from `source`, as the current space's or not, placed as high as the native caption sits
     /// in a bar this tall; a strip's drawn in `style`, with no pill, and it and a fallback's plate start no higher than
     /// `ceiling` below the bar's top. Nil when a strip's label can't be drawn: then macOS's caption shows rather than
@@ -294,14 +301,15 @@ extension MissionControlLabels {
     func shownLabels(on bar: BarLayout, at time: TimeInterval) -> ShownLabels {
         let kept = hoverTrails[BarKey.Hover(bar)]?.kept(at: time, frameDuration: clock.frameDuration)
         return ShownLabels.on(
-            bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
+            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point,
             reach: ShownLabels.reach(speed: pointerPace.speed, frameDuration: clock.frameDuration), keeping: kept)
     }
 
     /// Notes the thumbnail hovered on `bar`, if any, in the frame reaching the screen at `time`.
     private func noteHover(on bar: BarLayout, at time: TimeInterval) {
-        let hovered = ShownLabels.on(bar, magnifies: magnification.magnifies(bar), pointer: pointer?.point).hovered
-        hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(hovered, at: time)
+        let shown = ShownLabels.on(
+            bar, geometry: environment.geometry, magnifies: magnification.magnifies(bar), pointer: pointer?.point)
+        hoverTrails[BarKey.Hover(bar), default: HoverTrail()].note(shown.hovered, overBar: shown.isOverBar, at: time)
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the

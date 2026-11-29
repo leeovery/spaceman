@@ -11,26 +11,16 @@ import ApplicationServices
 
 extension MissionControlLabels {
 
-    /// Offset from AX position (thumbnail center) to caption center.
-    /// On macOS 27+, AX reports position as thumbnail center, not top-left.
-    /// Caption sits 53pt below center (measured by ActiveSpace on macOS 27.0).
-    private var captionOffset: CGFloat {
-        let offset = environment.defaults.object(forKey: "missionControlCaptionOffset") as? Double
-        return offset.map { CGFloat($0) } ?? 53
-    }
-
     func windowManagerCaptions(
         in bar: AXUIElement,
         mirrorToOtherScreens mirror: Bool,
         screens: [ScreenInfo]
     ) -> [Caption] {
-        let found = environment.barButtons(bar)
-        let centres = found.map {
-            // macOS 27: AX position is thumbnail CENTER, not top-left
-            // frame.minX/minY = center point
-            // Caption sits below the visible thumbnail
-            CGPoint(x: $0.frame.minX, y: $0.frame.minY + captionOffset)
-        }
+        // WindowManager's Accessibility puts each button's centre at its frame's origin.
+        let found = environment.barButtons(bar).map { (element: $0.element, frame: $0.frame.centredOnOrigin(),
+                                                       title: $0.title) }
+        let centres = environment.geometry.captionCentres(
+            below: found.map(\.frame), labelHeight: environment.textMetrics.labelHeight)
         guard let first = centres.first, let last = centres.last else { return [] }
         let source = screens.first { $0.frame.contains(first) }
         let fallbackWidth = found.first?.frame.width ?? 0
@@ -72,34 +62,31 @@ extension MissionControlLabels {
         return spaces?.count == 1
     }
 
-    /// The captions of one Dock Spaces Bar on `screen`, and every thumbnail's space when they match, a label being
-    /// `labelHeight` tall; a caption can sit above its screen while the bar slides in or out. Safe off the main
-    /// thread.
-    static func dockCaptions(_ found: [AX.Button], screen: ScreenInfo, labelsUnnamed: Bool, labelHeight: CGFloat)
-        -> (captions: [Caption], spaceIDs: [String], mismatch: String?) {
+    /// The captions of one Spaces Bar on `screen`, placed by `geometry`, and every thumbnail's space when they match,
+    /// a label being `labelHeight` tall; a caption can sit above its screen while the bar slides in or out. Safe off
+    /// the main thread.
+    static func captions(
+        _ found: [AX.Button], screen: ScreenInfo, labelsUnnamed: Bool, geometry: BarGeometry, labelHeight: CGFloat
+    ) -> (captions: [Caption], spaceIDs: [String], mismatch: String?) {
         let spaceIDs = orderedSpaceIDs(displayUUID: screen.uuid)
-        let result = dockCaptions(found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, labelHeight: labelHeight)
+        let result = captions(
+            found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, geometry: geometry, labelHeight: labelHeight)
         return (result.captions, spaceIDs.count == found.count ? spaceIDs : [], result.mismatch)
     }
 
-    /// The captions of Dock thumbnails `found` showing the spaces `spaceIDs`, a label being `labelHeight` tall.
-    static func dockCaptions(
+    /// The captions of thumbnails `found` showing the spaces `spaceIDs`, placed by `geometry`, a label being
+    /// `labelHeight` tall.
+    static func captions(
         _ found: [AX.Button],
         spaceIDs: [String],
         labelsUnnamed: Bool,
         storedNames: [String: SpaceNameInfo] = SpaceNameStore.shared.loadAll(),
+        geometry: BarGeometry,
         labelHeight: CGFloat
     ) -> (captions: [Caption], mismatch: String?) {
-        let centres = found.map { captionCentre(below: $0.frame, labelHeight: labelHeight) }
+        let centres = geometry.captionCentres(below: found.map(\.frame), labelHeight: labelHeight)
         return match(found, centres: centres, fallbackWidth: found.first?.frame.width ?? 0, spaceIDs: spaceIDs,
                      labelsUnnamed: labelsUnnamed, storedNames: storedNames)
-    }
-
-    /// Where the Dock's caption sits under a thumbnail with AX frame `frame`, top-left origin, for a label
-    /// `labelHeight` tall: about 15pt below a bar of names (~24pt high), 8pt below thumbnails (~77pt high).
-    static func captionCentre(below frame: CGRect, labelHeight: CGFloat) -> CGPoint {
-        let gapToCaption: CGFloat = frame.height < 40 ? 18 : 8
-        return CGPoint(x: frame.midX, y: frame.maxY + gapToCaption + labelHeight / 2)
     }
 
     /// How wide the label over the caption at `centres[index]` may be: up to the nearest neighbour's.

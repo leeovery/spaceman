@@ -133,9 +133,10 @@ struct CaptionStrips {
     }
 
     /// The bar's top a strip's depths are measured from: where the overlay puts it, the screen's top less the
-    /// retraction it lifts the labels by, so a bar resting a little short of fully in isn't lifted twice.
-    static func depthTop(of bar: BarLayout) -> CGFloat {
-        bar.screen.minY - MissionControlLabels.retraction(bar: bar.frame, screen: bar.screen) * bar.frame.height
+    /// retraction it lifts the labels by, as `geometry` has both, so a bar resting a little short of fully in isn't
+    /// lifted twice.
+    static func depthTop(of bar: BarLayout, geometry: BarGeometry) -> CGFloat {
+        bar.screen.minY - geometry.retraction(bar: bar.frame, screen: bar.screen) * geometry.travel(ofBar: bar.frame)
     }
 
     /// Since when a capture's conditions have held: the bars still since `stillSince`, and the thumbnails not resized

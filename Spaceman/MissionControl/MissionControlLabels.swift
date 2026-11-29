@@ -90,7 +90,7 @@ final class MissionControlLabels {
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
-    var magnification = BarMagnification()
+    var magnification: BarMagnification
     /// When the window server last said Mission Control was starting while it was already open, as it
     /// does as a desktop is added or removed.
     var spaceChangeBeganAt: TimeInterval?
@@ -203,11 +203,9 @@ final class MissionControlLabels {
     /// How long after a replayed open ends to hold the labels in place for the Dock's first answer.
     private static let openAnswerLimit: TimeInterval = 0.3
 
-    /// How far off rest, as a fraction of the bar's height, still counts as at rest.
+    /// How far off rest, as a fraction of the bar's travel, still counts as at rest.
     static let restSlack: CGFloat = 0.05
 
-    /// Bars taller than this show thumbnails.
-    static let expandedBarHeight: CGFloat = 60
     /// How long a replayed growth waits for the Dock to report the thumbnails before giving up on it.
     private static let growAnswerLimit: TimeInterval = 1.0
 
@@ -239,6 +237,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
+        magnification = BarMagnification(geometry: environment.geometry)
         stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
@@ -255,7 +254,8 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(labelHeight: environment.textMetrics.labelHeight), clock: FrameClock())
+            reader: DockReader(labelHeight: environment.textMetrics.labelHeight, geometry: environment.geometry),
+            clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -585,18 +585,22 @@ final class MissionControlLabels {
     private func rematchKeptLayouts() {
         let labelsUnnamed = labelStyle.labelsUnnamed
         let storedNames = environment.storedNames()
-        let labelHeight = environment.textMetrics.labelHeight
+        let geometry = environment.geometry, labelHeight = environment.textMetrics.labelHeight
         let rematch = { (layout: BarLayout) in
-            layout.rematched(labelsUnnamed: labelsUnnamed, storedNames: storedNames, labelHeight: labelHeight)
+            layout.rematched(
+                labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
         }
-        restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows).map(rematch)
+        restingLayouts = Self.openingLayouts(kept: restingLayouts, namesRows: namesRows, geometry: geometry)
+            .map(rematch)
     }
 
     /// The bars Mission Control opens on: those `kept` from the last session, each grown into thumbnails as
-    /// it ended back to its bar of names, as `namesRows` last had it, where that is known.
-    static func openingLayouts(kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout]) -> [BarLayout] {
+    /// it ended back to its bar of names, as `namesRows` last had it, where that is known; `geometry` tells which grew.
+    static func openingLayouts(
+        kept: [BarLayout], namesRows: [CGDirectDisplayID: BarLayout], geometry: BarGeometry
+    ) -> [BarLayout] {
         kept.map { layout in
-            layout.frame.height > expandedBarHeight ? namesRows[layout.displayID] ?? layout : layout
+            geometry.showsThumbnails(layout) ? namesRows[layout.displayID] ?? layout : layout
         }
     }
 
@@ -624,7 +628,7 @@ final class MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              bar.frame.height <= Self.expandedBarHeight
+              !environment.geometry.showsThumbnails(bar)
         else { return }
         pendingGrow = (time, bar)
         record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
@@ -637,7 +641,7 @@ final class MissionControlLabels {
                                 frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
-            $0.screen == bar.screen && $0.frame.height > Self.expandedBarHeight
+            $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
         }
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
@@ -653,7 +657,8 @@ final class MissionControlLabels {
             // Where as many thumbnails went last time: the places, not the spaces, which may since have moved.
             let hovered = bar.buttons.firstIndex { $0.frame.minX <= point.x && point.x <= $0.frame.maxX }
             let dx = hovered.map { point.x - layout.buttons[$0].frame.midX } ?? 0
-            to = layout.offsetBy(dx: dx).placing(bar, labelHeight: environment.textMetrics.labelHeight)
+            to = layout.offsetBy(dx: dx).placing(
+                bar, geometry: environment.geometry, labelHeight: environment.textMetrics.labelHeight)
         } else {
             return
         }
@@ -713,7 +718,7 @@ final class MissionControlLabels {
     private func growIsOver(_ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout),
                             reading: BarReading, frameTime: TimeInterval) -> Bool {
         let reported = reading.layouts.contains {
-            $0.screen == running.screen && $0.frame.height > Self.expandedBarHeight
+            $0.screen == running.screen && environment.geometry.showsThumbnails($0)
         }
         if reported, frameTime >= DockMotion.expand.end(from: running.reference) { return true }
         return frameTime >= running.reference + Self.growAnswerLimit
@@ -822,7 +827,7 @@ final class MissionControlLabels {
             return
         }
         let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
-            layouts.first.map { Self.retraction(bar: barFrame, screen: $0.screen) }
+            layouts.first.map { environment.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
         if dock != nil, !sawBar {
             sawBar = true
@@ -888,8 +893,8 @@ final class MissionControlLabels {
                 settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
-                    if layout.frame.height > Self.expandedBarHeight {
-                        let centred = layout.atRest().centred()
+                    if environment.geometry.showsThumbnails(layout) {
+                        let centred = environment.geometry.centred(layout.atRest())
                         let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
                         expandedLayoutsByCount[key] = centred
                     } else {
@@ -897,7 +902,7 @@ final class MissionControlLabels {
                     }
                 }
                 if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && $0.frame.height > Self.expandedBarHeight
+                    $0.screen == running.screen && environment.geometry.showsThumbnails($0)
                 }) {
                     // The Dock reports the thumbnails it is growing: take their places from it.
                     var to = reported.atRest()
@@ -1139,7 +1144,7 @@ final class MissionControlLabels {
 
     /// Starts replaying the close the Dock has just begun, timed from `reference`.
     private func startClose(reference: TimeInterval, frameTime: TimeInterval) -> Placement {
-        let expanded = (restingLayouts.first?.frame.height ?? 0) > Self.expandedBarHeight
+        let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
         let close = TimedSlide(timing: expanded ? DockMotion.closeExpanded : DockMotion.close,
                                reference: reference, from: retraction, to: 1)
         slide = close
@@ -1154,25 +1159,6 @@ final class MissionControlLabels {
         let maxX = from.maxX + (to.maxX - from.maxX) * progress
         let maxY = from.maxY + (to.maxY - from.maxY) * progress
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
-    }
-
-    /// How far a Dock Spaces Bar has slid up off its screen, as a fraction of its height:
-    /// 0 at rest, 1 entirely above the screen's top edge.
-    ///
-    /// While a trackpad swipe opens or closes Mission Control, the Dock reports the bar's position
-    /// as it slides, in step with the fingers and through the Dock's own finishing animation.
-    /// Keyboard opens and closes report only the end position. Measured on macOS 26.7 on two
-    /// displays. Frames are in AX coordinates: origin at the top-left of the primary display, y down.
-    static func retraction(bar: CGRect, screen: CGRect) -> CGFloat {
-        guard bar.height > 0 else { return 0 }
-        return min(max((screen.minY - bar.minY) / bar.height, 0), 1)
-    }
-
-    /// `retraction(bar:screen:)` on the screen that holds the middle of the bar's bottom edge.
-    static func retraction(bar: CGRect, screens: [CGRect]) -> CGFloat? {
-        let foot = CGPoint(x: bar.midX, y: bar.maxY)
-        guard bar.height > 0, let screen = screens.first(where: { $0.contains(foot) }) else { return nil }
-        return retraction(bar: bar, screen: screen)
     }
 
     /// After the fingers lift, the Dock's reports can trail the bar on screen; holding the labels where

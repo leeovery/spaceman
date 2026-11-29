@@ -107,22 +107,6 @@ struct CaptionStrip {
             size: name.size)
         return StripFace.Layout(size: CGSize(width: width, height: height - cut), nameFrame: nameFrame, cut: cut)
     }
-
-    /// How far below a magnifying bar's top, the bar `barHeight` tall on a screen of `screen`'s size, a label's plate
-    /// may start under a thumbnail `thumbnailWidth` wide without cutting into it, its space `current` or not. macOS
-    /// draws the thumbnails centred down the bar and as tall for their width as their screen, the current space's in a
-    /// border `currentBorder` outside it, which a plate keeps a point clear of. Filmed on macOS 26.7: at their
-    /// smallest, 126.7pt wide, the thumbnails ran 37-109pt below the 146pt bar's top; the current space's at its
-    /// largest, 160pt wide, ran 28-118pt, its border to 122pt, and macOS's caption's ink below 127pt.
-    static func plateCeiling(
-        underThumbnailWidth thumbnailWidth: CGFloat, barHeight: CGFloat, screen: CGSize, current: Bool
-    ) -> CGFloat {
-        guard screen.width > 0 else { return 0 }
-        let bottom = (barHeight + thumbnailWidth * screen.height / screen.width) / 2
-        return current ? bottom + currentBorder + 1 : bottom
-    }
-
-    static let currentBorder: CGFloat = 4
 }
 
 /// What a capture saw of a magnifying bar's hovered caption, whether or not it gave a strip: the bar's colour beside

@@ -17,6 +17,8 @@ final class DockReader: BarReader {
     private let condition = NSCondition()
     /// The height of one label, which places each caption below its thumbnail.
     private let labelHeight: CGFloat
+    /// Where the host of the bars it reads puts their parts: the tracker's own, so a reading and its drawing agree.
+    private let geometry: BarGeometry
 
     // Guarded by `condition`.
     private var reading = BarReading()
@@ -38,9 +40,11 @@ final class DockReader: BarReader {
     /// Asked to measure everything at the next reading, whether due or not. Guarded by `condition`.
     private var measureRequested = false
 
-    /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread.
-    init(labelHeight: CGFloat) {
+    /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread, as
+    /// `geometry` places them.
+    init(labelHeight: CGFloat, geometry: BarGeometry) {
         self.labelHeight = labelHeight
+        self.geometry = geometry
     }
 
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives
@@ -181,7 +185,7 @@ final class DockReader: BarReader {
             }
             guard let followed = layout.following(
                 count: layout.list.flatMap(AX.childCount), frames: AX.frames(of: layout.buttons.map(\.element)),
-                labelHeight: labelHeight)
+                geometry: geometry, labelHeight: labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -227,8 +231,8 @@ final class DockReader: BarReader {
             guard let screen = screens.first(where: { $0.frame.contains(foot) }) else { continue }
             let list = AX.list(in: bar)
             let found = list?.buttons ?? []
-            let result = MissionControlLabels.dockCaptions(
-                found, screen: screen, labelsUnnamed: labelsUnnamed, labelHeight: labelHeight)
+            let result = MissionControlLabels.captions(
+                found, screen: screen, labelsUnnamed: labelsUnnamed, geometry: geometry, labelHeight: labelHeight)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
                 bar: bar,

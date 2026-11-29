@@ -28,11 +28,18 @@ struct BarMagnification {
     /// magnify: a magnifying bar always has the one under the pointer grown.
     static let evenWidthsTime: TimeInterval = 0.3
 
+    /// Where the bars' host puts their parts, which tells a bar of thumbnails from its bar of names.
+    let geometry: BarGeometry
+
     private var learned: [String: Learned] = [:]
     /// Since when the pointer has been on one of each bar's thumbnails, all one width, without a break.
     private var evenSince: [String: TimeInterval] = [:]
     /// Each display's UUID, which, unlike its ID, stays the same from one launch to the next.
     private var displays: [CGDirectDisplayID: String] = [:]
+
+    init(geometry: BarGeometry) {
+        self.geometry = geometry
+    }
 
     /// `bar`'s key in what is learned, as `BarKey.magnification` makes it from the display UUIDs known.
     private func learnedKey(of bar: BarLayout) -> String {
@@ -57,23 +64,23 @@ struct BarMagnification {
     }
 
     /// Whether `bar` shows thumbnails that differ in width, as only magnified ones do.
-    static func showsMagnification(_ bar: BarLayout) -> Bool {
+    func showsMagnification(_ bar: BarLayout) -> Bool {
         let widths = bar.buttons.map(\.frame.width)
-        guard bar.frame.height > MissionControlLabels.expandedBarHeight, let widest = widths.max(),
+        guard geometry.showsThumbnails(bar), let widest = widths.max(),
               let narrowest = widths.min()
         else { return false }
-        return widest - narrowest > widthTolerance
+        return widest - narrowest > Self.widthTolerance
     }
 
     /// Whether `bar` shows thumbnails known to magnify: never a bar of names.
     func magnifies(_ bar: BarLayout) -> Bool {
-        bar.frame.height > MissionControlLabels.expandedBarHeight && learned[learnedKey(of: bar)] == .magnifies
+        geometry.showsThumbnails(bar) && learned[learnedKey(of: bar)] == .magnifies
     }
 
     /// Whether `bar`'s thumbnails are read one by one as they resize: thumbnails known to magnify, or not
     /// known yet. Never a bar of names, nor thumbnails known not to magnify.
     func follows(_ bar: BarLayout) -> Bool {
-        bar.frame.height > MissionControlLabels.expandedBarHeight && learned[learnedKey(of: bar)] != .doesNotMagnify
+        geometry.showsThumbnails(bar) && learned[learnedKey(of: bar)] != .doesNotMagnify
     }
 
     /// Learns from `bar` as the Dock reported it in a reading taken at `read`, with the pointer at `pointer`
@@ -86,14 +93,14 @@ struct BarMagnification {
         -> Learned? {
         let key = learnedKey(of: bar)
         let top = bar.screen.minY
-        guard bar.frame.height > MissionControlLabels.expandedBarHeight, let pointer,
+        guard geometry.showsThumbnails(bar), let pointer,
               (top...(top + bar.frame.height)).contains(pointer.y),
               (bar.frame.minX...bar.frame.maxX).contains(pointer.x)
         else {
             evenSince[key] = nil
             return nil
         }
-        if Self.showsMagnification(bar) {
+        if showsMagnification(bar) {
             evenSince[key] = nil
             return settle(key, as: .magnifies)
         }
@@ -121,66 +128,43 @@ struct BarMagnification {
 /// Which of a bar's labels are drawn.
 enum ShownLabels: Equatable {
     case all
-    /// Only the label of the thumbnail at this place, the hovered one on a magnifying bar, and those at the places
-    /// `also`: either side of a gap the pointer is about to cross, and the one it has just left, so whichever macOS
-    /// captions in the frames the pointer is ahead of the labels is covered.
-    case only(Int, also: Set<Int> = [])
+    /// Only the label of the thumbnail at this place, the hovered one on a magnifying bar, or none with the pointer on
+    /// the bar between thumbnails; and those at the places `also`: either side of where the hover is about to pass on,
+    /// and the one it has just left, so whichever macOS captions in the frames the pointer is ahead of the labels is
+    /// covered.
+    case only(Int?, also: Set<Int> = [])
     /// None: the pointer is off a magnifying bar.
     case none
 
     /// How many frames the pointer is ahead of the labels: macOS moves its caption the instant the pointer crosses
-    /// the middle of a gap, and a label drawn from the pointer reaches the screen up to two frames later.
+    /// where the hover passes on, and a label drawn from the pointer reaches the screen up to two frames later.
     static let framesBehind = 2
-    /// The least distance either side of a gap's middle in which a moving pointer shows both thumbnails' labels.
+    /// The least distance either side of where the hover passes on in which a moving pointer shows both thumbnails'
+    /// labels.
     static let leastReach: CGFloat = 3
 
-    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then the hovered thumbnail's, while
-    /// `pointer` (AX coordinates) is within the bar's height; with both thumbnails beside each gap whose middle is
+    /// A bar's labels: all of them, unless its thumbnails `magnifies`. Then, while `geometry` has `pointer` (AX
+    /// coordinates) over the bar, the thumbnail it hovers, if any; with those beside each point the hover passes on
     /// within `reach` of the pointer, and the one at `kept`, which the hover has just left.
     static func on(
-        _ bar: BarLayout, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0, keeping kept: Int? = nil
+        _ bar: BarLayout, geometry: BarGeometry, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0,
+        keeping kept: Int? = nil
     ) -> ShownLabels {
         guard magnifies else { return .all }
-        let top = bar.screen.minY
-        let frames = bar.buttons.map(\.frame)
-        guard let pointer, (top...(top + bar.frame.height)).contains(pointer.y),
-              let place = hoveredThumbnail(frames, at: pointer.x)
-        else { return .none }
-        let near = frames.indices.dropLast().filter { abs(gapMiddle(after: $0, in: frames) - pointer.x) < reach }
-        var also = Set(near.flatMap { [$0, $0 + 1] })
-        if let kept, frames.indices.contains(kept) { also.insert(kept) }
-        also.remove(place)
+        guard let pointer, case .over(let place) = geometry.hover(on: bar, pointer: pointer) else { return .none }
+        let near = geometry.hoverPasses(on: bar).filter { abs($0.x - pointer.x) < reach }
+        var also = Set(near.flatMap { [$0.from, $0.to].compactMap { $0 } })
+        if let kept, bar.buttons.indices.contains(kept) { also.insert(kept) }
+        if let place { also.remove(place) }
         return .only(place, also: also)
     }
 
-    /// How far either side of a gap's middle a pointer moving at `speed` (points a second) shows both thumbnails'
-    /// labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`. None for a
-    /// pointer at rest, which shows only the hovered thumbnail's.
+    /// How far either side of where the hover passes on a pointer moving at `speed` (points a second) shows both
+    /// thumbnails' labels: as far as it moves in `framesBehind` frames of `frameDuration`, and at least `leastReach`.
+    /// None for a pointer at rest, which shows only the hovered thumbnail's.
     static func reach(speed: CGFloat, frameDuration: TimeInterval) -> CGFloat {
         guard speed > 0 else { return 0 }
         return max(leastReach, speed * CGFloat(frameDuration) * CGFloat(framesBehind))
-    }
-
-    /// The thumbnail of `frames`, left to right, whose span out to the middle of the gap on each side
-    /// holds `x`. macOS moves the caption on as the pointer crosses the middle of a gap: from there on it
-    /// is the next thumbnail's. The end thumbnails' spans reach as far outwards, half the bar's gap past their
-    /// outer edges; past those, none.
-    static func hoveredThumbnail(_ frames: [CGRect], at x: CGFloat) -> Int? {
-        guard let first = frames.first, let last = frames.last,
-              first.minX - gap(frames.prefix(2)) / 2 <= x, x < last.maxX + gap(frames.suffix(2)) / 2
-        else { return nil }
-        return frames.indices.dropLast().first { x < gapMiddle(after: $0, in: frames) } ?? frames.endIndex - 1
-    }
-
-    /// The middle of the gap between the thumbnail at `index` of `frames` and the next.
-    private static func gapMiddle(after index: Int, in frames: [CGRect]) -> CGFloat {
-        (frames[index].maxX + frames[index + 1].minX) / 2
-    }
-
-    /// The gap between the two thumbnails of `pair`: none for a lone thumbnail.
-    private static func gap(_ pair: ArraySlice<CGRect>) -> CGFloat {
-        guard pair.count == 2, let left = pair.first, let right = pair.last else { return 0 }
-        return max(0, right.minX - left.maxX)
     }
 
     /// The hovered thumbnail's place, on a magnifying bar.
@@ -189,10 +173,16 @@ enum ShownLabels: Equatable {
         return place
     }
 
+    /// Whether the pointer is over a magnifying bar, on a thumbnail or between them.
+    var isOverBar: Bool {
+        guard case .only = self else { return false }
+        return true
+    }
+
     /// Every place whose label is drawn on a magnifying bar, left to right.
     var places: [Int] {
         guard case .only(let place, let also) = self else { return [] }
-        return also.union([place]).sorted()
+        return also.union(place.map { [$0] } ?? []).sorted()
     }
 
     func shows(_ caption: Caption) -> Bool {
@@ -240,12 +230,18 @@ struct HoverTrail: Equatable {
     private(set) var left: Int?
     private(set) var leftAt: TimeInterval = 0
 
-    /// Notes `place` hovered, or none, in the frame reaching the screen at `time`. The hover moving on to another
-    /// thumbnail keeps the one it left; moving off the thumbnails keeps none.
-    mutating func note(_ place: Int?, at time: TimeInterval) {
+    /// Notes `place` hovered, or none, in the frame reaching the screen at `time`, the pointer `overBar` or not. The
+    /// hover moving on from a thumbnail, to the next or into a gap of the bar, keeps the one it left, and goes on
+    /// keeping it as it passes from the gap onto a thumbnail; moving off the bar keeps none.
+    mutating func note(_ place: Int?, overBar: Bool, at time: TimeInterval) {
         guard place != hovered else { return }
-        left = place == nil ? nil : hovered
-        leftAt = time
+        if !overBar {
+            left = nil
+            leftAt = time
+        } else if let hovered {
+            left = hovered
+            leftAt = time
+        }
         hovered = place
     }
 

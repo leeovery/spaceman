@@ -30,12 +30,13 @@ final class DockTraceHarness: TraceRun {
     private var stripCapturesDone = 0
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
-    /// them, drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, and
-    /// the labels turned on when the trace starts unless not `on`.
+    /// them, drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, the
+    /// labels turned on when the trace starts unless not `on`, and the tracker and its reader asking `geometry`, if
+    /// given, where the Dock puts the bars' parts.
     init(
         defaults: UserDefaults, desktops: Int, style: MissionControlLabelStyle,
         screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4, frameRate: Double = 60,
-        windowServerTells: Bool = true, on: Bool = true
+        windowServerTells: Bool = true, on: Bool = true, geometry: BarGeometry? = nil
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.labelStyle = style
@@ -50,12 +51,14 @@ final class DockTraceHarness: TraceRun {
             (CaptionLooks.screenKey(screen.frame), index == 0 ? "hills" : "sea")
         })
         super.init(system: system, frameRate: frameRate)
+        if let geometry { environment.geometry = geometry }
         dock = FakeDockReader(
             now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
             storedNames: { system.storedNames })
         dock.onRead = { [log] in log.call($0) }
         dock.seconds = { [log] in log.seconds($0) }
         environment.showsMissionControl = { [dock] _ in dock.answersMissionControl }
+        dock.geometry = environment.geometry
         for (display, shown) in spaces {
             if let current = shown.first(where: system.currentSpaceIDs.contains) { dock.select(current, on: display) }
         }
@@ -151,7 +154,7 @@ final class DockTraceHarness: TraceRun {
     /// within `closeCornerReach` of that thumbnail's corner, as the Dock shows it at rest.
     func clickCloseButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
         wait(until: ms)
-        let reach = MissionControlLabels.closeCornerReach
+        let reach = DockGeometry.closeCornerReach
         guard let bar = restingThumbnails(on: screen), bar.frames.indices.contains(place),
               abs(pointer.x - bar.frames[place].minX) <= reach, abs(pointer.y - bar.frames[place].minY) <= reach
         else {

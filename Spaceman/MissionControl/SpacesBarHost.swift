@@ -40,6 +40,20 @@ enum SpacesBarHost {
         }
     }
 
+    /// Where the host puts the bar's captions, thumbnails and buttons, with any tuning of it read from `defaults`, and
+    /// each answer asked that isn't yet measured on it told to `report`, with the step that films it.
+    func geometry(
+        tunedBy defaults: UserDefaults,
+        reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
+            WindowManagerGeometry.flagUnmeasured($0, step: $1)
+        }
+    ) -> BarGeometry {
+        switch self {
+        case .dock: return DockGeometry()
+        case .windowManager: return WindowManagerGeometry(tuning: defaults, reportUnmeasured: report)
+        }
+    }
+
     /// The host's Spaces Bars, found from its app's element: the Dock's as the debug probe finds them, WindowManager's
     /// as the poll does. Any thread.
     func bars(in app: AXUIElement) -> [AXUIElement] {

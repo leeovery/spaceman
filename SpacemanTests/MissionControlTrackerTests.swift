@@ -472,6 +472,8 @@ final class MissionControlTrackerTests: XCTestCase {
             XCTAssertEqual(live.features, host.features)
         }
         XCTAssertEqual(TrackerEnvironment.live.host, .current)
+        XCTAssertTrue(TrackerEnvironment.live(on: .dock).geometry is DockGeometry)
+        XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).geometry is WindowManagerGeometry)
         // Without the native look, whatever was chosen.
         let windowManager = TrackerEnvironment.live(on: .windowManager)
         XCTAssertEqual(windowManager.labelStyle(), .spaceColors)
@@ -519,6 +521,47 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(overlay.renders.count, 1)
         XCTAssertFalse(overlay.isShowing)
         XCTAssertFalse(labels.isTracking)
+    }
+
+    /// The poll places the labels by the geometry the environment hands the tracker, here tuned 40pt below each
+    /// button's centre, not by its host's own.
+    func testAPollPlacesTheLabelsByTheEnvironmentsGeometry() throws {
+        let windowManager = SpacesBarHost.windowManager.bundleID
+        system.runningApps[windowManager] = 4343
+        system.spaceOrder = [try XCTUnwrap(FakeSystem.screen.uuid): ["1"]]
+        let bar = FakeSystem.element(4343)
+        let tuningSuite = suiteName + ".geometry"
+        let tuning = try XCTUnwrap(UserDefaults(suiteName: tuningSuite))
+        defer { tuning.removePersistentDomain(forName: tuningSuite) }
+        tuning.set(40.0, forKey: "missionControlCaptionOffset")
+        let labels = makeLabels(host: .windowManager) { environment in
+            environment.spacesBars = { _ in [bar] }
+            environment.barButtons = { _ in [(bar, CGRect(x: 1000, y: -32.5, width: 190, height: 129), "Desktop 1")] }
+            environment.geometry = WindowManagerGeometry(tuning: tuning) {
+                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+            }
+        }
+        labels.start()
+
+        system.polls.first?.poll()
+        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre), [CGPoint(x: 1000, y: 7.5)])
+    }
+
+    /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them: the very one
+    /// the environment hands the tracker, not its host's.
+    func testTheTrackersMagnificationTellsBarsByTheEnvironmentsGeometry() {
+        let geometry = SpyGeometry()
+        let labels = makeLabels { $0.geometry = geometry }
+        XCTAssertIdentical(labels.magnification.geometry as? SpyGeometry, geometry)
+    }
+
+    /// A fake WindowManager asked an answer not yet measured fails the test that asked, not the whole run.
+    func testAnUnmeasuredAnswerAskedOfTheFakesFailsOnlyItsTest() {
+        system.host = .windowManager
+        let geometry = system.environment().geometry
+        XCTExpectFailure("WindowManager's travel is not yet measured") {
+            XCTAssertEqual(geometry.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)), 146)
+        }
     }
 
     func testAnEndedDockIsLookedForAfresh() {

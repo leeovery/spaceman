@@ -12,9 +12,9 @@ import XCTest
 @testable import Spaceman
 
 /// How the Dock lays a screen's Spaces Bar out on macOS 26, and where each figure comes from: measured on the owner's
-/// 2560x1440 primary and 1728x1117 built-in displays, as `MissionControlLabelsTests` and `DockMotion` record, or
-/// invented where nothing was measured.
-struct DockGeometry {
+/// 2560x1440 primary and 1728x1117 built-in displays, as `BarGeometryTests`, `MissionControlLabelsTests` and
+/// `DockMotion` record, or invented where nothing was measured.
+struct DockMeasures {
     /// The bar of names' height (measured), and how far below the bar's top its captions' middles sit.
     let namesHeight: CGFloat
     let namesCaptionY: CGFloat
@@ -39,7 +39,7 @@ struct DockGeometry {
     /// down onto a magnified thumbnail, to 136, is about the 112pt `DockMotion.growCaptions` was filmed riding; the
     /// thumbnails' bar 146pt (measured); 16, 15 and 14 thumbnails as measured; at most as wide as at 14 (invented);
     /// magnified to 164 with neighbours at 104 (measured at 16, held at every number, invented).
-    static let primary = DockGeometry(
+    static let primary = DockMeasures(
         namesHeight: 40, namesCaptionY: 20, thumbnailsHeight: 146,
         measuredWidths: [16: (127, 152), 15: (135, 162), 14: (145, 174)], widestThumbnail: 145,
         magnifiedWidths: { _ in (164, 104) })
@@ -49,21 +49,21 @@ struct DockGeometry {
 
     /// The built-in's: its names row 72pt and its thumbnails' bar 164pt (both measured); the rest invented, as on the
     /// primary: captions 20pt above the names row's foot, thumbnails filling the screen as there, at most 140 wide
-    /// (`testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
-    /// primary's measurements, 107 with neighbours at 68 for the 83 of 16.
-    static let builtIn = DockGeometry(
+    /// (`BarGeometryTests.testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width:
+    /// scaled from the primary's measurements, 107 with neighbours at 68 for the 83 of 16.
+    static let builtIn = DockMeasures(
         namesHeight: 72, namesCaptionY: 52, thumbnailsHeight: 164, measuredWidths: [:], widestThumbnail: 140,
         magnifiedWidths: { width in
             ((width * measuredMagnification.magnified).rounded(), (width * measuredMagnification.beside).rounded())
         })
 
-    static func of(_ screen: ScreenInfo) -> DockGeometry {
+    static func of(_ screen: ScreenInfo) -> DockMeasures {
         screen.frame.width == 2560 ? primary : builtIn
     }
 }
 
 /// A Spaces Bar on one of the fake system's screens as the Dock lays it out on macOS 26: a row of names, or
-/// thumbnails across the screen, magnified about the hovered one where the bar magnifies, as `DockGeometry` has them.
+/// thumbnails across the screen, magnified about the hovered one where the bar magnifies, as `DockMeasures` has them.
 /// Thumbnails stand centred down the bar, as tall for their width as their screen, as filmed (`plateCeiling`).
 struct DockBar: CustomStringConvertible {
     let screen: ScreenInfo
@@ -87,7 +87,7 @@ struct DockBar: CustomStringConvertible {
         DockBar(screen: screen, count: count, expanded: true, dx: dx, magnified: magnified)
     }
 
-    var geometry: DockGeometry { .of(screen) }
+    var measures: DockMeasures { .of(screen) }
     var frame: CGRect { screen.frame }
 
     var description: String {
@@ -99,19 +99,19 @@ struct DockBar: CustomStringConvertible {
                 + " untitled")
     }
 
-    var height: CGFloat { expanded ? geometry.thumbnailsHeight : geometry.namesHeight }
+    var height: CGFloat { expanded ? measures.thumbnailsHeight : measures.namesHeight }
 
     /// The thumbnails' width and pitch: as measured for as many, else filling the screen, no wider than they grow.
     var thumbnailWidth: CGFloat {
-        if let measured = geometry.measuredWidths[count] { return measured.width }
-        let filling = (frame.width - 2 * DockGeometry.fullMargin)
-            / (CGFloat(count) + CGFloat(count - 1) * DockGeometry.gapRatio)
-        return min(geometry.widestThumbnail, filling.rounded())
+        if let measured = measures.measuredWidths[count] { return measured.width }
+        let filling = (frame.width - 2 * DockMeasures.fullMargin)
+            / (CGFloat(count) + CGFloat(count - 1) * DockMeasures.gapRatio)
+        return min(measures.widestThumbnail, filling.rounded())
     }
 
     var pitch: CGFloat {
-        guard expanded else { return DockGeometry.namesPitch }
-        return geometry.measuredWidths[count]?.pitch ?? (thumbnailWidth * (1 + DockGeometry.gapRatio)).rounded()
+        guard expanded else { return DockMeasures.namesPitch }
+        return measures.measuredWidths[count]?.pitch ?? (thumbnailWidth * (1 + DockMeasures.gapRatio)).rounded()
     }
 
     /// The middle of the thumbnail or name at `place`.
@@ -121,7 +121,7 @@ struct DockBar: CustomStringConvertible {
 
     /// Where the pointer reaches the name at `place`, or the middle of the thumbnail there.
     func point(at place: Int) -> CGPoint {
-        CGPoint(x: middle(of: place), y: frame.minY + (expanded ? height / 2 : geometry.namesCaptionY))
+        CGPoint(x: middle(of: place), y: frame.minY + (expanded ? height / 2 : measures.namesCaptionY))
     }
 
     /// Each thumbnail's or name's frame, with the bar at rest. A name's sits above its caption, as
@@ -129,14 +129,14 @@ struct DockBar: CustomStringConvertible {
     var frames: [CGRect] {
         (0..<count).map { place in
             guard expanded else {
-                let size = DockGeometry.nameSize
-                let bottom = frame.minY + geometry.namesCaptionY - 18 - FakeText.labelHeight / 2
+                let size = DockMeasures.nameSize
+                let bottom = frame.minY + measures.namesCaptionY - 18 - FakeText.labelHeight / 2
                 return CGRect(x: middle(of: place) - size.width / 2, y: bottom - size.height, width: size.width,
                               height: size.height)
             }
             var width = thumbnailWidth
             if let magnified {
-                let widths = geometry.magnifiedWidths(width)
+                let widths = measures.magnifiedWidths(width)
                 if place == magnified { width = widths.magnified }
                 if abs(place - magnified) == 1 { width = widths.beside }
             }
@@ -149,7 +149,7 @@ struct DockBar: CustomStringConvertible {
     /// How far below its screen's top the caption of the thumbnail or name at `place` sits, as `captionCentre`
     /// places it under the frame the Dock gives it.
     func captionY(at place: Int) -> CGFloat {
-        MissionControlLabels.captionCentre(below: frames[place], labelHeight: FakeText.labelHeight).y - frame.minY
+        DockGeometry().captionCentre(below: frames[place], labelHeight: FakeText.labelHeight).y - frame.minY
     }
 
     /// How far below `screen`'s top a capture's look of a names-row caption starts: 25pt tall about the caption.
@@ -198,13 +198,13 @@ struct DockBar: CustomStringConvertible {
 
     /// The bar as the Dock reader measures it with the bar `retraction` of its height off the screen, macOS listing
     /// `spaces` on its display, its captions matched as a session labelling unnamed spaces or not matches them, and
-    /// why they match none, as `dockCaptions(_:screen:)` matches them: against every space of the display, none when
+    /// why they match none, as `captions(_:screen:)` matches them: against every space of the display, none when
     /// the Dock shows more or fewer. Each thumbnail is the element `element` gives the space at its place in the
     /// Dock's own list, `shows`, which is macOS's but while the Dock catches up with it, one past those the element
     /// of its place, so a reader can follow it as the Dock moves it.
     func measured(
         spaces: [String], shows: [String]? = nil, retraction: CGFloat = 0, labelsUnnamed: Bool,
-        storedNames: [String: SpaceNameInfo], element: (String) -> AXUIElement
+        storedNames: [String: SpaceNameInfo], geometry: BarGeometry = DockGeometry(), element: (String) -> AXUIElement
     ) -> (layout: BarLayout, mismatch: String?) {
         let lift = retraction * height
         let shown = shows ?? spaces
@@ -213,8 +213,8 @@ struct DockBar: CustomStringConvertible {
             return (element(key), frame.offsetBy(dx: 0, dy: -lift),
                     untitled.contains(place) ? "" : "Desktop \(place + 1)")
         }
-        let matched = MissionControlLabels.dockCaptions(
-            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+        let matched = MissionControlLabels.captions(
+            found, spaceIDs: spaces, labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry,
             labelHeight: FakeText.labelHeight)
         let layout = BarLayout(
             bar: nil, firstButton: found.first?.element,
@@ -315,6 +315,8 @@ final class FakeDockReader: BarReader {
     private var lastLag: TimeInterval?
     /// Each thumbnail's element, by the space it shows.
     private var elements: [String: AXUIElement] = [:]
+    /// Where the bars' parts are as the reader places them: the tracker's geometry, as the Dock reader is given it.
+    var geometry: BarGeometry = DockGeometry()
 
     /// A reader of a Dock at `now`, showing each display's `spaces`, named as `storedNames`.
     init(
@@ -496,7 +498,7 @@ final class FakeDockReader: BarReader {
             let frames = layout.buttons.map { Self.frame(of: $0.element, in: now) }
             guard let followed = layout.following(
                 count: now.buttons.count, frames: frames.contains(nil) ? nil : frames.compactMap { $0 },
-                labelHeight: FakeText.labelHeight)
+                geometry: geometry, labelHeight: FakeText.labelHeight)
             else { return false }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -519,7 +521,7 @@ final class FakeDockReader: BarReader {
             else { return nil }
             return bar.measured(spaces: spaces(screen.displayID), shows: shown.lists[screen.displayID],
                                 retraction: shown.retraction, labelsUnnamed: labelsUnnamed,
-                                storedNames: storedNames(), element: element(for:))
+                                storedNames: storedNames(), geometry: geometry, element: element(for:))
         }
     }
 
