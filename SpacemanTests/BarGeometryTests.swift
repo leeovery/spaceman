@@ -315,17 +315,30 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - WindowManager: answers not yet measured
 
-    /// WindowManager's geometry with each answer not yet measured noted in `reports`, in place of the assertion that
-    /// would stop the test.
-    private func unmeasured(_ reports: @escaping (String, String) -> Void) -> WindowManagerGeometry {
-        WindowManagerGeometry(tuning: defaults, reportUnmeasured: reports)
+    /// What WindowManager's geometry reports, from whichever thread asks.
+    private final class Reports: @unchecked Sendable {
+        private let lock = NSLock()
+        private var reports: [String] = []
+
+        var all: [String] {
+            lock.lock()
+            defer { lock.unlock() }
+            return reports
+        }
+
+        func note(_ answer: String, step: String) {
+            lock.lock()
+            reports.append("\(answer) until \(step)")
+            lock.unlock()
+        }
     }
 
-    /// `answer` from WindowManager's geometry, and what was reported asking it: each answer once, with its step.
+    /// `answer` from WindowManager's geometry, and what was reported asking it, in place of the assertion that would
+    /// stop the test: each answer once, with its step.
     private func failSafe<Answer>(_ answer: (WindowManagerGeometry) -> Answer) -> (Answer, [String]) {
-        var reports: [String] = []
-        let value = answer(unmeasured { reports.append("\($0) until \($1)") })
-        return (value, reports)
+        let reports = Reports()
+        let value = answer(WindowManagerGeometry(tuning: defaults) { reports.note($0, step: $1) })
+        return (value, reports.all)
     }
 
     private var namesRow: BarLayout { bar(height: 40, frames: namesAt15) }

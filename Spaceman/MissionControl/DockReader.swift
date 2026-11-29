@@ -17,8 +17,8 @@ final class DockReader: BarReader {
     private let condition = NSCondition()
     /// The height of one label, which places each caption below its thumbnail.
     private let labelHeight: CGFloat
-    /// Where the Dock, whose bars it reads, puts their parts.
-    private let geometry: BarGeometry = DockGeometry()
+    /// Where the host of the bars it reads puts their parts: the tracker's own, so a reading and its drawing agree.
+    private let geometry: BarGeometry
 
     // Guarded by `condition`.
     private var reading = BarReading()
@@ -40,9 +40,11 @@ final class DockReader: BarReader {
     /// Asked to measure everything at the next reading, whether due or not. Guarded by `condition`.
     private var measureRequested = false
 
-    /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread.
-    init(labelHeight: CGFloat) {
+    /// A reader placing captions below thumbnails for labels `labelHeight` tall, as measured on the main thread, as
+    /// `geometry` places them.
+    init(labelHeight: CGFloat, geometry: BarGeometry) {
         self.labelHeight = labelHeight
+        self.geometry = geometry
     }
 
     /// Starts a Mission Control session, forgetting the last one's readings. `labelsUnnamed` gives

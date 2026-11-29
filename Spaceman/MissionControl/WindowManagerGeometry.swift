@@ -18,9 +18,10 @@ import AppKit
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
-    let tuning: UserDefaults
+    // Read from any thread: UserDefaults is thread-safe, as Apple documents, though not marked Sendable.
+    nonisolated(unsafe) let tuning: UserDefaults
     /// Told of each answer asked for that isn't yet measured, and the step that films it.
-    var reportUnmeasured: (_ answer: String, _ step: String) -> Void = Self.flagUnmeasured
+    var reportUnmeasured: @Sendable (_ answer: String, _ step: String) -> Void = { flagUnmeasured($0, step: $1) }
 
     /// How far below a button's centre its caption sits, measured by ActiveSpace on macOS 27.0.
     static let captionDrop: CGFloat = 53

@@ -20,7 +20,7 @@ import AppKit
 /// containment are right everywhere. So is any correction of where a host's Accessibility puts its thumbnails against
 /// where they show, such as WindowManager's at 15 desktops: there the film has them at AX − (0.25 + 0.5·n) for Desktop
 /// n, which its reader corrects in step B1.
-protocol BarGeometry {
+protocol BarGeometry: Sendable {
 
     // MARK: Captions
 

@@ -254,7 +254,8 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: DockReader(labelHeight: environment.textMetrics.labelHeight), clock: FrameClock())
+            reader: DockReader(labelHeight: environment.textMetrics.labelHeight, geometry: environment.geometry),
+            clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(
