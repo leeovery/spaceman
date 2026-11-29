@@ -35,8 +35,8 @@ final class SpyGeometry: BarGeometry, @unchecked Sendable {
         return answer()
     }
 
-    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint] {
-        noted { answering.captionCentres(below: frames, labelHeight: labelHeight) }
+    func captionCentres(below frames: [CGRect], on bar: CGRect, labelHeight: CGFloat) -> [CGPoint] {
+        noted { answering.captionCentres(below: frames, on: bar, labelHeight: labelHeight) }
     }
 
     func plateCeiling(underThumbnailWidth thumbnailWidth: CGFloat, barHeight: CGFloat, screen: CGSize, current: Bool)

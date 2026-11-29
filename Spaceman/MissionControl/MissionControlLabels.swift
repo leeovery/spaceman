@@ -46,13 +46,13 @@ final class MissionControlLabels {
 
     var lastMismatch: String?
     var lastOutcome: String?
-    /// Whether the poll has the bars' labels drawn at rest.
-    var showingRestingLabels = false
 
     // Tracking: from when Mission Control appears until it is gone, the labels are drawn every
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
+    /// When tracking last ended, which an event announcing Mission Control's start and end alike is told apart by.
+    var trackingEndedAt: TimeInterval?
     /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
     var restingLayouts: [BarLayout] = []

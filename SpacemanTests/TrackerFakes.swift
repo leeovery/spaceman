@@ -82,8 +82,6 @@ final class FakeSystem {
     var host = SpacesBarHost.dock
     /// The apps running, by bundle ID, with their processes.
     var runningApps = [SpacesBarHost.dock.bundleID: dockPID]
-    /// Whether every display shows the same spaces, as when mirrored.
-    var displaysShareSpaces = false
     var mouseLocation = NSPoint(x: 1280, y: 720)
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
@@ -124,6 +122,8 @@ final class FakeSystem {
     /// Each poll scheduled, run only when the test runs it.
     private(set) var polls: [Poll] = []
     private(set) var windowServerHandler: WindowServerEvents.Handler?
+    /// The event types the handler was handed for.
+    private(set) var windowServerTypes: [Int32] = []
     private(set) var screenRecordingRequests = 0
     private(set) var recorderStarts = 0
     private(set) var recorderStops = 0
@@ -156,7 +156,6 @@ final class FakeSystem {
             screens: { [unowned self] in self.screens },
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
-            displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
             source: source,
             defaults: defaults,
             grantedStyle: { [unowned self] in self.grantedStyle },
@@ -193,7 +192,8 @@ final class FakeSystem {
                 self.polls.append(Poll(interval: interval, since: self.now, poll: poll))
                 return { [unowned self] in self.polls[index].stopped = true }
             },
-            observeWindowServer: { [unowned self] handler in
+            observeWindowServer: { [unowned self] types, handler in
+                self.windowServerTypes = types
                 self.windowServerHandler = handler
                 return self.takesWindowServerEvents
             },

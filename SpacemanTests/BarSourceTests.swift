@@ -54,8 +54,10 @@ final class BarSourceTests: XCTestCase {
         }
     }
 
-    func testWindowManagerHasNoFeatureOnUntilEachIsFilmed() {
-        XCTAssertEqual(windowManager.features, [])
+    /// WindowManager is tracked every frame and listened for; its swipes, clicks, drags and native look wait for
+    /// their films.
+    func testWindowManagerHasOnlyTrackingAndItsEventsOnUntilTheRestIsFilmed() {
+        XCTAssertEqual(windowManager.features, [.perFrameTracking, .windowServerEvents])
     }
 
     /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
@@ -63,6 +65,36 @@ final class BarSourceTests: XCTestCase {
         for source in [BarSource.dock(), windowManager] where !source.features.isEmpty {
             XCTAssertTrue(source.features.contains(.perFrameTracking), "\(source.bundleID) has features without it")
         }
+    }
+
+    // MARK: - Mission Control's events
+
+    /// The Dock announces Mission Control's start and its end, every open among them; WindowManager one event for
+    /// both, filmed for some opens only.
+    func testEachHostsSourceCarriesTheEventsItsMissionControlIsAnnouncedBy() {
+        XCTAssertEqual(BarSource.dock().events.types, [1327, 1328])
+        XCTAssertTrue(BarSource.dock().events.announcesEveryOpen)
+        XCTAssertEqual(windowManager.events.types, [1508])
+        XCTAssertFalse(windowManager.events.announcesEveryOpen)
+    }
+
+    /// The Dock's events say what they announce whether Mission Control shows or not.
+    func testAStartAndAnEndAreAnnouncedByTheirOwnEvents() {
+        let dock = MissionControlEvents.dock
+        for showing in [false, true] {
+            XCTAssertEqual(dock.announced(by: 1327, showing: showing), .began)
+            XCTAssertEqual(dock.announced(by: 1328, showing: showing), .ended)
+            XCTAssertNil(dock.announced(by: 1508, showing: showing))
+        }
+    }
+
+    /// WindowManager's one event announces Mission Control opening while it doesn't show, and closing while it does.
+    func testOneEventForBothIsToldApartByWhetherMissionControlShows() {
+        let windowManager = MissionControlEvents.windowManager
+        XCTAssertEqual(windowManager.announced(by: 1508, showing: false), .began)
+        XCTAssertEqual(windowManager.announced(by: 1508, showing: true), .ended)
+        XCTAssertNil(windowManager.announced(by: 1327, showing: false))
+        XCTAssertNil(windowManager.announced(by: 1328, showing: true))
     }
 
     // MARK: - Reader
@@ -73,34 +105,40 @@ final class BarSourceTests: XCTestCase {
         XCTAssertEqual(windowManager.measureInterval, 0.5)
     }
 
-    /// Each host's source reads its bars through the one Accessibility it was made with: the poll's finding of the
-    /// bars, its look for Mission Control and its listing of a bar's buttons all ask it, as the reader does.
-    func testEachHostsSourceFindsAndListsItsBarsThroughItsOwnAccessibility() {
-        let app = FakeSystem.element(4343), bar = FakeSystem.element(4344)
+    /// Each host's source looks for Mission Control through the one Accessibility it was made with, as the reader
+    /// reads the bars through it.
+    func testEachHostsSourceLooksForMissionControlThroughItsOwnAccessibility() {
+        let app = FakeSystem.element(4343)
         let makers: [(AXClient) -> BarSource] = [
             { BarSource.dock(through: $0) }, { BarSource.windowManager(tunedBy: self.defaults, through: $0) },
         ]
         for make in makers {
             let ax = NotingAccessibility()
             let source = make(ax)
-            _ = source.bars(in: app)
             _ = source.showsMissionControl(in: app)
-            _ = source.buttons(in: bar)
-            let asked = ax.childrenAsked.map { $0 === app ? "app" : $0 === bar ? "bar" : "other" }
-            XCTAssertEqual(asked.first, "app", source.bundleID)
-            XCTAssertEqual(asked.last, "bar", source.bundleID)
+            XCTAssertEqual(ax.childrenAsked.map { $0 === app }, [true], source.bundleID)
         }
     }
 
-    /// The Dock's source makes the reader; WindowManager's makes none until B1a gives it one.
-    func testTheDocksSourceMakesAReaderAndWindowManagersNone() throws {
-        let make = try XCTUnwrap(BarSource.dock().makeReader)
-        XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is SpacesBarReader)
-        XCTAssertNil(windowManager.makeReader)
+    /// Each host's source makes the one reader, which reads its bars as the source has them.
+    func testEachHostsSourceMakesTheSpacesBarReader() throws {
+        for source in [BarSource.dock(), windowManager] {
+            let make = try XCTUnwrap(source.makeReader, source.bundleID)
+            XCTAssertTrue(make(FakeSystem(defaults: defaults).environment()) is SpacesBarReader, source.bundleID)
+        }
     }
 
-    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
-    /// B1a gives WindowManager its reader before B1b turns tracking on.
+    /// The Dock's frames are rects already; WindowManager's are turned from centres, and moved at 15.
+    func testEachHostsSourceNormalisesItsFramesAsItsAccessibilityGivesThem() {
+        let raw = CGRect(x: 144, y: 77.5, width: 160.27, height: 108.81)
+        let bar = CGRect(x: 0, y: 0, width: 2560, height: 146)
+        XCTAssertEqual(BarSource.dock().normaliser.rects(of: [raw], on: bar), [raw])
+        XCTAssertEqual(windowManager.normaliser.rects(of: [raw], on: bar),
+                       RowNormaliser.windowManager.rects(of: [raw], on: bar))
+        XCTAssertNotEqual(windowManager.normaliser.rects(of: [raw], on: bar), [raw])
+    }
+
+    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track.
     func testEveryHostThatTracksPerFrameHasAReader() {
         for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
             XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")

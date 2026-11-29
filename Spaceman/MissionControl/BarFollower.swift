@@ -195,7 +195,7 @@ struct BarFollower {
             let raw = list?.buttons ?? []
             let rects = normaliser.rects(of: raw.map(\.frame), on: barFrame)
             let found = zip(raw, rects).map { button, frame -> AXButton in (button.element, frame, button.title) }
-            let result = matcher.captions(found, on: screen, labelsUnnamed: subject.labelsUnnamed)
+            let result = matcher.captions(found, in: barFrame, on: screen, labelsUnnamed: subject.labelsUnnamed)
             mismatch = result.mismatch ?? mismatch
             measured.append(BarLayout(
                 bar: bar,

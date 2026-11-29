@@ -3,7 +3,7 @@
 //  Spaceman
 //
 //  The spaces as the window server has them, for the Mission Control labels: each display's in the order Mission
-//  Control shows them, each display's current one, whether the displays share theirs, and a screen's display UUID.
+//  Control shows them, each display's current one, and a screen's display UUID.
 //
 
 import AppKit
@@ -18,14 +18,6 @@ enum SpaceOrder {
         return Set(displays.compactMap { display in
             (display["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? Int
         }.map(String.init))
-    }
-
-    /// Whether every display shows the same spaces, as when Displays have separate Spaces is off.
-    static func displaysShareSpaces() -> Bool {
-        let conn = _CGSDefaultConnection()
-        guard let spacesRef = CGSCopyManagedDisplaySpaces(conn) else { return false }
-        let spaces = spacesRef.takeRetainedValue() as? [[String: Any]]
-        return spaces?.count == 1
     }
 
     /// Returns ManagedSpaceIDs (as strings) for the display with `displayUUID`, in visual order.

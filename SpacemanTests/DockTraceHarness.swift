@@ -106,25 +106,13 @@ final class DockTraceHarness: TraceRun {
         }
     }
 
-    // MARK: The window server, the pointer and the trackpad
+    // MARK: The window server, clicks and the trackpad
 
     /// The window server posting Mission Control's start, or its end, `ms` in.
     func windowServer(_ type: Int32, at ms: Double) {
         wait(until: ms)
         let name = type == WindowServerEvents.missionControlBegan ? "began" : "ended"
         step("window server \(type), Mission Control \(name)") { system.post(type) }
-    }
-
-    /// The pointer, in Accessibility's coordinates: y down from the first screen's top.
-    var pointer: CGPoint {
-        environment.axMouseLocation()
-    }
-
-    func movePointer(to point: CGPoint, at ms: Double) {
-        wait(until: ms)
-        step("pointer to \(TraceLog.number(point.x, 0)),\(TraceLog.number(point.y, 0))") {
-            system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
-        }
     }
 
     /// A press and release where the pointer is.

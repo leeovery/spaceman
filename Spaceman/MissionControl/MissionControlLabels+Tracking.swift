@@ -2,9 +2,9 @@
 //  MissionControlLabels+Tracking.swift
 //  Spaceman
 //
-//  Turning the labels on and off and resetting them; the poll that looks for Mission Control while it is closed,
-//  drawing the bars at rest where tracking is off; and tracking from when Mission Control appears until it is gone:
-//  each display frame's tick, and the labels drawn where it puts them.
+//  Turning the labels on and off and resetting them; the poll that looks for Mission Control while it is closed; and
+//  tracking from when Mission Control appears until it is gone: each display frame's tick, and the labels drawn where
+//  it puts them.
 //
 
 import AppKit
@@ -35,8 +35,9 @@ extension MissionControlLabels {
     func start() {
         guard !isRunning else { return }
         if environment.source.features.contains(.windowServerEvents) { observeWindowServer() }
-        // The events catch only the opens that tracking follows: a poll drawing the bars at rest keeps its pace.
-        let eventBacked = seesMissionControlBegin && environment.source.features.contains(.perFrameTracking)
+        // The poll is a safety net only where tracking follows the opens and the events announce every one of them.
+        let eventBacked = seesMissionControlBegin && environment.source.events.announcesEveryOpen
+            && environment.source.features.contains(.perFrameTracking)
         let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readBackgroundsIfDue()
@@ -73,7 +74,6 @@ extension MissionControlLabels {
         namesRows = [:]
         closedBackgrounds = [:]
         closedBackgroundsReadAt = nil
-        showingRestingLabels = false
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
@@ -87,8 +87,8 @@ extension MissionControlLabels {
 
     // MARK: - Poll
 
-    /// Looks for Mission Control while it is closed. With per-frame tracking, the host's Mission Control starts
-    /// tracking, which then runs every display frame until the bar is gone; without it, the bars are drawn here.
+    /// Looks for Mission Control while it is closed: the host's Mission Control starts tracking, which then runs every
+    /// display frame until the bar is gone. Without per-frame tracking nothing is drawn.
     private func poll() {
         guard environment.isTrusted() else {
             logOutcome("Not trusted for Accessibility")
@@ -100,15 +100,8 @@ extension MissionControlLabels {
         // Listening for swipes needs Accessibility, which may have been granted since launch.
         if environment.source.features.contains(.swipes) { swipe.start() }
 
-        let tracksPerFrame = environment.source.features.contains(.perFrameTracking)
-        if !tracksPerFrame, let app = apps.appElement(environment.source.bundleID), drawRestingBars(in: app) { return }
-        if showingRestingLabels {
-            showingRestingLabels = false
-            overlay.hide()
-        }
-
-        if tracksPerFrame, let app = apps.appElement(environment.source.bundleID),
-           environment.source.showsMissionControl(in: app) {
+        if environment.source.features.contains(.perFrameTracking),
+           let app = apps.appElement(environment.source.bundleID), environment.source.showsMissionControl(in: app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
@@ -116,31 +109,11 @@ extension MissionControlLabels {
         }
     }
 
-    /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
-    /// there were any.
-    private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.source.bars(in: app)
-        guard !bars.isEmpty else { return false }
-        if !showingRestingLabels { lastMismatch = nil }
-        let screens = environment.screens()
-        let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
-        var labels: [MissionControlLabel] = []
-        for bar in bars {
-            for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
-                guard let screen = screens.first(where: { $0.frame.contains(caption.centre) }) ?? screens.first
-                else { continue }
-                labels.append(Self.label(for: caption, centre: caption.centre, screen: screen.frame, look: nil))
-            }
-        }
-        logOutcome("Spaces Bar found, \(labels.count) labels shown")
-        overlay.render(labels, retraction: 0, slide: nil, redrawing: false, held: [])
-        showingRestingLabels = true
-        return true
-    }
-
     // MARK: - Tracking, from Mission Control appearing until it is gone
 
-    func beginTracking() {
+    /// Starts following Mission Control every display frame, its open `announcedAt` the window server's event where
+    /// one started it: a hidden open is hidden from then, or else from now.
+    func beginTracking(announcedAt announced: TimeInterval? = nil) {
         let bundleID = environment.source.bundleID
         guard !isTracking, environment.source.features.contains(.perFrameTracking), let reader, environment.isTrusted(),
               apps.appElement(bundleID) != nil, let pid = apps.keptPID(of: bundleID)
@@ -148,8 +121,9 @@ extension MissionControlLabels {
         isTracking = true
         trackingStarted = environment.now()
         if let span = environment.source.motion.open?.span {
-            hides.add(for: span, from: trackingStarted, on: nil)
-            record(Self.noted("open", environment.source.motion.open), at: trackingStarted)
+            let opened = announced ?? trackingStarted
+            hides.add(for: span, from: opened, on: nil)
+            record(Self.noted("open", environment.source.motion.open), at: opened)
         }
         let screens = environment.screens()
         overlay.prepare(screens: screens.map(\.frame))
@@ -200,6 +174,7 @@ extension MissionControlLabels {
     func endTracking() {
         guard isTracking else { return }
         isTracking = false
+        trackingEndedAt = environment.now()
         slide = nil
         hides = Hides()
         shift = nil
@@ -296,6 +271,9 @@ extension MissionControlLabels {
         }
         if reported != nil, !sawBar {
             sawBar = true
+            // A hidden open is hidden from the bar's first reading too, where its span was measured from: a session
+            // begun by a stray event may already have outlasted its own hide as Mission Control really opens.
+            hides.add(for: environment.source.motion.open?.span, from: readingChangedAt, on: nil)
             noteWindowsOverBars(at: "bar in")
         }
         if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {

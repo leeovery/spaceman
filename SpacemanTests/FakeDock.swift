@@ -228,9 +228,9 @@ struct DockBar: CustomStringConvertible {
 /// Each call is timed as `calls` has it. The reader's app element has `axMessagingTimeout` set on it alone, as a
 /// timeout set on any element but the system-wide one holds for that element only (`AXUIElement.h`): a call on it to a
 /// Dock hung longer times out, and fails, and a read making one, as a measure's first does, lands empty then. A call
-/// on any other waits up to the global default, `defaultTimeout`, so a read following bars waits out a shorter hang
-/// and follows. On macOS 26, left as it is, that blocks the reader's queue for as long as the Dock hangs, up to
-/// seconds.
+/// on any other waits up to the global default, `HostCalls.defaultTimeout`, so a read following bars waits out a
+/// shorter hang and follows. On macOS 26, left as it is, that blocks the reader's queue for as long as the Dock hangs,
+/// up to seconds.
 final class FakeDockAccessibility: FakeHostAccessibility {
 
     /// What the Dock shows: its bars, how far off their screens, whether Mission Control is up at all, the space
@@ -249,13 +249,6 @@ final class FakeDockAccessibility: FakeHostAccessibility {
 
     var shown = Shown()
     var calls = HostCalls()
-
-    /// How long a call on the Dock's application element waits: the AX timeout the reader's app element is given.
-    static let appTimeout = TimeInterval(AXApps.axMessagingTimeout)
-
-    /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
-    /// by Apple's documentation of `AXUIElementSetMessagingTimeout`.
-    static let defaultTimeout: TimeInterval = 6
 
     /// What an element is.
     private enum Part: Hashable {
@@ -342,9 +335,9 @@ final class FakeDockAccessibility: FakeHostAccessibility {
             XCTFail("A call on an element the Dock never showed")
             return nil
         }
-        guard calls.call(waitingUpTo: part == .app ? Self.appTimeout : Self.defaultTimeout), isShown(part) else {
-            return nil
-        }
+        guard calls.call(waitingUpTo: part == .app ? HostCalls.appTimeout : HostCalls.defaultTimeout),
+              isShown(part)
+        else { return nil }
         return part
     }
 

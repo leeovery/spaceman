@@ -902,12 +902,15 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// The bar `thumbnails` sit in: a names row across the primary.
+    private let namesBar = CGRect(x: 0, y: 0, width: 2560, height: 40)
+
     private func matchedCaptions(
         labelsUnnamed: Bool, titles: [String] = ["Desktop 1", "Desktop 2", "Desktop 3"]
     ) -> [Caption] {
         CaptionMatcher.captions(
-            thumbnails(titles), spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed, storedNames: storedNames,
-            geometry: geometry, labelHeight: labelHeight
+            thumbnails(titles), in: namesBar, spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed,
+            storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
         ).captions
     }
 
@@ -933,8 +936,8 @@ final class MissionControlLabelsTests: XCTestCase {
         let named = ["1": SpaceNameInfo(spaceNum: 1, spaceName: "", spaceLabel: "1")]
         let match = { (labelsUnnamed: Bool) in
             CaptionMatcher.captions(
-                self.thumbnails(["Desktop 1"]), spaceIDs: ["1"], labelsUnnamed: labelsUnnamed, storedNames: named,
-                geometry: self.geometry, labelHeight: self.labelHeight
+                self.thumbnails(["Desktop 1"]), in: self.namesBar, spaceIDs: ["1"], labelsUnnamed: labelsUnnamed,
+                storedNames: named, geometry: self.geometry, labelHeight: self.labelHeight
             ).captions
         }
         XCTAssertEqual(match(true).map(\.name), ["Desktop 1"])
@@ -970,14 +973,15 @@ final class MissionControlLabelsTests: XCTestCase {
             })
         let screen = ScreenInfo(frame: primary, displayID: 1, uuid: "PRIMARY", scale: 2)
 
-        let matched = matcher.captions(thumbnails(["Desktop 1", "Desktop 2", "Desktop 3"]), on: screen,
+        let matched = matcher.captions(thumbnails(["Desktop 1", "Desktop 2", "Desktop 3"]), in: namesBar, on: screen,
                                        labelsUnnamed: false)
         XCTAssertEqual(asked, ["spaces of PRIMARY", "names"])
         XCTAssertEqual(matched.spaceIDs, ["11", "12", "13"])
         XCTAssertEqual(matched.captions.map(\.name), ["Mail"])
         XCTAssertNil(matched.mismatch)
 
-        let fewer = matcher.captions(thumbnails(["Desktop 1", "Desktop 2"]), on: screen, labelsUnnamed: false)
+        let fewer = matcher.captions(
+            thumbnails(["Desktop 1", "Desktop 2"]), in: namesBar, on: screen, labelsUnnamed: false)
         XCTAssertEqual(fewer.spaceIDs, [])
         XCTAssertEqual(fewer.mismatch, "2 thumbnails but 3 spaces")
     }
@@ -995,10 +999,10 @@ final class MissionControlLabelsTests: XCTestCase {
     ) -> BarLayout {
         let found = thumbnails(titles, spacing: spacing)
         return BarLayout(
-            bar: nil, firstButton: nil, frame: CGRect(x: 0, y: 0, width: 2560, height: 40), firstButtonX: nil,
+            bar: nil, firstButton: nil, frame: namesBar, firstButtonX: nil,
             screen: primary, displayID: 1,
             captions: CaptionMatcher.captions(
-                found, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
+                found, in: namesBar, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
                 geometry: geometry, labelHeight: labelHeight).captions,
             buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: spaceIDs)
     }

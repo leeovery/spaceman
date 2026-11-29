@@ -12,20 +12,23 @@ import Foundation
 /// The host's facts as the tracker's environment carries them, made by `dock(through:)` or
 /// `windowManager(tunedBy:through:reportingUnmeasured:)`. The tracker and its reader ask these alone: the reader takes
 /// its Accessibility, its bar finding, its normaliser, its geometry and its cadence from them, as the poll takes the
-/// same Accessibility and finding. A test changes any of them before it makes the tracker and its reader, which take
-/// them as they are made: changed after, they change nothing.
+/// same Accessibility and finding, and the tracker the window server's events it listens for. A test changes any of
+/// them before it makes the tracker and its reader, which take them as they are made: changed after, they change
+/// nothing.
 struct BarSource {
     /// The host's app's bundle ID.
     var bundleID: String
     /// Which of the tracker's features are on.
     var features: BarFeatures
+    /// The window server's events that announce the host's Mission Control, listened for with `windowServerEvents`.
+    var events: MissionControlEvents
     /// Where the host puts the bar's captions, thumbnails and buttons. It reads its tuning live from the defaults it
     /// was made with; give it other defaults by making it again.
     var geometry: BarGeometry
     /// How the host moves the bar where it reports only where the bar ends up, for the labels to replay.
     var motion: BarMotion
-    /// The Accessibility the host's bars are read through: by the poll, by its drawing of them at rest and by the
-    /// reader alike.
+    /// The Accessibility the host's bars are read through: by the poll's look for Mission Control and by the reader
+    /// alike.
     var ax: AXClient
     /// Where the host keeps its bars in its Accessibility, and how they are read there.
     var finding: BarFinding
@@ -43,32 +46,24 @@ struct BarSource {
 
 extension BarSource {
 
-    /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
-    func bars(in app: AXUIElement) -> [AXUIElement] {
-        finding.bars(app, ax)
-    }
-
     /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it.
     func showsMissionControl(in app: AXUIElement) -> Bool {
         finding.showsMissionControl(app, ax)
-    }
-
-    /// A bar's buttons, by its element, as Accessibility gives them, for the poll to draw at rest.
-    func buttons(in bar: AXUIElement) -> [AXButton] {
-        finding.list(bar, ax)?.buttons ?? []
     }
 }
 
 extension BarSource {
 
-    /// The Dock's, up to macOS 26: every feature on, its geometry and motion as measured on 26.7, its bars read
-    /// through `ax` where it keeps them, their frames taken as they are, every frame by a `SpacesBarReader`, measured
-    /// afresh twice a second, and which bars magnify learned, and kept across runs in the folders every run used.
+    /// The Dock's, up to macOS 26: every feature on, its Mission Control's start and end announced, its geometry and
+    /// motion as measured on 26.7, its bars read through `ax` where it keeps them, their frames taken as they are,
+    /// every frame by a `SpacesBarReader`, measured afresh twice a second, and which bars magnify learned, and kept
+    /// across runs in the folders every run used.
     static func dock(through ax: AXClient = AX()) -> BarSource {
         let dock = SpacesBarHost.dock
         return BarSource(
             bundleID: dock.bundleID,
             features: .all,
+            events: .dock,
             geometry: DockGeometry(),
             motion: DockMotion.motion,
             ax: ax,
@@ -80,12 +75,14 @@ extension BarSource {
             keptFolders: .dock)
     }
 
-    /// WindowManager's, from macOS 27: no feature on yet; its geometry tuned by `defaults`, each of its answers asked
-    /// that isn't yet measured told to `report` with the step that films it; its bars read through `ax` where it keeps
-    /// them. Its frames are taken as they are until it has a reader: they are to be turned from centres into rects,
-    /// the bar's own frame apart, and its thumbnails at 15 desktops moved to where the film has them. Which bars
-    /// magnify is learned as on the Dock, never asked on 27 without per-frame tracking, and undecided; its cadence is
-    /// the Dock's, unmeasured on 27; what is kept is filed apart from the Dock's.
+    /// WindowManager's, from macOS 27: tracked every frame, every motion of its bar answered, with the window
+    /// server's one event for Mission Control opening and closing, the swipes, clicks, drags and native look off until
+    /// each is filmed; its geometry tuned by `defaults`, each of its answers asked that isn't yet measured told to
+    /// `report` with the step that films it; its bars read through `ax` where it keeps them, its buttons' frames turned
+    /// from centres into rects and its thumbnails at 15 desktops moved to where the film has them, every frame by a
+    /// `SpacesBarReader`. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer
+    /// leaves, so no reading alone tells. Its cadence is the Dock's, unmeasured on 27; what is kept is filed apart
+    /// from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
@@ -95,13 +92,14 @@ extension BarSource {
         let windowManager = SpacesBarHost.windowManager
         return BarSource(
             bundleID: windowManager.bundleID,
-            features: [],
+            features: [.perFrameTracking, .windowServerEvents],
+            events: .windowManager,
             geometry: WindowManagerGeometry(tuning: defaults, reportUnmeasured: report),
             motion: WindowManagerMotion.motion,
             ax: ax,
             finding: windowManager.finding,
-            normaliser: .identity,
-            makeReader: nil,
+            normaliser: .windowManager,
+            makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
             keptFolders: .windowManager)

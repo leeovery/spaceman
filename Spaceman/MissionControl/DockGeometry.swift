@@ -13,8 +13,8 @@ struct DockGeometry: BarGeometry {
 
     // MARK: Captions
 
-    /// Each caption under its own button, whatever the rest of the row.
-    func captionCentres(below frames: [CGRect], labelHeight: CGFloat) -> [CGPoint] {
+    /// Each caption under its own button, whatever the rest of the row and the bar.
+    func captionCentres(below frames: [CGRect], on bar: CGRect, labelHeight: CGFloat) -> [CGPoint] {
         frames.map { captionCentre(below: $0, labelHeight: labelHeight) }
     }
 

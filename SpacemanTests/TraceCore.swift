@@ -461,8 +461,8 @@ extension TrackerEnvironment {
                 stop()
             }
         }
-        traced.observeWindowServer = { [observeWindowServer] handler in
-            let taken = observeWindowServer(handler)
+        traced.observeWindowServer = { [observeWindowServer] types, handler in
+            let taken = observeWindowServer(types, handler)
             log.call("listens to the window server" + (taken ? "" : ", which won't tell"))
             return taken
         }
@@ -624,6 +624,20 @@ class TraceRun {
             system.main.drain()
             system.background.drain()
         } while !system.main.pending.isEmpty || !system.background.pending.isEmpty
+    }
+
+    // MARK: The pointer
+
+    /// The pointer, in Accessibility's coordinates: y down from the first screen's top.
+    var pointer: CGPoint {
+        environment.axMouseLocation()
+    }
+
+    func movePointer(to point: CGPoint, at ms: Double) {
+        wait(until: ms)
+        step("pointer to \(TraceLog.number(point.x, 0)),\(TraceLog.number(point.y, 0))") {
+            system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+        }
     }
 
     // MARK: The labels

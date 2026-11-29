@@ -209,7 +209,7 @@ final class MissionControlTraceTests: XCTestCase {
             "grabOffset(pointerX:thumbnailMidX:)", "dragGap(from:centres:middleX:)",
         ]))
         XCTAssertTrue(try asked(by: testTheNativeLook).isSuperset(of: [
-            "captionCentres(below:labelHeight:)", "plateCeiling(underThumbnailWidth:barHeight:screen:current:)",
+            "captionCentres(below:on:labelHeight:)", "plateCeiling(underThumbnailWidth:barHeight:screen:current:)",
             "retraction(bar:screen:)", "travel(ofBar:)",
         ]))
     }

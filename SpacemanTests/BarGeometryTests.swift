@@ -50,7 +50,7 @@ final class BarGeometryTests: XCTestCase {
     /// button's middle, a label's half-height further down, whatever the rest of the row.
     func testTheDocksCaptionSitsUnderItsButtonsMiddleFurtherBelowANameThanAThumbnail() {
         let row = [CGRect(x: 600, y: 4, width: 80, height: 24), sixteen[0]]
-        XCTAssertEqual(dock.captionCentres(below: row, labelHeight: 20),
+        XCTAssertEqual(dock.captionCentres(below: row, on: primary, labelHeight: 20),
                        row.map { dock.captionCentre(below: $0, labelHeight: 20) })
         let name = CGRect(x: 600, y: 4, width: 80, height: 24)
         XCTAssertEqual(dock.captionCentre(below: name, labelHeight: 20), CGPoint(x: 640, y: 28 + 18 + 10))
@@ -249,23 +249,30 @@ final class BarGeometryTests: XCTestCase {
 
     // MARK: - WindowManager
 
-    /// The names row's buttons as measured at 15 desktops: 190x129, centred at y -32.5, as Accessibility gives them,
-    /// their frames' origins their centres.
-    private let namesAt15AX = [634.5, 1922].map { CGRect(x: $0, y: -32.5, width: 190, height: 129) }
-    /// The thumbnails' cells at 15, measured at rest: 160.27x108.81, centred at y 77.5, as Accessibility gives them.
-    private let thumbnailsAt15AX = [144, 2416].map { CGRect(x: $0, y: 77.5, width: 160.27, height: 108.81) }
-    /// Both as the rects they cover on screen, as a reader hands them on.
-    private var namesAt15: [CGRect] { namesAt15AX.map { $0.centredOnOrigin() } }
-    private var thumbnailsAt15: [CGRect] { thumbnailsAt15AX.map { $0.centredOnOrigin() } }
+    /// WindowManager's bars on the primary as its Accessibility gives them, from `WindowManagerBar`: the names row at
+    /// 15 and at 16, its buttons 190x129 centred at y -32.5; the thumbnails at 15 at rest, 160.27x108.81 centred at
+    /// y 77.5; and at 16 as B0's probe read them, Desktops 8 and 9 magnified to 178 about the pointer between them.
+    private let namesAt15AX = WindowManagerBar.names(15).buttonFrames
+    private let namesAt16AX = WindowManagerBar.names(16).buttonFrames
+    private let thumbnailsAt15AX = WindowManagerBar.thumbnails(15).buttonFrames
+    private let thumbnailsAt16AX = WindowManagerBar.thumbnails(16).buttonFrames
+    private let namesFrame = WindowManagerBar.names(15).frame
+    private let thumbnailsFrame = WindowManagerBar.thumbnails(15).frame
 
-    /// An Accessibility frame whose origin is its centre covers the rect of its size about that centre.
-    func testAFrameWhoseOriginIsItsCentreCoversTheRectAboutIt() {
-        XCTAssertEqual(namesAt15, [CGRect(x: 539.5, y: -97, width: 190, height: 129),
-                                   CGRect(x: 1827, y: -97, width: 190, height: 129)])
-        XCTAssertEqual(namesAt15.map(\.maxY), [32, 32])
-        XCTAssertEqual(thumbnailsAt15[0].midX, 144, accuracy: 1e-9)
-        XCTAssertEqual(thumbnailsAt15[0].midY, 77.5, accuracy: 1e-9)
+    /// Each row as the rects its normaliser makes, as a reader hands them on.
+    private var namesAt15: [CGRect] { RowNormaliser.windowManager.rects(of: namesAt15AX, on: namesFrame) }
+    private var namesAt16: [CGRect] { RowNormaliser.windowManager.rects(of: namesAt16AX, on: namesFrame) }
+    private var thumbnailsAt15: [CGRect] {
+        RowNormaliser.windowManager.rects(of: thumbnailsAt15AX, on: thumbnailsFrame)
     }
+    private var thumbnailsAt16: [CGRect] {
+        RowNormaliser.windowManager.rects(of: thumbnailsAt16AX, on: thumbnailsFrame)
+    }
+
+    /// The film's picture centre against its AX centre at 15, Desktop 1 to 15 (`macos27-bar.md`, section 1).
+    private let filmedShiftsAt15: [CGFloat] = [
+        -0.75, -1.0, -1.25, -2.0, -2.5, -3.25, -3.75, -4.25, -4.75, -5.25, -5.75, -6.25, -6.75, -7.25, -7.5,
+    ]
 
     /// WindowManager's geometry tuned by the test's defaults, failing the test that asks it an answer not yet measured.
     private var windowManager: WindowManagerGeometry {
@@ -274,28 +281,227 @@ final class BarGeometryTests: XCTestCase {
         }
     }
 
-    /// The resting draw's rule: a caption 53pt below its button's centre, however tall the label and whether the
-    /// button is a name or a thumbnail. The old rule, pinned as it is, not a measurement: at 15 desktops the film puts
-    /// the thumbnails' captions about 120.7pt down, not 130.5.
-    func testWindowManagersCaptionSits53PointsBelowItsButtonsCentre() {
-        for labelHeight: CGFloat in [0, 20] {
-            XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: labelHeight),
-                           [CGPoint(x: 634.5, y: 20.5), CGPoint(x: 1922, y: 20.5)])
-            let thumbnails = windowManager.captionCentres(below: thumbnailsAt15, labelHeight: labelHeight)
-            for (centre, expected) in zip(thumbnails, [CGPoint(x: 144, y: 130.5), CGPoint(x: 2416, y: 130.5)]) {
-                XCTAssertEqual(centre.x, expected.x, accuracy: 1e-9)
-                XCTAssertEqual(centre.y, expected.y, accuracy: 1e-9)
+    private func assertEqual(_ points: [CGPoint], _ expected: [CGPoint], accuracy: CGFloat,
+                             file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(points.count, expected.count, file: file, line: line)
+        for (point, want) in zip(points, expected) {
+            XCTAssertEqual(point.x, want.x, accuracy: accuracy, file: file, line: line)
+            XCTAssertEqual(point.y, want.y, accuracy: accuracy, file: file, line: line)
+        }
+    }
+
+    // MARK: WindowManager: the row normaliser
+
+    /// A name's Accessibility frame, its origin its centre, covers the rect of its size about that centre, moved
+    /// nowhere: the film has the names' captions within 0.2pt of AX's centres.
+    func testANamesFrameBecomesTheRectAboutItsCentre() {
+        XCTAssertEqual(namesAt16.first, CGRect(x: 491.5, y: -97, width: 190, height: 129))
+        XCTAssertEqual(namesAt16.map(\.midX), namesAt16AX.map(\.minX))
+        XCTAssertEqual(Set(namesAt15.map(\.maxY)), [32])
+    }
+
+    /// At 15 each thumbnail moves to where the film has its picture, AX − (0.25 + 0.5·n) for Desktop n: within 0.5pt
+    /// of every one filmed, 7.5pt left at Desktop 15. Its size and height stay Accessibility's.
+    func testFifteensThumbnailsMoveToWhereTheFilmHasThem() {
+        for (place, rect) in thumbnailsAt15.enumerated() {
+            let ax = thumbnailsAt15AX[place]
+            XCTAssertEqual(rect.midX, ax.minX - (0.25 + 0.5 * CGFloat(place + 1)), accuracy: 1e-9)
+            XCTAssertEqual(rect.midX - ax.minX, filmedShiftsAt15[place], accuracy: 0.5, "Desktop \(place + 1)")
+            XCTAssertEqual(rect.midY, 77.5, accuracy: 1e-9)
+            XCTAssertEqual(rect.size, ax.size)
+        }
+    }
+
+    /// At 16 the thumbnails, magnified or not, stay where Accessibility centres them: within 0.25pt at rest.
+    func testSixteensThumbnailsStayWhereAccessibilityCentresThem() {
+        XCTAssertEqual(thumbnailsAt16, thumbnailsAt16AX.map { $0.centredOnOrigin() })
+    }
+
+    /// The rects move as their frames do when the row slides across, as the follower moves a shifted layout's rects:
+    /// the shift hangs on the place, not where the row sits.
+    func testARowsRectsMoveWithItsFramesAcross() {
+        for (raw, bar) in [(thumbnailsAt15AX, thumbnailsFrame), (thumbnailsAt16AX, thumbnailsFrame),
+                           (namesAt15AX, namesFrame)] {
+            let slid = RowNormaliser.windowManager.rects(of: raw.map { $0.offsetBy(dx: 456, dy: 0) }, on: bar)
+            let moved = RowNormaliser.windowManager.rects(of: raw, on: bar).map { $0.offsetBy(dx: 456, dy: 0) }
+            for (rect, expected) in zip(slid, moved) {
+                XCTAssertEqual(rect.minX, expected.minX, accuracy: 1e-9)
+                XCTAssertEqual(rect.minY, expected.minY, accuracy: 1e-9)
             }
         }
     }
 
-    /// The hidden tuning key moves the captions, read each time a row is placed.
-    func testWindowManagersCaptionDropIsTunedEachTimeItIsAsked() {
+    /// A lone button's frame becomes the rect about its centre too.
+    func testALoneButtonsFrameBecomesTheRectAboutItsCentre() {
+        XCTAssertEqual(RowNormaliser.windowManager.button(CGRect(x: 2534, y: 21, width: 20, height: 12), namesFrame),
+                       CGRect(x: 2524, y: 15, width: 20, height: 12))
+    }
+
+    // MARK: WindowManager: which row
+
+    /// A bar 40 tall shows names; 146 tall, thumbnails: at their full size at 15, each 160.27 wide; at 16 narrower,
+    /// magnified about the pointer or not.
+    func testEachRowIsToldFromItsBarAndItsCellsWidths() {
+        XCTAssertEqual(WindowManagerRow(cells: namesAt16AX, bar: namesFrame), .names)
+        XCTAssertEqual(WindowManagerRow(cells: thumbnailsAt15AX, bar: thumbnailsFrame), .thumbnails)
+        XCTAssertEqual(WindowManagerRow(cells: thumbnailsAt16AX, bar: thumbnailsFrame), .magnifying)
+        let atRest = (0..<16).map { CGRect(x: 111 + CGFloat($0) * 155.8, y: 77.5, width: 150, height: 101.84) }
+        XCTAssertEqual(WindowManagerRow(cells: atRest, bar: thumbnailsFrame), .magnifying)
+        XCTAssertFalse(windowManager.showsThumbnails(bar(height: 40)))
+        XCTAssertTrue(windowManager.showsThumbnails(bar(height: 146)))
+    }
+
+    // MARK: WindowManager: captions
+
+    /// A name's label sits at its cell's middle across, 5.5pt above the caption's baseline, which the film has 6.0pt
+    /// above the cell's bottom: 53pt below its centre, however tall the label, at 15 and 16 alike.
+    func testANamesCaptionSitsAboveItsBaselineAtItsMiddle() {
+        for labelHeight: CGFloat in [0, 20] {
+            for (row, ax) in [(namesAt15, namesAt15AX), (namesAt16, namesAt16AX)] {
+                let centres = windowManager.captionCentres(below: row, on: namesFrame, labelHeight: labelHeight)
+                assertEqual(centres, ax.map { CGPoint(x: $0.minX, y: 20.5) }, accuracy: 1e-9)
+                XCTAssertEqual(centres.map { $0.y + WindowManagerGeometry.labelAboveBaseline }, row.map { _ in 26 })
+            }
+        }
+    }
+
+    /// At 15 a thumbnail's caption sits under its picture as the per-place rule has it, within 0.75pt of the film's,
+    /// AX − 0.49 at Desktop 1 to AX − 7.14 at Desktop 15: the rule is up to 0.5pt off the pictures, the captions up to
+    /// 0.5pt off theirs. Its baseline is at the film's 124.97, 6.94 above the cell's bottom.
+    func testFifteensCaptionsSitUnderTheirPicturesAsFilmed() {
+        let centres = windowManager.captionCentres(below: thumbnailsAt15, on: thumbnailsFrame, labelHeight: 20)
+        XCTAssertEqual(centres.first?.x ?? 0, 144 - 0.49, accuracy: 0.75)
+        XCTAssertEqual(centres.last?.x ?? 0, 2416 - 7.14, accuracy: 0.75)
+        for (centre, rect) in zip(centres, thumbnailsAt15) {
+            XCTAssertEqual(centre.x, rect.midX, accuracy: 1e-9)
+            XCTAssertEqual(centre.y + WindowManagerGeometry.labelAboveBaseline, 124.97, accuracy: 0.01)
+        }
+    }
+
+    /// At 16 the hovered caption follows its picture's width down as it magnifies, its baseline 0.267 × width + 91.65,
+    /// the picture 0.840 of its cell's width and 1.47pt: about 131.7 under a picture 145-152 wide, as Desktop 8's 178pt
+    /// cell shows one 151 wide, and lower under a wider.
+    func testSixteensHoveredCaptionFollowsItsPicturesWidth() {
+        let centres = windowManager.captionCentres(below: thumbnailsAt16, on: thumbnailsFrame, labelHeight: 20)
+        let baselines = centres.map { $0.y + WindowManagerGeometry.labelAboveBaseline }
+        for (baseline, cell) in zip(baselines, thumbnailsAt16) {
+            XCTAssertEqual(baseline, 0.267 * (0.840 * cell.width + 1.47) + 91.65, accuracy: 1e-9)
+        }
+        XCTAssertEqual(baselines[7], 131.70, accuracy: 0.5)
+        XCTAssertGreaterThan(baselines[7], baselines[0])
+        for (centre, ax) in zip(centres, thumbnailsAt16AX) {
+            XCTAssertEqual(centre.x, ax.minX, accuracy: 1e-9)
+        }
+    }
+
+    /// The hidden tuning key moves every row's captions as far off their places as it is off 53, read each time a
+    /// row is placed.
+    func testWindowManagersCaptionsAreTunedEachTimeTheyAreAsked() {
         let geometry = windowManager
+        let names = geometry.captionCentres(below: namesAt15, on: namesFrame, labelHeight: 20)
+        let thumbnails = geometry.captionCentres(below: thumbnailsAt15, on: thumbnailsFrame, labelHeight: 20)
         defaults.set(40.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, on: namesFrame, labelHeight: 20).first,
+                       CGPoint(x: 634.5, y: 7.5))
+        assertEqual(geometry.captionCentres(below: thumbnailsAt15, on: thumbnailsFrame, labelHeight: 20),
+                    thumbnails.map { CGPoint(x: $0.x, y: $0.y - 13) }, accuracy: 1e-9)
         defaults.removeObject(forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 20.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, on: namesFrame, labelHeight: 20), names)
+    }
+
+    // MARK: WindowManager: the bar
+
+    /// At rest the group's top is the screen's; risen by its travel it is gone, clamped either side.
+    func testWindowManagersRetractionIsHowFarTheGroupHasRisenOfItsTravel() {
+        XCTAssertEqual(windowManager.retraction(bar: namesFrame, screen: primary), 0)
+        XCTAssertEqual(windowManager.retraction(bar: thumbnailsFrame, screen: primary), 0)
+        XCTAssertEqual(windowManager.retraction(bar: namesFrame.offsetBy(dx: 0, dy: -22), screen: primary), 0.5)
+        XCTAssertEqual(windowManager.retraction(bar: namesFrame.offsetBy(dx: 0, dy: -44), screen: primary), 1)
+        XCTAssertEqual(windowManager.retraction(bar: thumbnailsFrame.offsetBy(dx: 0, dy: -73), screen: primary), 0.5)
+        XCTAssertEqual(windowManager.retraction(bar: thumbnailsFrame.offsetBy(dx: 0, dy: -300), screen: primary), 1)
+        XCTAssertEqual(windowManager.retraction(bar: thumbnailsFrame.offsetBy(dx: 0, dy: 20), screen: primary), 0)
+    }
+
+    /// The names row's labels rise 44pt as it closes, the travel its closes fitted to; the thumbnails' the bar's
+    /// height.
+    func testWindowManagersTravelIsTheNamesRowsFittedCloseOrTheThumbnailsHeight() {
+        XCTAssertEqual(windowManager.travel(ofBar: namesFrame), 44)
+        XCTAssertEqual(windowManager.travel(ofBar: thumbnailsFrame), 146)
+    }
+
+    // MARK: WindowManager: hover
+
+    private var magnifiedAt16: BarLayout { bar(height: 146, frames: thumbnailsAt16) }
+
+    /// At 16 the pointer hovers the thumbnail whose picture it is over, across alone: on the pictures' row and above
+    /// it; none between Desktop 8's and 9's pictures, where the probe's pointer was, nor left of Desktop 1's picture
+    /// at x 40, where the film shows Desktop 1 magnified and uncaptioned; off below the bar or past its sides.
+    func testSixteensHoverIsOnThePictureUnderThePointersX() {
+        let geometry = windowManager
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 78)), .over(7))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 15)), .over(7))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1370, y: 78)), .over(8))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: WindowManagerBar.probePointer), .over(nil))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 40, y: 78)), .over(nil))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 146.5)), .off)
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: -1, y: 78)), .off)
+    }
+
+    /// A picture's span is 0.840 of its cell's width and 1.47pt at 16, about its cell's middle: 151 wide in Desktop
+    /// 8's 178pt cell, as the film shows a 178 cell's picture 150 wide.
+    func testAHoveredPictureIsAsWideAsTheFilmHasIt() {
+        let geometry = windowManager
+        let left = 1190 - (0.840 * 178.00000000000003 + 1.47) / 2
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left, y: 78)), .over(7))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left - 0.01, y: 78)), .over(nil))
+    }
+
+    /// At 15 the hover is on the picture too, 0.839 of its cell's width, across from where the film has it.
+    func testFifteensHoverIsOnThePictureUnderThePointersX() {
+        let fifteen = bar(height: 146, frames: thumbnailsAt15)
+        XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: thumbnailsAt15[14].midX, y: 78)), .over(14))
+        XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: thumbnailsAt15[0].maxX, y: 78)), .over(nil))
+    }
+
+    /// The hover passes at each picture's edges, from the gap onto it and off it again, left to right.
+    func testTheHoverPassesAtEachPicturesEdges() {
+        let passes = windowManager.hoverPasses(on: magnifiedAt16)
+        XCTAssertEqual(passes.count, 32)
+        XCTAssertEqual(passes.map(\.x), passes.map(\.x).sorted())
+        XCTAssertEqual(passes[14], HoverPass(x: passes[14].x, from: nil, to: 7))
+        XCTAssertEqual(passes[15], HoverPass(x: passes[15].x, from: 7, to: nil))
+        XCTAssertEqual(passes[15].x - passes[14].x, 0.840 * 178.00000000000003 + 1.47, accuracy: 1e-9)
+        XCTAssertLessThan(passes[15].x, WindowManagerBar.probePointer.x)
+        XCTAssertGreaterThan(passes[16].x, WindowManagerBar.probePointer.x)
+    }
+
+    /// A names row has no picture: the pointer over it hovers none, and the hover never passes on.
+    func testANamesRowHasNoHover() {
+        let names = bar(height: 40, frames: namesAt15)
+        XCTAssertEqual(windowManager.hover(on: names, pointer: CGPoint(x: 634.5, y: 20)), .over(nil))
+        XCTAssertEqual(windowManager.hoverPasses(on: names), [])
+    }
+
+    // MARK: WindowManager: where it puts the thumbnails
+
+    /// At 15 the row settles centred as Accessibility has it, the film's 4pt left of that: entered at x 600, Desktop
+    /// 1's AX centre there, it slides back to the film's 143.2. Centred already, it stays.
+    func testFifteensRowSettlesCentredAsAccessibilityHasIt() {
+        let entered = thumbnailsAt15AX.map { $0.offsetBy(dx: 600 - 144, dy: 0) }
+        let off = bar(height: 146, frames: RowNormaliser.windowManager.rects(of: entered, on: thumbnailsFrame))
+        let centred = windowManager.centred(off)
+        XCTAssertEqual(centred.buttons.first?.frame.midX ?? 0, 143.2, accuracy: 0.1)
+        for (rect, expected) in zip(centred.buttons.map(\.frame), thumbnailsAt15) {
+            XCTAssertEqual(rect.minX, expected.minX, accuracy: 1e-9)
+        }
+        let atRest = windowManager.centred(bar(height: 146, frames: thumbnailsAt15))
+        XCTAssertEqual(atRest.buttons.first?.frame.minX ?? 0, thumbnailsAt15[0].minX, accuracy: 1e-9)
+    }
+
+    /// At 16 the strip never slides, so it settles where it is, magnified or not; the names row too.
+    func testSixteensRowAndTheNamesSettleWhereTheyAre() {
+        XCTAssertEqual(windowManager.centred(magnifiedAt16).buttons.map(\.frame), thumbnailsAt16)
+        XCTAssertEqual(windowManager.centred(bar(height: 40, frames: namesAt16)).buttons.map(\.frame), namesAt16)
     }
 
     // MARK: - WindowManager: answers not yet measured
@@ -326,51 +532,27 @@ final class BarGeometryTests: XCTestCase {
         return (value, reports.all)
     }
 
-    private var namesRow: BarLayout { bar(height: 40, frames: namesAt15) }
-
-    func testTheRestingCaptionIsMeasuredAndReportsNothing() {
-        let (centres, reports) = failSafe { $0.captionCentres(below: self.namesAt15, labelHeight: 20) }
-        XCTAssertEqual(centres, [CGPoint(x: 634.5, y: 20.5), CGPoint(x: 1922, y: 20.5)])
+    /// Every answer measured, and every one tracking asks, reports nothing.
+    func testTheAnswersTrackingAsksReportNothing() {
+        let thumbnails = bar(height: 146, frames: thumbnailsAt15)
+        let (_, reports) = failSafe { geometry in
+            _ = geometry.captionCentres(below: self.namesAt15, on: self.namesFrame, labelHeight: 20)
+            _ = geometry.showsThumbnails(thumbnails)
+            _ = geometry.retraction(bar: self.namesFrame, screen: self.primary)
+            _ = geometry.travel(ofBar: self.thumbnailsFrame)
+            _ = geometry.hover(on: thumbnails, pointer: CGPoint(x: 144, y: 78))
+            _ = geometry.hoverPasses(on: thumbnails)
+            _ = geometry.hoverCaptionDelay
+            _ = geometry.centred(thumbnails)
+        }
         XCTAssertEqual(reports, [])
     }
 
-    func testUnmeasuredThumbnailsAreTakenForTheNamesRow() {
-        let (shows, reports) = failSafe { $0.showsThumbnails(self.bar(height: 146, frames: self.thumbnailsAt15)) }
-        XCTAssertFalse(shows)
-        XCTAssertEqual(reports, ["showsThumbnails(_:) until B1a, the bar at rest, per frame"])
-    }
-
-    func testAnUnmeasuredRetractionHasTheBarGone() {
-        let (retraction, reports) = failSafe { $0.retraction(bar: CGRect(x: 0, y: 0, width: 2560, height: 40),
-                                                             screen: self.primary) }
-        XCTAssertEqual(retraction, 1)
-        XCTAssertEqual(reports, ["retraction(bar:screen:) until B1a, the bar at rest, per frame"])
-    }
-
-    func testAnUnmeasuredTravelIsTheBarsHeight() {
-        let (travel, reports) = failSafe { $0.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)) }
-        XCTAssertEqual(travel, 146)
-        XCTAssertEqual(reports, ["travel(ofBar:) until B1a, the bar at rest, per frame"])
-    }
-
-    func testAnUnmeasuredHoverIsOffTheBar() {
-        let (hover, reports) = failSafe { $0.hover(on: self.namesRow, pointer: CGPoint(x: 634.5, y: 20)) }
-        XCTAssertEqual(hover, .off)
-        XCTAssertEqual(reports, ["hover(on:pointer:) until B1a, the bar at rest, per frame"])
-    }
-
-    func testUnmeasuredHoverPassesAreNone() {
-        let (passes, reports) = failSafe { $0.hoverPasses(on: self.namesRow) }
-        XCTAssertEqual(passes, [])
-        XCTAssertEqual(reports, ["hoverPasses(on:) until B1a, the bar at rest, per frame"])
-    }
-
-    /// Until filmed, no label is kept beside the hovered one: at 16 the caption changes in one frame.
-    func testAnUnmeasuredHoverCaptionDelayKeepsNoLabelBesideTheHoveredOne() {
-        let (delay, reports) = failSafe { $0.hoverCaptionDelay }
-        XCTAssertNil(delay)
-        XCTAssertEqual(HoverLag.over(captionDelay: delay), .none)
-        XCTAssertEqual(reports, ["hoverCaptionDelay until B0's 120fps film"])
+    /// Until the hover's edges are filmed, no label is kept beside the hovered one, which tracking at 16 asks every
+    /// frame: the films so far show the caption change desktop in one frame.
+    func testNoLabelIsKeptBesideTheHoveredOneUntilTheHoversEdgesAreFilmed() {
+        XCTAssertNil(windowManager.hoverCaptionDelay)
+        XCTAssertEqual(HoverLag.over(captionDelay: windowManager.hoverCaptionDelay), .none)
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {
@@ -379,12 +561,6 @@ final class BarGeometryTests: XCTestCase {
         let (closed, reports) = failSafe { $0.closeButton(on: thumbnails, clickedAt: corner) }
         XCTAssertNil(closed)
         XCTAssertEqual(reports, ["closeButton(on:clickedAt:) until E, desktops added and removed"])
-    }
-
-    func testUnmeasuredCentringLeavesTheThumbnailsWhereTheyAre() {
-        let (centred, reports) = failSafe { $0.centred(self.bar(height: 146, frames: [self.thumbnailsAt15[0]])) }
-        XCTAssertEqual(centred.buttons.map(\.frame), [thumbnailsAt15[0]])
-        XCTAssertEqual(reports, ["centred(_:) until B1a, the bar at rest, per frame"])
     }
 
     func testUnmeasuredPredictedCentresPredictNothing() {
@@ -421,9 +597,9 @@ final class BarGeometryTests: XCTestCase {
     /// The log notes each answer not yet measured the first time it is asked for in a run, not every time.
     func testEachUnmeasuredAnswerIsLoggedOnlyTheFirstTimeItIsAsked() {
         let asked = WindowManagerGeometry.AskedOnce()
-        XCTAssertTrue(asked.isFirst("showsThumbnails(_:)"))
-        XCTAssertFalse(asked.isFirst("showsThumbnails(_:)"))
-        XCTAssertTrue(asked.isFirst("travel(ofBar:)"))
+        XCTAssertTrue(asked.isFirst("grabOffset(pointerX:thumbnailMidX:)"))
+        XCTAssertFalse(asked.isFirst("grabOffset(pointerX:thumbnailMidX:)"))
+        XCTAssertTrue(asked.isFirst("dragGap(from:centres:middleX:)"))
     }
 
     // MARK: - Each host's
@@ -442,6 +618,6 @@ final class BarGeometryTests: XCTestCase {
         let windowManager = SpacesBarHost.windowManager.source(tunedBy: defaults).geometry
         XCTAssertTrue(windowManager is WindowManagerGeometry)
         defaults.set(60.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first?.y, 27.5)
+        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, on: namesFrame, labelHeight: 20).first?.y, 27.5)
     }
 }

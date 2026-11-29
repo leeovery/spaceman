@@ -17,12 +17,16 @@ extension MissionControlLabels {
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
     private static let changeClickWindow: TimeInterval = 0.3
+    /// How long after tracking ends an event announcing Mission Control's start and end alike is still its close's:
+    /// B0's probe had it come 2ms and 434ms after WindowManager reported the bar closed.
+    private static let closeEventWindow: TimeInterval = 0.6
 
-    /// Listens for Mission Control starting, once per launch.
+    /// Listens for the host's Mission Control events, once per launch.
     func observeWindowServer() {
         guard !registeredWindowServerEvents else { return }
         registeredWindowServerEvents = true
-        seesMissionControlBegin = environment.observeWindowServer { [weak self] type, time, payload in
+        let types = environment.source.events.types
+        seesMissionControlBegin = environment.observeWindowServer(types) { [weak self] type, time, payload in
             self?.windowServerEvent(type, at: time, payload: payload)
         }
     }
@@ -188,20 +192,32 @@ extension MissionControlLabels {
 
     func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {
         record("window server \(type) " + payload.map { String(format: "%02x", $0) }.joined(), at: time)
-        if type == WindowServerEvents.missionControlBegan { missionControlBegan(at: time) }
-        if type == WindowServerEvents.missionControlEnded {
-            missionControlEndedAt = time
-            if isTracking, drag != nil {
-                // The dragged thumbnail has settled in its new place.
-                drag = nil
-                stopWatching()
-                reader?.remeasureSoon()
-                record("drag over", at: time)
-                // Have the space names keep their new places: a later launch or wake matches names to
-                // spaces by place, and would swap them by the old ones.
-                environment.spacesReordered()
-            }
+        switch environment.source.events.announced(by: type, showing: missionControlShows(at: time)) {
+        case .began?: missionControlBegan(at: time)
+        case .ended?: missionControlEnded(at: time)
+        case nil: break
         }
+    }
+
+    /// Whether Mission Control shows at `time`, for an event announcing its start and its end alike: while it is
+    /// tracked, and for `closeEventWindow` after, as the close's own event may come once the reader has had the bar
+    /// gone. An open that soon after is left to the poll.
+    private func missionControlShows(at time: TimeInterval) -> Bool {
+        isTracking || trackingEndedAt.map { time - $0 < Self.closeEventWindow } ?? false
+    }
+
+    /// The window server says Mission Control has finished closing.
+    private func missionControlEnded(at time: TimeInterval) {
+        missionControlEndedAt = time
+        guard isTracking, drag != nil else { return }
+        // The dragged thumbnail has settled in its new place.
+        drag = nil
+        stopWatching()
+        reader?.remeasureSoon()
+        record("drag over", at: time)
+        // Have the space names keep their new places: a later launch or wake matches names to spaces by place, and
+        // would swap them by the old ones.
+        environment.spacesReordered()
     }
 
     /// The window server says Mission Control is starting: 12-19ms after the key that opens it, while
@@ -241,7 +257,7 @@ extension MissionControlLabels {
             slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }
-        beginTracking()
+        beginTracking(announcedAt: time)
         if !isTracking { slide = nil }
     }
 }
