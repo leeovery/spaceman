@@ -253,6 +253,13 @@ final class TraceHarness {
         dock.shown.bars.first { $0.screen.displayID == screen.displayID }
     }
 
+    /// The bar of thumbnails the Dock shows at rest on `screen`, in Mission Control, if it shows one.
+    private func restingThumbnails(on screen: ScreenInfo) -> DockBar? {
+        guard dock.shown.missionControl, dock.shown.retraction == 0, let bar = shownBar(on: screen), bar.expanded
+        else { return nil }
+        return bar
+    }
+
     /// Where to click the close button of the thumbnail at `place` on `screen`, as the Dock shows it now: 4pt into its
     /// top-left corner.
     func closeButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen) -> CGPoint {
@@ -261,11 +268,11 @@ final class TraceHarness {
     }
 
     /// A click on the close button of the thumbnail at `place` on `screen`: fails the test unless the pointer is
-    /// within `closeCornerReach` of that thumbnail's corner, as the Dock shows it.
+    /// within `closeCornerReach` of that thumbnail's corner, as the Dock shows it at rest.
     func clickCloseButton(of place: Int, on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
         wait(until: ms)
         let reach = MissionControlLabels.closeCornerReach
-        guard let bar = shownBar(on: screen), bar.expanded, bar.frames.indices.contains(place),
+        guard let bar = restingThumbnails(on: screen), bar.frames.indices.contains(place),
               abs(pointer.x - bar.frames[place].minX) <= reach, abs(pointer.y - bar.frames[place].minY) <= reach
         else {
             return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on thumbnail \(place + 1)'s close button")
@@ -274,28 +281,38 @@ final class TraceHarness {
     }
 
     /// A click on the thumbnail at `place` on `screen`, held `hold` milliseconds if given: fails the test unless the
-    /// pointer is on it, as the Dock shows it.
+    /// pointer is on it, as the Dock shows it at rest.
     func clickThumbnail(_ place: Int, on screen: ScreenInfo = FakeSystem.screen, holding hold: Double? = nil,
                         at ms: Double) {
         wait(until: ms)
-        guard let bar = shownBar(on: screen), bar.expanded, bar.frames.indices.contains(place),
-              bar.frames[place].contains(pointer)
-        else { return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on thumbnail \(place + 1)") }
+        guard thumbnail(under: screen) == place else {
+            return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on thumbnail \(place + 1)")
+        }
         if let hold { click(at: ms, holding: hold) } else { click(at: ms) }
     }
 
-    /// A click on the add button of `screen`'s bar: fails the test unless the pointer is on it.
+    /// A click on the add button of `screen`'s bar: fails the test unless the pointer is on it, the bar at rest.
     func clickAddButton(on screen: ScreenInfo = FakeSystem.screen, at ms: Double) {
         wait(until: ms)
-        guard let bar = shownBar(on: screen), bar.addButton.contains(pointer) else {
+        guard let bar = restingThumbnails(on: screen), bar.addButton.contains(pointer) else {
             return XCTFail("The pointer at \(TraceLog.point(pointer)) isn't on the add button")
         }
         click(at: ms)
     }
 
-    func press(at ms: Double) {
+    /// A press on a thumbnail, as a drag starts: fails the test unless the pointer is on one of `screen`'s, as the
+    /// Dock shows them at rest.
+    func press(at ms: Double, on screen: ScreenInfo = FakeSystem.screen) {
         wait(until: ms)
+        if thumbnail(under: screen) == nil {
+            XCTFail("The pointer at \(TraceLog.point(pointer)) is on no thumbnail to press")
+        }
         step("press") { swipe.fake.press(at: pointer) }
+    }
+
+    /// The thumbnail under the pointer on `screen`'s bar at rest, if any.
+    private func thumbnail(under screen: ScreenInfo) -> Int? {
+        restingThumbnails(on: screen)?.frames.firstIndex { $0.contains(pointer) }
     }
 
     func release(at ms: Double) {
@@ -360,10 +377,12 @@ final class TraceHarness {
         return magnified
     }
 
-    /// The thumbnail the Dock magnifies on `bar` under the pointer: the one whose frame, as the Dock shows that bar
-    /// now, holds it, else, none holding it, the one whose middle is nearest it with none magnified.
+    /// The thumbnail the Dock magnifies on `bar` under the pointer, none with the pointer below the bar: the one
+    /// whose frame, as the Dock shows that bar now, holds it across, else the one whose middle is nearest it with
+    /// none magnified.
     private func magnifiedPlace(of bar: DockBar) -> Int? {
         let x = pointer.x
+        guard pointer.y >= bar.frame.minY, pointer.y < bar.frame.minY + bar.height else { return nil }
         let showing = shownBar(on: bar.screen).flatMap { $0.expanded && $0.count == bar.count ? $0 : nil }
         return (showing ?? bar.unmagnified).place(holding: x) ?? bar.unmagnified.hovered(at: x)
     }
@@ -388,8 +407,8 @@ final class TraceHarness {
         step("dock selects \(id)") { dock.select(id, on: display) }
     }
 
-    /// The Dock hung until `until` ms in: a call made before then times out, as `axMessagingTimeout` has it, unless
-    /// the hang ends first.
+    /// The Dock hung until `until` ms in: a call made before then waits for it, or times out first, as
+    /// `FakeDockReader` has the call's element.
     func dockHangs(until: Double, at ms: Double) {
         wait(until: ms)
         step("dock hangs until \(log.seconds(start + until / 1000))") { dock.hang(until: start + until / 1000) }
@@ -572,6 +591,7 @@ final class TraceHarness {
     func stripCaptureMisses(seeing seen: CaptionSighting? = nil, at ms: Double) {
         wait(until: ms)
         guard let capture = newestStripCapture(at: ms) else { return }
+        if let seen { FakeCaptures.checkSighting(seen, for: capture.hovered, on: capture.screen) }
         let sighting = seen.map { " seeing its baseline \(TraceLog.number($0.baseline, 2)) down" } ?? ""
         step("strip capture misses" + sighting) {
             capture.done(MissionControlCaptionLook.StripShot(

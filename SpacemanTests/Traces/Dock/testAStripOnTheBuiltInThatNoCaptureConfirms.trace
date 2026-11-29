@@ -35,7 +35,7 @@
 0.4500 frame: request remeasure, render r0.0000, no labels
 0.4667 frame: request remeasure, render r0.0000, no labels
 0.4833 frame: request remeasure, render r0.0000, no labels
-0.5000 pointer to 2918,956
+0.5000 pointer to 2897,956
 0.5000 frame: request remeasure, dock measures, render r0.0000, no labels
 0.5167 frame: request remeasure, render r0.0000, no labels
 0.5333 frame: request remeasure, render r0.0000, no labels
@@ -68,7 +68,7 @@
   capture strip under Desktop 3 over sea
   asked:
     screen 2560,904 1728x1117 on display 2
-      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
+      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1038.58 bar 904.00-1068.00 max 214.00
 0.8500 frame: request remeasure, render r0.0000, no labels
 0.8667 frame: request remeasure, render r0.0000, no labels
 0.8833 frame: request remeasure, render r0.0000, no labels
@@ -78,7 +78,7 @@
 0.9500 frame: request remeasure, render r0.0000, no labels
 0.9667 frame: request remeasure, render r0.0000, no labels
 0.9833 frame: request remeasure, render r0.0000, no labels
-1.0000 strip capture misses seeing its baseline 157.00 down
+1.0000 strip capture misses seeing its baseline 138.58 down
 1.0000 frame: request remeasure, render r0.0000, no labels
 1.0030 poll
 1.0167 frame: request remeasure, render r0.0000, no labels
@@ -99,7 +99,7 @@
   capture strip under Desktop 3 over sea
   asked:
     screen 2560,904 1728x1117 on display 2
-      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
+      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1038.58 bar 904.00-1068.00 max 214.00
 1.2667 frame: request remeasure, render r0.0000, no labels
 1.2833 frame: request remeasure, render r0.0000, no labels
 1.3000 frame: request remeasure, render r0.0000, no labels
@@ -126,9 +126,9 @@
 1.6500 frame: request remeasure, render r0.0000, no labels
 1.6667 frame: request remeasure, dock measures
   render r0.0000:
-    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
-      plate 88.00x26.00 base 18.00 fill 0.100,0.100,0.400,1.000 text 1.000,1.000,1.000,1.000 from 2830.75,1043.00
-    drawn 203 2830.75,1043.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1038.58 max 96.00 bar 164.00
+      plate 88.00x26.00 base 18.00 fill 0.100,0.100,0.400,1.000 text 1.000,1.000,1.000,1.000 from 2830.75,1024.58
+    drawn 203 2830.75,1024.58
   on this desktop only
 1.6833 frame: request remeasure, render r0.0000, same labels
 1.7000 frame: request remeasure, render r0.0000, same labels
@@ -142,25 +142,25 @@
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
-    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
-      plate 88.00x26.00 base 18.00 fill 0.100,0.100,0.400,1.000 text 1.000,1.000,1.000,1.000 from 2830.75,1043.00
-    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2830.75,1043.00
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1038.58 max 96.00 bar 164.00
+      plate 88.00x26.00 base 18.00 fill 0.100,0.100,0.400,1.000 text 1.000,1.000,1.000,1.000 from 2830.75,1024.58
+    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2830.75,1024.58
 1.8167 frame: request remeasure, render r0.0000, same labels
 1.8333 frame: request remeasure, render r0.0000, same labels
 1.8500 frame: request remeasure, render r0.0000, same labels
 1.8667 frame: request remeasure, render r0.0000, same labels
 1.8833 frame: request remeasure, render r0.0000, same labels
-1.9000 strip capture brings a strip over sea 138.01 down
+1.9000 strip capture brings a strip over sea 119.58 down
 1.9000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00 fallback E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 728.00,20.00 max 88.00 bar 40.00 fallback 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00 fallback 30A46C
-    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1057.01 max 96.00 bar 164.00
-      strip 79.50x30.00 cut 0.00 from 2835.00,1042.01
-        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 138.01 down
+    203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1038.58 max 96.00 bar 164.00
+      strip 79.50x30.00 cut 0.00 from 2835.00,1023.58
+        crop 0.1591,0.0000,0.0460,1.0000 of the strip over sea 119.58 down
         name at 21.00,6.00 38.00x17.00 "Photos" in 12.00pt 1.000,1.000,1.000,1.000
-    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2835.00,1042.01
+    drawn 101 636.00,20.00 102 728.00,20.00 103 820.00,20.00 203 2835.00,1023.58
 1.9167 frame: request remeasure, render r0.0000, same labels
 1.9333 frame: request remeasure, render r0.0000, same labels
 1.9500 frame: request remeasure, render r0.0000, same labels
@@ -180,7 +180,7 @@
   capture strip under Desktop 3 over sea
   asked:
     screen 2560,904 1728x1117 on display 2
-      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
+      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1038.58 bar 904.00-1068.00 max 214.00
 2.1667 frame: request remeasure, dock measures, render r0.0000, same labels
 2.1833 frame: request remeasure, render r0.0000, same labels
 2.2000 frame: request remeasure, render r0.0000, same labels
@@ -201,7 +201,7 @@
 2.4500 frame: request remeasure, render r0.0000, same labels
 2.4667 frame: request remeasure, render r0.0000, same labels
 2.4833 frame: request remeasure, render r0.0000, same labels
-2.5000 strip capture brings a strip over sea 138.01 down
+2.5000 strip capture brings a strip over sea 119.58 down
 2.5000 frame: request remeasure, render r0.0000, same labels
 2.5167 frame: request remeasure, render r0.0000, same labels
 2.5333 frame: request remeasure, render r0.0000, same labels
@@ -221,7 +221,7 @@
   capture strip under Desktop 3 over sea
   asked:
     screen 2560,904 1728x1117 on display 2
-      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1057.01 bar 904.00-1068.00 max 328.00
+      FAKE-BUILT-IN-1728x1117-164 at 2874.00,1038.58 bar 904.00-1068.00 max 214.00
 2.7667 frame: request remeasure, render r0.0000, same labels
 2.7833 frame: request remeasure, render r0.0000, same labels
 2.8000 dock has the bars at r1.00
@@ -230,50 +230,50 @@
 2.8167 frame: request, latest waits 0, render r0.0000, same slide, same labels
 2.8333 frame: dock measures, request
   render r0.0000, same slide, same labels:
-    drawn 101 636.00,18.92 102 728.00,18.92 103 820.00,18.92 203 2835.00,1037.56
+    drawn 101 636.00,18.92 102 728.00,18.92 103 820.00,18.92 203 2835.00,1019.14
 2.8500 frame: request
   render r0.0703, same slide, same labels:
-    drawn 101 636.00,15.29 102 728.00,15.29 103 820.00,15.29 203 2835.00,1022.69
+    drawn 101 636.00,15.29 102 728.00,15.29 103 820.00,15.29 203 2835.00,1004.27
 2.8667 frame: request
   render r0.1700, same slide, same labels:
-    drawn 101 636.00,10.90 102 728.00,10.90 103 820.00,10.90 203 2835.00,1004.70
+    drawn 101 636.00,10.90 102 728.00,10.90 103 820.00,10.90 203 2835.00,986.27
 2.8833 frame: request
   render r0.2904, same slide, same labels:
-    drawn 101 636.00,5.66 102 728.00,5.66 103 820.00,5.66 203 2835.00,983.21
+    drawn 101 636.00,5.66 102 728.00,5.66 103 820.00,5.66 203 2835.00,964.79
 2.9000 frame: request
   render r0.4311, same slide, same labels:
-    drawn 101 636.00,-0.26 102 728.00,-0.26 103 820.00,-0.26 203 2835.00,958.93
+    drawn 101 636.00,-0.26 102 728.00,-0.26 103 820.00,-0.26 203 2835.00,940.51
 2.9167 frame: request
   render r0.5821, same slide, same labels:
-    drawn 101 636.00,-6.18 102 728.00,-6.18 103 820.00,-6.18 203 2835.00,934.67
+    drawn 101 636.00,-6.18 102 728.00,-6.18 103 820.00,-6.18 203 2835.00,916.24
 2.9333 frame: request
   render r0.7210, same slide, same labels:
-    drawn 101 636.00,-11.19 102 728.00,-11.19 103 820.00,-11.19 203 2835.00,914.13
+    drawn 101 636.00,-11.19 102 728.00,-11.19 103 820.00,-11.19 203 2835.00,895.71
 2.9500 frame: request
   render r0.8301, same slide, same labels:
-    drawn 101 636.00,-14.90 102 728.00,-14.90 103 820.00,-14.90 203 2835.00,898.92
+    drawn 101 636.00,-14.90 102 728.00,-14.90 103 820.00,-14.90 203 2835.00,880.50
 2.9667 frame: request
   render r0.9075, same slide, same labels:
-    drawn 101 636.00,-17.44 102 728.00,-17.44 103 820.00,-17.44 203 2835.00,888.48
+    drawn 101 636.00,-17.44 102 728.00,-17.44 103 820.00,-17.44 203 2835.00,870.06
 2.9833 frame: request
   render r0.9591, same slide, same labels:
-    drawn 101 636.00,-19.09 102 728.00,-19.09 103 820.00,-19.09 203 2835.00,881.72
+    drawn 101 636.00,-19.09 102 728.00,-19.09 103 820.00,-19.09 203 2835.00,863.30
 3.0000 frame: request
   render r0.9914, same slide, same labels:
-    drawn 101 636.00,-20.08 102 728.00,-20.08 103 820.00,-20.08 203 2835.00,877.69
+    drawn 101 636.00,-20.08 102 728.00,-20.08 103 820.00,-20.08 203 2835.00,859.26
 3.0030 poll
 3.0167 frame: request
   render r1.0094, same slide, same labels:
-    drawn 101 636.00,-20.56 102 728.00,-20.56 103 820.00,-20.56 203 2835.00,875.70
+    drawn 101 636.00,-20.56 102 728.00,-20.56 103 820.00,-20.56 203 2835.00,857.27
 3.0333 frame: request
   render r1.0164, same slide, same labels:
-    drawn 101 636.00,-20.67 102 728.00,-20.67 103 820.00,-20.67 203 2835.00,875.27
+    drawn 101 636.00,-20.67 102 728.00,-20.67 103 820.00,-20.67 203 2835.00,856.85
 3.0500 frame: request
   render r1.0150, same slide, same labels:
-    drawn 101 636.00,-20.47 102 728.00,-20.47 103 820.00,-20.47 203 2835.00,876.08
+    drawn 101 636.00,-20.47 102 728.00,-20.47 103 820.00,-20.47 203 2835.00,857.66
 3.0667 frame: request
   render r1.0070, same slide, same labels:
-    drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 203 2835.00,877.87
+    drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 203 2835.00,859.45
 3.0833 frame: request, on every desktop, reader ends, hide, swipes settle
 3.1000 dock shows no Mission Control: an earlier session's read, answered at 3.0843, discarded
 3.1300 window server 1328, Mission Control ended

@@ -476,12 +476,23 @@ enum FakeCaptures {
         }
     }
 
-    /// Fails the test unless `strip`, handed back for `caption` on `screen`, takes in the caption's centre.
+    /// Fails the test unless `strip`, handed back for the hovered, magnified `caption` on `screen`, takes in that
+    /// caption's centre. The others, beside it or further, sit higher, under thumbnails less tall.
     static func checkStrip(_ strip: CaptionStrip, for caption: CaptionToMatch, on screen: CGRect) {
-        let top = screen.minY + strip.top
-        guard top <= caption.centre.y, caption.centre.y <= top + strip.height else {
-            return XCTFail("A strip \(strip.top) down doesn't take in the hovered caption at \(caption.centre.y): "
-                           + "give it the top its screen's captions have")
+        checkTakesIn(caption, top: screen.minY + strip.top, height: strip.height, what: "A strip \(strip.top) down")
+    }
+
+    /// Fails the test unless a strip with `seen`'s baseline, which a capture's strip has 19pt down its 30pt, would
+    /// take in the hovered `caption` on `screen`.
+    static func checkSighting(_ seen: CaptionSighting, for caption: CaptionToMatch, on screen: CGRect) {
+        checkTakesIn(caption, top: screen.minY + seen.baseline - 19, height: 30,
+                     what: "A sighting of a baseline \(seen.baseline) down")
+    }
+
+    private static func checkTakesIn(_ caption: CaptionToMatch, top: CGFloat, height: CGFloat, what: String) {
+        guard top <= caption.centre.y, caption.centre.y <= top + height else {
+            return XCTFail("\(what) doesn't take in the hovered caption at \(caption.centre.y): give it the top its "
+                           + "screen's captions have")
         }
     }
 
@@ -507,8 +518,8 @@ enum FakeCaptures {
         return look
     }
 
-    /// A magnifying bar's caption strip across `screen`, `top` below its top, else where `DockGeometry` puts the
-    /// screen's strips, captured over `background`, its text `color`.
+    /// A magnifying bar's caption strip across `screen`, `top` below its top, else about the magnified caption, as
+    /// `DockBar.stripTop(on:)` has it, captured over `background`, its text `color`.
     static func strip(
         top: CGFloat? = nil, background: String, on screen: ScreenInfo = FakeSystem.screen,
         color: CGColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)

@@ -59,6 +59,16 @@ final class MissionControlTraceTests: XCTestCase {
         DockBar.names(count, on: screen).point(at: place)
     }
 
+    /// A point on the name at `place` of `count` on `screen`, at its caption's height, over the thumbnail it grows
+    /// into: the middle of the stretch the two share across.
+    private func nameOverItsThumbnail(_ place: Int, of count: Int, on screen: ScreenInfo) -> CGPoint {
+        let name = DockBar.names(count, on: screen).frames[place]
+        let thumbnail = DockBar.thumbnails(count, on: screen).frames[place]
+        let left = max(name.minX, thumbnail.minX), right = min(name.maxX, thumbnail.maxX)
+        XCTAssertLessThan(left, right, "Name \(place + 1) of \(count) is over no part of its thumbnail")
+        return CGPoint(x: (left + right) / 2, y: self.name(place, of: count, on: screen).y)
+    }
+
     /// The middle of the thumbnail at `place` of `count` on `screen`, `dx` off the middle.
     private func thumbnail(
         _ place: Int, of count: Int, dx: CGFloat = 0, on screen: ScreenInfo = FakeSystem.screen
@@ -185,9 +195,9 @@ final class MissionControlTraceTests: XCTestCase {
 
     /// Escape, then asked back, the Dock busy from the turn until the bar is back in, and only then reporting it back
     /// (invented). Known macOS 26 behaviour, pinned as it is, doubtful: once the turned-back slide ends at 1.85 the
-    /// labels go back to the Dock's last report, the bar out, replaying the close from the escape and jumping out with
-    /// it, and the session ends at 1.8667 though the reading of the bar back in lands then. The poll starts a session
-    /// afresh at 2.003.
+    /// labels go back to the Dock's last report, the bar out, replaying a close `readingChangedAt` dates from the
+    /// readings answered at 1.5677 and 1.5843, not the escape's, and jumping out with it; the session ends at 1.8667
+    /// though the reading of the bar back in lands then. The poll starts a session afresh at 2.003.
     func testATurnBackTheDockIsBusyThroughEndsTheSession() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -238,7 +248,7 @@ final class MissionControlTraceTests: XCTestCase {
             if ms == 136 { trace.dockShows([.names(15)], retraction: swipingIn(at: 128), at: 140) }
             if ms > 136 { trace.dockSlides(to: swipingIn(at: ms - 12), at: ms + 4) }
         }
-        // The first swipe a few milliseconds late, off the busy frame's wait at 184.
+        // The first swipe 2ms late: the frame at 0.1833 waits for its 1ms read, landing it ahead of the swipe.
         for (ms, retraction) in [(186.0, 0.55), (200, 0.62), (216, 0.70), (232, 0.77)] {
             trace.swipe(to: CGFloat(retraction), at: ms)
             trace.dockSlides(to: CGFloat(retraction) - 0.04, at: ms + 4)
@@ -646,20 +656,21 @@ extension MissionControlTraceTests {
     }
 
     /// The built-in's 16 thumbnails, known to magnify there (invented: nothing was filmed of that display's
-    /// magnification), in the native look with a strip kept for its bar: the grow from its names row, then the
-    /// pointer sweeping across it from Notes past Photos and Chat, the Dock magnifying the thumbnail under it, the
-    /// labels cut from the built-in's strip, placed from its left edge, under its top.
+    /// magnification), in the native look with a strip kept for its bar: the grow from its second name, unnamed,
+    /// then the pointer sweeping across the thumbnails from the second past Photos and Chat, the Dock magnifying the
+    /// thumbnail under it, the labels cut from the built-in's strip, placed from its left edge, under its top.
     ///
     /// Known macOS 26 behaviour, pinned as it is: the grow isn't replayed, the built-in's 72pt names row counting as
-    /// thumbnails already (`expandedBarHeight`).
+    /// thumbnails already (`expandedBarHeight`). And every strip face is drawn at the strip's own depth, the
+    /// magnified caption's: a face beside the one hovered is drawn from 1023.58 as the hovered one's is, about the
+    /// caption at 1038.58, while the fake Dock puts its own caption, under a thumbnail less tall, at 1025.98.
     func testAGrowAndAHoverOnTheBuiltIn() throws {
         let trace = harness(desktops: 15, style: .nativeLook, screens: bothScreens, otherDesktops: 16)
         let strip = try XCTUnwrap(FakeCaptures.strip(background: "sea", on: builtIn))
         trace.readKept(strips: [(.thumbnails(16, on: builtIn), strip)],
                        magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
         open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
-        trace.movePointer(to: CGPoint(x: thumbnail(1, of: 16, on: builtIn).x, y: name(1, of: 16, on: builtIn).y),
-                          at: 500)
+        trace.movePointer(to: nameOverItsThumbnail(1, of: 16, on: builtIn), at: 500)
         trace.dockShows([.names(15), .thumbnails(16, on: builtIn, magnified: 1)], at: 650)
         trace.movePointer(to: thumbnail(1, of: 16, on: builtIn), at: 800)
         sweep(trace, from: thumbnail(1, of: 16, on: builtIn).x, by: 25, frames: 24, at: 1008, on: builtIn,
@@ -685,7 +696,7 @@ extension MissionControlTraceTests {
         trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"], on: builtIn), looksOn: builtIn,
                        magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
         open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
-        trace.movePointer(to: name(2, of: 16, on: builtIn), at: 500)
+        trace.movePointer(to: nameOverItsThumbnail(2, of: 16, on: builtIn), at: 500)
         trace.dockShows([.names(15), .thumbnails(16, on: builtIn, magnified: 2)], at: 650)
         trace.movePointer(to: thumbnail(2, of: 16, on: builtIn), at: 800)
         trace.wait(until: 2000)
@@ -763,7 +774,7 @@ extension MissionControlTraceTests {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
         trace.fingersDown(at: 600)
-        // The last swipe a few milliseconds late, off the busy frame's wait at 784.
+        // The last swipe 2ms late: the frame at 0.7833 waits for its 1ms read, landing it ahead of the swipe.
         for ms in stride(from: 608.0, through: 768, by: 16) + [786] {
             trace.swipe(to: swipingOut(at: ms, from: 600), at: ms)
             trace.dockSlides(to: swipingOut(at: ms - 12, from: 600), at: ms + 4)
@@ -1201,7 +1212,8 @@ extension MissionControlTraceTests {
     /// An open replayed while the Dock hangs past the AX timeout (invented): the read made as the session starts, its
     /// first, makes one call, which times out, and lands empty 100ms on, a reading with no bar, which an open never
     /// has, so it was not Mission Control and the session ends. The polls find nothing while the Dock hangs, and
-    /// Mission Control once it answers again. A read later in a session, following bars, would make two such calls.
+    /// Mission Control once it answers again. The call times out as it is made on the Dock's application element,
+    /// the only one `DockReader` gives the AX timeout.
     func testAnOpenTheDockHangsOnIsTakenForNotMissionControl() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
@@ -1215,15 +1227,17 @@ extension MissionControlTraceTests {
         assertTrace(trace)
     }
 
-    /// The Dock hanging 150ms mid-session (invented), while the reader follows the bar it measured: the read's call
-    /// for the bar's frame times out, and the measure after it is answered as the hang ends, so the read lands then
-    /// with everything measured, no session ending.
-    func testAReadFollowingTheBarsMeasuresOnceTheDockAnswersAgain() {
+    /// The Dock hanging 150ms mid-session, just after the periodic measure (invented), while the reader follows the
+    /// bar it measured: the read's call for the bar's frame, on the bar's element, which `DockReader` gives no timeout
+    /// of its own, waits out the hang, and the read follows the bar once the Dock answers, measuring nothing, the
+    /// labels holding meanwhile. On macOS 26, left as it is, a longer hang blocks the reader's queue as long, up to
+    /// the default timeout of about 6 seconds.
+    func testAReadFollowingTheBarWaitsOutAHang() {
         let trace = harness(desktops: 15)
         open(trace, desktops: 15, at: 0)
-        trace.dockHangs(until: 1150, at: 1000)
-        trace.wait(until: 1500)
-        escape(trace, at: 1500)
+        trace.dockHangs(until: 1750, at: 1600)
+        trace.wait(until: 2100)
+        escape(trace, at: 2100)
         assertTrace(trace)
     }
 
@@ -1248,8 +1262,9 @@ extension MissionControlTraceTests {
 
     /// A click on a name in the names row, which switches to its desktop: the labels' names row has no thumbnail
     /// under the click, so it replays nothing, and the close is taken from the Dock's reports: the Dock drops
-    /// Mission Control with the click and is busy for 150ms after it (invented), so the close is replayed from the
-    /// click once the Dock answers, the labels jumping 150ms into it.
+    /// Mission Control with the click and is busy for 150ms after it (invented). The close is replayed once the Dock
+    /// answers, dated by `readingChangedAt` midway between the last reading before the click and that answer, about
+    /// 0.867, not from the click: the labels jump in at r0.23 at 0.95.
     ///
     /// Known macOS 26 behaviour, pinned as it is: a click on a name hits no button. That is inferred, not observed:
     /// `captionCentre` puts the caption 18pt below its button, which puts the invented names-row frames above the
@@ -1581,11 +1596,12 @@ extension MissionControlTraceTests {
         trace.readKept(looks: try lookedUp(["Notes", "Photos", "Chat"], on: builtIn), looksOn: builtIn,
                        magnifying: [(.thumbnails(16, on: builtIn), .magnifies)], at: 0)
         open(trace, onto: [.names(15), .names(16, on: builtIn)], at: 0)
-        trace.movePointer(to: name(2, of: 16, on: builtIn), at: 500)
+        trace.movePointer(to: nameOverItsThumbnail(2, of: 16, on: builtIn), at: 500)
         trace.dockShows([.names(15), .thumbnails(16, on: builtIn, magnified: 2)], at: 650)
         trace.movePointer(to: thumbnail(2, of: 16, on: builtIn), at: 800)
         let seen = CaptionSighting(barColor: CGColor(srgbRed: 0.1, green: 0.1, blue: 0.4, alpha: 1),
-                                   textColor: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1), baseline: 157,
+                                   textColor: CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1),
+                                   baseline: DockBar.stripTop(on: builtIn) + 19,
                                    lineOffset: 0.5)
         trace.stripCaptureMisses(seeing: seen, at: 1000)
         trace.wait(until: 1900)

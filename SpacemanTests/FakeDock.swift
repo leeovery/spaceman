@@ -24,9 +24,8 @@ struct DockGeometry {
     let measuredWidths: [Int: (width: CGFloat, pitch: CGFloat)]
     /// The widest a thumbnail grows with room to spare.
     let widestThumbnail: CGFloat
-    /// A magnified thumbnail's width, and its neighbours'.
-    let magnifiedWidth: CGFloat
-    let besideMagnifiedWidth: CGFloat
+    /// A magnified thumbnail's width, and its neighbours', for the thumbnails' width.
+    let magnifiedWidths: (CGFloat) -> (magnified: CGFloat, beside: CGFloat)
 
     /// The names' pitch and size in the bar of names: invented, no measurement of either existing.
     static let namesPitch: CGFloat = 92
@@ -39,18 +38,24 @@ struct DockGeometry {
     /// The primary's: its names row 40pt tall (measured), its captions at y 20, the middle of the row, so the ride
     /// down onto a magnified thumbnail, to 136, is about the 112pt `DockMotion.growCaptions` was filmed riding; the
     /// thumbnails' bar 146pt (measured); 16, 15 and 14 thumbnails as measured; at most as wide as at 14 (invented);
-    /// magnified to 164 with neighbours at 104 (measured at 16).
+    /// magnified to 164 with neighbours at 104 (measured at 16, held at every number, invented).
     static let primary = DockGeometry(
         namesHeight: 40, namesCaptionY: 20, thumbnailsHeight: 146,
         measuredWidths: [16: (127, 152), 15: (135, 162), 14: (145, 174)], widestThumbnail: 145,
-        magnifiedWidth: 164, besideMagnifiedWidth: 104)
+        magnifiedWidths: { _ in (164, 104) })
+
+    /// The primary's magnified thumbnail and its neighbours, measured at 16, for the 127 those thumbnails are.
+    private static let measuredMagnification = (magnified: 164.0 / 127, beside: 104.0 / 127)
 
     /// The built-in's: its names row 72pt and its thumbnails' bar 164pt (both measured); the rest invented, as on the
     /// primary: captions 20pt above the names row's foot, thumbnails filling the screen as there, at most 140 wide
-    /// (`testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there.
+    /// (`testAFewThumbnailsKeepTheirSizeAndStayCentred`'s), magnified as there for their width: scaled from the
+    /// primary's measurements, 107 with neighbours at 68 for the 83 of 16.
     static let builtIn = DockGeometry(
         namesHeight: 72, namesCaptionY: 52, thumbnailsHeight: 164, measuredWidths: [:], widestThumbnail: 140,
-        magnifiedWidth: 164, besideMagnifiedWidth: 104)
+        magnifiedWidths: { width in
+            ((width * measuredMagnification.magnified).rounded(), (width * measuredMagnification.beside).rounded())
+        })
 
     static func of(_ screen: ScreenInfo) -> DockGeometry {
         screen.frame.width == 2560 ? primary : builtIn
@@ -131,8 +136,9 @@ struct DockBar: CustomStringConvertible {
             }
             var width = thumbnailWidth
             if let magnified {
-                if place == magnified { width = geometry.magnifiedWidth }
-                if abs(place - magnified) == 1 { width = geometry.besideMagnifiedWidth }
+                let widths = geometry.magnifiedWidths(width)
+                if place == magnified { width = widths.magnified }
+                if abs(place - magnified) == 1 { width = widths.beside }
             }
             let tall = width * frame.height / frame.width
             return CGRect(x: middle(of: place) - width / 2, y: frame.minY + (height - tall) / 2, width: width,
@@ -157,9 +163,14 @@ struct DockBar: CustomStringConvertible {
         thumbnails(16, on: screen, magnified: 0).captionY(at: 0) - 15
     }
 
-    /// The thumbnail whose frame holds `x`, if any.
+    /// The thumbnail whose frame holds `x`, if any. Fails the test if two frames overlap, which leaves it to their
+    /// order which holds it.
     func place(holding x: CGFloat) -> Int? {
-        frames.firstIndex { $0.minX <= x && x < $0.maxX }
+        let frames = frames
+        for (left, right) in zip(frames, frames.dropFirst()) where left.maxX > right.minX {
+            XCTFail("\(self) lays out overlapping thumbnails: \(left) and \(right)")
+        }
+        return frames.firstIndex { $0.minX <= x && x < $0.maxX }
     }
 
     /// This bar with nothing magnified.
@@ -229,9 +240,13 @@ struct DockBar: CustomStringConvertible {
 
 /// The Dock's Spaces Bars as `DockReader` reads them, from a Dock the test moves. A request starts one read, unless
 /// one is under way, stamped just after it is asked for, as `DockReader` stamps it once on its queue, and answered
-/// `latency` later, or once the Dock is no longer busy; a Dock hung for longer than `axMessagingTimeout` answers
-/// nothing, the read landing empty when the call times out. The latest reading is a read that lands within the
-/// wait, or else the one before. A read follows the bars measured already, and the thumbnails of those
+/// `latency` later, or once the Dock is no longer busy or hung. `DockReader` sets `axMessagingTimeout` on the Dock's
+/// application element alone, as a timeout set on any element but the system-wide one holds for that element only
+/// (`AXUIElement.h`): a call on it to a Dock hung longer times out, and a read making one, as a measure's first does,
+/// lands empty then. A call on a bar or a thumbnail waits up to the global default, `defaultTimeout`, so a read
+/// following bars waits out a shorter hang and follows. On macOS 26, left as it is, that blocks the reader's queue
+/// for as long as the Dock hangs, up to seconds. The latest reading is a read that lands within the wait, or else
+/// the one before. A read follows the bars measured already, and the thumbnails of those
 /// `magnification` follows, each by its element, the space it shows; it measures everything afresh as `DockReader`
 /// does: for a session's first, a bar gone, reshaped or slid sideways other than together, the thumbnails followed
 /// changed in number or come to rest off their place, every `measureInterval` while allowed, and after
@@ -261,7 +276,7 @@ final class FakeDockReader: BarReader {
         let magnification: BarMagnification
         /// Whether the Dock is hung past the AX timeout, so the read times out and finds nothing.
         let timesOut: Bool
-        /// Whether its call for the first bar's frame timed out, but the measure after it was answered.
+        /// Whether its call for the first bar's frame timed out, so it measures everything.
         var measuresAll = false
     }
 
@@ -271,7 +286,7 @@ final class FakeDockReader: BarReader {
     /// Until when the Dock is slow, as while it animates Mission Control open: each call answered within the AX
     /// timeout, but no read finished before then.
     private(set) var busyUntil: TimeInterval = 0
-    /// Until when the Dock answers no call within the AX timeout, as when hung.
+    /// Until when the Dock answers no call, as when hung.
     private(set) var hungUntil: TimeInterval = 0
     /// Told what each read that lands did, when it did more than follow the bars.
     var onRead: ((String) -> Void)?
@@ -334,7 +349,7 @@ final class FakeDockReader: BarReader {
         busyUntil = time
     }
 
-    /// The Dock hung until `time`: a call made before then times out, unless the Dock answers within the timeout.
+    /// The Dock hung until `time`: a call made before then waits for it, or times out first, as its element has it.
     func hang(until time: TimeInterval) {
         changing()
         hungUntil = time
@@ -376,24 +391,16 @@ final class FakeDockReader: BarReader {
         let asked = now()
         land(before: asked, including: true)
         guard inFlight == nil else { return }
-        let timeout = Self.timeout
-        let answered = { (from: TimeInterval) in max(from + self.latency, self.busyUntil, self.hungUntil) }
-        var read = Read(session: session, asked: asked, answers: answered(asked), remeasure: remeasure,
-                        force: measureRequested, magnification: magnification, timesOut: false)
-        if hungUntil - asked > timeout {
-            // A read following bars measured this session first asks for the first bar's frame, which times out,
-            // then measures everything: its first call times out too, unless the Dock answers again by then.
-            let following = layoutsSession == session && !layouts.isEmpty
-            if following, hungUntil - (asked + timeout) <= timeout {
-                read = Read(session: session, asked: asked, answers: answered(asked + timeout), remeasure: remeasure,
-                            force: measureRequested, magnification: magnification, timesOut: false, measuresAll: true)
-            } else {
-                read = Read(session: session, asked: asked, answers: asked + (following ? 2 : 1) * timeout,
-                            remeasure: remeasure, force: measureRequested, magnification: magnification,
-                            timesOut: true)
-            }
-        }
-        inFlight = read
+        // A read following bars measured this session first asks the first bar for its frame, waiting out a hang up
+        // to the default timeout; a measure, its first call on the Dock's application element, up to the AX one.
+        let following = layoutsSession == session && !layouts.isEmpty
+        let frameTimesOut = following && hungUntil - asked > Self.defaultTimeout
+        let measuredFrom = frameTimesOut ? asked + Self.defaultTimeout : asked
+        let timesOut = (!following || frameTimesOut) && hungUntil - measuredFrom > Self.timeout
+        let answers = timesOut ? measuredFrom + Self.timeout : max(measuredFrom + latency, busyUntil, hungUntil)
+        inFlight = Read(session: session, asked: asked, answers: answers, remeasure: remeasure,
+                        force: measureRequested, magnification: magnification, timesOut: timesOut,
+                        measuresAll: frameTimesOut)
         measureRequested = false
     }
 
@@ -517,6 +524,10 @@ final class FakeDockReader: BarReader {
     }
 
     private static let timeout = TimeInterval(MissionControlLabels.axMessagingTimeout)
+
+    /// How long a call on an element with no messaging timeout of its own waits: the global default, about 6 seconds
+    /// by Apple's documentation of `AXUIElementSetMessagingTimeout`.
+    private static let defaultTimeout: TimeInterval = 6
 
     /// How long after it is asked for a read starts on `DockReader`'s queue, stamping its reading then: never in the
     /// same instant, invented.
