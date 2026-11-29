@@ -1,10 +1,11 @@
 // Films the top of macOS 27's main display while driving Mission Control, to measure the Spaces Bar.
-// Three ScreenCaptureKit films (native.mov without Spaceman, shown.mov with it, labels.mov with Spaceman's label
-// windows alone, on magenta), a 10ms AX sampler of the bar, the window server's notifications, the pointer moves and
-// the phase marks all log onto one systemUptime timeline in <out-dir>/log.txt. Every step checks Mission Control's
-// state in WindowManager's AX tree; anything unexpected aborts cleanly, leaving Mission Control closed, no key held
-// and the pointer where it was. The third film gives the capture and the encoder more to keep up with, a cost not
-// yet measured: each film's `finished` line gives its average rate and each frame it couldn't keep is logged.
+// Three ScreenCaptureKit films (native.mov without Spaceman and shown.mov with it, both with the cursor; labels.mov
+// with Spaceman's label windows alone, on magenta, without it), a 10ms AX sampler of the bar, the window server's
+// notifications, the pointer moves and the phase marks all log onto one systemUptime timeline in <out-dir>/log.txt.
+// Every step checks Mission Control's state in WindowManager's AX tree; anything unexpected aborts cleanly, leaving
+// Mission Control closed, no key held and the pointer where it was. The third film gives the capture and the encoder
+// more to keep up with, a cost not yet measured: each film's `finished` line gives its average rate and each frame
+// it couldn't keep is logged.
 //
 //   film27 <out-dir> <expected-desktop-count> [entry-x ...]
 //   film27 <out-dir> <expected-desktop-count> --entries [entry-x ...]
@@ -30,9 +31,13 @@ func up() -> Double { ProcessInfo.processInfo.systemUptime }
 func rest(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
 func sleep(until time: Double) { let wait = time - up(); if wait > 0 { Thread.sleep(forTimeInterval: wait) } }
 
+/// Each line to the log file and echoed to stdout. A write that fails is let go, never raised: a closed terminal
+/// (a hang-up, a dead pipe) must not stop an abort from closing Mission Control. Stdout's echo stops at its first
+/// failure; the file goes on.
 final class Log: @unchecked Sendable {
     private let lock = NSLock()
     private var file: FileHandle?
+    private var echoing = true
 
     func open(_ url: URL) {
         FileManager.default.createFile(atPath: url.path, contents: nil)
@@ -41,8 +46,8 @@ final class Log: @unchecked Sendable {
     func line(_ text: String, at time: Double = up()) {
         let data = Data((String(format: "%.6f ", time) + text + "\n").utf8)
         lock.withLock {
-            FileHandle.standardOutput.write(data)
-            file?.write(data)
+            if echoing, (try? FileHandle.standardOutput.write(contentsOf: data)) == nil { echoing = false }
+            try? file?.write(contentsOf: data)
         }
     }
     func mark(_ name: String) { line("mark \(name)") }
@@ -350,7 +355,10 @@ func startFilms(in dir: URL) throws {
     ]
     for (name, filter) in filters {
         let config = filmConfig(display: display, scale: Double(filter.pointPixelScale))
-        if name == "labels" { config.backgroundColor = labelsBackground }
+        if name == "labels" {
+            config.backgroundColor = labelsBackground
+            config.showsCursor = false  // the pointer is no label: it would read as one over nothing
+        }
         let film = try Film(name: name, url: dir.appendingPathComponent("\(name).mov"),
                             width: config.width, height: config.height)
         films.append(film)
@@ -647,16 +655,18 @@ struct ThumbnailRow {
 
 // MARK: - Pointer and keys
 
-/// The driver's input: once a run aborts, none of it reaches the Mac, so only the abort's own Escape, key-up and
-/// pointer restore do. The lock is held across each post, so `stop` waits out one under way, a key's down and up
-/// whole.
+/// The driver's input: once a run aborts, none of it reaches the Mac, so only the abort's own Escape and pointer
+/// restore do. The lock is held across each HID post, so `stop` waits out one under way, a key's or a click's down
+/// and up whole; never across a child process, which could hang.
 enum Input {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var stopped = false
 
     static func stop() { lock.withLock { stopped = true } }
 
-    /// Runs `post` unless the run is aborting.
+    static var aborting: Bool { lock.withLock { stopped } }
+
+    /// Posts `post` unless the run is aborting.
     static func unlessAborting(_ post: () -> Void) { lock.withLock { if !stopped { post() } } }
 }
 
@@ -685,13 +695,18 @@ final class Pointer: @unchecked Sendable {
 
     func click() {
         guard at.y >= Self.lowestClickY else { abortRun("refused a click at y \(number(at.y)), above y 300") }
+        var times: (down: Double, up: Double)?
         Input.unlessAborting {
+            let down = up()
             post(.leftMouseDown, at: at)
-            log.line("click down \(number(at.x)) \(number(at.y))")
             rest(0.04)
+            times = (down, up())
             post(.leftMouseUp, at: at)
-            log.line("click up \(number(at.x)) \(number(at.y))")
         }
+        // Logged once the button is up, so nothing between the down and the up can fail.
+        guard let times else { return }
+        log.line("click down \(number(at.x)) \(number(at.y))", at: times.down)
+        log.line("click up \(number(at.x)) \(number(at.y))", at: times.up)
     }
 
     /// Only if it moved, so a run that never drove the pointer leaves it alone. Not the driver's: an abort's too.
@@ -703,21 +718,42 @@ final class Pointer: @unchecked Sendable {
     }
 }
 
-/// Runs a command to its end; its exit status, -1 if it couldn't start.
+/// Runs a command to its end, or for `deadline` seconds and then terminates it; its exit status, nil if it
+/// couldn't start or didn't end in time.
 @discardableResult
-func launch(_ args: [String]) -> Int32 {
+func launch(_ args: [String], deadline: Double = 5) -> Int32? {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: args[0])
     process.arguments = Array(args.dropFirst())
-    do { try process.run() } catch { return -1 }
-    process.waitUntilExit()
+    let ended = DispatchSemaphore(value: 0)
+    process.terminationHandler = { _ in ended.signal() }
+    do { try process.run() } catch {
+        log.line("\(args[0]) didn't start: \(error.localizedDescription)")
+        return nil
+    }
+    guard ended.wait(timeout: .now() + deadline) == .success else {
+        process.terminate()
+        log.line("\(args[0]) still running after \(number(deadline))s: terminated")
+        return nil
+    }
     return process.terminationStatus
 }
-func pressEscape() { Input.unlessAborting { escapeThroughSystemEvents() } }
 
-/// Escape through System Events, as the driver closes Mission Control; its exit status.
+/// Runs a command for the driver, unless the run is aborting.
+func launchUnlessAborting(_ args: [String]) {
+    guard !Input.aborting else { return }
+    launch(args)
+}
+
+func pressEscape() {
+    guard !Input.aborting else { return }
+    escapeThroughSystemEvents()
+}
+
+/// Escape through System Events, as the driver closes Mission Control; its exit status, nil if osascript didn't
+/// start or end in time.
 @discardableResult
-func escapeThroughSystemEvents() -> Int32 {
+func escapeThroughSystemEvents() -> Int32? {
     log.line("key escape")
     return launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code 53"])
 }
@@ -757,12 +793,6 @@ struct Shortcut {
         send(down: false)
     }
 
-    /// The key's up alone, so it can't be left held.
-    func release() {
-        log.line("key \(name) up")
-        send(down: false)
-    }
-
     private func send(down: Bool) {
         let event = CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: down)
         event?.flags = flags
@@ -776,11 +806,10 @@ struct Shortcut {
             (.maskShift, "shift down"),
         ]
         let using = held.filter { flags.contains($0.0) }.map(\.1).joined(separator: ", ")
-        Input.unlessAborting {
-            log.line("key \(name) through System Events")
-            launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code \(keyCode)"
-                        + (using.isEmpty ? "" : " using {\(using)}")])
-        }
+        guard !Input.aborting else { return }
+        log.line("key \(name) through System Events")
+        launch(["/usr/bin/osascript", "-e", "tell application \"System Events\" to key code \(keyCode)"
+                    + (using.isEmpty ? "" : " using {\(using)}")])
     }
 }
 
@@ -828,10 +857,9 @@ enum OpenWay {
         switch self {
         case .app:
             let open = {
-                Input.unlessAborting {
-                    log.line("open -a Mission Control")
-                    launch(["/usr/bin/open", "-a", "Mission Control"])
-                }
+                guard !Input.aborting else { return }
+                log.line("open -a Mission Control")
+                launch(["/usr/bin/open", "-a", "Mission Control"])
             }
             return [open, open]
         case let .shortcut(shortcut): return [shortcut.post, shortcut.pressThroughSystemEvents]
@@ -867,7 +895,8 @@ nonisolated(unsafe) var driving = false
 private let abortLock = NSLock()
 
 /// Stops the driver's input, logs why, closes Mission Control, finishes the films, closes Mission Control again if
-/// it opened meanwhile, lets go of the Mission Control key and puts the pointer back, then exits 1.
+/// it opened meanwhile and puts the pointer back, then exits 1. No key or button can be left held: `Input` keeps
+/// each down and its up whole, and has posted its last by the time `stop` returns.
 /// The lock is never released: a second abort (an interrupt, say), or the run's end, waits while the first exits.
 func abortRun(_ why: String) -> Never {
     Input.stop()
@@ -878,10 +907,7 @@ func abortRun(_ why: String) -> Never {
         closeAfterAbort()
     }
     stopFilms()
-    if driving {
-        closeAfterAbort()
-        (Shortcut.missionControl() ?? .ctrlUp).release()
-    }
+    if driving { closeAfterAbort() }
     sampler?.stop()
     WindowServer.logCounts()
     pointer.restore()
@@ -889,12 +915,14 @@ func abortRun(_ why: String) -> Never {
     exit(1)
 }
 
-/// Closes Mission Control if it's open: Escape through System Events, or posted straight if that fails.
+/// Closes Mission Control if it's open: Escape through System Events, then, only if Mission Control is still open
+/// whatever osascript said, Escape posted straight, so an Escape that did arrive isn't sent on to the front app.
 private func closeAfterAbort() {
     guard sampler?.state.open ?? false else { return }
     let status = escapeThroughSystemEvents()
-    if status == 0, waitFor("closed after abort", within: 2, { !$0.open }) != nil { return }
-    log.line("Escape through System Events exited \(status) and Mission Control is still open: posting Escape")
+    if waitFor("closed after abort", within: 2, { !$0.open }) != nil { return }
+    log.line("Escape through System Events ended \(status.map { "with \($0)" } ?? "unfinished") and Mission Control "
+             + "is still open: posting Escape")
     Shortcut.escape.press()
     _ = waitFor("closed after a posted Escape", within: 2) { !$0.open }
 }
@@ -1193,7 +1221,7 @@ struct Probe {
     /// The windows alone, as before Mission Control opens.
     func recordWindows(_ point: String) {
         log.mark("probe \(point)")
-        WindowCensus.record(over: nil) { log.line("probe \(point): \($0)") }
+        WindowCensus.record(over: nil, open: false) { log.line("probe \(point): \($0)") }
     }
 
     func record(_ layout: String) {
@@ -1201,7 +1229,8 @@ struct Probe {
         let say = { (text: String) in log.line("probe \(layout): \(text)") }
         let groups = find(windowManager, id: "mc.spaces")
         let main = CGDisplayBounds(CGMainDisplayID())
-        WindowCensus.record(over: groups.lazy.compactMap(frame).first(where: main.intersects), say)
+        let mainBar = groups.lazy.compactMap(frame).first(where: main.intersects)
+        WindowCensus.record(over: mainBar, open: sampler?.state.open ?? !groups.isEmpty, say)
         for display in activeDisplays() {
             let main = display == CGMainDisplayID() ? ", main" : ""
             say("display \(display) at \(numbers(CGDisplayBounds(display)))\(main)")
@@ -1313,8 +1342,9 @@ enum WindowCensus {
     /// The level the overlay's label windows take (`MissionControlLabelOverlay.defaultLevel`).
     static let labelLevel = Int(CGWindowLevelForKey(.screenSaverWindow)) + 1
 
-    /// Records it all against `bar`, the bar's frame from AX; with no bar, Spaceman's state and windows alone.
-    static func record(over bar: CGRect?, _ say: (String) -> Void) {
+    /// Records it all against `bar`, the bar's frame from AX; with no bar, Spaceman's state and windows alone, and
+    /// whether Mission Control was `open` with its bar's frame unreadable.
+    static func record(over bar: CGRect?, open: Bool, _ say: (String) -> Void) {
         let spaceman = NSRunningApplication.runningApplications(withBundleIdentifier: spacemanID)
         if spaceman.isEmpty { say("Spaceman (\(spacemanID)) isn't running") }
         for app in spaceman {
@@ -1327,7 +1357,10 @@ enum WindowCensus {
         for window in windows([.optionAll]) where pids.contains(window.pid) {
             say((window.layer == labelLevel ? "Spaceman label window: " : "Spaceman other window: ") + window.logField)
         }
-        guard let bar else { return say("verdict: no bar open, so nothing to set the labels against") }
+        guard let bar else {
+            let why = open ? "bar frame unreadable" : "no bar open"
+            return say("verdict: \(why), so nothing to set the labels against")
+        }
         let over = windows([.optionOnScreenOnly]).filter { $0.alpha > 0 && $0.bounds.intersects(bar) }
         say("\(counted(over.count, "window")) showing over the bar at \(numbers(bar)), front to back; "
             + "the labels' level is \(labelLevel)")
@@ -1463,6 +1496,8 @@ func finish() -> Never {
     stopFilms()
     sampler?.stop()
     WindowServer.logCounts()
+    // An abort that came once this had the lock waits for good; the driver had finished, so the run ends as it would.
+    if Input.aborting { log.line("an abort came as the run was finishing: it finished as it would have") }
     log.line("done")
     pointer.restore()
     log.close()
@@ -1470,9 +1505,14 @@ func finish() -> Never {
 }
 
 let (outDir, mode) = parse(Array(CommandLine.arguments.dropFirst()))
-let signals = [(SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up")].map { number, why in
-    signal(number, SIG_IGN)
-    let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+// A closed terminal or pipe mustn't end the run: writes to it fail instead (see `Log`). Nor may Ctrl+Z stop it
+// with Mission Control open.
+signal(SIGPIPE, SIG_IGN)
+signal(SIGTSTP, SIG_IGN)
+let aborts = [(SIGINT, "interrupted"), (SIGTERM, "terminated"), (SIGHUP, "hung up"), (SIGQUIT, "quit")]
+let signals = aborts.map { signo, why in
+    signal(signo, SIG_IGN)
+    let source = DispatchSource.makeSignalSource(signal: signo, queue: .global())
     source.setEventHandler { abortRun(why) }
     source.resume()
     return source
