@@ -37,6 +37,8 @@ struct TrackerEnvironment {
     /// Where the host puts the bar's captions, thumbnails and buttons. It reads its tuning live from the defaults it
     /// was made with; give it other defaults by making it again.
     var geometry: BarGeometry
+    /// How the host moves the bar where it reports only where the bar ends up, for the labels to replay.
+    var motion: BarMotion
     /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
     var spacesBars: (AXUIElement) -> [AXUIElement]
     /// A Spaces Bar's thumbnails, by its element, as Accessibility lists them.
@@ -131,6 +133,7 @@ extension TrackerEnvironment {
             host: host,
             features: host.features,
             geometry: host.geometry(tunedBy: defaults),
+            motion: host.motion,
             spacesBars: host.bars(in:),
             barButtons: AX.buttons(in:),
             defaults: defaults,

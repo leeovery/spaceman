@@ -127,6 +127,13 @@ struct TraceFormat {
         return "[\(TraceLog.number(timing.delay, 3))+\(TraceLog.number(timing.duration, 3)) c\(points)]"
     }
 
+    func timing(_ timing: MoveTiming) -> String {
+        switch timing {
+        case .both(let both): return self.timing(both)
+        case .perAxis(let x, let y): return "x" + self.timing(x) + " y" + self.timing(y)
+        }
+    }
+
     func slide(_ slide: TimedSlide) -> String {
         "\(TraceLog.number(slide.from, 4))>\(TraceLog.number(slide.to, 4)) at \(log.seconds(slide.reference)) "
             + timing(slide.timing)
@@ -692,15 +699,19 @@ struct GoldenTraces {
             }
             return
         }
-        guard let golden = try? String(contentsOf: url, encoding: .utf8) else {
+        guard let expected = golden(of: test) else {
             XCTFail("No golden trace at \(url.path): record it with \(Self.recordKey)=1", file: file, line: line)
             return
         }
-        let expected = golden.hasSuffix("\n") ? String(golden.dropLast()) : golden
-        if let difference = Self.firstDifference(
-            expected: expected.components(separatedBy: "\n"), actual: trace.lines) {
+        if let difference = Self.firstDifference(expected: expected, actual: trace.lines) {
             XCTFail(difference, file: file, line: line)
         }
+    }
+
+    /// `test`'s golden trace, line by line, or nil when there is none.
+    func golden(of test: String) -> [String]? {
+        guard let golden = try? String(contentsOf: url(of: test), encoding: .utf8) else { return nil }
+        return (golden.hasSuffix("\n") ? String(golden.dropLast()) : golden).components(separatedBy: "\n")
     }
 
     /// Where `actual` first parts from `expected`, and in the moment at what time, with the lines around it in each;

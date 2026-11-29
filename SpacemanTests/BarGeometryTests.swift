@@ -438,23 +438,17 @@ final class BarGeometryTests: XCTestCase {
     /// Only the host makes its geometry: nowhere else in the app is the Dock's or WindowManager's made, or a static of
     /// either asked, so every question of the bar's geometry goes to the one the environment hands on.
     func testNothingInTheAppButTheHostMakesAGeometryOrAsksItsStatics() throws {
-        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Spaceman")
-        let homes: Set = ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]
-        let uses = ["DockGeometry", "WindowManagerGeometry"].flatMap { [$0 + "(", $0 + "."] }
-        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
-        var read = 0
-        var strays: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" {
-            if homes.contains(file.lastPathComponent) { continue }
-            read += 1
-            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
-            for (number, line) in lines.enumerated() where uses.contains(where: line.contains) {
-                strays.append("\(file.lastPathComponent):\(number + 1)")
-            }
-        }
-        XCTAssertGreaterThan(read, 50, "the app's sources weren't found at \(app.path)")
-        XCTAssertEqual(strays, [])
+        XCTAssertEqual(try AppSources.lines(
+            using: ["DockGeometry", "WindowManagerGeometry"],
+            outside: ["SpacesBarHost.swift", "DockGeometry.swift", "WindowManagerGeometry.swift"]), [])
+    }
+
+    /// Nor is a host asked for its geometry anywhere but where the live environment is made: the tracker and its
+    /// reader ask the environment's, which a test may change.
+    func testNothingInTheAppButTheLiveEnvironmentAsksAHostForItsGeometry() throws {
+        XCTAssertEqual(try AppSources.lines(
+            matching: [#"\bhost\.geometry\(tunedBy:"#, #"SpacesBarHost\.\w+\.geometry\b"#],
+            outside: ["TrackerEnvironment.swift", "SpacesBarHost.swift"]), [])
     }
 
     func testEachHostHasItsOwnGeometryTunedByTheDefaultsGiven() {

@@ -32,11 +32,11 @@ final class DockTraceHarness: TraceRun {
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
     /// them, drawn in `style`, `frameRate` frames a second; the window server telling of Mission Control or not, the
     /// labels turned on when the trace starts unless not `on`, and the tracker and its reader asking `geometry`, if
-    /// given, where the Dock puts the bars' parts.
+    /// given, where the Dock puts the bars' parts, and the tracker replaying the bar's motion on `motion`, if given.
     init(
         defaults: UserDefaults, desktops: Int, style: MissionControlLabelStyle,
         screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4, frameRate: Double = 60,
-        windowServerTells: Bool = true, on: Bool = true, geometry: BarGeometry? = nil
+        windowServerTells: Bool = true, on: Bool = true, geometry: BarGeometry? = nil, motion: BarMotion? = nil
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.labelStyle = style
@@ -52,6 +52,7 @@ final class DockTraceHarness: TraceRun {
         })
         super.init(system: system, frameRate: frameRate)
         if let geometry { environment.geometry = geometry }
+        if let motion { environment.motion = motion }
         dock = FakeDockReader(
             now: { system.now }, spaces: { [unowned self] in self.spaces[$0] ?? [] },
             storedNames: { system.storedNames })

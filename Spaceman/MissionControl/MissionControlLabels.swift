@@ -82,10 +82,10 @@ final class MissionControlLabels {
     /// The first bar's thumbnails sliding sideways, which the Dock reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
     /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
-    /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places.
-    var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout)?
-    /// The pointer has entered a bar of names, and the Dock is about to grow it.
-    var pendingGrow: (time: TimeInterval, bar: BarLayout)?
+    /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
+    var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
+    /// The pointer has entered a bar of names, and the Dock is about to grow it, on `motion`.
+    var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
     /// Each display's thumbnails as the Dock last laid them out, moved to the middle of the screen, by
     /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
@@ -110,8 +110,8 @@ final class MissionControlLabels {
     /// windows of every desktop into the zoom to a desktop chosen by its thumbnail, at the click: a tap
     /// gives no warning, so they are kept to this one from when the bar is in.
     private var keptToThisDesktop = false
-    /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen.
-    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval)?
+    /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen, on `timing`.
+    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)?
     /// How far that desktop has zoomed over its screen, for this frame.
     var zoomCover: CGRect?
     /// A desktop added or removed: the labels move from where each space's thumbnail was, on the Dock's
@@ -620,7 +620,8 @@ final class MissionControlLabels {
         }
     }
 
-    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later.
+    /// The pointer entering a bar of names at rest: the Dock grows it into thumbnails a moment later, replayed if the
+    /// host's grow is.
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
         let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
@@ -628,17 +629,17 @@ final class MissionControlLabels {
         guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
               swipe.state == .idle,
               let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
-              !environment.geometry.showsThumbnails(bar)
+              !environment.geometry.showsThumbnails(bar), let motion = environment.motion.grow
         else { return }
-        pendingGrow = (time, bar)
+        pendingGrow = (time, bar, motion)
         record(String(format: "pointer into the bar at x %.0f", point.x), at: time)
     }
 
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
     /// Dock reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
     /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
-    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout), reading: BarReading,
-                                frameTime: TimeInterval) {
+    private func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout, motion: GrowMotion),
+                                reading: BarReading, frameTime: TimeInterval) {
         let bar = pending.bar
         let reported = reading.layouts.first {
             $0.screen == bar.screen && environment.geometry.showsThumbnails($0)
@@ -646,7 +647,8 @@ final class MissionControlLabels {
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
                                    reported: reported != nil, known: known != nil,
-                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification))
+                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification),
+                                   motion: pending.motion)
         guard start != .wait else { return }
         pendingGrow = nil
         guard start == .start, let point = pointer?.point, bar.frame.contains(point), slide == nil else { return }
@@ -670,8 +672,8 @@ final class MissionControlLabels {
             now.index = caption.index
             return now
         }
-        grow = (bar.screen, pending.time, bar, to)
-        record("grow", at: pending.time + DockMotion.expand.delay)
+        grow = (bar.screen, pending.time, bar, to, pending.motion)
+        record("grow", at: pending.time + pending.motion.thumbnails.delay)
     }
 
     /// Whether a bar of names grows into thumbnails known to magnify, by `magnification`, whatever the labels' style:
@@ -696,31 +698,33 @@ final class MissionControlLabels {
     /// started later has been filmed reaching the screen a frame late, the captions already moving. Without the
     /// report, a frame later on what is known; with neither, the report is awaited until the thumbnails start
     /// growing. Onto any other bar, whose labels stay on the names until the thumbnails grow, the frame before they
-    /// do: the ride's timing was fitted on magnifying bars only.
+    /// do: the ride's timing was fitted on magnifying bars only. The grow runs on `motion`.
     static func growStart(
         at frameTime: TimeInterval, frameDuration: TimeInterval, entered: TimeInterval, reported: Bool, known: Bool,
-        magnifies: Bool
+        magnifies: Bool, motion: GrowMotion
     ) -> GrowStart {
         guard magnifies else {
-            guard frameTime + frameDuration >= entered + DockMotion.expand.delay else { return .wait }
+            guard frameTime + frameDuration >= entered + motion.thumbnails.delay else { return .wait }
             return reported || known ? .start : .giveUp
         }
-        let rides = entered + DockMotion.growCaptions.delay
+        let rides = entered + motion.captions.delay
         guard frameTime + 2 * frameDuration >= rides else { return .wait }
         if reported { return .start }
         guard frameTime + frameDuration >= rides else { return .wait }
         if known { return .start }
-        return frameTime + frameDuration < entered + DockMotion.expand.delay ? .wait : .giveUp
+        return frameTime + frameDuration < entered + motion.thumbnails.delay ? .wait : .giveUp
     }
 
     /// A replayed growth is over once it has run and the Dock reports the thumbnails, or once the
     /// Dock has taken too long to.
-    private func growIsOver(_ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout),
-                            reading: BarReading, frameTime: TimeInterval) -> Bool {
+    private func growIsOver(
+        _ running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
+        reading: BarReading, frameTime: TimeInterval
+    ) -> Bool {
         let reported = reading.layouts.contains {
             $0.screen == running.screen && environment.geometry.showsThumbnails($0)
         }
-        if reported, frameTime >= DockMotion.expand.end(from: running.reference) { return true }
+        if reported, frameTime >= running.motion.thumbnails.end(from: running.reference) { return true }
         return frameTime >= running.reference + Self.growAnswerLimit
     }
 
@@ -817,11 +821,11 @@ final class MissionControlLabels {
         let layouts = reading.layouts
         if let running = zoom {
             // Gone once the chosen desktop fills the screen; until then the bar stays where it is.
-            guard frameTime < DockMotion.zoom.end(from: running.reference) else {
+            guard frameTime < running.timing.end(from: running.reference) else {
                 endTracking()
                 return
             }
-            let progress = DockMotion.zoom.progress(at: frameTime, from: running.reference)
+            let progress = running.timing.progress(at: frameTime, from: running.reference)
             zoomCover = Self.interpolate(running.from, running.screen, progress)
             place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
             return
@@ -976,7 +980,7 @@ final class MissionControlLabels {
     }
 
     /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now.
+    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         guard let before = old.first, let after = new.first,
               let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
@@ -987,8 +991,10 @@ final class MissionControlLabels {
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = shift.map { $0.slide.offset(at: time) } ?? 0
-        shift = (after.screen, TimedShift(timing: DockMotion.shift, reference: time, from: left - dx))
-        record(String(format: "shift %.1f", dx), at: time)
+        shift = environment.motion.shift.map { timing in
+            (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
+        }
+        record(Self.noted(String(format: "shift %.1f", dx), replayed: shift != nil), at: time)
     }
 
     /// How far every caption of a bar moved sideways between two measurements of the same bar, or nil
@@ -1087,7 +1093,7 @@ final class MissionControlLabels {
         if let dock {
             // A close from the keyboard or a click: the Dock reports the bar fully up at once.
             if retraction <= Self.restSlack, dock >= 0.9 {
-                return startClose(reference: readingChangedAt, frameTime: frameTime)
+                return startClose(reference: readingChangedAt) ?? .at(dock)
             }
             return .at(dock)
         }
@@ -1096,7 +1102,7 @@ final class MissionControlLabels {
         // The bar has gone. From rest, a close is starting: Ctrl+Up drops Mission Control from the
         // Dock's Accessibility as the bar starts up. From off the screen, one has ended.
         if sawBar, retraction <= Self.restSlack, !restingLayouts.isEmpty {
-            return startClose(reference: readingChangedAt, frameTime: frameTime)
+            return startClose(reference: readingChangedAt) ?? .gone
         }
         return .gone
     }
@@ -1115,13 +1121,14 @@ final class MissionControlLabels {
         }
         if !timed.isFinished(at: frameTime) {
             // A close turned back: the Dock reports the bar coming back in.
-            if closing, !Self.clickTimings.contains(timed.timing), let dock, dock <= Self.restSlack,
+            if closing, timed.turnsBack, let dock, dock <= Self.restSlack,
                reading.time > timed.reference {
-                let reverse = TimedSlide(timing: DockMotion.reverse, reference: readingChangedAt,
-                                         from: timed.retraction(at: readingChangedAt), to: 0)
-                slide = reverse
-                record("reverse", at: readingChangedAt)
-                return .slide(reverse)
+                slide = environment.motion.reverse.map {
+                    TimedSlide(timing: $0, reference: readingChangedAt, from: timed.retraction(at: readingChangedAt),
+                               to: 0)
+                }
+                record(Self.noted("reverse", replayed: slide != nil), at: readingChangedAt)
+                return slide.map(Placement.slide) ?? .at(dock)
             }
             return .slide(timed)
         }
@@ -1139,14 +1146,11 @@ final class MissionControlLabels {
         return .gone
     }
 
-    /// Closes timed from a click, which the Dock may still report at rest just after: never turned back.
-    static let clickTimings = [DockMotion.choose, DockMotion.clickClose]
-
-    /// Starts replaying the close the Dock has just begun, timed from `reference`.
-    private func startClose(reference: TimeInterval, frameTime: TimeInterval) -> Placement {
+    /// Starts replaying the close the Dock has just begun, timed from `reference`; nil when the host's isn't replayed.
+    private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.geometry.showsThumbnails) ?? false
-        let close = TimedSlide(timing: expanded ? DockMotion.closeExpanded : DockMotion.close,
-                               reference: reference, from: retraction, to: 1)
+        guard let timing = expanded ? environment.motion.closeExpanded : environment.motion.close else { return nil }
+        let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")

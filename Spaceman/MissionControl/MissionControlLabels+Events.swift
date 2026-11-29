@@ -46,8 +46,10 @@ extension MissionControlLabels {
         else {
             if Self.closesThumbnails(clickedAt: point, bars: restingLayouts, geometry: geometry) {
                 noteMotion()
-                slide = TimedSlide(timing: DockMotion.clickClose, reference: time, from: 0, to: 1)
-                record("close expanded from a click", at: time)
+                slide = environment.motion.clickClose.map {
+                    TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
+                }
+                record(Self.noted("close expanded from a click", replayed: slide != nil), at: time)
                 noteWindowsOverBars(at: "closing")
             }
             return
@@ -61,15 +63,17 @@ extension MissionControlLabels {
         noteMotion()
         if current {
             // This desktop: Mission Control closes, the bar sliding up.
-            slide = TimedSlide(timing: DockMotion.choose, reference: time, from: 0, to: 1)
-            record("chose this desktop", at: time)
+            slide = environment.motion.choose.map {
+                TimedSlide(timing: $0, reference: time, from: 0, to: 1, turnsBack: false)
+            }
+            record(Self.noted("chose this desktop", replayed: slide != nil), at: time)
             noteWindowsOverBars(at: "closing")
             return
         }
         // Another desktop zooms out of its thumbnail over the bar, which stays where it is, its captions
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
-        zoom = (bar.screen, button.frame, time)
-        record("chose \(button.title)", at: time)
+        zoom = environment.motion.zoom.map { (bar.screen, button.frame, time, $0) }
+        record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
     }
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
@@ -103,14 +107,15 @@ extension MissionControlLabels {
             return true
         }
         let added = after.buttons.count > before.buttons.count
-        let timing = added ? DockMotion.add : DockMotion.remove
+        let timing = added ? environment.motion.add : environment.motion.remove
         let began = spaceChangeBeganAt.flatMap { time - $0 < Self.spaceChangeWindow ? $0 : nil }
         spaceChangeBeganAt = nil
-        reflow = Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
-                        from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs,
-                        count: after.buttons.count)
+        reflow = timing.map { timing in
+            Reflow(screen: after.screen, timing: timing, reference: began ?? time - timing.delay,
+                   from: Self.centres(of: before.atRest()), spacesBefore: before.spaceIDs, count: after.buttons.count)
+        }
         shift = nil
-        record(added ? "desktop added" : "desktop removed", at: began ?? time)
+        record(Self.noted(added ? "desktop added" : "desktop removed", replayed: reflow != nil), at: began ?? time)
         return true
     }
 
@@ -122,14 +127,21 @@ extension MissionControlLabels {
         else { return }
         let count: Int
         let removed: Int?
+        let timing: MotionTiming?
         switch change {
         case .add:
             count = before.buttons.count + 1
             removed = nil
+            timing = environment.motion.add
         case .remove(_, let index):
             guard before.buttons.indices.contains(index) else { return }
             count = before.buttons.count - 1
             removed = index
+            timing = environment.motion.remove
+        }
+        guard let timing else {
+            record(Self.noted("\(change) from the click", replayed: false), at: time)
+            return
         }
         let known = Self.knownLayout(of: count, on: before, in: expandedLayoutsByCount)
         let centres = known.map { $0.buttons.map(\.frame.midX) } ?? before.buttons.first.map { first in
@@ -141,8 +153,6 @@ extension MissionControlLabels {
         guard centres.count == count,
               let predicted = Self.predictedLayout(before, centres: centres, removing: removed)
         else { return }
-        let timing: MotionTiming
-        if case .add = change { timing = DockMotion.add } else { timing = DockMotion.remove }
         reflow = Reflow(screen: before.screen, timing: timing, reference: time, from: Self.centres(of: before),
                         spacesBefore: before.spaceIDs, count: count, predicted: predicted)
         shift = nil
@@ -210,8 +220,10 @@ extension MissionControlLabels {
         if isTracking {
             // Asked back while closing: the Dock turns the bar around from where it is.
             if let timed = slide, timed.to > timed.from {
-                slide = TimedSlide(timing: DockMotion.reverse, reference: time, from: timed.retraction(at: time), to: 0)
-                record("reverse", at: time)
+                slide = environment.motion.reverse.map {
+                    TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
+                }
+                record(Self.noted("reverse", replayed: slide != nil), at: time)
             } else if slide == nil {
                 // Open already: a desktop is being added or removed, or a thumbnail dragged.
                 spaceChangeBeganAt = time
@@ -224,9 +236,10 @@ extension MissionControlLabels {
             }
             return
         }
-        // Without an earlier session's layout there is nothing to slide in: wait for the Dock.
-        if !restingLayouts.isEmpty {
-            slide = TimedSlide(timing: DockMotion.open, reference: time, from: 1, to: 0)
+        // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
+        // the Dock.
+        if !restingLayouts.isEmpty, let open = environment.motion.open {
+            slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }
         beginTracking()

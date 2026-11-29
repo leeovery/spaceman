@@ -21,6 +21,12 @@ extension MissionControlLabels {
         record(text(), at: environment.now())
     }
 
+    /// `text`, a motion of the host's noted, marked unless it is `replayed`: the fits of a host's motions are read from
+    /// these recordings, and one with no timing to replay it on leaves the labels with the reader.
+    static func noted(_ text: String, replayed: Bool) -> String {
+        replayed ? text : text + " (not replayed)"
+    }
+
     /// Notes in the debug motion recording, when it is on, where each label is placed for the frame
     /// reaching the screen at `frameTime`; none, once they are hidden.
     func recordDrawn(at frameTime: TimeInterval) {
