@@ -184,9 +184,6 @@ final class MissionControlLabels {
         return TimeInterval(max(16, pollMs)) / 1000
     }
 
-    /// Re-measure the bars this often while the bar rests, for reorders and renames.
-    static let measureInterval: TimeInterval = 0.5
-
     /// For this long after the fingers lift, the labels do not move back against the swipe while
     /// the Dock's reports, a few milliseconds behind the trackpad, catch up.
     static let handOffWindow: TimeInterval = 0.06
