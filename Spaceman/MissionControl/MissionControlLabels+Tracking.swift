@@ -169,7 +169,7 @@ extension MissionControlLabels {
         hoverTrails = [:]
         clock.start()
         record(String(format: "tracking began in %.1fms", (environment.now() - trackingStarted) * 1000))
-        noteWindowsOverBars(at: "tracking began", dockPID: pid, screens: screens)
+        noteWindowsOverBars(at: "tracking began", pid: pid, screens: screens)
         tick()
     }
 
@@ -291,21 +291,21 @@ extension MissionControlLabels {
             place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
             return
         }
-        let dock: CGFloat? = reading.barFrame.flatMap { barFrame in
+        let reported: CGFloat? = reading.barFrame.flatMap { barFrame in
             layouts.first.map { environment.source.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
-        if dock != nil, !sawBar {
+        if reported != nil, !sawBar {
             sawBar = true
             noteWindowsOverBars(at: "bar in")
         }
-        if swipe.gesture != confirmedGesture, swipe.state != .idle, dockTookSwipe(dock: dock) {
+        if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {
             confirmedGesture = swipe.gesture
             // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
             hides.removeAll { $0.screen == nil }
         }
         recordSwipe()
 
-        switch placement(reading: reading, dock: dock, now: now, frameTime: frameTime) {
+        switch placement(reading: reading, reported: reported, now: now, frameTime: frameTime) {
         case .hidden:
             if hides.isEmpty {
                 overlay.hide()

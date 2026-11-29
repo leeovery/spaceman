@@ -172,8 +172,8 @@ extension MissionControlLabels {
     /// the menu bar, and the list at tracking start lacks Mission Control's windows, so applying it put the labels
     /// 30pt low and under Mission Control (filmed 2026-11-27). Skipped without the recording: the list asks the
     /// window server.
-    func noteWindowsOverBars(at moment: String, dockPID: pid_t? = nil, screens: [ScreenInfo]? = nil) {
-        guard environment.isRecording(), let pid = dockPID ?? apps.keptPID(of: environment.source.bundleID)
+    func noteWindowsOverBars(at moment: String, pid: pid_t? = nil, screens: [ScreenInfo]? = nil) {
+        guard environment.isRecording(), let pid = pid ?? apps.keptPID(of: environment.source.bundleID)
         else { return }
         let areas = (screens ?? environment.screens()).map { screen in
             CGRect(origin: screen.frame.origin, size: CGSize(
@@ -182,7 +182,7 @@ extension MissionControlLabels {
         let windowsOnScreen = environment.windowsOnScreen, onMain = environment.onMain
         environment.offMain { [weak self] in
             let windows = windowsOnScreen()
-            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, dockPID: pid)
+            let chosen = MissionControlLabelOverlay.level(windows: windows, over: areas, pid: pid)
             onMain {
                 guard let self else { return }
                 self.record("windows over the bar (\(moment)): "

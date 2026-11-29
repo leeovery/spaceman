@@ -39,8 +39,8 @@ struct MissionControlLabel {
     var lookOrigin: CGPoint?
     /// How far the plate reaches past the `look` either side, in the colour given.
     var lookPadding: (width: CGFloat, fill: CGColor)?
-    /// The height of the bar the label is on: how far a retraction of 1 moves it up.
-    var barHeight: CGFloat = 0
+    /// How far a retraction of 1 moves the label up: its bar's travel, as the geometry has it.
+    var travel: CGFloat = 0
     /// The bar's thumbnails sliding sideways to where the label is placed.
     var shift: TimedShift?
     /// The label moving to where it is placed on its own, as the bar of names grows into thumbnails.
@@ -222,29 +222,30 @@ extension MissionControlLabelOverlay {
     static let menuBarDepth: CGFloat = 50
 
     /// The level the label windows would take, noted in the debug recording only, from the `windows` on screen and
-    /// the bars' `areas`: just above the Dock's highest window there, which holds the Spaces Bar and what Mission
-    /// Control draws, and below the menu bar's windows, or the main menu's level where none shows. As Mission Control
-    /// closes, macOS brings the menu bar back over its captions; there, it would cover the labels too. `defaultLevel`
-    /// with no list, no Dock window there or no room.
+    /// the bars' `areas`: just above the highest window there of the host, the process `pid`, which holds the Spaces
+    /// Bar and what Mission Control draws, and below the menu bar's windows, or the main menu's level where none
+    /// shows. As Mission Control closes, macOS brings the menu bar back over its captions; there, it would cover the
+    /// labels too. `defaultLevel` with no list, no host window there or no room. The reasons, which the debug
+    /// recording notes, still name the Dock.
     static func level(
-        windows: [ListedWindow]?, over areas: [CGRect], dockPID: pid_t
+        windows: [ListedWindow]?, over areas: [CGRect], pid: pid_t
     ) -> (level: Int, reason: String) {
         guard let windows else { return (defaultLevel, "kept: no window list") }
         let over = windows.filter { window in areas.contains { $0.intersects(window.bounds) } }
-        guard let dock = over.filter({ $0.pid == dockPID }).map(\.layer).max() else {
+        guard let host = over.filter({ $0.pid == pid }).map(\.layer).max() else {
             return (defaultLevel, "kept: no Dock window over the bar")
         }
         let menuBar = over.filter { window in
-            window.pid != dockPID && window.layer > 0 && areas.contains {
+            window.pid != pid && window.layer > 0 && areas.contains {
                 $0.minY <= window.bounds.minY && window.bounds.maxY <= $0.minY + menuBarDepth
                     && $0.intersects(window.bounds)
             }
         }
-        let ceiling = (menuBar.map(\.layer) + [Int(CGWindowLevelForKey(.mainMenuWindow))]).min() ?? dock
-        guard dock + 1 < ceiling else {
-            return (defaultLevel, "kept: no room between the Dock's layer \(dock) and the menu bar's \(ceiling)")
+        let ceiling = (menuBar.map(\.layer) + [Int(CGWindowLevelForKey(.mainMenuWindow))]).min() ?? host
+        guard host + 1 < ceiling else {
+            return (defaultLevel, "kept: no room between the Dock's layer \(host) and the menu bar's \(ceiling)")
         }
-        return (dock + 1, "above the Dock's layer \(dock), below the menu bar's \(ceiling)")
+        return (host + 1, "above the Dock's layer \(host), below the menu bar's \(ceiling)")
     }
 
     /// `windows` over the bars' `areas`, for the debug recording: each one off the normal layer as "layer owner
@@ -274,8 +275,8 @@ private final class OverlayWindow: NSWindow {
     private var redrawn = false
     /// The slides the slider is animating, if any.
     private var runningSlide: TimedSlide?
-    /// The bar height `runningSlide` moves the labels by.
-    private var runningSlideHeight: CGFloat = 0
+    /// The travel `runningSlide` moves the labels by.
+    private var runningSlideTravel: CGFloat = 0
     private var runningShift: TimedShift?
     /// Changed a little each frame while a slide runs, so the window server redraws the window.
     private let nudgeLayer = CALayer()
@@ -367,7 +368,7 @@ private final class OverlayWindow: NSWindow {
             redrawn.toggle()
             root.backgroundColor = NSColor(white: 1, alpha: redrawn ? 2 / 255 : 1 / 255).cgColor
         }
-        lift(barHeight: labels.first?.barHeight ?? 0, retraction: retraction, slide: slide)
+        lift(travel: labels.first?.travel ?? 0, retraction: retraction, slide: slide)
         glide(labels.first?.shift)
         if runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) { nudge() }
     }
@@ -388,7 +389,7 @@ private final class OverlayWindow: NSWindow {
     /// for the two to differ by well under a point. The window server may show a slide as it was a frame
     /// earlier: see the header.
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel] {
-        let lift = runningSlide.map { $0.retraction(at: time) * runningSlideHeight } ?? slider.position.y
+        let lift = runningSlide.map { $0.retraction(at: time) * runningSlideTravel } ?? slider.position.y
         let glide = runningShift?.offset(at: time) ?? slider.position.x
         return layers.filter { !$0.isHidden }.map { layer in
             let size = layer.bounds.size
@@ -440,12 +441,12 @@ private final class OverlayWindow: NSWindow {
         slider.position.x = 0
     }
 
-    /// Moves the labels up `retraction` of the bar's height, or animates them with `slide`.
-    private func lift(barHeight: CGFloat, retraction: CGFloat, slide: TimedSlide?) {
+    /// Moves the labels up `retraction` of the bar's `travel`, or animates them with `slide`.
+    private func lift(travel: CGFloat, retraction: CGFloat, slide: TimedSlide?) {
         let scale = backingScaleFactor
         // Window-local y is up: a bar going off the top of the screen moves up.
-        let points = { (retraction: CGFloat) in (retraction * barHeight * scale).rounded() / scale }
-        guard let slide, barHeight > 0 else {
+        let points = { (retraction: CGFloat) in (retraction * travel * scale).rounded() / scale }
+        guard let slide, travel > 0 else {
             stopSlide()
             let y = points(retraction)
             if slider.position.y != y { slider.position.y = y }
@@ -454,9 +455,9 @@ private final class OverlayWindow: NSWindow {
         guard slide != runningSlide else { return }
         slider.removeAnimation(forKey: Self.slideKey)
         runningSlide = slide
-        runningSlideHeight = barHeight
+        runningSlideTravel = travel
         let animation = CAKeyframeAnimation(keyPath: "position.y")
-        animation.values = slide.keyframes(steps: Self.slideSteps).map { $0 * barHeight }
+        animation.values = slide.keyframes(steps: Self.slideSteps).map { $0 * travel }
         animation.keyTimes = (0...Self.slideSteps).map { NSNumber(value: Double($0) / Double(Self.slideSteps)) }
         animation.calculationMode = .linear
         // From system uptime to Core Animation's clock, then to the layer's.

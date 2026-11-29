@@ -98,7 +98,7 @@ final class FakeSystem {
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
     /// Whether the Dock shows Mission Control, as a poll finds it.
-    var dockShowsMissionControl = false
+    var showsMissionControl = false
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
     var lacksScreenRecording = false
@@ -229,11 +229,11 @@ final class FakeSystem {
     }
 
     /// The host's bar source as `fakeSource` makes it, no bar found, and Mission Control shown as
-    /// `dockShowsMissionControl` says.
+    /// `showsMissionControl` says.
     private var source: BarSource {
         var source = host.fakeSource(tunedBy: defaults)
         source.bars = { _ in [] }
-        source.showsMissionControl = { [unowned self] _ in self.dockShowsMissionControl }
+        source.showsMissionControl = { [unowned self] _ in self.showsMissionControl }
         return source
     }
 

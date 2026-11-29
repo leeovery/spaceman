@@ -212,7 +212,7 @@ extension MissionControlLabels {
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
         guard isEnabled, environment.source.features.contains(.windowServerEvents) else { return }
-        // A swipe opening Mission Control confirms itself with this time (see `dockTookSwipe`).
+        // A swipe opening Mission Control confirms itself with this time (see `hostTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
         if isTracking, let timed = slide, timed.to > timed.from,
            let ended = missionControlEndedAt, ended >= timed.reference {

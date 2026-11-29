@@ -143,7 +143,7 @@ struct TraceFormat {
         var head = "\(label.key) \"\(label.name)\""
         if label.covers != label.name { head += " over \"\(label.covers)\"" }
         head += " on \(TraceLog.screen(label.screen)) at \(TraceLog.point(label.centre))"
-            + " max \(TraceLog.number(label.maxWidth, 2)) bar \(TraceLog.number(label.barHeight, 2))"
+            + " max \(TraceLog.number(label.maxWidth, 2)) bar \(TraceLog.number(label.travel, 2))"
         var lines: [String] = []
         let face = look(of: label)
         if !face.isEmpty {
@@ -201,14 +201,14 @@ struct TraceFormat {
         -> [String] {
         let places = labels.map { label -> String in
             let first = labels.first { $0.screen == label.screen } ?? label
-            let height = first.barHeight
-            let lift = slide.flatMap { height > 0 ? $0.retraction(at: time) : nil } ?? retraction
+            let travel = first.travel
+            let lift = slide.flatMap { travel > 0 ? $0.retraction(at: time) : nil } ?? retraction
             let glide = first.shift?.offset(at: time) ?? 0
             let moved = label.grow?.offset(at: time) ?? .zero
             let anchor = label.lookOrigin.map { CGPoint(x: $0.x - (label.lookPadding?.width ?? 0), y: $0.y) }
                 ?? label.centre
             return "\(label.key) " + TraceLog.point(
-                CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * height + moved.dy))
+                CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * travel + moved.dy))
         }
         return TraceLog.wrapped("drawn", places)
     }
