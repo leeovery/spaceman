@@ -121,9 +121,10 @@ Measured on 14 resting frames from r2, and on 2752 frames of the sweeps (section
   - in general, film width = 0.840 × AX width + 1.5, with an rms of 2.0pt (section 3).
 - **Ring:** the same 4pt as at 15, so 135 wide around a 127 picture.
 - **No "+" button.**
-- **Captions:** none, except under the thumbnail the pointer is over. That caption shows only while the pointer is
-  on the picture itself: resting at x 40, left of Desktop 1's picture, Desktop 1 magnifies but has no caption. The
-  grow is an exception: there it shows with the pointer at y 15, above the picture (section 2).
+- **Captions:** none, except under the thumbnail the pointer is over. That caption shows while the pointer's x is
+  over the picture itself, at any height in the band: resting at x 40, left of Desktop 1's picture, Desktop 1
+  magnifies but has no caption; at y 15, above the pictures, the caption under the pointer's x shows as the bar
+  grows (section 2).
 
 The hovered thumbnail's caption, measured on 1979 captions:
 

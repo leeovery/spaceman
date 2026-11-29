@@ -22,7 +22,7 @@ its code. Findings live in `notes/`.
 ## Requirements
 
 - Accessibility and Screen Recording for the terminal app the tools run under.
-- Spaceman running, for `film27`'s shown film.
+- Spaceman running, for `film27`'s shown and labels films.
 - Homebrew `ffmpeg` and `ffprobe` (`/opt/homebrew/bin`), plus Python 3 with `numpy`, for the analysis.
 
 ## Build
@@ -35,16 +35,26 @@ Compiles each `*.swift` into `tools/measure/bin/<name>`; works from any director
 
 ## film27
 
-Every mode writes `log.txt`, `native.mov` (the screen without Spaceman) and `shown.mov` (with it) into its run
-folder. The log's header gives the main display's size and refresh rate, and each film's size and frame rate (at
-most 60 frames a second); each film's last line gives the rate it averaged.
+Every mode writes `log.txt` and three films into its run folder: `native.mov` (the screen without Spaceman),
+`shown.mov` (with it) and `labels.mov` (Spaceman's label windows alone, on magenta). `labels.mov` leaves out
+Spaceman's other windows as filming starts, its menu bar item among them, and logs them on a `labels:` line; a window
+Spaceman opens later would show in it. The log's header gives the main display's size and refresh rate, the tool's
+activation policy, and each film's size and frame rate (at most 60 frames a second); each film's last line gives the
+rate it averaged, and each frame it couldn't keep is logged, as is when each began to stop: the films stop one
+after another, so for a moment the last films alone. A third film gives the capture and the encoder more to
+keep up with, a cost no run has measured yet: compare a run's averages and drops with r1's and r2's two films.
+
+A run that aborts (on anything unexpected, or on `SIGINT`, `SIGTERM` or `SIGHUP`) first stops the driver's input,
+so a step under way posts nothing more. It waits half a second for an open already posted, closes Mission Control
+by Escape through System Events (posting Escape itself if that fails or doesn't close it), finishes the films, closes
+Mission Control again if it opened meanwhile, posts the Mission Control key's up, and puts the pointer back last.
 
 | Mode | What it does | The screen |
 |------|--------------|------------|
 | `film27 <dir> <desktops> [entry-x ...]` | Sessions entered at each x (1280, 600 and 2000 by default): sweeps, leave, enter again, Escape or click close; then a round of closes | Takes over the pointer and Mission Control, about 25s an entry x |
 | `film27 <dir> <desktops> --entries [entry-x ...]` | Where the thumbnails lay out for each entry x, no sweeps | Takes over both, about 4s an entry x |
 | `film27 <dir> <desktops> --opens [repeats]` | Opens Mission Control each way this Mac can, `repeats` rounds (5 by default), each closed by Escape a second later | Takes over both, about 2.5s an open: 25s for two ways, 37s with a hot corner |
-| `film27 <dir> --probe` | B0's read-only checks, below | Takes over both, about 9s |
+| `film27 <dir> --probe` | Opens Mission Control twice, recording the bar's AX, the windows over it and Spaceman's state, below | Takes over both, about 9s |
 | `film27 --selftest <dir>` | Films for 2s | Films only; never touches Mission Control or the pointer |
 
 Any mode takes `--band <points>` to film a taller strip than the default 200pt, for the thumbnails' whole close
@@ -52,12 +62,14 @@ Any mode takes `--band <points>` to film a taller strip than the default 200pt, 
 
 ### Window-server events
 
-Each run registers for every window-server notification from 100 to 2000 and logs each one as it arrives, on the
-run's clock: `ws <type> <length> <first 16 bytes, hex>`. Mission Control's began (1327) and ended (1328), which the
-app listens for, are named. They reach the tool only through AppKit's event loop, so the main thread runs
-`NSApplication`, with no Dock icon or menu. Before filming, the tool shows a 1pt window with nothing in it far off
-every display, moves it and takes it away, and logs `ws: delivery check` with the events that came of it: a run
-without 1327 and 1328 then means macOS didn't send them. The log ends with a count of each type.
+Each run registers for every window-server notification from 100 to 2000 and logs the first 5 of each type as they
+arrive, on the run's clock: `ws <type> <length> <first 16 bytes, hex>`. Mission Control's began (1327) and ended
+(1328), which the app listens for, are named and logged every time. The log ends with a count of each type, the
+unlogged ones included. They reach the tool only through AppKit's event loop, so the main thread runs
+`NSApplication`, as an accessory: no Dock icon or menu. Before filming, the tool shows a 1pt window with nothing in
+it far off every display, moves it and takes it away, all on the main thread, and logs `ws: delivery check` with the
+events that came of it. That says the tool got its own window's events; compare with Spaceman's own record before
+concluding that a run without 1327 and 1328 means macOS didn't send them.
 
 ### --opens
 
@@ -72,25 +84,30 @@ The ways, each logged as it starts, after a `mark open <way> <round>`:
 - A trackpad swipe isn't posted: no public API posts a trackpad gesture. The log says so.
 
 Each open starts from rest with the pointer at (1280, 800), and Escape closes it, marked `escape names` (or
-`escape thumbnails`), so `closes.py` reads these closes too.
+`escape thumbnails`). `closes.py` reads these closes too, from their `key escape` lines.
 
-### --probe: B0's read-only checks
+### --probe
 
 ```bash
-tools/measure/bin/film27 tools/measure/runs/b0 --probe
+tools/measure/bin/film27 tools/measure/runs/probe --probe
 ```
 
-It opens Mission Control with `open -a`, records the checks with the names row at rest, moves the pointer up to the
-bar at x 1280 and down onto the thumbnails, records them again, and closes with Escape. Then it opens Mission Control
-once more with the keyboard shortcut, for the window server's events from a key, and closes it with Escape. The
-pointer goes back where it was. Each record is a set of `probe <layout>: ...` lines:
+It takes over the pointer and Mission Control like every other mode. It opens Mission Control with `open -a`,
+records the checks with the names row at rest, moves the pointer up to the bar at x 1280 and down onto the
+thumbnails, records them again, and closes with Escape. Then, with the pointer back at (1280, 800), it opens Mission
+Control once more with the keyboard shortcut, for the window server's events from a key, and closes it with Escape.
+The pointer goes back where it was. Each record is a set of `probe <layout>: ...` lines:
 
 - whether Spaceman (`com.leeovery.Spaceman`) is running, with its pid, version and bundle path;
-- every window on screen over the bar's band (the main display's top 147pt), from `CGWindowListCopyWindowInfo`: its
-  layer, owner, pid, alpha and bounds;
-- Spaceman's windows anywhere, at any level, on screen or off;
-- a `verdict:` line that says plainly whether Spaceman has a window over the bar, at what level (its labels' level
-  is the screen saver's + 1), and the highest level of WindowManager's windows there;
+- Spaceman's windows anywhere, at any level, on screen or off, each a `label window` (at its labels' level, the
+  screen saver's + 1) or an `other window`;
+- every window showing over the bar, front to back as the window server orders them: on screen, not fully
+  transparent, and meeting the main display's bar group's frame as AX gives it at that record. Each has its layer,
+  owner, pid, alpha and bounds, from `CGWindowListCopyWindowInfo`;
+- a `verdict:` line: whether the front one of Spaceman's label windows over the bar is in front of every other
+  process's window there, the Dock's and WindowManager's included, and if not, the owner and layer of each in front
+  of it. The order decides, so windows at the same level are told apart too. It says nothing of what a label window
+  holds: one that has drawn nothing reads as in front all the same;
 - every display's id and bounds;
 - every Spaces Bar WindowManager has, on any display (a second display's too): its group's frame and display;
 - the attribute names of its group, its list and a button;
@@ -98,9 +115,9 @@ pointer goes back where it was. Each record is a set of `probe <layout>: ...` li
 - every element under its group, depth-first, with role, subrole, identifier, title, description and frame;
 - the buttons outside the list, one of which is the add button, with its identifier and frame.
 
-The window lines and the verdict are also recorded once before the first open, as `probe before opening: ...`. They
-tell apart the two reasons the shown films have never held a label: Spaceman drew nothing, or WindowManager's windows
-sit over its labels. The window-server events come in the same log.
+Spaceman's state and windows are also recorded once before the first open, as `probe before opening: ...`, with no
+bar to set them against. Together they tell apart two reasons the shown films have never held a label: Spaceman has
+no label window over the bar, or another window is in front of it. The window-server events come in the same log.
 
 ## Analysis
 
@@ -110,26 +127,36 @@ Each script takes a run folder (what `film27` wrote) first; its docstring has th
 python3 tools/measure/analysis/check_films.py tools/measure/runs/<run>
 python3 tools/measure/analysis/closes.py tools/measure/runs/<run>
 python3 tools/measure/analysis/cover.py tools/measure/runs/<run> [--from <uptime>] [--to <uptime>] [--phase <name>]
+python3 tools/measure/analysis/cover.py tools/measure/runs/<run> --noise
 python3 tools/measure/frameat.py <run>/log.txt native <uptime>...
 ```
 
-Decoded films are cached in `MC27_CACHE` (default: the temp folder): about 2MB a frame for luma, and 0.5MB a frame
+Decoded films are cached in `MC27_CACHE` (default: the temp folder): about 2MB a frame for luma, and 1MB a frame
 for colour, which only `cover.py` decodes.
 
 ### cover.py: the acceptance check
 
-Each macOS 27 step is accepted on a film of it by `cover.py`. Frame by frame, it finds where the native "Desktop N"
-captions are drawn (in the native film) and where Spaceman's labels are (where the shown film differs from the
-native one on the same refresh), then reports per phase (`open`, `rest`, `grow`, `hover`, `leave`, `close`, and
-`closed` after Mission Control has gone):
+Each macOS 27 step is accepted on a film of it by `cover.py`. At every refresh, any film's frame, it finds where the
+native "Desktop N" captions are (in the native film) and where Spaceman's labels and their ink are (in `labels.mov`),
+and asks of each caption whether the shown film hides it. It reports per phase (`open`, `rest`, `grow`, `hover`,
+`leave`, `close`, and `closed` after Mission Control has gone):
 
-- the frames where a caption shows: its ink reaches more than 1pt past every label, or no label touches it ("bare");
-- the frames where a label sits over no caption;
-- the worst frames, how far the ink shows, and where each label sits against the caption it touches.
+- the refreshes where a caption shows: the shown film keeps its ink further inside it than 1pt, or its word is still
+  found there, a half-transparent plate's caption included; "bare" where no label covers it;
+- the refreshes where a label covers no caption (each caption's cover is the label overlapping it most, so a second
+  label beside the right one is over nothing), or reaches more than a plate's padding and 1pt past what it covers;
+- the refreshes with fewer captions than AX implies, where the search missed one;
+- the worst refreshes, and where each label sits against the caption it covers.
 
-A phase passes when no failure lasts two frames or more; a failure of a single frame is listed but allowed, since the
-native bar itself shows a refresh off in 10-25% of a fast motion's frames. The docstring gives the reasoning and the
-detectors. Its rules are tested on made-up frames, with no run needed:
+A phase fails if a failure lasts longer than a refresh at the display's logged rate, or two failing refreshes fall
+within any three, each run of failures charged to every phase it touches. On a display refreshing faster than the
+films' 60 frames a second, any failure lasts longer than a refresh. A run filmed before `labels.mov` falls back, with
+a warning, to where the shown film differs from the native one, knowing none of Spaceman's ink. The docstring gives
+the reasoning, the detectors and what isn't checked: the hovered caption's first frames as it rides in at 16, words
+cut off at the top past their lowest 35%, and captions the cursor hides from the search. `--noise` measures, on a
+run's resting names rows, how much ink a showing and an erased caption keep, which the hidden test's threshold is set
+from. It needs films at least 150pt tall. Its rules are tested on made-up frames and on one real caption
+(`analysis/fixtures/`), with no run needed:
 
 ```bash
 uv run --offline --no-project --with numpy python tools/measure/analysis/test_cover.py
