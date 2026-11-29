@@ -43,33 +43,40 @@ references (add files one PR at a time).
   one AX path (`BarSource.ax` and `BarFinding`: bars, Mission Control, a bar's list, its add button; the poll, its
   resting draw and the reader all read through them; `environment.barButtons` gone); `DockReader` renamed
   `SpacesBarReader`, host-agnostic, its queue named from the bundle ID (the Dock's label unchanged); the fake reader
-  `FakeSpacesBarReader` over any `FakeHostAccessibility`, `DockCalls` renamed `HostCalls`; the hover lag per host
-  (`BarGeometry.hoverLag`); `BarSource.keptFolders`; the hide state and rules in a `Hides` value type; traps pruned.
+  `FakeSpacesBarReader` over any `FakeHostAccessibility`, `DockCalls` renamed `HostCalls`; the hover lag split into
+  Spaceman's drawing (`HoverLag.over`) and the host's caption delay (`BarGeometry.hoverCaptionDelay`, asked only of
+  a magnifying bar); `BarSource.keptFolders`; the hide state and rules in a `Hides` value type; traps pruned.
   After B1b, before B2: one Session struct reset by assignment (R37).
 - B0 read-only probe on 27, with films, before B1a: window-server events; `AXSelectedChildren`; the add button (its
   identifier, whether it is the bar's child); a second display; how many bars WindowManager shows with the displays
   sharing spaces; AX's tree with the bar closed (R28); per-read latency of a full measure and a follow (R68);
   whether elements keep their identity within a session (R70); a trackpad swipe open and close filmed as the owner
-  swipes (R64); a 120fps hover edge film at 16 (R19).
+  swipes (R64); a 120fps hover edge film at 16 (R19); 15's x correction filmed at other desktop counts and screen
+  widths (R71); a thumbnail chosen on 27, for the zoom fix (R69).
 - B1a inert on 27, `.perFrameTracking` still off: WindowManager's normaliser (R15); its reader,
   `{ SpacesBarReader(environment: $0) }` in `makeReader` (R44); the fake WindowManager as an `AXClient`, a
   `FakeHostAccessibility`, seeded from `macos27-bar.md`'s trees (R42); the geometry answers (R10), with
-  `captionCentres` per bar kind (R66), hover on the picture and the hover lag (R19); `showsMissionControl` (R1); the
-  learned policy or a reported one (R3).
-- B1b what the owner sees: `.perFrameTracking` on, with every motion answered (R26). The interim answers:
+  `captionCentres` per bar kind (R66), hover on the picture and the caption's delay (R19); WindowManager's add-button
+  find from B0's answer (R38); `showsMissionControl` (R1); the learned policy or a reported one (R3).
+- B1b what the owner sees: `.perFrameTracking` on, with every motion answered (R26), the labels drawn in the spaces'
+  colours. The interim answers:
   - open: hide, anchored better than the poll if B0 allows (R67);
-  - grow: hide from the reading's names-to-thumbnails switch, about 670ms;
-  - shift at 15: hide from the reading until a second slide-back is filmed, then replay (631ms,
-    (0.358, 0.967, 0.159, 0.994));
+  - grow: hide from the reading's names-to-thumbnails switch, about 670ms. Today's grow hide starts from the pointer
+    (`pointerMoved`, R56), not the reading; a phase review showed the reading's anchor uncovers no frame at 16, so
+    B1b keeps it and adds: a hide site in `take()` at the names-to-thumbnails switch, its row in
+    `BarMotionTests.triggers` (R25), its `MotionHiddenTests` tests, and R56's and R55's grow lines rewritten for it;
+  - shift at 15: hide from the reading until a second slide-back is filmed, then replay, starting about 35ms after
+    AX reports the centred layout (58ms after the pointer leaves), over 631ms, (0.358, 0.967, 0.159, 0.994);
   - add/remove: hide on a span stated as a guess;
-  - names-row close: replay from AX (27ms, 243ms, (0.222, 0.060, 0.270, 1.005)) if B0 answers R28, else follow;
-  - closeExpanded, clicks and drags: follow;
+  - every close (the names row's, closeExpanded, the thumbnails'), clicks and drags: follow;
   - the swipe as B0's film decides (R64).
   It also deletes the poll's resting draw (not the poll, which starts tracking; R5), decides the mirror (R65), and
   passes cover.py.
-- B2 closes, measured in `macos27-bar.md` (thumbnails close at full length, labels mind the menu bar; the names-row
-  close if B1b followed it). B3 grow + draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt
-  first-frame jump, crossfade union), and the slide-back's replay if B1b still hides it. B5 opens (needs opens film).
+- B2a straight after B1b, the names-row close: replay from AX (27ms, 243ms, (0.222, 0.060, 0.270, 1.005)) once B0
+  answers R28, with R28's tracker half (what 27's "bar closed" means) and R29. B2b the thumbnails' closes, measured in
+  `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow + draw-in at 16 (cut). B4 grow at 15
+  (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and the slide-back's replay if B1b still
+  hides it. B5 opens (needs opens film).
 - D1-D3 native look on 27 (per-OS caption metrics, Screen Recording, strips at 16, riding looks at 15).
 - E swipes (the feature), thumbnail clicks, switching while open, add/remove, drag: each after its own film.
 
@@ -82,7 +89,8 @@ how many bars show with the displays sharing spaces (R65); 15's x correction at 
 widths (R71).
 
 ## Traps for later steps
-Each says the step that clears it. Merged traps keep the lower number.
+Each says the step that clears it. Merged traps go under one of their numbers, not always the lower, and name the
+others: "(With R39.)".
 
 Left by A4a.
 - R1. The poll asks the host's `showsMissionControl`; WindowManager's always says no. It needs its own (B1a) before
@@ -104,9 +112,9 @@ Left by A4a.
 Left by A4b.
 - R10. (With R23.) `WindowManagerGeometry` answers only the resting captions; `BarFeatures` keep 27 off the rest,
   whose fail-safes are a last resort. Each step answers what it turns on first: B1a `showsThumbnails`, `hover`,
-  `hoverPasses`, `hoverLag`, `retraction`, `travel`, `centred`; D1 `plateCeiling`; E `closeButton`,
-  `predictedCentres`, `grabOffset`, `dragGap`. With no close or open replayed the labels follow `retraction`, whose
-  fail-safe is 1 (gone): B1a answers it before B1b turns tracking on.
+  `hoverPasses`, `hoverCaptionDelay` (from B0's 120fps film, R19), `retraction`, `travel`, `centred`; D1
+  `plateCeiling`; E `closeButton`, `predictedCentres`, `grabOffset`, `dragGap`. With no close or open replayed the
+  labels follow `retraction`, whose fail-safe is 1 (gone): B1a answers it before B1b turns tracking on.
 - R12. The grow's placement in `startGrowIfDue` (the hovered place, `dx` from the entry x) is the Dock's rule in shared
   code: B3/B4 move it into a GrowPolicy. On 27 at 16 the layout doesn't depend on the entry x; at 15 it follows it.
 - R14. The tests' `DockMeasures.fullMargin` copies `DockGeometry.fullStripMargin` (77.5); change both or neither.
@@ -118,16 +126,24 @@ Left by A4b.
   thumbnails only; the names row is within 0.2pt. The layout keeps the first and last buttons' raw AX x apart from its
   rects, and the shift check compares them with raw `position(of:)`, so a normaliser can't make a shift
   (`SpacesBarReaderTests.testANormalisersRectsNeverMakeAShiftOfTheirOwn`). Where the correction was filmed is R71's.
+  The shift path then moves the normalised rects by the raw dx (`BarFollower`, `layout.offsetBy(dx:)`), so `row` must
+  commute with an x translation, as the per-place rule does; one that hangs on where the row sits, as R71's uniform
+  scale would, needs the shift path to offset the raw frames and re-run `row`. `row` must give a rect per frame:
+  `RowNormaliser.rects` asserts it in debug, as the measure and `following` zip them with the buttons. Its closures,
+  and `BarFinding`'s, ride to the reader's queue and aren't `@Sendable` on Swift 5, so nothing checks they hold no
+  shared state (R53).
 - R16. `BarLayout.frame` is the bar's group (`mc.spaces`), never the union of its buttons: 27's names buttons reach
   y −97, above the screen.
 - R17. `BarMagnification.learn` keeps its own copy of the hover rule's pointer-over-the-bar test; B1a's
   MagnificationPolicy asks the geometry's `hover` instead.
-- R18. B2 needs a menu-bar question in `BarGeometry`: 27's thumbnails close showing only their part below the menu bar.
+- R18. B2b needs a menu-bar question in `BarGeometry`: 27's thumbnails close showing only their part below the menu bar.
 - R19. `hoverPasses` are x-only, but 27 at 16 shows a caption only while the pointer is on the picture itself, so its
   hover may be two-dimensional (crossings onto pictures from the bar's top). B1a decides from B0's 120fps edge-crossing
   film, checked by cover.py: whether hover neighbours need two dimensions (pass edges with an axis, a 2-D
-  `PointerPace`), whether 27 keeps a label across a gap, and WindowManager's `hoverLag` (failing safe to none until
-  then: its caption at 16 changes in one frame). The contract may change then.
+  `PointerPace`), whether 27 keeps a label across a gap, and WindowManager's `hoverCaptionDelay`: how many frames
+  after the pointer's crossing its caption moves, the host's part of the lag, Spaceman's two frames of drawing being
+  shared (`HoverLag.over`). It fails safe to nil, no label beside the hovered one, until then: the films so far show
+  its caption at 16 change in one frame, not when. The contract may change then.
 
 Left by A4c.
 - R21. B3: `GrowMotion.captions` is required, but at 16 the names cut out and nothing rides; B3's GrowPolicy decides.
@@ -161,7 +177,7 @@ Left by A4c.
   - add, remove: start from the reader alone under per-frame tracking, and the user can add or remove a desktop at 15
     without swipes (the add button, a thumbnail's close button). Unfilmed on 27 (E), so B1b's span is a stated guess.
   - reverse: only a replayed close starts it, so while B1b follows the closes the gate refuses a replay or a hide of
-    it: B1b follows it, with why (no replayed close is ever turned back), until a close is replayed.
+    it: B1b follows it, with why (no replayed close is ever turned back), until B2a replays a close.
   - clickClose, choose: follow, as the closes, with why: AX reports the bar closed 60-76ms after the click goes down,
     and the first moved frame comes 101-127ms after.
   - zoom, makeRoom, dropSettle: with `.swipes` off nothing sees a click or a drag, so only a follow passes. A followed
@@ -175,9 +191,9 @@ Left by A4c.
   the open's hide to outlast the reader's first bar: a hide ended while the tracker still waits for the bar (the
   `.hidden` wait) orders the windows out, and the labels then arrive about 3 frames late.
 - R28. What AX shows of 27's bar closed: whether `mc.spaces` leaves the tree, or stays with its frame moved, and when.
-  B0 probes it; B1b's names-row close replays from AX only if it is known; B2 decides what 27's "bar closed" means for
-  the tracker, `reported >= 0.9` being the Dock's "fully up at once".
-- R29. B2: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
+  B0 probes it; B1b follows every close; B2a replays the names-row close from AX only once it is known, and decides
+  what 27's "bar closed" means for the tracker, `reported >= 0.9` being the Dock's "fully up at once".
+- R29. B2a: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
   returns; suppress it until the reader reports the bar in.
 - R30. B3/B4: `GrowMotion` is the Dock's shape. `growTiming` picks captions or thumbnails by `magnifies`, led by 0 or
   half a frame (the Dock's fit), which 27 inverts; `thumbnails` also times `growStart`, `growIsOver` and the record;
@@ -193,6 +209,9 @@ Left by A5.
   per-session state struct would let it tighten later (after B1b, before B2).
 
 Left by A6a.
+- R38. The add button's find is the host's `BarFinding.addButton` (A6e), WindowManager's taken to be the Dock's (the
+  bar's child identified `mc.spaces.add`). B0 checks 27's add button (its identifier, and whether it is the bar's
+  child); B1a writes WindowManager's find from that answer.
 - R40. The fake reader (`FakeSpacesBarReader`) times a read by a copy of the follower making its calls as the read is
   asked for, then makes the read again as it lands. That holds only while three things do: a call that times out
   fails, a hang is fixed when the read is asked for, and once one call answers no later call can time out. Then the
@@ -212,8 +231,9 @@ Left by A6a.
   - `FakeWindowManager.spacesBars` and `list` hand-copy WindowManager's bar finding and list, standing in for the
     source's `BarFinding`, so B1a's WindowManager fake answers an `AXClient`, as `FakeDockAccessibility` does, and the
     real finding runs.
-  - The fake reader's request-time copy calls `spaceOrder` and `storedNames` a second time per read, which would
-    distort any environment closure that counts its calls.
+  - The fake reader's request-time copy calls `spaceOrder` and `storedNames` a second time per read, and runs the
+    source's `finding` closures it measures with (`bars`, `list`, `addButton`) twice per read too, a test's overrides
+    among them, which would distort any environment or finding closure that counts its calls.
 - R43. `spaceOrder`, `storedNames` and `now` are now called off the main thread, on the reader's queue. Live they are
   safe (`SpaceOrder` asks the window server, `SpaceNameStore` serialises on its own queue, the uptime is any
   thread's), but `FakeSystem`'s read its plain vars, safe only while the fake reads on main. Any test that runs a
@@ -243,7 +263,9 @@ Left by A6b.
   it. B1a's policy, if a class or one holding shared state, must hand the reader a snapshot of its own.
 - R53. `BarSource.makeReader`, `makeMagnification` and `measureInterval`, and the reader's `ax`, `finding` and
   `normaliser`, are read only as the tracker and its reader are made: changed after, they do nothing. A test that
-  wants another reader, policy, cadence or Accessibility sets it first.
+  wants another reader, policy, cadence or Accessibility sets it first. The `finding` and `normaliser` closures then
+  ride to the reader's queue, and on Swift 5 aren't `@Sendable`, so nothing checks they hold no shared state; a
+  test's override that counts or records must lock, as R52's policy must snapshot.
 - R54. On 27 the environment's gate short-circuits: `labelStyle()` and `needsScreenRecording()` never call
   `CGPreflightScreenCaptureAccess`, nor does the launch's permission check, where before A6b each preflighted. Harmless
   now; D1 checks nothing it adds relies on the preflight having run. Preferences still preflights, as its argument.
@@ -252,10 +274,12 @@ Left by A6c.
 - R55. A hide starts at its trigger and has no delay: it uncovers the native captions from then until they move.
   Hiding the grow at 16 from the pointer shows "Desktop N" for the 35-68ms until the names cut; at 15 the captions
   hold for 41-55ms. If cover.py prefers labels over still captions for those frames, `Disposition.hide` needs a delay
-  as well as a span.
+  as well as a span. B1b's grow hide from the reading's switch, 27-41ms after the pointer, narrows that window; B1b
+  rewrites this for it.
 - R56. Where each hide's span is measured from, which B1b's spans must be fitted against: the open from tracking's
   start (`trackingStarted`, the poll's or the event's `now`, not the window server's event time; R67); the grow from
-  the frame's `now` the pointer is first seen in the names; the shift, and an add or remove without the window server,
+  the frame's `now` the pointer is first seen in the names (`pointerMoved`; B1b adds 27's from the reading's switch,
+  in `take()`); the shift, and an add or remove without the window server,
   from when the reader noticed the change (halfway between its last two readings); an add or remove with it from
   its "began"; the reverse from the window server's event or when the reader noticed the bar coming back in.
 - R57. (With R3's tail.) A hide draws its screens empty, their windows kept in: `render`'s `held` screens, never
@@ -311,32 +335,39 @@ Found by the phase reviews, left by A6e.
 - R66. `WindowManagerGeometry.captionCentres` (53pt below each button's centre) is right for the names row only: about
   10pt low for 15's thumbnails (baseline = AX cell bottom − 6.94), and 16's hovered caption follows the picture's
   width (baseline = 0.267 × width + 91.65). B1a answers it per bar kind, from the group frame as the normaliser does.
-- R67. The open's hide is anchored at the poll's `trackingStarted`, 0-50ms after AX first reports the bar (the poll's
-  50ms), so its span carries the poll's jitter. B1b anchors it on the window server's event or AX if B0 shows either
-  is earlier and steady, else widens the span by the poll's interval.
+- R67. The open's hide is anchored at the poll's `trackingStarted`, up to about 60ms after AX first reports the bar
+  (the poll's 50ms timer, which may fire up to 20% of it late), so its span carries the poll's jitter. B1b anchors it
+  on the window server's event or AX if B0 shows either is earlier and steady, else widens the span by that window.
 - R68. WindowManager's per-read latency is unmeasured against the tick's 4ms `readingWait`: a slower full measure
   draws labels a frame behind the reading, or stalls the frame up to the wait. B0 times a full measure and a follow;
   B1a sets the cadence (R51) and, if needed, the wait per host.
 - R69. The zoom fix (`keptToThisDesktop`: the labels kept to the desktop Mission Control opened on once the bar is in,
-  `showOnEveryDesktop(false)`) will run on 27 from B1b, unfilmed there. A film of a thumbnail chosen on 27 checks the
-  labels don't ride the zoom onto every desktop's windows, or sit over another desktop's.
+  `showOnEveryDesktop(false)`) will run on 27 from B1b, unfilmed there. B0's film of a thumbnail chosen on 27 checks
+  the labels don't ride the zoom onto every desktop's windows, or sit over another desktop's.
 - R70. Whether WindowManager keeps element identity within a session: `FakeWindowManager` makes new elements each
   time it shows bars, and the follower's shift check and thumbnail follow find elements gone if WindowManager does the
   same mid-session, measuring every read. B0 checks it (an element compared across reads, `CFEqual`); B1a's fake does
   as WindowManager does. The Dock's is R41's.
 - R71. 15's x correction (R15) was filmed at 2560pt wide with 15 desktops only. A uniform-scale fit, film ≈
-  0.99703·AX − 0.32, fits the 15 measured centres as well as the per-place rule (both about 0.2pt rms, worst 0.5), so
-  it may be a scale across the screen rather than a step a desktop: film other counts and widths before B1a's
-  normaliser leans on either.
+  0.99683·AX − 0.09 (rms 0.14pt, worst 0.33), fits the 15 measured centres as well as the per-place rule (rms 0.18,
+  worst 0.50); its inputs and fit are in `macos27-bar.md`. So it may be a scale across the screen rather than a step
+  a desktop: B0 films other counts and widths before B1a's normaliser leans on either. A scale hangs on where the row
+  sits, so it doesn't commute with an x translation: B1a's shift path would then offset the raw frames and re-run
+  `row`, not move the rects by the raw dx (R15).
 
 Cleared, struck from the list:
-- R2 (reader made by the source; remainder with R44), R9 (pid parameters renamed), R13 (`travel` renamed), R36
-  (readers take order and names from the environment), by A6a-A6d.
+- R2 (reader made by the source; remainder with R44) and R36 (readers take order and names from the environment), by
+  A6a-A6d.
+- R9 (A6b, A6d): the pid parameters carry the host's pid. `FakeSystem.dockPID` stays: it is the fake Dock's own
+  process, `FakeWindowManager.pid` WindowManager's.
+- R13 (A6d): `MissionControlLabel.travel`, `lift(travel:)` and `runningSlideTravel` carry the geometry's travel;
+  `plateCeiling(barHeight:)` and `BarKey.strip(barHeight:)` keep theirs, the bar's height. The trace's label line
+  still says "bar" for it, as the goldens have it.
 - R6, R7: stale; the open and the tick's replays answer through `BarMotion`.
 - R20: fixed; slides carry `turnsBack`, false from clicks.
 - R11, R45 (with R36): the reader is host-agnostic and takes the environment's geometry, Accessibility and bar finding
   from its `BarSource` (A6e).
-- R38: the add button's find is the host's `BarFinding.addButton`; B0 checks WindowManager's (A6e).
 - R39: merged into R15. R23 into R10. R34 into R26. R47 into R8. R59 into R25. R3's tail into R57.
 - R62: `BarSource.dock(through:)` and `windowManager(tunedBy:through:reportingUnmeasured:)` hold the client they are
-  handed, which reaches the poll and the reader; tests pass fakes through them (A6e).
+  handed, which reaches the poll and the reader; tests pass fakes through them. `SpacesBarHost.source(tunedBy:)`,
+  live's alone, lost the client no caller passed (A6e).

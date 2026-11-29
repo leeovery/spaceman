@@ -88,6 +88,12 @@ A picture's centre x against its AX centre x:
 
 So the filmed pitch is 161.8 against AX's 162.3, and the film's row is centred 4pt left of AX's.
 
+The same rows fit a uniform scale as well as the per-place rule. The inputs are the AX centres `ax.py runs/r1 2243.7`
+prints (the sample at 2243.2278: 144, 306.5, 468.5, 631, 793, 955.5, 1117.5, 1280, 1442.5, 1604.5, 1767, 1929,
+2091.5, 2253.5, 2416) and the film − AX row above. A least-squares line gives film ≈ 0.99683·AX − 0.09: rms 0.14pt,
+worst 0.33. The per-place rule, film = AX − (0.25 + 0.5·n), has rms 0.18pt, worst 0.50. With one count (15) at one
+width (2560pt) the two can't be told apart: a scale would hang on where the row sits, a per-place step wouldn't.
+
 The caption under every picture:
 
 | | value |
