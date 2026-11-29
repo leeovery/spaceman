@@ -291,11 +291,11 @@ final class BarGeometryTests: XCTestCase {
 
     /// The hidden tuning key moves the captions, read each time a row is placed.
     func testWindowManagersCaptionDropIsTunedEachTimeItIsAsked() {
+        let geometry = windowManager
         defaults.set(40.0, forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 7.5))
         defaults.removeObject(forKey: "missionControlCaptionOffset")
-        XCTAssertEqual(windowManager.captionCentres(below: namesAt15, labelHeight: 20).first,
-                       CGPoint(x: 634.5, y: 20.5))
+        XCTAssertEqual(geometry.captionCentres(below: namesAt15, labelHeight: 20).first, CGPoint(x: 634.5, y: 20.5))
     }
 
     // MARK: - WindowManager: answers not yet measured

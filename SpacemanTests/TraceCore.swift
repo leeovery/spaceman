@@ -194,7 +194,7 @@ struct TraceFormat {
     }
 
     /// Where each label is in the frame reaching the screen at `time`, as the overlay draws it, with the bar
-    /// `retraction` of its height off its screen or moving with `slide`: its top-left where a look, strip or plate
+    /// `retraction` of its travel off its screen or moving with `slide`: its top-left where a look, strip or plate
     /// gives one, else its centre, moved by its own move, and by its screen's lift and sideways shift, each window
     /// taking them from its first label, as the overlay's do.
     func drawn(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, at time: TimeInterval)

@@ -79,20 +79,3 @@ protocol BarGeometry: Sendable {
     /// thumbnails with middles at `centres`, left to right.
     func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int
 }
-
-/// Where the pointer is against a bar, as its host's hover rule has it.
-enum BarHover: Equatable {
-    /// Off the bar: no thumbnail's caption shows, nor any beside where the hover passes on.
-    case off
-    /// Over the bar, on the thumbnail at the place given, or on none, as between two pictures.
-    case over(Int?)
-}
-
-/// A point `x` across a bar where the hover passes from the thumbnail at the place `from`, on its left, to the one at
-/// `to`, on its right; either nil where the hover passes to or from no thumbnail, as at the edge of a picture with a
-/// gap beside it in which none is hovered.
-struct HoverPass: Equatable {
-    let x: CGFloat
-    let from: Int?
-    let to: Int?
-}
