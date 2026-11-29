@@ -54,8 +54,10 @@ final class BarSourceTests: XCTestCase {
         }
     }
 
-    func testWindowManagerHasNoFeatureOnUntilEachIsFilmed() {
-        XCTAssertEqual(windowManager.features, [])
+    /// WindowManager is tracked every frame and listened for; its swipes, clicks, drags and native look wait for
+    /// their films.
+    func testWindowManagerHasOnlyTrackingAndItsEventsOnUntilTheRestIsFilmed() {
+        XCTAssertEqual(windowManager.features, [.perFrameTracking, .windowServerEvents])
     }
 
     /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
@@ -103,22 +105,18 @@ final class BarSourceTests: XCTestCase {
         XCTAssertEqual(windowManager.measureInterval, 0.5)
     }
 
-    /// Each host's source reads its bars through the one Accessibility it was made with: the poll's finding of the
-    /// bars, its look for Mission Control and its listing of a bar's buttons all ask it, as the reader does.
-    func testEachHostsSourceFindsAndListsItsBarsThroughItsOwnAccessibility() {
-        let app = FakeSystem.element(4343), bar = FakeSystem.element(4344)
+    /// Each host's source looks for Mission Control through the one Accessibility it was made with, as the reader
+    /// reads the bars through it.
+    func testEachHostsSourceLooksForMissionControlThroughItsOwnAccessibility() {
+        let app = FakeSystem.element(4343)
         let makers: [(AXClient) -> BarSource] = [
             { BarSource.dock(through: $0) }, { BarSource.windowManager(tunedBy: self.defaults, through: $0) },
         ]
         for make in makers {
             let ax = NotingAccessibility()
             let source = make(ax)
-            _ = source.bars(in: app)
             _ = source.showsMissionControl(in: app)
-            _ = source.buttons(in: bar)
-            let asked = ax.childrenAsked.map { $0 === app ? "app" : $0 === bar ? "bar" : "other" }
-            XCTAssertEqual(asked.first, "app", source.bundleID)
-            XCTAssertEqual(asked.last, "bar", source.bundleID)
+            XCTAssertEqual(ax.childrenAsked.map { $0 === app }, [true], source.bundleID)
         }
     }
 
@@ -140,8 +138,7 @@ final class BarSourceTests: XCTestCase {
         XCTAssertNotEqual(windowManager.normaliser.rects(of: [raw], on: bar), [raw])
     }
 
-    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track:
-    /// WindowManager has its reader before B1b turns tracking on.
+    /// Tracking never begins without a reader, so a host with per-frame tracking on and no reader would never track.
     func testEveryHostThatTracksPerFrameHasAReader() {
         for source in [BarSource.dock(), windowManager] where source.features.contains(.perFrameTracking) {
             XCTAssertNotNil(source.makeReader, "\(source.bundleID) tracks every frame with no reader")

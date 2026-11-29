@@ -626,6 +626,20 @@ class TraceRun {
         } while !system.main.pending.isEmpty || !system.background.pending.isEmpty
     }
 
+    // MARK: The pointer
+
+    /// The pointer, in Accessibility's coordinates: y down from the first screen's top.
+    var pointer: CGPoint {
+        environment.axMouseLocation()
+    }
+
+    func movePointer(to point: CGPoint, at ms: Double) {
+        wait(until: ms)
+        step("pointer to \(TraceLog.number(point.x, 0)),\(TraceLog.number(point.y, 0))") {
+            system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+        }
+    }
+
     // MARK: The labels
 
     // The preference's own observer answers on the real main queue, which a script never runs: each turn of it is

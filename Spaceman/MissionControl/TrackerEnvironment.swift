@@ -29,8 +29,6 @@ struct TrackerEnvironment {
     /// A display's spaces, by its UUID, in the order Mission Control shows them. Any thread: the reader matches its
     /// captions by them on its queue.
     var spaceOrder: (String?) -> [String]
-    /// Whether every display shows the same spaces, as when mirrored.
-    var displaysShareSpaces: () -> Bool
     /// The app that draws the Spaces Bar, as the tracker asks it, and the Accessibility its bars are read through.
     var source: BarSource
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
@@ -141,7 +139,6 @@ extension TrackerEnvironment {
             screens: ScreenInfo.current,
             currentSpaceIDs: SpaceOrder.currentSpaceIDs,
             spaceOrder: SpaceOrder.orderedSpaceIDs,
-            displaysShareSpaces: SpaceOrder.displaysShareSpaces,
             source: source,
             defaults: defaults,
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },

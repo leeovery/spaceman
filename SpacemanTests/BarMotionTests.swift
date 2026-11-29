@@ -45,14 +45,22 @@ final class BarMotionTests: XCTestCase {
             captionsGone: 0.25, pillGone: 0.5, rideSpread: 0.02)))
     }
 
-    /// No film of WindowManager has measured a motion the labels replay or hide yet: it follows only its closes, which
-    /// end with the bar gone, each with why, and answers nothing else.
-    func testWindowManagerFollowsOnlyItsClosesUntilEachMotionIsFilmed() {
+    /// WindowManager replays nothing yet. Its open, grow, shift and desktops added and removed are hidden, on spans
+    /// from film or, for the desktops, a stated guess; every close, click and drag is followed, with why.
+    func testWindowManagerHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
-        let answered = BarMotion.Kind.allCases.filter { answer($0, in: motion) != nil }
-        XCTAssertEqual(answered, [.close, .closeExpanded])
-        guard case .follow(let why)? = motion.close else { return XCTFail("WindowManager's close isn't followed") }
-        XCTAssertFalse(why.isEmpty)
+        var spans: [BarMotion.Kind: TimeInterval] = [:]
+        for kind in BarMotion.Kind.allCases {
+            if case .hide(let span, _)? = answer(kind, in: motion) { spans[kind] = span }
+        }
+        XCTAssertEqual(spans, [.open: 0.135, .grow: 0.67, .shift: 0.67, .add: 1, .remove: 1])
+        let followed: [BarMotion.Kind] = [
+            .close, .closeExpanded, .clickClose, .choose, .reverse, .makeRoom, .zoom, .dropSettle,
+        ]
+        for kind in followed {
+            guard case .follow(let why)? = answer(kind, in: motion) else { return XCTFail("\(kind) isn't followed") }
+            XCTAssertFalse(why.isEmpty, "\(kind)")
+        }
         XCTAssertEqual(motion.closeExpanded, motion.close)
     }
 
@@ -239,7 +247,7 @@ final class BarMotionTests: XCTestCase {
 
     /// The gate itself: each host, under its own features, answers every motion that happens on screen, replays or
     /// hides only what the tracker sees start, and follows or hides with why. The tests after it pin the gate's
-    /// workings on today's answers, which B1b changes.
+    /// workings on today's answers.
     func testEveryHostAnswersEveryMotionAsTheGateHasIt() {
         for host in [SpacesBarHost.dock, .windowManager] {
             let source = host.fakeSource()
@@ -247,18 +255,15 @@ final class BarMotionTests: XCTestCase {
         }
     }
 
-    /// WindowManager tracking per frame as it answers its motions today, with any features on, leaves every motion
-    /// but its closes unanswered.
-    func testWindowManagerTrackingPerFrameWithItsMotionsAsTheyAreIsCaught() {
-        let motion = SpacesBarHost.windowManager.fakeSource().motion
-        let unanswered: [BarMotion.Kind: Fault] = [
-            .open: .unanswered, .clickClose: .unanswered, .choose: .unanswered, .reverse: .unanswered,
-            .shift: .unanswered, .grow: .unanswered, .add: .unanswered, .remove: .unanswered, .makeRoom: .unanswered,
-            .zoom: .unanswered, .dropSettle: .unanswered,
-        ]
-        XCTAssertEqual(faults(motion, features: .perFrameTracking), unanswered)
-        XCTAssertEqual(faults(motion, features: .all), unanswered)
-        XCTAssertEqual(faults(motion, features: BarFeatures.all.subtracting(.perFrameTracking)), [:])
+    /// WindowManager passes the gate tracking per frame alone, and with every feature on, as it does with tracking
+    /// off; a motion of its left unanswered is caught.
+    func testWindowManagerPassesTheGateTrackingPerFrameWithAnyFeatures() {
+        var motion = SpacesBarHost.windowManager.fakeSource().motion
+        for features in [BarFeatures.perFrameTracking, .all, BarFeatures.all.subtracting(.perFrameTracking)] {
+            XCTAssertEqual(faults(motion, features: features), [:], "\(features)")
+        }
+        motion.zoom = nil
+        XCTAssertEqual(faults(motion, features: .perFrameTracking), [.zoom: .unanswered])
     }
 
     /// Without the swipe tracker and the window server's events, the Dock's replays of the open, the clicks and the
@@ -301,7 +306,7 @@ final class BarMotionTests: XCTestCase {
     /// start, the poll's included, the grow's, the shift's and the desktops' added and removed, the reverse's from a
     /// replayed close, and none of what a click or a drag starts, even with the swipe tracker on.
     func testAHideNeedsATriggerTheTrackerSeesAndAHideOfItsOwn() {
-        var motion = SpacesBarHost.windowManager.fakeSource().motion
+        var motion = BarMotion()
         let hideable: [BarMotion.Kind] = [.open, .shift, .grow, .add, .remove]
         motion.open = .hide(for: 0.2, "why")
         motion.shift = .hide(for: 0.7, "why")

@@ -26,6 +26,8 @@ struct WindowManagerBar: CustomStringConvertible {
     /// How far right of where they rest the thumbnails sit, as when entered off centre at 15: entered at x 600,
     /// Accessibility had Desktop 1's centre there, 456 right of its rest (measured).
     var dx: CGFloat = 0
+    /// The place of the thumbnail magnified under the pointer, where one measured is, as `measuredHovers` has it.
+    var hovered: Int?
 
     /// The names row's band at the screen's top (measured: AX's group is 0,0 2560x40).
     static let namesHeight: CGFloat = 40
@@ -65,18 +67,37 @@ struct WindowManagerBar: CustomStringConvertible {
     ]
     /// Where the probe's pointer was as it read the thumbnails at 16.
     static let probePointer = CGPoint(x: 1280, y: 78)
+    /// The thumbnails' cells with the pointer on one's picture, by how many there are and that one's place: at 16 on
+    /// Desktop 10's, magnified to 190 and the two beside it to 158, as r2's log read them at 7801.784 with the pointer
+    /// crossing x 1507-1518 at y 78 (`hoverPointer`). No other hover was measured.
+    static let measuredHovers: [Int: [Int: [CGRect]]] = [
+        16: [9: [111, 263, 415, 567, 719, 871.5, 1024, 1176, 1332, 1508, 1685, 1841, 1993, 2145, 2297, 2449]
+            .enumerated().map { place, x in
+                let magnified = CGSize(width: 190, height: 129)
+                let beside = CGSize(width: 158.00000000000003, height: 107.27368421052633)
+                let edge = CGSize(width: 151, height: 102.52105263157894)
+                let size = [5: edge, 8: beside, 9: magnified, 10: beside][place]
+                    ?? CGSize(width: 150, height: 101.84210526315789)
+                return CGRect(origin: CGPoint(x: x, y: 77.5), size: size)
+            }],
+    ]
+    /// Where the pointer was as r2's log read Desktop 10 hovered at 16.
+    static let hoverPointer = CGPoint(x: 1508, y: 78)
 
     static func names(_ count: Int, on screen: ScreenInfo = FakeSystem.screen) -> WindowManagerBar {
         WindowManagerBar(screen: screen, count: count, row: .names)
     }
 
-    /// The thumbnails of `count` desktops, as measured on the 2560-point primary, `dx` right of where they rest: the
-    /// test fails for any other.
+    /// The thumbnails of `count` desktops, as measured on the 2560-point primary, `dx` right of where they rest, the
+    /// one at `hovered` magnified under the pointer if given: the test fails for any other.
     static func thumbnails(
-        _ count: Int, on screen: ScreenInfo = FakeSystem.screen, dx: CGFloat = 0
+        _ count: Int, on screen: ScreenInfo = FakeSystem.screen, dx: CGFloat = 0, hovering hovered: Int? = nil
     ) -> WindowManagerBar {
-        let bar = WindowManagerBar(screen: screen, count: count, row: .thumbnails, dx: dx)
-        if bar.measured == nil { XCTFail("No row of \(count) thumbnails was measured on \(screen.frame.width)pt") }
+        let bar = WindowManagerBar(screen: screen, count: count, row: .thumbnails, dx: dx, hovered: hovered)
+        if bar.measured == nil {
+            let hover = hovered.map { " hovering Desktop \($0 + 1)" } ?? ""
+            XCTFail("No row of \(count) thumbnails\(hover) was measured on \(screen.frame.width)pt")
+        }
         return bar
     }
 
@@ -99,7 +120,9 @@ struct WindowManagerBar: CustomStringConvertible {
             return Self.measuredNames[count]?.map {
                 CGRect(origin: CGPoint(x: $0, y: Self.nameCentreY), size: Self.nameSize)
             }
-        case .thumbnails: return Self.measuredThumbnails[count]
+        case .thumbnails:
+            guard let hovered else { return Self.measuredThumbnails[count] }
+            return Self.measuredHovers[count]?[hovered]
         }
     }
 
@@ -124,7 +147,8 @@ struct WindowManagerBar: CustomStringConvertible {
         let extrapolated = measured == nil ? ", extrapolated" : ""
         let kind = row == .names ? "names row of \(count)" : "\(count) thumbnails"
         let off = dx == 0 ? "" : String(format: " %.0f off their rest", dx)
-        return kind + place + off + " in " + TraceLog.rect(frame) + extrapolated
+        let hover = hovered.map { " hovering Desktop \($0 + 1)" } ?? ""
+        return kind + place + off + hover + " in " + TraceLog.rect(frame) + extrapolated
     }
 }
 

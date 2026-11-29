@@ -12,10 +12,9 @@ import AppKit
 /// Accessibility's, whose origins are each button's centre; which row a bar shows is its `WindowManagerRow`'s.
 ///
 /// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
-/// with the step that films it, and a fail-safe answer comes back. `hoverCaptionDelay`'s draws no label beside the
-/// hovered one. The rest would misplace labels if reached: `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`,
-/// whose nil falls through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no
-/// reflow.
+/// with the step that films it, and a fail-safe answer comes back. Each would misplace labels if reached: `grabOffset`,
+/// `dragGap`, `plateCeiling`, `closeButton`, whose nil falls through to a thumbnail's click, and `predictedCentres`,
+/// whose none leaves the labels put with no reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -92,10 +91,10 @@ struct WindowManagerGeometry: BarGeometry {
         }
     }
 
-    /// Unmeasured: none, so no label is drawn beside the hovered one, until a 120fps film times the caption against
-    /// the pointer's crossing. The films so far show it change in one frame, not when.
+    /// Not known: so no label is drawn beside the hovered one, as the films show the caption change desktop in one
+    /// frame, until a 120fps film times it against the pointer's crossing (R19).
     var hoverCaptionDelay: Int? {
-        notYetMeasured(until: "the 120fps film of the hover's edges", answering: nil)
+        nil
     }
 
     private func pictures(on bar: BarLayout) -> [Range<CGFloat>] {

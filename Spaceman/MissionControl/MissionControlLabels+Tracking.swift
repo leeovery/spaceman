@@ -2,9 +2,9 @@
 //  MissionControlLabels+Tracking.swift
 //  Spaceman
 //
-//  Turning the labels on and off and resetting them; the poll that looks for Mission Control while it is closed,
-//  drawing the bars at rest where tracking is off; and tracking from when Mission Control appears until it is gone:
-//  each display frame's tick, and the labels drawn where it puts them.
+//  Turning the labels on and off and resetting them; the poll that looks for Mission Control while it is closed; and
+//  tracking from when Mission Control appears until it is gone: each display frame's tick, and the labels drawn where
+//  it puts them.
 //
 
 import AppKit
@@ -74,7 +74,6 @@ extension MissionControlLabels {
         namesRows = [:]
         closedBackgrounds = [:]
         closedBackgroundsReadAt = nil
-        showingRestingLabels = false
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
@@ -88,8 +87,8 @@ extension MissionControlLabels {
 
     // MARK: - Poll
 
-    /// Looks for Mission Control while it is closed. With per-frame tracking, the host's Mission Control starts
-    /// tracking, which then runs every display frame until the bar is gone; without it, the bars are drawn here.
+    /// Looks for Mission Control while it is closed: the host's Mission Control starts tracking, which then runs every
+    /// display frame until the bar is gone. Without per-frame tracking nothing is drawn.
     private func poll() {
         guard environment.isTrusted() else {
             logOutcome("Not trusted for Accessibility")
@@ -101,42 +100,13 @@ extension MissionControlLabels {
         // Listening for swipes needs Accessibility, which may have been granted since launch.
         if environment.source.features.contains(.swipes) { swipe.start() }
 
-        let tracksPerFrame = environment.source.features.contains(.perFrameTracking)
-        if !tracksPerFrame, let app = apps.appElement(environment.source.bundleID), drawRestingBars(in: app) { return }
-        if showingRestingLabels {
-            showingRestingLabels = false
-            overlay.hide()
-        }
-
-        if tracksPerFrame, let app = apps.appElement(environment.source.bundleID),
-           environment.source.showsMissionControl(in: app) {
+        if environment.source.features.contains(.perFrameTracking),
+           let app = apps.appElement(environment.source.bundleID), environment.source.showsMissionControl(in: app) {
             beginTracking()
         } else {
             logOutcome("Spaces Bar not found")
             readBackgroundsIfDue()
         }
-    }
-
-    /// Draws the labels of the host's Spaces Bars where they rest, the bars found in its app's element `app`; whether
-    /// there were any.
-    private func drawRestingBars(in app: AXUIElement) -> Bool {
-        let bars = environment.source.bars(in: app)
-        guard !bars.isEmpty else { return false }
-        if !showingRestingLabels { lastMismatch = nil }
-        let screens = environment.screens()
-        let mirror = bars.count == 1 && screens.count > 1 && environment.displaysShareSpaces()
-        var labels: [MissionControlLabel] = []
-        for bar in bars {
-            for caption in windowManagerCaptions(in: bar, mirrorToOtherScreens: mirror, screens: screens) {
-                guard let screen = screens.first(where: { $0.frame.contains(caption.centre) }) ?? screens.first
-                else { continue }
-                labels.append(Self.label(for: caption, centre: caption.centre, screen: screen.frame, look: nil))
-            }
-        }
-        logOutcome("Spaces Bar found, \(labels.count) labels shown")
-        overlay.render(labels, retraction: 0, slide: nil, redrawing: false, held: [])
-        showingRestingLabels = true
-        return true
     }
 
     // MARK: - Tracking, from Mission Control appearing until it is gone

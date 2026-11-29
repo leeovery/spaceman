@@ -532,8 +532,8 @@ final class BarGeometryTests: XCTestCase {
         return (value, reports.all)
     }
 
-    /// Every answer measured reports nothing.
-    func testTheMeasuredAnswersReportNothing() {
+    /// Every answer measured, and every one tracking asks, reports nothing.
+    func testTheAnswersTrackingAsksReportNothing() {
         let thumbnails = bar(height: 146, frames: thumbnailsAt15)
         let (_, reports) = failSafe { geometry in
             _ = geometry.captionCentres(below: self.namesAt15, on: self.namesFrame, labelHeight: 20)
@@ -542,17 +542,17 @@ final class BarGeometryTests: XCTestCase {
             _ = geometry.travel(ofBar: self.thumbnailsFrame)
             _ = geometry.hover(on: thumbnails, pointer: CGPoint(x: 144, y: 78))
             _ = geometry.hoverPasses(on: thumbnails)
+            _ = geometry.hoverCaptionDelay
             _ = geometry.centred(thumbnails)
         }
         XCTAssertEqual(reports, [])
     }
 
-    /// Until filmed, no label is kept beside the hovered one: at 16 the caption changes in one frame.
-    func testAnUnmeasuredHoverCaptionDelayKeepsNoLabelBesideTheHoveredOne() {
-        let (delay, reports) = failSafe { $0.hoverCaptionDelay }
-        XCTAssertNil(delay)
-        XCTAssertEqual(HoverLag.over(captionDelay: delay), .none)
-        XCTAssertEqual(reports, ["hoverCaptionDelay until the 120fps film of the hover's edges"])
+    /// Until the hover's edges are filmed, no label is kept beside the hovered one, which tracking at 16 asks every
+    /// frame: the films so far show the caption change desktop in one frame.
+    func testNoLabelIsKeptBesideTheHoveredOneUntilTheHoversEdgesAreFilmed() {
+        XCTAssertNil(windowManager.hoverCaptionDelay)
+        XCTAssertEqual(HoverLag.over(captionDelay: windowManager.hoverCaptionDelay), .none)
     }
 
     func testAnUnmeasuredCloseButtonIsNeverClicked() {

@@ -64,7 +64,7 @@ struct CaptionMatcher {
     /// Matches thumbnails to spaces and their stored names and colours. A space never named gets a label
     /// reading its caption's own title when `labelsUnnamed`; otherwise none, so the host's own caption
     /// shows. Safe off the main thread.
-    static func match(
+    private static func match(
         _ found: [AXButton],
         centres: [CGPoint],
         fallbackWidth: CGFloat,

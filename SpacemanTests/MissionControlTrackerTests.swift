@@ -481,14 +481,14 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.windowServerTypes, [1327, 1328])
 
         system = FakeSystem(defaults: defaults)
-        makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents]).start()
+        makeLabels(host: .windowManager).start()
         XCTAssertEqual(system.windowServerTypes, [1508])
     }
 
     /// WindowManager's event is filmed only for `open -a` and Ctrl+Up: a swipe's open may come unannounced, so the
     /// poll keeps its pace.
     func testWithEventsThatMayMissAnOpenThePollKeepsItsPace() {
-        let labels = makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents])
+        let labels = makeLabels(host: .windowManager)
 
         labels.start()
 
@@ -496,12 +496,10 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.polls.map(\.interval), [0.05])
     }
 
-    /// WindowManager's labels, tracked every frame and listening for its event, its open hidden for `openSpan`.
-    private func windowManagersLabels(hidingTheOpenFor openSpan: TimeInterval = 0.2) -> MissionControlLabels {
+    /// WindowManager's labels, running, tracked every frame and listening for its event, its open hidden for 0.2s.
+    private func windowManagersLabels() -> MissionControlLabels {
         system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let labels = makeLabels(host: .windowManager, features: [.perFrameTracking, .windowServerEvents]) {
-            $0.source.motion.open = .hide(for: openSpan, "the test hides it")
-        }
+        let labels = makeLabels(host: .windowManager) { $0.source.motion.open = .hide(for: 0.2, "the test hides it") }
         labels.start()
         return labels
     }
@@ -604,7 +602,8 @@ final class MissionControlTrackerTests: XCTestCase {
     func testWhatWasKeptIsReadBackForTheFeaturesOnInItsOrder() {
         XCTAssertEqual(MissionControlLabels.kept(toReadWith: BarSource.dock().features),
                        [.strips, .magnification, .looks])
-        XCTAssertEqual(MissionControlLabels.kept(toReadWith: SpacesBarHost.windowManager.fakeSource().features), [])
+        XCTAssertEqual(MissionControlLabels.kept(toReadWith: SpacesBarHost.windowManager.fakeSource().features),
+                       [.magnification])
         XCTAssertEqual(MissionControlLabels.kept(toReadWith: .perFrameTracking), [.magnification])
         XCTAssertEqual(MissionControlLabels.kept(toReadWith: [.perFrameTracking, .nativeLook]),
                        [.strips, .magnification, .looks])
@@ -639,7 +638,8 @@ final class MissionControlTrackerTests: XCTestCase {
             XCTAssertEqual(TrackerEnvironment.live(on: host).source.bundleID, host.bundleID)
         }
         XCTAssertEqual(TrackerEnvironment.live(on: .dock).source.features, .all)
-        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.features, [])
+        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.features,
+                       [.perFrameTracking, .windowServerEvents])
         XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
         XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)
@@ -671,65 +671,34 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertFalse(labels.isTracking)
     }
 
-    func testWithPerFrameTrackingOffAPollDrawsTheHostsBarsAtRestFromWhatTheEnvironmentReads() throws {
-        let windowManager = SpacesBarHost.windowManager.bundleID
-        system.runningApps[windowManager] = 4343
-        system.spaceOrder = [try XCTUnwrap(FakeSystem.screen.uuid): ["1", "2"]]
+    /// The poll asks the host, through the environment's Accessibility, whether it shows Mission Control, and starts
+    /// tracking once it does: WindowManager once it shows a bar.
+    func testAPollStartsTrackingOnceTheHostShowsMissionControl() {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         let accessibility = FakeWindowManagerAccessibility()
-        accessibility.shown.bars = [.names(2)]
-        var asked: [String] = []
-        let labels = makeLabels(host: .windowManager) { environment in
-            let finding = environment.source.finding
-            environment.source.ax = accessibility
-            environment.source.finding.bars = { app, ax in
-                asked.append("bars")
-                return finding.bars(app, ax)
-            }
-            environment.source.finding.list = { bar, ax in
-                asked.append(accessibility.place(ofBar: bar) == 0 ? "buttons of the bar" : "buttons of another")
-                return finding.list(bar, ax)
-            }
-        }
+        let labels = makeLabels(host: .windowManager) { $0.source.ax = accessibility }
         labels.start()
 
         system.polls.first?.poll()
-        XCTAssertEqual(asked, ["bars", "buttons of the bar"])
-        XCTAssertEqual(system.appsAsked, [windowManager])
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.name), ["Desktop 1", "Desktop 2"])
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre.x),
-                       WindowManagerBar.names(2).buttonFrames.map(\.minX))
-
-        accessibility.shown.bars = []
-        system.polls.first?.poll()
-        XCTAssertEqual(asked, ["bars", "buttons of the bar", "bars"])
-        XCTAssertEqual(overlay.renders.count, 1)
-        XCTAssertFalse(overlay.isShowing)
         XCTAssertFalse(labels.isTracking)
+        accessibility.shown.bars = [.names(2)]
+        system.polls.first?.poll()
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(system.appsAsked, [SpacesBarHost.windowManager.bundleID])
     }
 
-    /// The poll places the labels by the geometry the environment hands the tracker, here tuned 40pt below each
-    /// button's centre, not by its host's own.
-    func testAPollPlacesTheLabelsByTheEnvironmentsGeometry() throws {
-        let windowManager = SpacesBarHost.windowManager.bundleID
-        system.runningApps[windowManager] = 4343
-        system.spaceOrder = [try XCTUnwrap(FakeSystem.screen.uuid): ["1"]]
+    /// Without per-frame tracking no label is drawn: a poll finding the host's bar neither tracks it nor draws it.
+    func testWithPerFrameTrackingOffAPollDrawsNothing() {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         let accessibility = FakeWindowManagerAccessibility()
-        accessibility.shown.bars = [.names(1)]
-        let tuningSuite = suiteName + ".geometry"
-        let tuning = try XCTUnwrap(UserDefaults(suiteName: tuningSuite))
-        defer { tuning.removePersistentDomain(forName: tuningSuite) }
-        tuning.set(40.0, forKey: "missionControlCaptionOffset")
-        let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.ax = accessibility
-            environment.source.geometry = WindowManagerGeometry(tuning: tuning) {
-                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-            }
-        }
+        accessibility.shown.bars = [.names(2)]
+        let labels = makeLabels(host: .windowManager, features: .windowServerEvents) { $0.source.ax = accessibility }
         labels.start()
 
         system.polls.first?.poll()
-        let name = try XCTUnwrap(WindowManagerBar.names(1).buttonFrames.first)
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre), [CGPoint(x: name.minX, y: name.minY + 40)])
+
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(overlay.renders.count, 0)
     }
 
     /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them: the very one

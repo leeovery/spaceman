@@ -27,8 +27,8 @@ struct BarSource {
     var geometry: BarGeometry
     /// How the host moves the bar where it reports only where the bar ends up, for the labels to replay.
     var motion: BarMotion
-    /// The Accessibility the host's bars are read through: by the poll, by its drawing of them at rest and by the
-    /// reader alike.
+    /// The Accessibility the host's bars are read through: by the poll's look for Mission Control and by the reader
+    /// alike.
     var ax: AXClient
     /// Where the host keeps its bars in its Accessibility, and how they are read there.
     var finding: BarFinding
@@ -46,19 +46,9 @@ struct BarSource {
 
 extension BarSource {
 
-    /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
-    func bars(in app: AXUIElement) -> [AXUIElement] {
-        finding.bars(app, ax)
-    }
-
     /// Whether the host, by its app's element, shows Mission Control, for the poll to start tracking it.
     func showsMissionControl(in app: AXUIElement) -> Bool {
         finding.showsMissionControl(app, ax)
-    }
-
-    /// A bar's buttons, by its element, as Accessibility gives them, for the poll to draw at rest.
-    func buttons(in bar: AXUIElement) -> [AXButton] {
-        finding.list(bar, ax)?.buttons ?? []
     }
 }
 
@@ -85,11 +75,12 @@ extension BarSource {
             keptFolders: .dock)
     }
 
-    /// WindowManager's, from macOS 27: no feature on yet, Mission Control's opening and closing announced by one
-    /// event; its geometry tuned by `defaults`, each of its answers asked that isn't yet measured told to `report` with
-    /// the step that films it; its bars read through `ax` where it keeps them, its buttons' frames turned from centres
-    /// into rects and its thumbnails at 15 desktops moved to where the film has them, by a `SpacesBarReader` once
-    /// tracking is on. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer
+    /// WindowManager's, from macOS 27: tracked every frame, every motion of its bar answered, with the window
+    /// server's one event for Mission Control opening and closing, the swipes, clicks, drags and native look off until
+    /// each is filmed; its geometry tuned by `defaults`, each of its answers asked that isn't yet measured told to
+    /// `report` with the step that films it; its bars read through `ax` where it keeps them, its buttons' frames turned
+    /// from centres into rects and its thumbnails at 15 desktops moved to where the film has them, every frame by a
+    /// `SpacesBarReader`. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer
     /// leaves, so no reading alone tells. Its cadence is the Dock's, unmeasured on 27; what is kept is filed apart
     /// from the Dock's.
     static func windowManager(
@@ -101,7 +92,7 @@ extension BarSource {
         let windowManager = SpacesBarHost.windowManager
         return BarSource(
             bundleID: windowManager.bundleID,
-            features: [],
+            features: [.perFrameTracking, .windowServerEvents],
             events: .windowManager,
             geometry: WindowManagerGeometry(tuning: defaults, reportUnmeasured: report),
             motion: WindowManagerMotion.motion,
