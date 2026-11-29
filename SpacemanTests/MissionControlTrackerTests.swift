@@ -545,10 +545,21 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(overlay.renders.last?.labels.map(\.centre), [CGPoint(x: 1000, y: 7.5)])
     }
 
-    /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them.
+    /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them: the very one
+    /// the environment hands the tracker, not its host's.
     func testTheTrackersMagnificationTellsBarsByTheEnvironmentsGeometry() {
-        XCTAssertTrue(makeLabels().magnification.geometry is DockGeometry)
-        XCTAssertTrue(makeLabels(host: .windowManager).magnification.geometry is WindowManagerGeometry)
+        let geometry = SpyGeometry()
+        let labels = makeLabels { $0.geometry = geometry }
+        XCTAssertIdentical(labels.magnification.geometry as? SpyGeometry, geometry)
+    }
+
+    /// A fake WindowManager asked an answer not yet measured fails the test that asked, not the whole run.
+    func testAnUnmeasuredAnswerAskedOfTheFakesFailsOnlyItsTest() {
+        system.host = .windowManager
+        let geometry = system.environment().geometry
+        XCTExpectFailure("WindowManager's travel is not yet measured") {
+            XCTAssertEqual(geometry.travel(ofBar: CGRect(x: 0, y: 0, width: 2560, height: 146)), 146)
+        }
     }
 
     func testAnEndedDockIsLookedForAfresh() {

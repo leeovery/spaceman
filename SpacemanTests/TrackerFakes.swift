@@ -153,7 +153,9 @@ final class FakeSystem {
             displaysShareSpaces: { [unowned self] in self.displaysShareSpaces },
             host: host,
             features: host.features,
-            geometry: host.geometry(tunedBy: defaults),
+            geometry: host.geometry(tunedBy: defaults) {
+                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+            },
             spacesBars: { _ in [] },
             barButtons: { _ in [] },
             defaults: defaults,
