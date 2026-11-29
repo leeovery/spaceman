@@ -13,8 +13,9 @@ import AppKit
 /// What keeps macOS 27 off the answers not yet measured is `BarFeatures`: only features off on WindowManager ask
 /// them, and the step of the port that films each turns it on and answers it here. Should one be asked all the same,
 /// it is reported and a fail-safe answer comes back, a last resort and not a design. Some fail-safes hide labels:
-/// `hover` and `hoverPasses`, `retraction` with `travel`, `closeButton` and `predictedCentres`. The rest would
-/// misplace them if reached: `showsThumbnails` false, `centred`, `grabOffset`, `dragGap` and `plateCeiling`.
+/// `hover` and `hoverPasses`, and `retraction` with `travel`. The rest would misplace them if reached:
+/// `showsThumbnails` false, `centred`, `grabOffset`, `dragGap`, `plateCeiling`, `closeButton`, whose nil falls
+/// through to a thumbnail's click, and `predictedCentres`, whose none leaves the labels put with no reflow.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.

@@ -65,10 +65,16 @@ Left by A4b.
 - R13. `MissionControlLabel.barHeight` and the overlay's `lift(barHeight:)` carry the geometry's travel, not a height;
   rename them at B2.
 - R14. The tests' `DockMeasures.fullMargin` copies `DockGeometry.fullStripMargin` (77.5); change both or neither.
-- R15. B1's reader turns WindowManager's Accessibility frames, centred on their origins, into rects (today
-  `windowManagerCaptions` does) and applies 15's x correction: film = AX − (0.25 + 0.5·n) for Desktop n.
+- R15. B1's reader turns WindowManager's buttons' Accessibility frames, centred on their origins, into rects (today
+  `windowManagerCaptions` does); the group's frame (`mc.spaces`) is already a top-left rect, and centring it would
+  shift the bar. It applies 15's x correction to the thumbnails only: film = AX − (0.25 + 0.5·n) for Desktop n; the
+  names row is within 0.2pt.
 - R16. `BarLayout.frame` is the bar's group (`mc.spaces`), never the union of its buttons: 27's names buttons reach
   y −97, above the screen.
 - R17. `BarMagnification.learn` keeps its own copy of the hover rule's pointer-over-the-bar test; B1's
   MagnificationPolicy asks the geometry's `hover` instead.
 - R18. B2 needs a menu-bar question in `BarGeometry`: 27's thumbnails close showing only their part below the menu bar.
+- R19. `hoverPasses` are x-only, but 27 at 16 shows a caption only while the pointer is on the picture itself, so its
+  hover may be two-dimensional (crossings onto pictures from the bar's top). B1 decides from a 120fps edge-crossing
+  film, checked by cover.py: whether hover neighbours need two dimensions (pass edges with an axis, a 2-D
+  `PointerPace`), whether 27 keeps a label across a gap, and `keptFrames` per host. The contract may change then.

@@ -34,8 +34,8 @@ struct TrackerEnvironment {
     var host: SpacesBarHost
     /// Which of the tracker's features are on.
     var features: BarFeatures
-    /// Where the host puts the bar's captions, thumbnails and buttons. Its tuning is read from defaults of its own,
-    /// made `defaults` as they were when it was: given other defaults, it wants making again from them.
+    /// Where the host puts the bar's captions, thumbnails and buttons. It reads its tuning live from the defaults it
+    /// was made with; give it other defaults by making it again.
     var geometry: BarGeometry
     /// The host's Spaces Bars, by its app's element, as the poll draws them at rest.
     var spacesBars: (AXUIElement) -> [AXUIElement]
