@@ -10,18 +10,17 @@ final class SpaceNameStoreTests: XCTestCase {
 
     private var store: SpaceNameStore!
     private var defaults: UserDefaults!
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "SpaceNameStoreTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "SpaceNameStoreTests")
+        defaults = throwaway.defaults
         store = SpaceNameStore(defaults: defaults)
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         store = nil
         defaults = nil
         super.tearDown()

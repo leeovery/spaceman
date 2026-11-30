@@ -10,7 +10,7 @@ import XCTest
 /// The tracker built on fakes, moved only by what the test drives.
 final class MissionControlTrackerTests: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
     private var system: FakeSystem!
     private let overlay = FakeLabelDrawing()
@@ -20,14 +20,14 @@ final class MissionControlTrackerTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        suiteName = "MissionControlTrackerTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "MissionControlTrackerTests")
+        defaults = throwaway.defaults
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         system = FakeSystem(defaults: defaults)
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 

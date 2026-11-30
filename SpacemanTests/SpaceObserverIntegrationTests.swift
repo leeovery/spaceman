@@ -50,14 +50,13 @@ final class SpaceObserverIntegrationTests: XCTestCase {
     private var observer: SpaceObserver!
     private var delegate: MockDelegate!
     private var nameStore: SpaceNameStore!
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var testDefaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "SpaceObserverIntegrationTests.\(UUID().uuidString)"
-        testDefaults = UserDefaults(suiteName: suiteName)!
-        testDefaults.removePersistentDomain(forName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "SpaceObserverIntegrationTests")
+        testDefaults = throwaway.defaults
         nameStore = SpaceNameStore(defaults: testDefaults)
         observer = SpaceObserver(nameStore: nameStore)
         // Only the test may trigger updates: detach from real system and app notifications.
@@ -72,7 +71,7 @@ final class SpaceObserverIntegrationTests: XCTestCase {
     }
 
     override func tearDown() {
-        testDefaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         observer = nil
         delegate = nil
         nameStore = nil

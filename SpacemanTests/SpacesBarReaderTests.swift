@@ -11,17 +11,17 @@ import XCTest
 
 final class SpacesBarReaderTests: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "SpacesBarReaderTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "SpacesBarReaderTests")
+        defaults = throwaway.defaults
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 

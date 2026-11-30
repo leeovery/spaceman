@@ -10,35 +10,33 @@ import XCTest
 
 final class UpstreamSettingsImportTests: XCTestCase {
 
-    /// Fixed names: the preferences daemon leaves an empty plist behind for every domain a test
-    /// writes, so reusing two names keeps that to two files.
-    private let sourceDomain = "UpstreamSettingsImportTests.source"
-    private let destinationSuite = "UpstreamSettingsImportTests.destination"
+    private var sourceSuite: ThrowawayDefaults!
+    private var destinationSuite: ThrowawayDefaults!
     private var source: UserDefaults!
     private var destination: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        source = UserDefaults(suiteName: sourceDomain)!
-        destination = UserDefaults(suiteName: destinationSuite)!
-        source.removePersistentDomain(forName: sourceDomain)
-        destination.removePersistentDomain(forName: destinationSuite)
+        sourceSuite = ThrowawayDefaults(prefix: "UpstreamSettingsImportTests.source")
+        destinationSuite = ThrowawayDefaults(prefix: "UpstreamSettingsImportTests.destination")
+        source = sourceSuite.defaults
+        destination = destinationSuite.defaults
     }
 
     override func tearDown() {
-        source.removePersistentDomain(forName: sourceDomain)
-        destination.removePersistentDomain(forName: destinationSuite)
+        sourceSuite.discard()
+        destinationSuite.discard()
         source = nil
         destination = nil
         super.tearDown()
     }
 
     private func runImport() {
-        UpstreamSettingsImport.run(from: sourceDomain, into: destination)
+        UpstreamSettingsImport.run(from: sourceSuite.suiteName, into: destination)
     }
 
     private var destinationValues: [String: Any] {
-        destination.persistentDomain(forName: destinationSuite) ?? [:]
+        destination.persistentDomain(forName: destinationSuite.suiteName) ?? [:]
     }
 
     func testCopiesEveryKeyWithItsType() {

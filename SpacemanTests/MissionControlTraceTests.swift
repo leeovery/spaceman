@@ -19,7 +19,7 @@ import XCTest
 /// they ask of the overlay, the Dock reader and the world, must not change unless meant to.
 final class MissionControlTraceTests: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
     /// The geometry each harness is given, if any, in place of its host's.
     private var geometry: BarGeometry?
@@ -42,8 +42,8 @@ final class MissionControlTraceTests: XCTestCase {
 
     /// Defaults of a suite of their own, with each key the tracker reads set.
     private func useFreshDefaults() {
-        suiteName = "MissionControlTraceTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "MissionControlTraceTests")
+        defaults = throwaway.defaults
         // Each key the tracker reads, set here, so no value in the app's or the global domain reaches it.
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         defaults.set(50, forKey: "missionControlPollMs")
@@ -52,7 +52,7 @@ final class MissionControlTraceTests: XCTestCase {
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 
@@ -183,7 +183,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// The questions `scenario`, a test of a golden trace, asks of a spy wrapping the Dock's geometry, given to its
     /// harness in place of the Dock's own, in defaults of its own; its trace checked against its golden as ever.
     private func asked(by scenario: () throws -> Void) rethrows -> Set<String> {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         useFreshDefaults()
         let spy = SpyGeometry()
         geometry = spy
@@ -219,7 +219,7 @@ final class MissionControlTraceTests: XCTestCase {
     /// Whether `scenario`, a test of a golden trace, traces anything but its golden with the Dock's motion as `change`
     /// leaves it, given to its harness in place of the Dock's own, in defaults of its own. It is never recorded.
     private func traceParts(by scenario: () throws -> Void, with change: (inout BarMotion) -> Void) rethrows -> Bool {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         useFreshDefaults()
         var changed = BarSource.dock().motion
         change(&changed)
