@@ -20,15 +20,20 @@ import XCTest
 final class WindowManagerTraceHarness: TraceRun {
 
     private(set) var windowManager: FakeWindowManagerReader!
+    /// Where WindowManager has really drawn its names row, as the script has the screen show it, where the bar is
+    /// `watched`.
+    private(set) var watcher: TracingBarWatcher?
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
-    /// them, the current ones selected; the labels turned on when the trace starts unless not `on`.
+    /// them, the current ones selected; the labels turned on when the trace starts unless not `on`; the bar watched on
+    /// screen where `watched`, as live, Screen Recording granted unless not `screenRecording`.
     init(
         defaults: UserDefaults, desktops: Int, screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4,
-        on: Bool = true
+        on: Bool = true, watched: Bool = false, screenRecording: Bool = true
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.host = .windowManager
+        system.screenRecordingGranted = screenRecording
         system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         system.storedNames = Self.storedNames
         let spaces = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
@@ -52,8 +57,25 @@ final class WindowManagerTraceHarness: TraceRun {
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
         }
+        if watched {
+            let watcher = TracingBarWatcher(log: log, main: system.main)
+            environment.source.screenWatch = ScreenWatch(
+                makeWatcher: { watcher }, closeFromRest: WindowManagerMotion.closeFromRest)
+            self.watcher = watcher
+        }
         attach(reader: TracingReader(windowManager, log: log))
         if on { labelsOn(at: 0) }
+    }
+
+    /// The screen showing the names row `offset` points from rest, nil where it can't be read, in the frame shown at
+    /// `shownMs`, the watcher handing it on `ms` in.
+    func screenShows(_ offset: CGFloat?, shownAt shownMs: Double, at ms: Double) {
+        wait(until: ms)
+        let shown = start + shownMs / 1000
+        let what = offset.map { TraceLog.number($0, 2) } ?? "nothing"
+        step("screen shows \(what) at \(log.seconds(shown))") {
+            watcher?.show(offset, shownAt: shown, deliveredAt: system.now)
+        }
     }
 
     override var blockedUntil: TimeInterval { windowManager.answeredAhead }
@@ -77,6 +99,40 @@ final class WindowManagerTraceHarness: TraceRun {
     func windowManagerShowsNoBar(at ms: Double) {
         wait(until: ms)
         step("window manager shows no bar") { windowManager.show { $0.bars = [] } }
+    }
+}
+
+/// The watcher of WindowManager's names row on fakes: its starts and stops written to the trace, and what the script
+/// has the screen show handed to the tracker on the main queue while it watches, as the live one does.
+final class TracingBarWatcher: BarWatching {
+    var onSighting: ((BarSighting) -> Void)?
+    var onNote: ((String) -> Void)?
+    private(set) var isWatching = false
+    private let log: TraceLog
+    private let main: FakeQueue
+
+    init(log: TraceLog, main: FakeQueue) {
+        self.log = log
+        self.main = main
+    }
+
+    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat]) {
+        isWatching = true
+        log.call("watch starts on display \(displayID), captions at "
+                 + captionXs.map { TraceLog.number($0, 1) }.joined(separator: " "))
+    }
+
+    func stop() {
+        isWatching = false
+        log.call("watch stops")
+    }
+
+    /// The screen showing the names row `offset` points from rest in the frame shown at `shown`, handed on at
+    /// `delivered`.
+    func show(_ offset: CGFloat?, shownAt shown: TimeInterval, deliveredAt delivered: TimeInterval) {
+        guard isWatching else { return }
+        let sighting = BarSighting(offset: offset, shown: shown, delivered: delivered)
+        main.run { [weak self] in self?.onSighting?(sighting) }
     }
 }
 

@@ -425,6 +425,49 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.screenRecordingRequests, 1)
     }
 
+    /// Labels on a host whose bar is watched on screen, in the spaces' colors.
+    private func watchedLabels() -> MissionControlLabels {
+        makeLabels(host: .windowManager) {
+            $0.source.screenWatch = ScreenWatch(
+                makeWatcher: { TracingBarWatcher(log: TraceLog(origin: 0), main: FakeQueue()) },
+                closeFromRest: WindowManagerMotion.closeFromRest)
+        }
+    }
+
+    /// The watch on the bar needs Screen Recording whatever the labels' style: running labels ask for it once.
+    func testRunningLabelsAskForScreenRecordingOnceWhenTheWatchOnTheBarNeedsIt() {
+        system.screenRecordingGranted = false
+        let labels = watchedLabels()
+
+        labels.start()
+        labels.stop()
+        labels.start()
+
+        XCTAssertEqual(system.screenRecordingRequests, 1)
+    }
+
+    func testRunningLabelsWithScreenRecordingOrNotShownNeverAskForItForTheWatch() {
+        let granted = watchedLabels()
+        granted.start()
+        XCTAssertEqual(system.screenRecordingRequests, 0, "granted")
+        granted.stop()
+
+        system.screenRecordingGranted = false
+        defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
+        watchedLabels().start()
+        XCTAssertEqual(system.screenRecordingRequests, 0, "labels off")
+    }
+
+    /// A host whose bar isn't watched asks for nothing, Screen Recording granted or not, in the spaces' colors.
+    func testWithoutAWatchOnTheBarTheSpacesColorsNeverAskForScreenRecording() {
+        system.screenRecordingGranted = false
+        let labels = makeLabels(host: .windowManager)
+
+        labels.start()
+
+        XCTAssertEqual(system.screenRecordingRequests, 0)
+    }
+
     func testASwitchOfSpaceHasRunningLabelsReadWhatTheScreensShowOnceTheRunLoopTurns() {
         system.grantedStyle = .nativeLook
         let labels = makeLabels()
@@ -808,10 +851,19 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
         XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)
-        // Without the native look, whatever was chosen.
+        // Without the native look, whatever was chosen; its bar watched, which alone asks for Screen Recording.
         let windowManager = TrackerEnvironment.live(on: .windowManager)
         XCTAssertEqual(windowManager.labelStyle(), .spaceColors)
-        XCTAssertFalse(windowManager.needsScreenRecording())
+        XCTAssertTrue(windowManager.watchesTheBar)
+        XCTAssertFalse(TrackerEnvironment.live(on: .dock).watchesTheBar)
+        for chosen in [MissionControlLabelStyle.nativeLook, .spaceColors] {
+            let needs = { (shown: Bool, granted: Bool) in
+                windowManager.needsScreenRecording(namesShown: shown, chosen: chosen, screenRecordingGranted: granted)
+            }
+            XCTAssertTrue(needs(true, false))
+            XCTAssertFalse(needs(true, true))
+            XCTAssertFalse(needs(false, false))
+        }
     }
 
     /// Tracking reads the bars every frame, so never begins without a reader, as on a host with none yet.
