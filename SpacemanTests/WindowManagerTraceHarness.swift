@@ -72,11 +72,22 @@ final class WindowManagerTraceHarness: TraceRun {
     /// `shownMs`, the watcher handing it on `ms` in where its stream sends it; traced only then.
     func screenShows(_ offset: CGFloat?, shownAt shownMs: Double, at ms: Double) {
         wait(until: ms)
-        guard let watcher, watcher.sends(offset, deliveredAt: system.now) else { return }
+        guard let watcher, watcher.sends(watcher.read(offset), deliveredAt: system.now) else { return }
         let shown = start + shownMs / 1000
-        let what = offset.map { TraceLog.number($0, 2) } ?? "nothing"
+        let what = watcher.read(offset).map { TraceLog.number($0, 2) } ?? "nothing"
         step("screen shows \(what) at \(log.seconds(shown))") {
             watcher.show(offset, shownAt: shown, deliveredAt: system.now)
+        }
+    }
+
+    /// The first screen's desktops becoming `desktops`, `ms` in, as one added or removed while Mission Control is
+    /// closed.
+    func desktopsBecome(_ desktops: Int, at ms: Double) {
+        wait(until: ms)
+        step("desktops become \(desktops)") {
+            guard let screen = system.screens.first, let uuid = screen.uuid else { return }
+            let spaces = Self.spaces(desktops: desktops, on: [screen], otherDesktops: 0)
+            system.spaceOrder[uuid] = spaces[screen.displayID]
         }
     }
 
@@ -131,6 +142,10 @@ final class TracingBarWatcher: BarWatching {
     var onSighting: ((BarSighting) -> Void)?
     var onNote: ((String) -> Void)?
     private(set) var isWatching = false
+    /// Where it looks for the names row's captions, as last started or retargeted.
+    private(set) var captionXs: [CGFloat] = []
+    /// Where the names row's captions are on screen, where set: looking anywhere else it reads nothing.
+    var captionsOnScreen: [CGFloat]?
     private let log: TraceLog
     private let main: FakeQueue
     private let stream: Stream
@@ -150,8 +165,19 @@ final class TracingBarWatcher: BarWatching {
         isWatching = true
         startedAt = now()
         lastSent = nil
+        self.captionXs = captionXs
         log.call("watch starts on display \(displayID), captions at "
                  + captionXs.map { TraceLog.number($0, 1) }.joined(separator: " "))
+    }
+
+    func retarget(captionXs: [CGFloat]) {
+        self.captionXs = captionXs
+        log.call("watch looks at captions " + captionXs.map { TraceLog.number($0, 1) }.joined(separator: " "))
+    }
+
+    /// What it reads of the names row shown `offset` points from rest: nothing unless it looks where the captions are.
+    func read(_ offset: CGFloat?) -> CGFloat? {
+        captionsOnScreen.map { $0 == captionXs } ?? true ? offset : nil
     }
 
     func stop() {
@@ -164,18 +190,19 @@ final class TracingBarWatcher: BarWatching {
         isWatching = false
     }
 
-    /// Whether the stream sends a frame showing the names row `offset` points from rest, ready at `delivered`.
-    func sends(_ offset: CGFloat?, deliveredAt delivered: TimeInterval) -> Bool {
+    /// Whether the stream sends a frame reading the names row `read` points from rest, ready at `delivered`.
+    func sends(_ read: CGFloat?, deliveredAt delivered: TimeInterval) -> Bool {
         guard isWatching, delivered >= startedAt + stream.startDelay else { return false }
-        return !stream.changesOnly || lastSent != .some(Self.drawn(offset))
+        return !stream.changesOnly || lastSent != .some(Self.drawn(read))
     }
 
     /// The screen showing the names row `offset` points from rest in the frame shown at `shown`, handed on at
-    /// `delivered`, where the stream sends it.
+    /// `delivered`, where the stream sends it, as it reads it.
     func show(_ offset: CGFloat?, shownAt shown: TimeInterval, deliveredAt delivered: TimeInterval) {
-        guard sends(offset, deliveredAt: delivered) else { return }
-        lastSent = .some(Self.drawn(offset))
-        let sighting = BarSighting(offset: offset, shown: shown, delivered: delivered)
+        let read = read(offset)
+        guard sends(read, deliveredAt: delivered) else { return }
+        lastSent = .some(Self.drawn(read))
+        let sighting = BarSighting(offset: read, shown: shown, delivered: delivered)
         main.run { [weak self] in self?.onSighting?(sighting) }
     }
 

@@ -38,13 +38,13 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         isStarting = true
         generation += 1
         let attempt = generation
-        let started = ProcessInfo.processInfo.systemUptime
         let keeper = MissionControlMotionRecorder.isEnabled ? MissionControlMotionRecorder.shared : nil
+        let output = Output(finder: NamesRowFinder(captionXs: captionXs), watcher: self,
+                            startedAt: ProcessInfo.processInfo.systemUptime, keeper: keeper)
+        self.output = output
         Task { [weak self] in
             guard let self else { return }
             do {
-                let output = Output(
-                    finder: NamesRowFinder(captionXs: captionXs), watcher: self, startedAt: started, keeper: keeper)
                 let (stream, size) = try await self.makeStream(displayID: displayID, screen: screen, output: output)
                 try await stream.startCapture()
                 await MainActor.run {
@@ -53,7 +53,6 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
                         return
                     }
                     self.stream = stream
-                    self.output = output
                     self.isStarting = false
                     self.onNote?("bar watcher started, \(size)px")
                 }
@@ -61,10 +60,17 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
                 await MainActor.run {
                     guard attempt == self.generation else { return }
                     self.isStarting = false
+                    self.output = nil
                     self.onNote?("bar watcher failed: \(error.localizedDescription)")
                 }
             }
         }
+    }
+
+    func retarget(captionXs: [CGFloat]) {
+        guard let output else { return }
+        let finder = NamesRowFinder(captionXs: captionXs)
+        queue.async { output.finder = finder }
     }
 
     /// A stream of the top `band` of `screen`'s display, without Spaceman, its frames handled by `output`, and its
@@ -142,7 +148,8 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
 /// Finds the names row in each new frame and hands on what it found. Notes the stream's first frame and how it sends
 /// them, and keeps bands for the recording.
 private final class Output: NSObject, SCStreamOutput {
-    private let finder: NamesRowFinder
+    /// Used only on the stream's queue.
+    var finder: NamesRowFinder
     private weak var watcher: BarWatcher?
     /// When the stream was asked to start, for how long its first frame took.
     private let startedAt: TimeInterval

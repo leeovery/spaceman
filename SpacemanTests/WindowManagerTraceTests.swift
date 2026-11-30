@@ -569,6 +569,66 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// Where the watch looks for the names row's captions on a bar of `desktops` desktops.
+    private func watchedCaptions(desktops: Int) -> [CGFloat] {
+        let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .everyFrame)
+        open(trace, onto: [.names(desktops)], at: 10)
+        trace.wait(until: 200)
+        return trace.watcher?.captionXs ?? []
+    }
+
+    /// A desktop added while Mission Control was closed: the next session opens on the bar kept from the last, a
+    /// desktop fewer, its captions half a pitch from where the centred row now has them, so the watch started on them
+    /// reads nothing. Once the reader measures the bar the watch looks where the captions are, the stream running on,
+    /// and swipe 7's untracked close is held at rest and replayed.
+    func testAWatchStartedOnAKeptBarOfADesktopFewerLooksWhereTheCaptionsNowAre() {
+        let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 15, watched: .live)
+        trace.watcher?.captionsOnScreen = watchedCaptions(desktops: 16)
+        open(trace, onto: [.names(15)], at: 10)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 602)
+        trace.desktopsBecome(16, at: 1000)
+        trace.wait(until: 1500)
+        let start = untrackedCloseStart, opened = 1600.0
+        let screen = { (shown: Double) -> CGFloat? in
+            shown < start
+                ? self.comingIn(on: WindowManagerMotion.open, at: opened, shown: shown)
+                : self.untrackedCloseOnScreen(shown)
+        }
+        let seen = sightings(trace, from: opened, to: start + 400, screen)
+        run([(opened, { self.open(trace, onto: [.names(16)], at: opened) })] + seen.filter { $0.ms < start })
+        swipe(trace, opening: false, at: start, lift: 104, progress: 0.169, meanwhile: [
+            (start + 35, { trace.windowServerAnnounces(at: start + 35) }),
+            (start + 63, { trace.windowManagerShowsNoBar(at: start + 63) }),
+            (start + 119, { trace.windowServerAnnounces(at: start + 119) }),
+        ] + seen.filter { $0.ms >= start })
+        trace.wait(until: start + 600)
+
+        let text = trace.log.text
+        let retargeted = text.range(of: "watch looks at captions")?.upperBound ?? text.endIndex
+        XCTAssertLessThan(retargeted, text.endIndex, "retargeted")
+        XCTAssertEqual(text.components(separatedBy: "watch starts").count - 1, 2, "a stream a session, not restarted")
+        XCTAssertNotNil(text.range(of: "screen shows 0.00", range: retargeted..<text.endIndex), "read after it")
+        XCTAssertTrue(text.contains("w24.75"), "the close from rest replayed")
+        assertTrace(trace)
+    }
+
+    /// The session opening on a bar kept from the last on another display, as one kept on a display since gone, where
+    /// the watch couldn't start: the first measurement, on the display the bar is on, starts it there.
+    func testAWatchKeptOnAnotherDisplayStartsOnTheBarsDisplayAtTheFirstReading() {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 16, screens: [FakeSystem.screen, FakeSystem.builtIn], watched: .live)
+        open(trace, onto: [.names(4, on: FakeSystem.builtIn)], at: 10)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 602)
+        trace.wait(until: 1500)
+        open(trace, onto: [.names(16)], at: 1600)
+        trace.wait(until: 2000)
+
+        let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst().map { $0.prefix(1) }
+        XCTAssertEqual(starts, ["2", "2", "1"], "on the kept bar's display, then on the bar's")
+    }
+
     /// A stream stopped by an error while the labels are held at rest: from then they are drawn as with no watcher.
     func testAStreamStoppedByAnErrorLeavesTheLabelsToTheModel() {
         let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)

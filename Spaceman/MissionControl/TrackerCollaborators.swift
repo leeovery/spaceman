@@ -145,6 +145,9 @@ protocol BarWatching: AnyObject {
     /// Starts streaming the top of `screen`, in Accessibility's coordinates, from the display `displayID`, its names
     /// row's captions `captionXs` across from the screen's left edge. Main thread.
     func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat])
+    /// Looks for the names row's captions at `captionXs` from the next frame on, the stream running on: the row's
+    /// captions moved, as a desktop added or removed or an app entering or leaving full screen moves them. Main thread.
+    func retarget(captionXs: [CGFloat])
     /// Main thread.
     func stop()
 }

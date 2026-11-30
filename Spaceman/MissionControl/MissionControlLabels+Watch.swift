@@ -6,6 +6,7 @@
 //  motion model by it, on a host that has a watcher: WindowManager on macOS 27.
 //
 
+import CoreGraphics
 import Foundation
 
 /// A session's watch on the bar on screen.
@@ -14,6 +15,8 @@ struct BarWatch {
     var allowed = false
     /// The correction the watch brings, from when the stream is started.
     var correction: ScreenCorrection?
+    /// The display the stream was started on, and the captions it looks for.
+    var watched: (displayID: CGDirectDisplayID, captionXs: [CGFloat])?
     /// Whether the motion model placed the labels last frame.
     var modelling = false
     /// What the screen last did to the labels, for the debug recording.
@@ -32,6 +35,24 @@ extension MissionControlLabels {
     func beginBarWatch() {
         barWatch = BarWatch(allowed: environment.watchesTheBar && environment.screenRecordingGranted())
         if barWatch.allowed, let bar = restingLayouts.first { startBarWatch(on: bar) }
+    }
+
+    /// Keeps the watch on `bar`, as a new measurement has it: started where it wasn't, as on a kept bar whose display
+    /// is gone; started again on another display; and, the stream running on, looking where its captions have moved,
+    /// as a desktop added or removed or an app entering or leaving full screen while Mission Control was closed moves
+    /// every caption of the centred row, leaving the kept bar's places reading nothing.
+    func followBarWatch(onto bar: BarLayout?) {
+        guard barWatch.allowed, let bar, !environment.source.geometry.showsThumbnails(bar) else { return }
+        guard let watched = barWatch.watched, watched.displayID == bar.displayID else {
+            if barWatch.correction != nil { barWatcher?.stop() }
+            startBarWatch(on: bar)
+            return
+        }
+        let captionXs = Self.watchedCaptionXs(of: bar)
+        guard captionXs.count >= 2, captionXs != watched.captionXs else { return }
+        barWatcher?.retarget(captionXs: captionXs)
+        barWatch.watched = (bar.displayID, captionXs)
+        record("bar watch looks at captions " + captionXs.map { String(format: "%.0f", $0) }.joined(separator: " "))
     }
 
     /// Stops watching the bar, and forgets the session's watch.
@@ -89,6 +110,7 @@ extension MissionControlLabels {
         let captionXs = Self.watchedCaptionXs(of: bar)
         guard captionXs.count >= 2, let watcher = barWatcher ?? makeBarWatcher() else { return }
         watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs)
+        barWatch.watched = (bar.displayID, captionXs)
         barWatch.correction = ScreenCorrection(
             travel: geometry.travel(ofBar: bar.frame), close: environment.source.screenWatch?.closeFromRest)
         record("bar watch starts")
