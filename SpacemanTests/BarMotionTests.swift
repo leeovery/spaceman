@@ -781,6 +781,7 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
     private func fingersDown() {
         swipe.gesture += 1
         swipe.gestureStart = swipe.currentRetraction()
+        swipe.gestureBeganAt = system.now
         swipe.isGestureActive = true
     }
 
@@ -1076,7 +1077,8 @@ extension SwipeMotionTests {
         XCTAssertTrue(noted("close"))
     }
 
-    /// A swipe up begun while an open's finish runs, not yet at rest, leaves that finish running.
+    /// A swipe up begun while an open's finish runs, not yet at rest, leaves that finish running, though the reader
+    /// has no bar from about 60ms in until after the lift, and starts no close.
     func testASwipeThatLeavesABarNotYetAtRestLeavesItsSlideRunning() throws {
         let labels = makeLabels(lag: 0.06, finish: finish)
         let names = try layout(.names(3))
@@ -1088,13 +1090,81 @@ extension SwipeMotionTests {
         XCTAssertGreaterThan(swipe.gestureStart, MissionControlLabels.restSlack)
 
         leaveBar(at: running.reference + 0.045)
-        frame(reaching: running.reference + 0.06, showing: [names])
+        frame(reaching: running.reference + 0.08, showing: [])
+        frame(reaching: running.reference + 0.1, showing: [])
         XCTAssertEqual(labels.slide, running)
-        liftLeavingBar(at: running.reference + 0.07)
-        frame(reaching: running.reference + 0.08, showing: [names])
+        liftLeavingBar(at: running.reference + 0.13)
+        frame(reaching: running.reference + 0.15, showing: [])
+        XCTAssertEqual(labels.slide, running)
+        XCTAssertEqual(overlay.renders.last?.slide, running.earlier(by: clock.frameDuration / 2))
+
+        frame(reaching: running.reference + 0.19, showing: [names])
         XCTAssertEqual(swipe.state, .idle)
         XCTAssertEqual(labels.slide, running)
         XCTAssertEqual(overlay.renders.last?.slide, running.earlier(by: clock.frameDuration / 2))
+        XCTAssertFalse(noted("close"))
+    }
+
+    /// A swipe up let go before WindowManager reports the bar gone, at 45ms: the readings after the lift that still
+    /// have the bar don't end it, so the reader's no bar at 60ms starts no close, and the bar back at 80ms does.
+    func testASwipeThatLeavesTheBarLetGoBeforeTheReaderLosesItWaitsForTheBarBack() throws {
+        let labels = makeLabels(lag: 0.044, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        leaveBar(at: start + 0.02)
+        liftLeavingBar(at: start + 0.045)
+
+        frame(reaching: start + 0.052 + clock.frameDuration, showing: [names])
+        XCTAssertEqual(swipe.state, .leavingBar(liftedAt: start + 0.045))
+        frame(reaching: start + 0.06 + clock.frameDuration, showing: [])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+
+        frame(reaching: start + 0.08 + clock.frameDuration, showing: [names])
+        XCTAssertEqual(swipe.state, .idle)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertFalse(noted("close"))
+    }
+
+    /// A swipe that left the bar whose lift never came, its last event lost, holds the labels only `leavingBarLimit`
+    /// from its start; then the reader's no bar is a close.
+    func testASwipeThatLeftTheBarWithNoLiftHoldsTheLabelsForAtMostItsLimit() throws {
+        let labels = makeLabels(lag: 0.044, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        leaveBar(at: start + 0.02)
+
+        frame(reaching: start + MissionControlLabels.leavingBarLimit, showing: [])
+        XCTAssertNil(labels.slide)
+        XCTAssertFalse(noted("close"))
+        frame(reaching: start + MissionControlLabels.leavingBarLimit + 0.02, showing: [])
+        XCTAssertEqual(swipe.state, .idle)
+        XCTAssertEqual(labels.slide?.to, 1)
+    }
+
+    /// Fingers up on a swipe that left the bar with no lift reported: it is taken to have lifted at the trackpad's
+    /// latest report, and no bar `releaseGrace` after that is a close.
+    func testASwipeThatLeftTheBarWithTheFingersUpButNoLiftEndsFromItsLatestReport() throws {
+        let labels = makeLabels(lag: 0.044, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        leaveBar(at: start + 0.02)
+        swipe.reportedAt = start + 0.1
+        swipe.isGestureActive = false
+
+        frame(reaching: start + 0.49, showing: [])
+        XCTAssertNil(labels.slide)
+        frame(reaching: start + 0.53, showing: [])
+        XCTAssertEqual(swipe.state, .idle)
+        XCTAssertEqual(labels.slide?.to, 1)
     }
 
     /// A swipe let go about where it started, turned back before the lift, isn't finished: the labels are hidden

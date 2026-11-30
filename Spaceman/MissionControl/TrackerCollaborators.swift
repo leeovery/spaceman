@@ -85,6 +85,8 @@ protocol SwipeSource: AnyObject {
     var state: SwipeState { get }
     var gesture: Int { get }
     var gestureStart: CGFloat { get }
+    /// When the current swipe began (system uptime), by its event's own time.
+    var gestureBeganAt: TimeInterval { get }
     var isGestureActive: Bool { get }
     /// When the trackpad sent the swipe's latest report (system uptime), by the event's own time; nil where the event
     /// carries none, as a synthetic one may not.

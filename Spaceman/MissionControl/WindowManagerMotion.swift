@@ -52,9 +52,9 @@ enum WindowManagerMotion {
     /// it finishes the way it was going on a critically damped spring from where it shows then, released at the lift,
     /// whatever the distance left or the fingers' speed: opening, ω 24.25/s, rms 2.71pt over the three films' 17
     /// opens, whose fast ones run stiff or not by no measure of their speed; closing, ω 24/s, fitted on the 9 closes
-    /// WindowManager tracked (rms 1.77pt). All filmed finished the way they were going; when one turns back is unfilmed. Those times count
-    /// from when film27's tap got each event; Spaceman times the fingers by the event's own timestamp, 6-8ms sooner,
-    /// so `eventLead` more on the lags and on the release.
+    /// WindowManager tracked (rms 1.77pt). All filmed finished the way they were going; when one turns back is
+    /// unfilmed. Those times count from when film27's tap got each event; Spaceman times the fingers by the event's own
+    /// timestamp, 6-8ms sooner, so `eventLead` more on the lags and on the release.
     static let swipe = SwipeMotion(
         opening: SwipeMotion.Way(lag: 0.044 + eventLead, finish: .spring(omega: 24.25, delay: eventLead)),
         closing: SwipeMotion.Way(lag: 0.060 + eventLead, finish: .spring(omega: 24, delay: eventLead)))

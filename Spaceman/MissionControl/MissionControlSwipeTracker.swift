@@ -71,10 +71,10 @@ final class MissionControlSwipeTracker: SwipeSource {
     private static let dockControlType: UInt32 = 30
     private static let hidDockSwipe: Int64 = 23
     private static let motionVertical: Int64 = 2
-    private static let phaseBegan: Int64 = 1
-    private static let phaseChanged: Int64 = 2
-    private static let phaseEnded: Int64 = 4
-    private static let phaseCancelled: Int64 = 8
+    static let phaseBegan: Int64 = 1
+    static let phaseChanged: Int64 = 2
+    static let phaseEnded: Int64 = 4
+    static let phaseCancelled: Int64 = 8
 
     /// The bar's retraction during a swipe that started at retraction `start` and has reached
     /// `progress`.
@@ -208,10 +208,16 @@ final class MissionControlSwipeTracker: SwipeSource {
               event.getIntegerValueField(Self.swipeMotion) == Self.motionVertical
         else { return }
 
-        let progress = CGFloat(event.getDoubleValueField(Self.swipeProgress))
         reportedAt = Self.uptime(ofTimestamp: event.timestamp)
-        let sent = reportedAt ?? ProcessInfo.processInfo.systemUptime
-        switch event.getIntegerValueField(Self.gesturePhase) {
+        follow(
+            phase: event.getIntegerValueField(Self.gesturePhase),
+            progress: CGFloat(event.getDoubleValueField(Self.swipeProgress)),
+            at: reportedAt ?? ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Follows a vertical dock swipe's event in `phase`, at `progress`, sent at `sent` (system uptime).
+    func follow(phase: Int64, progress: CGFloat, at sent: TimeInterval) {
+        switch phase {
         case Self.phaseBegan:
             startRetraction = currentRetraction()
             gesture += 1

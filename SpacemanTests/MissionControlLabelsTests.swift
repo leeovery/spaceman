@@ -60,6 +60,41 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 1, progress: -0.05))
     }
 
+    /// A swipe up with Mission Control open leaves the bar from its first move past the threshold, telling the labels
+    /// so, and its lift is noted at the event's time; its moves before and after are no swipe of the bar.
+    func testTheTrackerTellsASwipeUpWithMissionControlOpenFromItsFirstMoveToItsLift() {
+        let tracker = MissionControlSwipeTracker()
+        tracker.currentRetraction = { 0 }
+        var told = 0
+        tracker.onSwipe = { told += 1 }
+
+        tracker.follow(phase: MissionControlSwipeTracker.phaseBegan, progress: -0.004, at: 10)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.008, at: 10.01)
+        XCTAssertEqual(tracker.state, .idle)
+        XCTAssertEqual(told, 0)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.021, at: 10.02)
+        XCTAssertEqual(tracker.state, .leavingBar(liftedAt: nil))
+        XCTAssertEqual(told, 1)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.2, at: 10.15)
+        XCTAssertEqual(tracker.state, .leavingBar(liftedAt: nil))
+        XCTAssertTrue(tracker.isGestureActive)
+
+        tracker.follow(phase: MissionControlSwipeTracker.phaseEnded, progress: -0.33, at: 10.2)
+        XCTAssertEqual(tracker.state, .leavingBar(liftedAt: 10.2))
+        XCTAssertFalse(tracker.isGestureActive)
+        XCTAssertEqual(told, 2)
+        XCTAssertEqual(tracker.gestureBeganAt, 10)
+    }
+
+    /// A swipe up begun with Mission Control closed opens it: it moves the bar and never leaves it.
+    func testTheTrackerTakesASwipeUpWithMissionControlClosedForAnOpen() {
+        let tracker = MissionControlSwipeTracker()
+        tracker.follow(phase: MissionControlSwipeTracker.phaseBegan, progress: -0.004, at: 10)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.021, at: 10.02)
+        guard case .swiping(let retraction) = tracker.state else { return XCTFail("\(tracker.state)") }
+        XCTAssertEqual(retraction, 0.979, accuracy: 1e-9)
+    }
+
     /// A swipe's events are timed by their own timestamps, the host's absolute time, which the system uptime counts:
     /// not by when the main thread hands them on.
     func testASwipeEventIsTimedByItsOwnTimestamp() throws {

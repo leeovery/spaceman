@@ -383,6 +383,7 @@ final class TracingSwipe: SwipeSource {
     var state: SwipeState { fake.state }
     var gesture: Int { fake.gesture }
     var gestureStart: CGFloat { fake.gestureStart }
+    var gestureBeganAt: TimeInterval { fake.gestureBeganAt }
     var isGestureActive: Bool { fake.isGestureActive }
     var reportedAt: TimeInterval? { fake.reportedAt }
     var pressedAt: CGPoint? { fake.pressedAt }
@@ -654,6 +655,7 @@ class TraceRun {
             swipe.fake.reportedAt = system.now
             swipe.fake.gesture += 1
             swipe.fake.gestureStart = swipe.fake.currentRetraction()
+            swipe.fake.gestureBeganAt = system.now
             swipe.fake.isGestureActive = true
         }
     }

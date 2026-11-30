@@ -1145,6 +1145,15 @@ class Phases(unittest.TestCase):
         self.assertEqual(phases.span_at(13.35), ('open', 13.3))
         self.assertEqual(phases.at(16.1), 'rest')
 
+    def test_a_swipe_up_begun_with_mission_control_open_is_rest_through_axs_close_and_open(self):
+        phases = self.phases([
+            (10.0, 'bar closed'), (11.0, self.names),
+            (13.0, 'swipe began -0.004 motion 2 hid 23'), (13.019, 'swipe changed -0.021 motion 2 hid 23'),
+            (13.066, 'bar closed'), (13.2, 'swipe ended -0.33 motion 2 hid 23'), (13.236, self.names),
+        ])
+        self.assertEqual([phases.span_at(t) for t in (13.03, 13.1, 13.22, 13.3, 13.7)], [('rest', None)] * 5)
+        self.assertEqual(phases.limit(13.1, 'rest'), cover.NAMES_LIMIT_PT)
+
     def test_captions_are_looked_for_down_to_the_band_ax_reported_last(self):
         self.assertEqual(self.session.limit(12.0, 'rest'), cover.NAMES_LIMIT_PT)
         self.assertEqual(self.session.limit(14.5, 'hover'), cover.THUMBS_LIMIT_PT)

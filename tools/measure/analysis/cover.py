@@ -920,8 +920,12 @@ class Phases:
     def __init__(self, run):
         self.run = run
         self.spans = {name: [] for name in PHASES}
+        swipes = swipe_spans(run.lines)
+        self.held = [(a, b) for a, b, phase in swipes if phase == 'open' and self.open_at(a)]
         opened = None
         for before, bar in zip([None] + run.bars, run.bars):
+            if self.held_at(bar.t):
+                continue
             if bar.open and opened is None:
                 opened = bar.t
                 self.spans['open'].append((bar.t - 0.3, bar.t + 0.5))
@@ -937,9 +941,19 @@ class Phases:
             if on and thumbnails and y > BAND_PT:
                 self.spans['leave'].append((t, t + 0.75))
             on = thumbnails and y <= BAND_PT
-        self.swipes = [self.joined(*swipe) for swipe in swipe_spans(run.lines)]
+        self.swipes = [self.joined(*swipe) for swipe in swipes if (swipe[0], swipe[1]) not in self.held]
         for spans in self.spans.values():
             spans.sort()
+
+    def open_at(self, t):
+        bar = self.run.bar_at(t)
+        return bool(bar and bar.open)
+
+    def held_at(self, t):
+        """When the swipe up begun with Mission Control already open that t falls in began, or None. macOS moves no
+        bar for it, though AX reports the bar closed 59-66ms in and open again 35-38ms after the lift (section 7): so
+        AX's flip there is no close or open, and the phase stays the one before it."""
+        return next((a for a, b in self.held if a <= t <= b), None)
 
     def joined(self, start, end, phase):
         """A swipe's span, run on to the end of any span of its phase from AX it overlaps, which no longer stands
@@ -967,7 +981,8 @@ class Phases:
             began = next((a for a, b in reversed(spans[max(i - 2, 0):i + 1]) if a <= t <= b), None)
             if began is not None:
                 return name, began
-        bar = self.run.bar_at(t)
+        held = self.held_at(t)
+        bar = self.run.bar_at(t if held is None else held)
         if not bar or not bar.open:
             return 'closed', None
         p = self.run.pointer_at(t)

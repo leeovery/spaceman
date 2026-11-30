@@ -84,6 +84,8 @@ final class MissionControlLabels {
     /// When a replayed close was turned back with nothing replayed in its place, until the reader has the bar in
     /// again: no close starts meanwhile, as the reader may report the bar gone or up while it returns.
     var closeTurnedBackAt: TimeInterval?
+    /// The swipe that left the bar during which the reader has had no bar, as WindowManager's has from 59-66ms in.
+    var barGoneInGesture: Int?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
