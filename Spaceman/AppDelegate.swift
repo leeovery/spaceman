@@ -43,8 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// Asks for what switching and the Mission Control labels need: Screen Recording only while the
-    /// labels are shown in the native look. Asked from here, the grant is recorded against this app: added
-    /// by hand, System Settings recorded it against the upstream Spaceman instead.
+    /// labels are shown in the native look, or shown at all on macOS 27, where the Spaces Bar is watched on screen.
+    /// Asked from here, the grant is recorded against this app: added by hand, System Settings recorded it against
+    /// the upstream Spaceman instead.
     private func askForMissingPermissions() {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)

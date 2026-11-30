@@ -3,7 +3,8 @@
 //  Spaceman
 //
 //  What the Mission Control labels' tracker drives: the reader of the Spaces Bars, the labels' windows, the
-//  trackpad's swipes, the display's frames and the watcher of Mission Control's own captions.
+//  trackpad's swipes, the display's frames, and the watchers of Mission Control's own captions and of its bar on
+//  screen.
 //
 
 import AppKit
@@ -123,6 +124,32 @@ protocol CaptionWatching: AnyObject {
     func stop()
     func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
         -> CaptionFrame?
+}
+
+/// What the screen showed of the names row in one frame: its offset from rest in points, negative above it, nil where
+/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime).
+struct BarSighting: Equatable {
+    let offset: CGFloat?
+    let shown: TimeInterval
+    let delivered: TimeInterval
+}
+
+/// Watches where the host has really drawn its Spaces Bar's names row, frame by frame, off the main thread.
+protocol BarWatching: AnyObject {
+    /// Called on the main thread with each frame's sighting.
+    var onSighting: ((BarSighting) -> Void)? { get set }
+    /// Called on the main thread with what happened to the stream, for the debug recording.
+    var onNote: ((String) -> Void)? { get set }
+    /// Whether it is streaming, or starting to: started, not stopped, and no error since.
+    var isWatching: Bool { get }
+    /// Starts streaming the top of `screen`, in Accessibility's coordinates, from the display `displayID`, its names
+    /// row's captions `captionXs` across from the screen's left edge. Main thread.
+    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat])
+    /// Looks for the names row's captions at `captionXs` from the next frame on, the stream running on: the row's
+    /// captions moved, as a desktop added or removed or an app entering or leaving full screen moves them. Main thread.
+    func retarget(captionXs: [CGFloat])
+    /// Main thread.
+    func stop()
 }
 
 /// Where the fingers of the swipe under way have had the bar, as the trackpad reported it, for the moments the host's

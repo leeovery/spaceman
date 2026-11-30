@@ -142,6 +142,7 @@ extension MissionControlLabels {
         beginLookSession(screens: screens)
         magnification.interrupt()
         rematchKeptLayouts()
+        beginBarWatch()
         sawBar = false
         latestReadingTime = 0
         previousReadingTime = 0
@@ -213,6 +214,7 @@ extension MissionControlLabels {
         recordDrawn(at: environment.now())
         retraction = 1
         swipe.settle()
+        endBarWatch()
         logOutcome("Spaces Bar not found")
         // A space chosen in Mission Control may show another wallpaper.
         if closedBackgroundsReadAt == nil { readBackgroundsSoon() }
@@ -297,7 +299,8 @@ extension MissionControlLabels {
         }
         recordSwipe()
 
-        switch placement(reading: reading, reported: reported, now: now, frameTime: frameTime) {
+        let placed = placement(reading: reading, reported: reported, now: now, frameTime: frameTime)
+        switch correctedByTheScreen(placed, reading: reading, frameTime: frameTime) {
         case .hidden:
             if hides.isEmpty {
                 overlay.hide()

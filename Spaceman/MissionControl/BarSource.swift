@@ -42,6 +42,9 @@ struct BarSource {
     var makeMagnification: (BarGeometry) -> MagnificationPolicy
     /// How often the reader measures the bars afresh while they rest, for reorders and renames.
     var measureInterval: TimeInterval
+    /// How the host's names row is watched on screen, for the labels to correct the motions they replay by; nil where
+    /// it isn't.
+    var screenWatch: ScreenWatch?
     /// The folders what the tracker keeps of the host's bars, from one run to the next, is filed in.
     var keptFolders: KeptFolders
 }
@@ -59,7 +62,7 @@ extension BarSource {
     /// The Dock's, up to macOS 26: every feature on, its Mission Control's start and end announced, its geometry and
     /// motion as measured on 26.7, its bars read through `ax` where it keeps them, their frames taken as they are,
     /// every frame by a `SpacesBarReader`, measured afresh twice a second, and which bars magnify learned, and kept
-    /// across runs in the folders every run used.
+    /// across runs in the folders every run used. Its bar isn't watched on screen: its reports follow it.
     static func dock(through ax: AXClient = AX()) -> BarSource {
         let dock = SpacesBarHost.dock
         return BarSource(
@@ -75,6 +78,7 @@ extension BarSource {
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
+            screenWatch: nil,
             keptFolders: .dock)
     }
 
@@ -85,9 +89,11 @@ extension BarSource {
     /// where it keeps them, its buttons' frames turned from centres into rects and its thumbnails at 15 desktops moved
     /// to where the film has them, every frame by a `SpacesBarReader`. Which bars magnify is learned as on the Dock:
     /// AX at 16 reports even widths once the pointer leaves, so no reading alone tells. Its cadence is the Dock's,
-    /// unmeasured on 27; what is kept is filed apart from the Dock's.
+    /// unmeasured on 27; what is kept is filed apart from the Dock's. Its names row is watched on screen by what
+    /// `makeWatcher` makes, where it makes one, as its Accessibility reports only where each motion ends.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
+        watchedBy makeWatcher: (() -> BarWatching)? = { BarWatcher() },
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
             WindowManagerGeometry.flagUnmeasured($0, step: $1)
         }
@@ -106,8 +112,20 @@ extension BarSource {
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
+            screenWatch: makeWatcher.map {
+                ScreenWatch(makeWatcher: $0, closeFromRest: WindowManagerMotion.closeFromRest)
+            },
             keptFolders: .windowManager)
     }
+}
+
+/// How a host's names row is watched on screen, for the labels to correct their motion model by where it really is.
+struct ScreenWatch {
+    /// Makes the watcher.
+    var makeWatcher: () -> BarWatching
+    /// The close the host plays from rest by itself, replayed once the screen shows a close the host left at rest
+    /// under the fingers begin.
+    var closeFromRest: MotionTiming
 }
 
 extension SpacesBarHost {

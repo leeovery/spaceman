@@ -154,6 +154,65 @@ references (add files one PR at a time).
     `testASwipeStartedDuringTheKeyboardOpensSlide`. Four WindowManager goldens new: the poll's open just before its
     event, an open during a close and during a swipe close's finish, and a keyboard close's second 1508.
   Next, matching the grow and the slide-back, which keep their hides (B3, B4).
+- B2c (done 2026-11-30) the watch on the bar: where WindowManager has really drawn the names row, read off the screen,
+  corrects the labels where the motion model can't know what WindowManager will do (`macos27-bar.md` section 7):
+  - `BarWatcher`, WindowManager's `ScreenWatch` (nil for the Dock): ScreenCaptureKit streams the top 50pt of the
+    bar's screen at a pixel a point, luma only, up to 120fps, without Spaceman's windows or the pointer, on its own
+    queue, each reading handed to the main thread with its display time. One stream a Mission Control session: started
+    as tracking begins, on the bar the session opens on (or the first one read), stopped as it ends. Recording, it
+    notes its start-to-first-frame time and a tally of complete and idle frames each second, and keeps up to 5 bands
+    of each kind it read (rest, moving, band, nothing) to bands/ beside the log, as the stream gave them: fixtures
+    for the next filmed run, since the finder's levels were tuned on ffmpeg's decode of HEVC films.
+  - `NamesRowFinder`: the captions' ink in windows 40pt either side of four captions spread along the resting row,
+    clear of the window's sides, centred within 2pt, no taller than 15px; two or more bottoms agreeing within 1pt
+    give the offset, read to 24pt up. Above that, the band's bottom edge, where two or more windows find a rise of
+    8-60 levels over 3 rows out of the band's grey there, learned window by window from the last frame with captions
+    (it lets the wallpaper through: 79-92 across the films' row), read from 18 to 40pt up. Otherwise unknown. On
+    b2-watch2, b2-watch1 and swipe1 against mc27's reading of the 2x film: rms 0.11-0.18pt, worst 0.66, none over
+    1pt off, nothing read with Mission Control closed, and the band read in half to three quarters of its frames.
+    Fixtures: `SpacemanTests/Fixtures/NamesRow`, cut by `analysis/watch_fixtures.py`.
+  - `ScreenCorrection`: the stream sends a frame only when the screen changes, so the latest sighting stands while
+    the stream runs (started, not stopped, no error since; a stopped stream corrects nothing), however old: the
+    oldest kept is the newest older than 250ms, the row at rest before a close. Every rule sets the screen against
+    the model only at the time the screen showed it: a sighting against the model at its display time; one with none
+    newer 25ms on, the row still, against the model 25ms back. And every rule allows the screen a frame behind the
+    model, the gap between the model's last two frames: the model is past the screen only by as far as the row is
+    from anywhere the model was over that frame, nothing within it, and without the model's place a frame before
+    nothing is judged. A keyboard close's start, taken between two readings, and a swipe's pooled lag leave the
+    screen up to a frame behind, speed times lag clearing 3pt on any fast close; the fake streams' runs and the
+    reviewers' simulators show nothing held, replayed or eased through a frame behind, and nothing held or replayed
+    through a frame and a half, at 60 and 120Hz.
+    Closing, the row at rest (within 1pt) and still while the model then was over 3pt off rest holds the labels
+    where they are: as long as the fingers are down, and at most 150ms after the release once they are up (the lift,
+    or a keyboard close's start), when a row still at rest has the close from rest replayed from then. After a hold,
+    the row 1pt or more off rest while the model then was over 3pt past it, and 8pt with the fingers down, replays the
+    close from rest (`WindowManagerMotion.closeFromRest`, section 4's spring, ω 24.75, which section 7 fits to the
+    untracked closes), released to reach that sighting at its display time. A frame the finder can't read straight
+    after the hold, the fingers up, has the row past where the captions read (26pt) and replays it to reach that; the
+    first frame read after it may release it earlier, never later; with the fingers down the hold stands. The replay
+    stands for the rest of the close, labels held above it waiting until it reaches them. The row moving within 3pt
+    of the model puts the labels back on it at once, after a hold too; both moving over 3pt apart the same way two
+    sightings running move them that far off it, never past rest or gone; otherwise the model. A row still mid-way,
+    as a frame WindowManager draws twice, holds nothing, and one sighting short of the model, as its first held
+    frame, is no drift. The labels never step back against the model's way beyond 4pt a frame, and wait where a
+    correction left them ahead of it.
+  - Screen Recording: asked once a launch while the labels are shown on 27, whatever the style, at launch and as
+    tracking starts; Preferences notes it, beside the note that the native look is 26 only. Without it the
+    watch never starts and the labels move as before.
+  - latency: film27's log brackets each frame's delivery between the lines written either side of it; on b2-watch1
+    and b2-watch2 (85 and 140 frames) nearly all fit −6 to +4ms of the frame's display time, so a reading reaches
+    the tick within a frame. The motion recording notes each, "screen …, Nms after it showed", to check the watcher's.
+  - goldens: none moved; three WindowManager goldens new (an untracked close held then replayed, a hold with the
+    fingers down in a tracked close replaying nothing, a stiff open eased), on a fake stream 50ms late to start that
+    sends changes only, the untracked close after the row has stood at rest over 2s. The labels are drawn alike, by
+    what the trace's overlay draws frame by frame, with no watcher, without Screen Recording, with nothing read, with
+    a keyboard open or a swipe open's finish drawn twice for a refresh or held three refreshes mid-way, and from a
+    stream stopped by an error on. Those runs show the screen where the unwatched run's model had the row, and send it
+    also a frame late, changes only: so too a keyboard close on `WindowManagerMotion.close`, plain and drawn twice
+    mid-way, a tracked swipe close at about 150pt/s, and a flick lifted 30ms in at 400pt/s, each of which the hold
+    judged against the model's place now held, then replayed; and the keyboard close and the flick with the screen 8ms
+    and a whole refresh behind the model, and the keyboard close at 120Hz a refresh behind, which, with no frame
+    allowed, held and replayed or eased.
 - B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
   draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
   the slide-back's replay if B1b still hides it. B5 the hot corner's open (needs its film).
@@ -167,7 +226,9 @@ both rows (R72, R73); full thumbnails close (taller band or menu bar hidden); 15
 off-centre leaves at 15; opens x5 from a hot corner; E's interactions; a second display / another width; 120fps edge
 crossings at 16, onto pictures from the side and from above (R19); AX's lead over the film while magnifying at 16
 (about 20ms), for a per-host reading lag; how many bars show with the displays sharing spaces (R65); 15's x correction
-at other desktop counts and screen widths (R71).
+at other desktop counts and screen widths (R71); cover.py on B2c's build with Screen Recording granted, over fast
+swipes and untracked closes, with its recording's watch latency, first-frame time and frame tally, its kept bands as
+the finder's fixtures, and the app's CPU while watching (R80, R81, R83, R84).
 
 ## Traps for later steps
 Each says the step that clears it. Merged traps go under one of their numbers, not always the lower, and name the
@@ -452,6 +513,45 @@ Left by B2.
   catch up a frame at the reader's confirmation. The reverse is unfilmed on 27.
 - R79. `.clicks` is off on 27, so clicks, their closes and zooms, desktops added or removed by a click, and drags are
   followed or hidden as before; the tap listens for the swipes and drops the clicks it sees.
+
+Left by B2c.
+- R80. The watch's latency is film27's, a full-screen stream at 2x: the watcher's own 50pt stream is taken to be no
+  slower, unmeasured. A row with no frame newer 25ms after its last (`standsAfter`) is taken to be still; if the
+  recording's "after it showed" runs past that, a moving row reads as still for a frame, which holds nothing mid-way
+  but can start a hold from rest a frame early.
+- R81. CPU and a stalled stream: a 2560x50 stream at up to 120fps for the whole session, the finder on four 80px
+  windows each changed frame; unmeasured in the app. ScreenCaptureKit is taken to send frames only on change, so a
+  sighting stands as long as the stream runs, the row at rest for seconds before a close. A stream that runs but has
+  stalled on the row at rest would hold the labels: with the fingers down for as long as they stay down, and with
+  them up at most 150ms (`holdFor`) after the release, then the close from rest is replayed from then, not
+  backdated, so a slow WindowManager close that first moves later than that is replayed early. A stream stopped by an
+  error corrects nothing from then, the session's labels on the model alone; it is not restarted within the session.
+  The recording's "bar watch tally" lines, complete and idle frames a second, show how it really sends.
+- R82. Screen Recording on 27: `needsScreenRecording()` and the launch's check now preflight there whenever the labels
+  are shown (R54's short-circuit is gone on 27), and both the launch and the first tracking ask, macOS prompting
+  once. A grant counts only after a relaunch, as the native look's; the watch starts on the next launch.
+- R83. The watch reads the names row only: it starts only on a names row, and corrects nothing while the bar shows
+  thumbnails. It starts on the bar kept from the last session, before the reader answers; each new measurement of a
+  names row moves it onto that row's captions, the stream running on (`BarWatching.retarget`), so desktops added or
+  removed, or an app entering or leaving full screen, before or during the session, read again from the next frame.
+  A measurement on another display than the stream's starts it again there, as for a kept bar on a display since
+  gone, where the watch couldn't start. The band's grey is learned per set of captions, from a frame where they
+  showed; a desktop switched to another wallpaper reads no band edge until the captions show again. The finder's
+  levels are the films', run through ffmpeg; the stream's 420v luma after ScreenCaptureKit's scaler may differ, so the
+  next filmed run's kept bands become its fixtures.
+- R84. A hold costs where it lands: set against the model a frame before 25ms back for a row at rest, it comes once
+  the model was 3pt off then, so the labels have gone on with the model about 3.5 frames more: 10pt up at 2.5pt a
+  frame, and 18.9pt in swipe 7's golden (13pt before the frame was allowed), whose lift's finish jumps the model
+  6-7pt a frame there; the hold comes a frame before the row first moves, and the replay waits two frames for the
+  labels. Held, they never step back to the row. A close the row follows is held only if the model was over 3pt off
+  it a frame before it last showed rest: with the fingers down or up, the row's first move within 3pt of anywhere the
+  model was over the frame before puts the labels back on it at once, and nothing is replayed. A screen over a frame
+  and a half behind a fast close is eased towards, by up to 3.5pt.
+- R85. An untracked close first seen far up (3 of section 7's 6 ran unseen 100-125ms and showed at 30-35pt) is
+  backdated about 95ms, so the labels jump there in one frame, and one first seen moving jumps 10-15pt from the hold.
+  The replay's spring and its release are fitted to six closes; one that runs on another curve is left to it, since
+  the replay stands. With the fingers down, a close WindowManager starts before the model is 8pt clear of the row is
+  taken for the row following the fingers: the labels go back onto the model and the close is followed, not replayed.
 
 Cleared, struck from the list:
 - R2 (reader made by the source; remainder with R44) and R36 (readers take order and names from the environment), by

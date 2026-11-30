@@ -88,6 +88,10 @@ final class MissionControlLabels {
     var barGoneInGesture: Int?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
+    /// Watches where the host has really drawn its names row, made the first time the bar is watched.
+    var barWatcher: BarWatching?
+    /// This session's watch on the bar, and the correction it brings the motion model.
+    var barWatch = BarWatch()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
     /// reader has it.
     var hides = Hides()
