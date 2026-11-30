@@ -88,6 +88,11 @@ enum DockMotion {
     /// which puts its captions up to 1.7% of the way across off the labels' and out past their plates on the longest.
     static let rideSpread: CGFloat = 0.02
 
+    /// The Dock's bar under a swipe: it follows the fingers' progress as it comes, its own reports a few
+    /// milliseconds behind, and once they lift it finishes as it reports, which the labels follow. No lag is measured.
+    static let swipe = SwipeMotion(
+        opening: SwipeMotion.Way(lag: 0, finish: nil), closing: SwipeMotion.Way(lag: 0, finish: nil))
+
     /// The Dock's motion, every one replayed.
     static let motion = BarMotion(
         open: .replay(open), close: .replay(close), closeExpanded: .replay(closeExpanded),

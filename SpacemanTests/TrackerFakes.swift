@@ -355,8 +355,8 @@ final class TickingClock {
     }
 }
 
-/// Draws nothing: records what it was asked to draw, and shows from `prepare` or `render` with labels until `hide`
-/// or `close`, as the overlay's windows do.
+/// Draws nothing: records what it was asked to draw, and shows from `prepare` or `render` with labels until `close`,
+/// a `hide` leaving it showing, empty, as the overlay's windows stay in.
 final class FakeLabelDrawing: LabelDrawing {
     struct Render {
         let labels: [MissionControlLabel]
@@ -390,7 +390,6 @@ final class FakeLabelDrawing: LabelDrawing {
 
     func hide() {
         hides += 1
-        isShowing = false
     }
 
     func close() {
@@ -413,6 +412,7 @@ final class FakeSwipeSource: SwipeSource {
     var gesture = 0
     var gestureStart: CGFloat = 1
     var isGestureActive = false
+    var reportedAt: TimeInterval?
     var pressedAt: CGPoint?
     var onSwipe: (() -> Void)?
     var onClick: ((CGPoint) -> Void)?

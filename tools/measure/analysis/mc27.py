@@ -293,7 +293,7 @@ def fit_robust(series, **kw):
         i += len(s['t'])
         if k.sum() >= 2:
             out.append(dict(s, t=list(np.asarray(s['t'])[k]), v=list(np.asarray(s['v'])[k])))
-    second = fit_series(out, init=params, **kw)
+    second = fit_series(out, init=params, **{k: v for k, v in kw.items() if k != 'init'})
     second['dropped'] = int((~keep).sum())
     second['first'] = first
     return second
@@ -559,3 +559,54 @@ def band_bottom(frame, x0_pt, x1_pt, y_from_pt=2, y_to_pt=199):
     mid = (lo + hi) / 2
     j = _crossing(prof, mid, max(i - 3, 0), 1)
     return (int(y_from_pt * SCALE) + j + 0.5) / SCALE, float(hi - lo)
+
+
+NAMES_BAND_REST, NAMES_BASELINE_REST = 40.53, 26.00  # the names row at rest (section 1 of the notes)
+
+
+def names_row_offset(frame, caption_xs, band_x=(400, 540)):
+    """How far the names row sits from its rest place in one frame, in points, negative above it, read two ways:
+    (band, caption). band is the band's bottom edge (`band_bottom` over band_x, a strip of band with no caption and
+    no menu bar item) less its resting 40.53, or None when no edge shows (under about 1.5pt of band on screen, or
+    none). caption is the mean baseline of the captions centred at caption_xs (AX centres) less its resting 26.00,
+    or None until every one of them shows with its baseline on screen."""
+    bb, step = band_bottom(frame, band_x[0], band_x[1], 1, 49)
+    band = bb - NAMES_BAND_REST if step >= 10 else None
+    caps = [find_text(frame, x - 35, x + 35, 0, 40) for x in caption_xs]
+    caps = [c for c in caps if c and c['contrast'] > 100 and 50 < c['width'] < 75]
+    if len(caps) < len(caption_xs) or min(c['baseline'] for c in caps) <= 0.5:
+        return band, None
+    return band, float(np.mean([c['baseline'] for c in caps])) - NAMES_BASELINE_REST
+
+
+# -- springs, for motions macOS plays from wherever the bar is --
+
+def spring(tau, x0, w, z, v0=0.0):
+    """A damped spring's distance from its target, from x0 at rest (velocity v0) at tau 0: natural frequency w
+    (rad/s), damping ratio z."""
+    tau = np.maximum(tau, 0)
+    if abs(z - 1) < 1e-6:
+        return (x0 + (v0 + w * x0) * tau) * np.exp(-w * tau)
+    if z < 1:
+        wd = w * np.sqrt(1 - z * z)
+        return np.exp(-z * w * tau) * (x0 * np.cos(wd * tau) + (v0 + z * w * x0) / wd * np.sin(wd * tau))
+    r1, r2 = -w * (z - np.sqrt(z * z - 1)), -w * (z + np.sqrt(z * z - 1))
+    b = (v0 - r1 * x0) / (r2 - r1)
+    return (x0 - b) * np.exp(r1 * tau) + b * np.exp(r2 * tau)
+
+
+def fit_spring(tracks, dampings, delays=None):
+    """One spring (w, z) and delay shared by fit_series-style tracks (t, v, ref, start, end), each released from
+    rest at its own start, at its ref + the delay, towards its own end. Returns (rms, w, z, delay, worst, n)."""
+    if delays is None:
+        delays = np.arange(-0.03, 0.06, 0.002)
+    best = None
+    for z in dampings:
+        for w in np.arange(8, 60, 0.25):
+            for d in delays:
+                r = np.concatenate([spring(np.asarray(tr['t']) - tr['ref'] - d, tr['start'] - tr['end'], w, z)
+                                    - (np.asarray(tr['v']) - tr['end']) for tr in tracks])
+                e = float(np.sqrt(np.mean(r * r)))
+                if best is None or e < best[0]:
+                    best = (e, w, z, d, float(np.max(np.abs(r))), len(r))
+    return best

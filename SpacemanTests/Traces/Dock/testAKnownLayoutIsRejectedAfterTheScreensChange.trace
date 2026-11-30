@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 1.000s, swipes start, recorder starts
+0.0000 labels on: listens to the window server, polls every 1.000s
+  prepare 0.00,0.00 2560.00x1440.00 2560.00,904.00 1728.00x1117.00, swipes start, recorder starts
 0.0000 dock busy until 0.2800
 0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00 2560.00,904.00 1728.00x1117.00
   reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 4ms, hide
@@ -207,7 +208,8 @@
 1.1833 frame: request, on every desktop, reader ends, hide, swipes settle
 1.2000 dock shows no Mission Control: an earlier session's read, answered at 1.1843, discarded
 1.2300 window server 1328, Mission Control ended
-1.3000 screens changed: close, swipes stop, swipes start
+1.3000 screens changed: close, prepare 0.00,0.00 1728.00x1117.00 -2560.00,-323.00 2560.00x1440.00, swipes stop
+  swipes start
 1.3500 pointer to 800,600
 1.5000 dock busy until 1.7800
 1.5000 window server 1327, Mission Control began: prepare 0.00,0.00 1728.00x1117.00 -2560.00,-323.00 2560.00x1440.00

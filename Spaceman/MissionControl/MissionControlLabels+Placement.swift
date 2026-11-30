@@ -23,6 +23,15 @@ extension MissionControlLabels {
     /// How long after a replayed open ends to hold the labels in place for the host's first answer.
     private static let openAnswerLimit: TimeInterval = 0.3
 
+    /// How long after a replayed close's start an event announcing Mission Control's start and end alike is surely the
+    /// close's own: WindowManager's comes within 2ms of reporting the bar closed, and a swipe close's again 13ms after
+    /// its lift. A later one, a keyboard close's second as often as a reopen's, times the turn back only once the
+    /// reader has the bar back in.
+    private static let closeOwnEventWindow: TimeInterval = 0.03
+    /// How long before the reading that has the bar back in an event can be the reopen's: WindowManager reports its
+    /// bar within 5ms of its event, and the reader may answer a frame or two on.
+    private static let reopenEventReach: TimeInterval = 0.1
+
     /// Where the labels go on a frame.
     enum Placement {
         case at(CGFloat)
@@ -42,11 +51,29 @@ extension MissionControlLabels {
     /// Whether the host is moving the bar with the current swipe, the reader having the bar's retraction at
     /// `reported`. The Dock doesn't with some: pulling down after pushing the open Mission Control up arrives as a
     /// fresh closing swipe, which it ignores.
-    /// Closing shows within a point of travel. Opening shows once the host reports the bar: for the
+    /// Closing shows within a point of travel on the Dock, and as the bar goes from WindowManager's Accessibility,
+    /// which jumps to the close's end 17-27ms after it begins. Opening shows once the host reports the bar: for the
     /// first 140-300ms of an opening swipe the Dock is busy setting Mission Control up, and the bar on
-    /// screen doesn't follow the fingers, so neither do the labels.
+    /// screen doesn't follow the fingers, so neither do the labels; WindowManager reports it 26-34ms in.
     func hostTookSwipe(reported: CGFloat?) -> Bool {
-        swipe.gestureStart < 0.5 ? (reported ?? 0) > 0.001 : reported != nil
+        guard swipe.gestureStart < 0.5 else { return reported != nil }
+        return reported.map { $0 > 0.001 } ?? sawBar
+    }
+
+    /// The trackpad has moved a swipe on, or let it go: the fingers' place noted when the trackpad reported it, and
+    /// Mission Control tracked.
+    func swipeMoved() {
+        let reported = swipe.reportedAt ?? environment.now()
+        swipeTrail.note(swipe.state, of: swipe.gesture, startingAt: swipe.gestureStart, at: reported)
+        beginTracking()
+    }
+
+    /// Where the host shows the bar of the swipe under way in the frame reaching the screen at `frameTime`: where the
+    /// fingers had it its lag before then, the frame's time standing for Spaceman's own drawing reaching the screen;
+    /// or, once that is past their latest report, as with no lag, where they have it now, at `latest`.
+    private func swipeShown(at frameTime: TimeInterval, latest: CGFloat) -> CGFloat {
+        let lag = environment.source.swipe.way(startingAt: swipe.gestureStart).lag
+        return swipeTrail.retraction(at: frameTime - lag, of: swipe.gesture) ?? latest
     }
 
     func placement(
@@ -55,13 +82,13 @@ extension MissionControlLabels {
         let confirmed = swipe.gesture == confirmedGesture
         switch swipe.state {
         case .swiping(let swipeRetraction):
-            // The swipe moves the bar, not a replayed open.
-            slide = nil
             if confirmed {
-                // Fingers down: the trackpad's progress is finer and more frequent than the host's.
-                return .at(swipeRetraction)
+                // The swipe moves the bar, not a replayed slide. Fingers down: the trackpad's progress is finer and
+                // more frequent than the host's.
+                slide = nil
+                return .at(swipeShown(at: frameTime, latest: swipeRetraction))
             }
-            return swipe.gestureStart < 0.5 ? .at(reported ?? retraction) : .hidden
+            return unconfirmedSwipePlacement(reported: reported)
         case .released where !confirmed:
             // The host never acted on this swipe: carry on as before it.
             swipe.settle()
@@ -71,8 +98,23 @@ extension MissionControlLabels {
                 SwipeRelease(time: time, retraction: released, direction: direction),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
         case .idle:
+            // Fingers down opening, before the trackpad's first report moves the bar: the host may show it anywhere.
+            if swipe.isGestureActive, swipe.gestureStart >= 0.5 { return .hidden }
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
         }
+    }
+
+    /// Where the labels go while a swipe the host hasn't been seen to take moves: nowhere opening, as the host may yet
+    /// show the bar anywhere. Closing, on a host that finishes swipes itself, where they were, a running slide going
+    /// on, until the host takes the swipe, as it may not; on any other, where the host reports the bar.
+    private func unconfirmedSwipePlacement(reported: CGFloat?) -> Placement {
+        guard swipe.gestureStart < 0.5 else {
+            slide = nil
+            return .hidden
+        }
+        if environment.source.swipe.closing.finish != nil { return slide.map(Placement.slide) ?? .at(retraction) }
+        slide = nil
+        return .at(reported ?? retraction)
     }
 
     private struct SwipeRelease {
@@ -81,12 +123,23 @@ extension MissionControlLabels {
         let direction: CGFloat
     }
 
-    /// Once the fingers lift, the host finishes the swipe, and the Dock reports the bar as it goes, within about
-    /// a frame of the bar on screen: follow its reports.
+    /// Once the fingers lift, the host finishes the swipe: replayed on its finish where it has one, as
+    /// WindowManager's Accessibility reports only its end; else followed, as the Dock reports the bar as it goes,
+    /// within about a frame of the bar on screen. A swipe with a finish let go about where it started, turned back
+    /// before the lift, which way its finish then goes unfilmed, is followed too, hidden until the host answers.
     private func releasedPlacement(
         _ release: SwipeRelease, reading: BarReading, reported: CGFloat?, now: TimeInterval,
         frameTime: TimeInterval
     ) -> Placement {
+        let way = environment.source.swipe.way(startingAt: swipe.gestureStart)
+        if let finish = way.finish {
+            if abs(release.retraction - swipe.gestureStart) > Self.restSlack {
+                return finishSwipe(release, on: finish, lag: way.lag)
+            }
+            if reading.time <= release.time { return .hidden }
+            swipe.settle()
+            return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
+        }
         if now - release.time < Self.handOffWindow {
             return .at(reported.map {
                 Self.handOff(reportedRetraction: $0, released: release.retraction, direction: release.direction)
@@ -102,29 +155,69 @@ extension MissionControlLabels {
         return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
     }
 
+    /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift: from where its bar
+    /// shows then, `lag` behind the fingers, the way the swipe was going, to rest opening, off the screen closing.
+    private func finishSwipe(_ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval) -> Placement {
+        let closing = swipe.gestureStart < 0.5
+        let shown = swipeTrail.retraction(at: release.time - lag, of: swipe.gesture) ?? release.retraction
+        swipe.settle()
+        let finishing = TimedSlide(timing: finish, reference: release.time, from: shown, to: closing ? 1 : 0)
+        slide = finishing
+        record(closing ? "swipe finishes closing" : "swipe finishes opening", at: release.time)
+        return .slide(finishing)
+    }
+
     /// No fingers on the trackpad: replay a slide the host reports only the end of, or follow its reports.
     private func restingPlacement(
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
+        // Found open by the poll, its open's event may yet come to replay it from.
+        if openAwaitsEvent, let within = environment.source.events.barReportedWithin, now - trackingStarted < within {
+            return .hidden
+        }
         if let timed = slide,
            let placement = timedPlacement(timed, reading: reading, reported: reported, frameTime: frameTime) {
             return placement
         }
         if let reported {
+            if reported <= Self.restSlack { closeTurnedBackAt = nil }
             // A close from the keyboard or a click: the Dock reports the bar fully up at once.
-            if retraction <= Self.restSlack, reported >= 0.9 {
+            if retraction <= Self.restSlack, reported >= 0.9, closeTurnedBackAt == nil {
                 return startClose(reference: readingChangedAt) ?? .at(reported)
             }
             return .at(reported)
         }
         // Before the reader's first answer, or while Mission Control is still appearing, keep waiting.
         if reading.time == 0 || now - trackingStarted < Self.appearGrace { return .hidden }
+        // A close turned back: the bar returns, though the reader may not have it yet.
+        if let turned = closeTurnedBackAt { return now - turned < Self.appearGrace ? .hidden : .gone }
         // The bar has gone. From rest, a close is starting: Ctrl+Up drops Mission Control from the
-        // Dock's Accessibility as the bar starts up. From off the screen, one has ended.
+        // Dock's Accessibility as the bar starts up, and WindowManager's Accessibility drops it at once, before the
+        // bar moves, as any close from the names row begins. From off the screen, one has ended.
         if sawBar, retraction <= Self.restSlack, !restingLayouts.isEmpty {
-            return startClose(reference: readingChangedAt) ?? .gone
+            return startClose(reference: reportedCloseStart) ?? .gone
         }
         return .gone
+    }
+
+    /// When the close the reader has just reported the bar gone for began: at the host's event announcing it, where
+    /// that comes as a close starts and came between the reading that last had the bar and the one without; else
+    /// about when the reader noticed.
+    private var reportedCloseStart: TimeInterval {
+        guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
+              event > previousReadingTime, event <= latestReadingTime
+        else { return readingChangedAt }
+        return event
+    }
+
+    /// When Mission Control was asked back during the replayed close `timed`, the reader now having the bar back in:
+    /// at the latest event announcing its start and end alike, where one did, later than the close's own and within
+    /// `reopenEventReach` of this reading. WindowManager's Accessibility can report the bar just before it.
+    private func reopenEvent(during timed: TimedSlide) -> TimeInterval? {
+        guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
+              event > timed.reference + Self.closeOwnEventWindow, latestReadingTime - event < Self.reopenEventReach
+        else { return nil }
+        return event
     }
 
     /// Where a replayed slide puts the labels, or nil once it is over and the host has the bar.
@@ -132,26 +225,31 @@ extension MissionControlLabels {
         _ timed: TimedSlide, reading: BarReading, reported: CGFloat?, frameTime: TimeInterval
     ) -> Placement? {
         let closing = timed.to > timed.from
-        // The Dock answers an open only once the bar is in, so an answer with no bar means it wasn't
-        // Mission Control, such as App Exposé, which the window server announces the same way.
-        if !closing, reading.time > timed.reference, reported == nil, reading.layouts.isEmpty {
+        let barReportedWithin = environment.source.events.barReportedWithin
+        // The Dock answers an open only once the bar is in, and WindowManager within a few milliseconds of its event,
+        // so an answer with no bar after that means it wasn't Mission Control, such as App Exposé, which the window
+        // server announces the same way; or, the bar seen this session, that it is closing.
+        if !closing, reading.time > timed.reference + (barReportedWithin ?? 0), reported == nil,
+           reading.layouts.isEmpty {
             slide = nil
+            if sawBar { return startClose(reference: reportedCloseStart) ?? .gone }
             record("not Mission Control")
             return .gone
         }
+        // WindowManager reports the bar within a few milliseconds of its open's event, well before it shows: until
+        // then, the event may not have been Mission Control's.
+        if !closing, barReportedWithin != nil, !sawBar { return .hidden }
         if !timed.isFinished(at: frameTime) {
-            // A close turned back: the Dock reports the bar coming back in.
+            // A close turned back: the host reports the bar coming back in.
             if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
-                turnBack(timed, at: readingChangedAt)
+                turnBack(timed, at: reopenEvent(during: timed) ?? readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(reported)
             }
             return .slide(timed)
         }
-        if closing {
-            slide = nil
-            return .gone
-        }
+        // A close ends tracking, its slide kept for `endTracking` to tell it was replayed.
+        if closing { return .gone }
         // Open. The Dock answers about when the bar lands: hold the labels in place until it does.
         if reported != nil {
             slide = nil
@@ -181,6 +279,7 @@ extension MissionControlLabels {
         slide = answer?.timing.map {
             TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
         }
+        if slide == nil { closeTurnedBackAt = time }
         hides.add(for: answer?.span, from: time, on: nil)
         record(Self.noted("reverse", answer), at: time)
     }

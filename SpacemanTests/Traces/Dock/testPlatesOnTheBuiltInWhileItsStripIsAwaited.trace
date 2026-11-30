@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 1.000s, reads backgrounds, swipes start
+0.0000 labels on: listens to the window server, polls every 1.000s
+  prepare 0.00,0.00 2560.00x1440.00 2560.00,904.00 1728.00x1117.00, reads backgrounds, swipes start
   asks for Screen Recording, recorder starts
 0.0000 kept from before: looks for Chat, Notes, Photos, FAKE-BUILT-IN|1728|16 magnifies: reads backgrounds
 0.0000 dock busy until 0.2800
@@ -23,6 +24,7 @@
 0.2667 frame: request, hide
 0.2800 dock shows names row of 15, names row of 16 on display 2
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms, render r0.0000, no labels
+  on this desktop only
 0.3000 frame: request remeasure, following the thumbnails of display 2's 16, render r0.0000, no labels
 0.3167 frame: request remeasure, render r0.0000, no labels
 0.3333 frame: request remeasure, render r0.0000, no labels
@@ -124,7 +126,6 @@
     203 "Photos" over "Desktop 3" on 2560,904 1728x1117 at 2874.00,1038.58 max 96.00 bar 164.00
       plate 88.00x26.00 base 18.00 fill 0.110,0.080,0.570,1.000 text 0.960,0.960,0.990,1.000 from 2830.25,1025.58
     drawn 203 2830.25,1025.58
-  on this desktop only
 1.6833 frame: request remeasure, render r0.0000, same labels
 1.7000 frame: request remeasure, render r0.0000, same labels
 1.7167 frame: request remeasure, render r0.0000, same labels

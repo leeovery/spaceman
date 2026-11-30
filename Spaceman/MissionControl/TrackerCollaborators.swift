@@ -63,7 +63,7 @@ enum SwipeState: Equatable {
     case idle
     /// Fingers down, with the Spaces Bar `retraction` of the way off its screen.
     case swiping(retraction: CGFloat)
-    /// Fingers lifted at `time` (system uptime) with the bar at `retraction`, last moving in
+    /// Fingers lifted at `time` (system uptime), as the trackpad sent it, with the bar at `retraction`, last moving in
     /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
     /// second, positive sliding off.
     case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
@@ -75,6 +75,9 @@ protocol SwipeSource: AnyObject {
     var gesture: Int { get }
     var gestureStart: CGFloat { get }
     var isGestureActive: Bool { get }
+    /// When the trackpad sent the swipe's latest report (system uptime), by the event's own time; nil where the event
+    /// carries none, as a synthetic one may not.
+    var reportedAt: TimeInterval? { get }
     var pressedAt: CGPoint? { get }
     var onSwipe: (() -> Void)? { get set }
     var onClick: ((CGPoint) -> Void)? { get set }
@@ -107,4 +110,46 @@ protocol CaptionWatching: AnyObject {
     func stop()
     func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
         -> CaptionFrame?
+}
+
+/// Where the fingers of the swipe under way have had the bar, as the trackpad reported it, for the moments the host's
+/// bar trails them by on screen.
+struct SwipeTrail {
+    /// How long back the trail is kept: past any host's lag.
+    static let span: TimeInterval = 0.25
+
+    /// The swipe it follows.
+    private(set) var gesture: Int?
+    /// The bar's place before the first report kept.
+    private var before: CGFloat = 1
+    /// Each report kept: when it came (system uptime) and the bar's retraction then.
+    private var reports: [(time: TimeInterval, retraction: CGFloat)] = []
+
+    /// Notes where the fingers have the bar at `time` in `gesture`, started with the bar at `start`, while `state`
+    /// has them down; a new gesture starts a new trail.
+    mutating func note(_ state: SwipeState, of gesture: Int, startingAt start: CGFloat, at time: TimeInterval) {
+        guard case .swiping(let retraction) = state else { return }
+        if gesture != self.gesture {
+            self.gesture = gesture
+            before = start
+            reports = []
+        }
+        reports.append((time, retraction))
+        while let first = reports.first, time - first.time > Self.span {
+            before = first.retraction
+            reports.removeFirst()
+        }
+    }
+
+    /// Where the fingers had the bar at `time` in `gesture`: between two reports, on the line between them; before the
+    /// first kept, where the swipe started, or the last report dropped. Nil for another gesture, or from the latest
+    /// report on, where the swipe's own latest place is the answer.
+    func retraction(at time: TimeInterval, of gesture: Int) -> CGFloat? {
+        guard gesture == self.gesture, let latest = reports.last, time < latest.time else { return nil }
+        guard let next = reports.firstIndex(where: { $0.time > time }) else { return nil }
+        guard next > 0 else { return before }
+        let from = reports[next - 1], to = reports[next]
+        let share = CGFloat((time - from.time) / (to.time - from.time))
+        return from.retraction + (to.retraction - from.retraction) * share
+    }
 }

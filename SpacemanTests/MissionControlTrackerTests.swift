@@ -59,6 +59,32 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.background.pending.count, 0)
     }
 
+    /// The labels' windows go on the screens as the labels are turned on, and again as a reset closes them, so none is
+    /// ordered in as Mission Control opens: on macOS 27 such a window shows late and fades in. Turned off, they go.
+    func testTheLabelsWindowsAreOnTheScreensBeforeMissionControlOpens() {
+        let labels = makeLabels(host: .windowManager)
+
+        labels.start()
+        XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
+        XCTAssertTrue(overlay.isShowing)
+        labels.reset(reason: "screens changed")
+        XCTAssertEqual(overlay.closes, 1)
+        XCTAssertEqual(overlay.prepared.count, 2)
+        XCTAssertTrue(overlay.isShowing)
+        labels.stop()
+        XCTAssertEqual(overlay.prepared.count, 2)
+        XCTAssertFalse(overlay.isShowing)
+    }
+
+    /// Without per-frame tracking nothing is drawn, so no window is put up.
+    func testWithoutPerFrameTrackingNoWindowGoesUp() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.perFrameTracking))
+
+        labels.start()
+        labels.reset(reason: "wake")
+        XCTAssertEqual(overlay.prepared, [])
+    }
+
     func testATrackerOnFakesTracksMissionControlAndTicksOnThemAlone() {
         let labels = makeLabels()
 
@@ -426,8 +452,8 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Host and features
 
-    func testWithSwipesOffNoneAreListenedForAsTheLabelsStartPollOrReset() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.swipes))
+    func testWithSwipesAndClicksOffTheTrackpadIsntListenedToAsTheLabelsStartPollOrReset() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting([.swipes, .clicks]))
 
         labels.start()
         system.polls.first?.poll()
@@ -531,22 +557,161 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(labels.missionControlEndedAt, system.now)
     }
 
-    /// The close's own event can come once the reader has had the bar gone, 434ms after in B0's probe: within the
-    /// window after tracking ends it opens nothing, and only after it does an event open Mission Control.
-    func testWindowManagersEventSoonAfterTrackingEndsIsTheClosesOwn() {
+    /// The close's own event can come once the reader has had the bar gone, 434ms after in B0's probe and up to 0.8s
+    /// after a keyboard close: for a second from the close's start, tracking's end where none was replayed, it opens
+    /// nothing, and only after it does an event open Mission Control.
+    func testWindowManagersEventWithinASecondOfTheClosesStartIsTheClosesOwn() {
         let labels = windowManagersLabels()
         system.post(openedOrClosed)
         system.now += 1
         labels.endTracking()
 
-        system.now += 0.45
+        system.now += 0.95
         system.post(openedOrClosed)
         XCTAssertFalse(labels.isTracking)
         XCTAssertEqual(labels.missionControlEndedAt, system.now)
 
-        system.now += 0.2
+        system.now += 0.1
         system.post(openedOrClosed)
         XCTAssertTrue(labels.isTracking)
+    }
+
+    /// A replayed close starts that second at its own start, not as tracking ends once it has run.
+    func testWindowManagersEventIsTheClosesOwnForASecondFromItsReplaysStart() {
+        let labels = windowManagersLabels()
+        system.post(openedOrClosed)
+        let closing = system.now + 1
+        labels.slide = TimedSlide(timing: WindowManagerMotion.close, reference: closing, from: 0, to: 1)
+        system.now = closing + 0.3
+        labels.endTracking()
+
+        system.now = closing + 0.95
+        system.post(openedOrClosed)
+        XCTAssertFalse(labels.isTracking)
+        system.now = closing + 1.05
+        system.post(openedOrClosed)
+        XCTAssertTrue(labels.isTracking)
+    }
+
+    /// While a swipe moves Mission Control or has just been let go, WindowManager's event is the swipe's own, as the
+    /// window server sends it as a swipe begins and again as a closing one lifts: it opens nothing.
+    func testWindowManagersEventDuringASwipeOpensNothing() {
+        let labels = windowManagersLabels()
+        swipe.isGestureActive = true
+        system.post(openedOrClosed)
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+
+        system.now += 1
+        swipe.isGestureActive = false
+        swipe.state = .released(time: system.now, retraction: 0.6, direction: 1, velocity: 2)
+        system.post(openedOrClosed)
+        XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+    }
+
+    /// An open whose event came within the close's second was taken for the close's: the poll finding Mission Control
+    /// open under 0.1s after it tracks it from that event, replaying the open from there.
+    func testThePollTracksAnOpenTakenForACloseFromItsEvent() throws {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
+        let labels = makeLabels(host: .windowManager) { environment in
+            environment.source.finding.showsMissionControl = { _, _ in true }
+        }
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        system.now += 1
+        labels.endTracking()
+
+        system.now += 0.4
+        let announced = system.now
+        system.post(openedOrClosed)
+        XCTAssertFalse(labels.isTracking)
+        system.now += 0.05
+        try XCTUnwrap(system.polls.first).poll()
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(labels.slide?.reference, announced)
+        XCTAssertEqual(labels.slide?.timing, WindowManagerMotion.open)
+    }
+
+    /// Found later than that, the open is tracked from the poll, as any the window server doesn't announce.
+    func testThePollTracksAnOpenTooLongAfterAnEventFromItself() throws {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
+        let labels = makeLabels(host: .windowManager) { environment in
+            environment.source.finding.showsMissionControl = { _, _ in true }
+        }
+        labels.start()
+        labels.missionControlBegan(at: system.now)
+        system.now += 1
+        labels.endTracking()
+
+        system.now += 0.4
+        system.post(openedOrClosed)
+        system.now += 0.15
+        try XCTUnwrap(system.polls.first).poll()
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertNil(labels.slide)
+    }
+
+    /// The poll finding Mission Control with no event, as WindowManager's Accessibility can report the bar just
+    /// before 1508: an event within 0.1s of it is the open's, replayed from it, not a close's.
+    func testAnEventSoonAfterThePollFoundMissionControlIsItsOpens() throws {
+        let labels = try polledWindowManagersLabels()
+        XCTAssertNil(labels.slide)
+
+        system.now += 0.002
+        system.post(openedOrClosed)
+        XCTAssertEqual(labels.slide?.reference, system.now)
+        XCTAssertEqual(labels.slide?.timing, WindowManagerMotion.open)
+        XCTAssertNil(labels.missionControlEndedAt)
+    }
+
+    /// One later than that is a close's, as any other while Mission Control shows.
+    func testAnEventLongAfterThePollFoundMissionControlIsAClosesOwn() throws {
+        let labels = try polledWindowManagersLabels()
+
+        system.now += 0.15
+        system.post(openedOrClosed)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+    }
+
+    /// WindowManager's tracker, Mission Control found open by its poll with no event.
+    private func polledWindowManagersLabels() throws -> MissionControlLabels {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
+        let labels = makeLabels(host: .windowManager) { environment in
+            environment.source.finding.showsMissionControl = { _, _ in true }
+        }
+        labels.start()
+        try XCTUnwrap(system.polls.first).poll()
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertTrue(labels.openAwaitsEvent)
+        return labels
+    }
+
+    /// A close turned back and then ended unreplayed, its second starts as tracking ends, not at the close turned
+    /// back: the event of the close that ended may yet come.
+    func testACloseEndingUnreplayedStartsItsSecondAsTrackingEnds() {
+        let labels = windowManagersLabels()
+        system.post(openedOrClosed)
+        labels.slide = TimedSlide(timing: WindowManagerMotion.close, reference: system.now + 0.5, from: 0, to: 1)
+        labels.slide = TimedSlide(timing: WindowManagerMotion.open, reference: system.now + 0.6, from: 0.5, to: 0)
+        system.now += 1
+        labels.endTracking()
+        XCTAssertEqual(labels.closeBegan, system.now)
+    }
+
+    /// With clicks off, the trackpad's clicks and drops reach the tracker and do nothing, though its swipes are
+    /// followed.
+    func testWithClicksOffAClickOrADropDoesNothing() {
+        system.isRecording = true
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.clicks))
+
+        swipe.onSwipe?()
+        XCTAssertTrue(labels.isTracking)
+        swipe.onClick?(CGPoint(x: 10, y: 20))
+        swipe.onDrop?(CGPoint(x: 30, y: 40))
+        XCTAssertFalse(system.notes.contains { $0.text.hasPrefix("click at") || $0.text.hasPrefix("drop at") })
+        XCTAssertEqual(reader.remeasuresSoon, 0)
     }
 
     func testWithTheNativeLookOffItsChosenStyleReadsNoBackgroundsAndASessionIsInTheSpacesColours() {
@@ -639,7 +804,7 @@ final class MissionControlTrackerTests: XCTestCase {
         }
         XCTAssertEqual(TrackerEnvironment.live(on: .dock).source.features, .all)
         XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.features,
-                       [.perFrameTracking, .windowServerEvents])
+                       [.perFrameTracking, .swipes, .windowServerEvents])
         XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
         XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)

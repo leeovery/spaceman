@@ -27,6 +27,7 @@ final class MissionControlSwipeTracker: SwipeSource {
     /// When the current swipe began (system uptime), and whether the fingers are still down.
     private(set) var gestureBeganAt: TimeInterval = 0
     private(set) var isGestureActive = false
+    private(set) var reportedAt: TimeInterval?
 
     /// Called on the main thread whenever a swipe moves or ends.
     var onSwipe: (() -> Void)?
@@ -145,6 +146,25 @@ final class MissionControlSwipeTracker: SwipeSource {
         isGestureActive = false
     }
 
+    /// Seconds per tick of the host's absolute time, which `systemUptime` counts in too.
+    private static let secondsPerTick: Double = {
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        return Double(timebase.numer) / Double(timebase.denom) / 1e9
+    }()
+
+    /// The system uptime of an event sent at `timestamp`, in the host's absolute time ticks, as the trackpad's are; nil
+    /// for none, or for one later than `now` or more than a second before it, which isn't the event's own time. The
+    /// event reaches the tap on the main thread after it was sent, by however long the thread was busy.
+    static func uptime(
+        ofTimestamp timestamp: CGEventTimestamp, now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) -> TimeInterval? {
+        guard timestamp > 0 else { return nil }
+        let uptime = Double(timestamp) * secondsPerTick
+        guard uptime <= now, now - uptime < 1 else { return nil }
+        return uptime
+    }
+
     /// Bar heights per second over the last `velocityWindow`, positive sliding off the screen.
     static func velocity(of samples: [(time: TimeInterval, retraction: CGFloat)]) -> Double {
         guard let last = samples.last,
@@ -181,12 +201,14 @@ final class MissionControlSwipeTracker: SwipeSource {
         else { return }
 
         let progress = CGFloat(event.getDoubleValueField(Self.swipeProgress))
+        reportedAt = Self.uptime(ofTimestamp: event.timestamp)
+        let sent = reportedAt ?? ProcessInfo.processInfo.systemUptime
         switch event.getIntegerValueField(Self.gesturePhase) {
         case Self.phaseBegan:
             startRetraction = currentRetraction()
             gesture += 1
             gestureStart = startRetraction ?? 1
-            gestureBeganAt = ProcessInfo.processInfo.systemUptime
+            gestureBeganAt = sent
             isGestureActive = true
             lastRetraction = nil
             direction = 0
@@ -199,7 +221,7 @@ final class MissionControlSwipeTracker: SwipeSource {
                 drivesBar = Self.drivesBar(start: start, progress: progress)
             }
             guard drivesBar == true else { return }
-            move(to: Self.retraction(start: start, progress: progress))
+            move(to: Self.retraction(start: start, progress: progress), at: sent)
             state = .swiping(retraction: lastRetraction ?? start)
             onSwipe?()
         case Self.phaseEnded, Self.phaseCancelled:
@@ -209,9 +231,9 @@ final class MissionControlSwipeTracker: SwipeSource {
                 settle()
                 return
             }
-            move(to: Self.retraction(start: start, progress: progress))
+            move(to: Self.retraction(start: start, progress: progress), at: sent)
             state = .released(
-                time: ProcessInfo.processInfo.systemUptime,
+                time: sent,
                 retraction: lastRetraction ?? start,
                 direction: direction,
                 velocity: Self.velocity(of: samples))
@@ -224,13 +246,12 @@ final class MissionControlSwipeTracker: SwipeSource {
         }
     }
 
-    private func move(to retraction: CGFloat) {
+    private func move(to retraction: CGFloat, at time: TimeInterval) {
         if let last = lastRetraction, retraction != last {
             direction = retraction > last ? 1 : -1
         }
         lastRetraction = retraction
-        let now = ProcessInfo.processInfo.systemUptime
-        samples.append((now, retraction))
-        samples.removeAll { now - $0.time > Self.velocityWindow * 3 }
+        samples.append((time, retraction))
+        samples.removeAll { time - $0.time > Self.velocityWindow * 3 }
     }
 }

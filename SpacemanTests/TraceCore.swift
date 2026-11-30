@@ -122,9 +122,14 @@ struct TraceFormat {
     let strip: (CGImage) -> CaptionStrip?
 
     func timing(_ timing: MotionTiming) -> String {
-        let curve = timing.curve
-        let points = [curve.x1, curve.y1, curve.x2, curve.y2].map { TraceLog.number($0, 3) }.joined(separator: ",")
-        return "[\(TraceLog.number(timing.delay, 3))+\(TraceLog.number(timing.duration, 3)) c\(points)]"
+        let shape: String
+        switch timing.curve {
+        case .bezier(let curve):
+            shape = "c" + [curve.x1, curve.y1, curve.x2, curve.y2].map { TraceLog.number($0, 3) }.joined(separator: ",")
+        case .spring(let spring):
+            shape = "spring w" + TraceLog.number(spring.omega, 2)
+        }
+        return "[\(TraceLog.number(timing.delay, 3))+\(TraceLog.number(timing.duration, 3)) \(shape)]"
     }
 
     func timing(_ timing: MoveTiming) -> String {
@@ -379,6 +384,7 @@ final class TracingSwipe: SwipeSource {
     var gesture: Int { fake.gesture }
     var gestureStart: CGFloat { fake.gestureStart }
     var isGestureActive: Bool { fake.isGestureActive }
+    var reportedAt: TimeInterval? { fake.reportedAt }
     var pressedAt: CGPoint? { fake.pressedAt }
 
     var onSwipe: (() -> Void)? {
@@ -637,6 +643,40 @@ class TraceRun {
         wait(until: ms)
         step("pointer to \(TraceLog.number(point.x, 0)),\(TraceLog.number(point.y, 0))") {
             system.mouseLocation = NSPoint(x: point.x, y: (system.screens.first?.frame.maxY ?? 0) - point.y)
+        }
+    }
+
+    // MARK: The trackpad
+
+    func fingersDown(at ms: Double) {
+        wait(until: ms)
+        step("fingers down") {
+            swipe.fake.reportedAt = system.now
+            swipe.fake.gesture += 1
+            swipe.fake.gestureStart = swipe.fake.currentRetraction()
+            swipe.fake.isGestureActive = true
+        }
+    }
+
+    /// The fingers having moved the bar to `retraction` of its height off the screen.
+    func swipe(to retraction: CGFloat, at ms: Double) {
+        wait(until: ms)
+        step("swipe to r\(TraceLog.number(retraction, 2))") {
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .swiping(retraction: retraction)
+            swipe.fake.onSwipe?()
+        }
+    }
+
+    /// The fingers lifting with the bar at `retraction`, last moving in `direction`: 1 off the screen, -1 onto it.
+    func lift(at retraction: CGFloat, direction: CGFloat, velocity: Double, at ms: Double) {
+        wait(until: ms)
+        step("fingers lift at r\(TraceLog.number(retraction, 2))") {
+            swipe.fake.isGestureActive = false
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .released(
+                time: system.now, retraction: retraction, direction: direction, velocity: velocity)
+            swipe.fake.onSwipe?()
         }
     }
 

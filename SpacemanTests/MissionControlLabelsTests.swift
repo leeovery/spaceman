@@ -51,6 +51,24 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(MissionControlSwipeTracker.drivesBar(start: 1, progress: -0.05))
     }
 
+    /// A swipe's events are timed by their own timestamps, the host's absolute time, which the system uptime counts:
+    /// not by when the main thread hands them on.
+    func testASwipeEventIsTimedByItsOwnTimestamp() throws {
+        let sent = mach_absolute_time()
+        let now = ProcessInfo.processInfo.systemUptime + 0.02
+        let uptime = try XCTUnwrap(MissionControlSwipeTracker.uptime(ofTimestamp: sent, now: now))
+        XCTAssertEqual(uptime, now - 0.02, accuracy: 0.005)
+    }
+
+    /// An event with no timestamp, as a synthetic one may have, or one not on the uptime's clock, gives no time.
+    func testASwipeEventsTimestampNotItsOwnTimeGivesNone() {
+        let ticksPerSecond = Double(mach_absolute_time()) / ProcessInfo.processInfo.systemUptime
+        let now = ProcessInfo.processInfo.systemUptime
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: 0, now: now))
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: UInt64((now + 0.5) * ticksPerSecond), now: now))
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: UInt64((now - 1.5) * ticksPerSecond), now: now))
+    }
+
     // MARK: - Hand-off from trackpad to Dock
 
     func testHandOffHoldsTheReleasedPositionAgainstTheSwipe() {
@@ -735,6 +753,93 @@ final class MissionControlLabelsTests: XCTestCase {
         // Each window off the normal layer, and a count of the rest.
         XCTAssertEqual(MissionControlLabelOverlay.describe([menuBar, bar, app, dockAtBottom], over: [area]),
                        "24 Window Server 0,0,2560,33; 20 Dock 0,0,2560,146; +1 at layer 0")
+    }
+
+    // MARK: - Labels never fade
+
+    /// A screen off every display, so the overlay's windows show nothing while they are tested.
+    private let offscreen = CGRect(x: -20000, y: -20000, width: 600, height: 300)
+
+    /// A label in its space's colour on the off-screen screen.
+    private var boxLabel: MissionControlLabel {
+        var label = MissionControlLabel(
+            name: "Mail", covers: "Desktop 1", maxWidth: 120, colorHex: "E5484D",
+            centre: CGPoint(x: offscreen.minX + 100, y: offscreen.minY + 20), screen: offscreen, look: nil)
+        label.travel = 44
+        return label
+    }
+
+    /// Every layer the labels are drawn with takes no implicit action, for any change Core Animation would otherwise
+    /// animate: a label is added, shown and hidden, moved and given new contents in one frame, never faded in.
+    func testNoLayerTheLabelsAreDrawnWithTakesAnImplicitAction() {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel, boxLabel], retraction: 0.5, slide: nil, redrawing: true, held: [])
+
+        func tree(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(tree) }
+        let layers = overlay.rootLayers.flatMap(tree)
+        XCTAssertGreaterThanOrEqual(layers.count, 6)
+        let keys = [kCAOnOrderIn, kCAOnOrderOut, kCATransition, "hidden", "opacity", "contents", "position",
+                    "bounds", "backgroundColor", "sublayers", "string", "foregroundColor", "contentsRect"]
+        for layer in layers {
+            for key in keys {
+                XCTAssertNil(layer.action(forKey: key), "\(type(of: layer)) takes an action for \(key)")
+            }
+        }
+    }
+
+    /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens on macOS 27
+    /// shows late and fades in. Only closing them takes them out.
+    func testHidingTheLabelsKeepsTheirWindowsInUntilClosed() {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.prepare(screens: [offscreen])
+        XCTAssertTrue(overlay.isShowing)
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.hide()
+        XCTAssertTrue(overlay.isShowing)
+        XCTAssertEqual(overlay.drawnLabels(at: 0), [])
+        overlay.close()
+        XCTAssertFalse(overlay.isShowing)
+    }
+
+    /// Hidden, the windows are clear as well as empty, an empty window drawn meanwhile too; the first labels shown give
+    /// them back their all-but-transparent shade.
+    func testHiddenTheWindowsAreClearUntilLabelsShowAgain() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        let root = try XCTUnwrap(overlay.rootLayers.first)
+        func shade() -> CGFloat { root.backgroundColor?.alpha ?? 0 }
+        XCTAssertGreaterThan(shade(), 0)
+
+        overlay.hide()
+        XCTAssertEqual(shade(), 0)
+        overlay.render([], retraction: 0, slide: nil, redrawing: true, held: [offscreen])
+        XCTAssertEqual(shade(), 0)
+
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertGreaterThan(shade(), 0)
+        XCTAssertLessThanOrEqual(shade(), 2 / 255 + 1e-6)
+    }
+
+    /// Prepared again, as each session starts, a window already in is left where it is: ordered again, macOS 27 may
+    /// fade it in afresh.
+    func testPreparingAgainLeavesAWindowAlreadyInWhereItIs() {
+        var ordered = 0
+        let overlay = MissionControlLabelOverlay { window in
+            ordered += 1
+            window.orderFrontRegardless()
+        }
+        defer { overlay.close() }
+        overlay.prepare(screens: [offscreen])
+        XCTAssertEqual(ordered, 1)
+        XCTAssertTrue(overlay.isShowing)
+
+        overlay.prepare(screens: [offscreen])
+        XCTAssertEqual(ordered, 1)
     }
 
     func testASlidesKeyframesFollowItsCurve() {

@@ -499,20 +499,22 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertTrue(labels.isTracking)
     }
 
-    /// A hide starting after the windows were ordered out, while the swipe's report was awaited, orders its screen's
-    /// back in, empty.
-    func testAHideOrdersItsScreensWindowsBackIn() throws {
+    /// A hide starting while the labels are hidden, the swipe's report awaited, draws its screen's window, empty, held
+    /// for the labels to come back on time.
+    func testAHideStartingWhileTheLabelsAreHiddenHoldsItsScreensWindow() throws {
         let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
         let thumbnails = try layout(.thumbnails(3)), shifted = try layout(.thumbnails(3, dx: 87))
         open(labels, onto: thumbnails)
 
         swipe.gesture = 1
         swipe.state = .swiping(retraction: 0.3)
+        let hidden = overlay.hides, drawn = overlay.renders.count
         unreportedFrame(showing: thumbnails, measured: false)
-        XCTAssertFalse(overlay.isShowing)
+        XCTAssertEqual(overlay.hides, hidden + 1)
+        XCTAssertEqual(overlay.renders.count, drawn)
         unreportedFrame(showing: shifted, measured: true)
         XCTAssertEqual(labels.hides.all.map(\.screen), [shifted.screen])
-        XCTAssertTrue(overlay.isShowing)
+        XCTAssertEqual(overlay.renders.count, drawn + 1)
         XCTAssertEqual(overlay.renders.last?.labels.count, 0)
         XCTAssertEqual(overlay.renders.last?.held, [shifted.screen])
     }
