@@ -474,7 +474,8 @@ struct PreferencesView: View {
             if nativeLookIsUnavailable {
                 nativeLookUnavailableNote
                     .padding(.leading, subItemIndent)
-            } else if needsScreenRecording {
+            }
+            if needsScreenRecording {
                 screenRecordingNote
                     .padding(.leading, subItemIndent)
             }
@@ -500,7 +501,7 @@ struct PreferencesView: View {
     }
 
     /// macOS reports a new Screen Recording grant only to a relaunched app: until then the labels are drawn
-    /// in the spaces' colors, and this says why.
+    /// in the spaces' colors on macOS 26, and the Spaces Bar isn't watched on 27, and this says why.
     private var needsScreenRecording: Bool {
         TrackerEnvironment.live.needsScreenRecording(
             namesShown: showMissionControlLabels, chosen: labelStyle,
@@ -527,9 +528,17 @@ struct PreferencesView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    /// The native look needs Screen Recording on macOS 26; on 27 the watch on the Spaces Bar does.
     private var screenRecordingNote: some View {
         VStack(alignment: .leading, spacing: 6) {
-            noteText("The native look needs Screen Recording permission. Restart Spaceman after allowing it.")
+            if TrackerEnvironment.live.allowsNativeLook {
+                noteText("The native look needs Screen Recording permission. Restart Spaceman after allowing it.")
+            } else {
+                noteText("""
+                    Labels follow Mission Control's names more closely with Screen Recording permission. \
+                    Restart Spaceman after allowing it.
+                    """)
+            }
             Button("Open System Settings → Screen Recording…") {
                 openScreenRecordingSettings()
             }

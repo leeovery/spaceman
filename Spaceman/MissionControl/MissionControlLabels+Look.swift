@@ -10,7 +10,7 @@ import os
 
 extension MissionControlLabels {
 
-    /// Asks, once per launch, for the Screen Recording permission the native look needs.
+    /// Asks, once per launch, for the Screen Recording permission the native look, or the watch on the bar, needs.
     func requestCaptureAccessIfNeeded() {
         guard !requestedCaptureAccess, environment.needsScreenRecording() else { return }
         requestedCaptureAccess = true
