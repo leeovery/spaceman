@@ -665,7 +665,9 @@ What would remove the fast swipes' error (Spaceman now does 1 and 2):
 1. **The open's finish ω set by how fast the fingers lift:** 24.25 up to about 2.1 |p|/s, 36.5 from about 3.2.
    This takes the fast opens from rms 5.5 to 1.0. The 2.1–3.2 band needs a film (below); until then the app takes
    ω on the line from 24.25 at 2.1 to 36.5 at 3.2, a guess. The speed is the one `swipe_follow.py` measures: from
-   the earliest report within 50ms of the lift to the lift, about the last 30–50ms.
+   the earliest report within 50ms of the lift to the lift, about the last 30–50ms. **b2-watch2 doesn't bear this
+   out** (the next section): two of its fast opens fit ω 23–24, and over all three films this rule fits worse than
+   one ω.
 2. **About 7ms more on both lags and on the spring's release**, so the app counts from when the event reaches it, as
    these numbers do. Slower swipes' labels lead by 0.8–1.2pt now; this makes it about 0.
 3. **The closes' ω 25 rather than 22.25** is within the noise: one clean fast close fits 23, and the others fit
@@ -695,6 +697,143 @@ The lead is the 6–8ms above, plus the model's own 0.2–1.1pt.
 - **The fix for both is cover.py's:** while a swipe's fingers are down, and until its finish has had time to end,
   the phase is the swipe's, judged in motion. cover.py now does so: from the fingers down to 0.4s after the lift,
   run on to the end of the open or close AX reports during it.
+
+### After the lift, in all three films (`swipe_finish.py`)
+
+`runs/b2-watch2` films 30s of the owner's swipes on the build with the stiffer open (item 1 above): 18 swipes at 16
+desktops, of which 3 are swipes up with Mission Control already open (swipes 2, 3 and 6). Its motion-1 burst at
+182141.15 is not fingers and is left out. `swipe_finish.py` takes every swipe in swipe1, b2-watch1 and b2-watch2,
+classes it by the bar on the native film just before it began, reads where the bar ended up 400ms after the lift,
+and fits the finish on the film's new pictures only: a frame that repeats the row (a WindowManager hold) is dropped,
+and the picture after a hold counts at its own time.
+
+**No swipe snapped back.**
+- **All 15 closes closed**, let go at |p| 0.077–0.562 and 1.03–4.27 |p|/s. The least was b2-watch2's swipe 4: lifted
+  49ms in at |p| 0.077, its last events 0.074 then 0.077, about 0.8 |p|/s at the end. None turned back before the
+  lift, and no swipe in the three films ended `cancelled`.
+- **All 16 opens on film opened**, let go at |p| 0.228–0.744 and 0.23–4.99 |p|/s (2 more ran past the films' end).
+- **So any threshold lies below |p| 0.077 for a close and below 0.228 for an open**, and nothing here says whether
+  speed or a turn back moves it. How a snap-back moves, and what AX and 1508 say during one, are unfilmed.
+- **b2-watch2's swipes 4 and 7 were not cancelled.** The bar stayed at rest while the fingers were down and for a
+  while after, then closed:
+  - swipe 4 at rest to +96ms after the lift, then −30.1 at +129, −38.0 at +163, off by +179;
+  - swipe 7 at rest to +58ms, then −2.4, −8.2, −8.2, −15.0, −27.1, −31.5, −35.0, −37.5 from +75 to +192.
+
+  The labels had followed the fingers, so they were up to 21.6pt ahead of the bar in swipe 7 for about 100ms.
+
+**Swipes up while the bar is open (b2-watch2's 2, 3 and 6) don't move it.**
+- **The row stays at rest to within 0.02pt** from the start to 600ms after the lift, on every frame.
+- **The events read as an open:** `began` at −0.003 to −0.012, then progress growing negative, to −0.330, −0.186 and
+  −0.195 at the lift (14–35 events), `ended` as usual.
+- **AX reports the bar closed, then open again.** `bar closed` 59–66ms after the start, the full bar again 35–38ms
+  after the lift. 1508 came 71–76ms after the start, and in swipe 2 twice more, 40ms after the lift (later ones
+  aren't logged). Neither says the bar stayed put.
+- **Spaceman's labels take it for an open from closed.** In all three they rose off the top within about 200ms of
+  the start. In swipe 2 they came back on the open's finish after the lift. In 3 and 6 they stayed off: in 3 until
+  swipe 5 began, 2.7s after its lift; in 6 until swipe 7 began, 0.8s after. Mission Control sat open without its
+  labels until then.
+
+**The close's finish: two kinds of close.**
+
+| close | \|p\|/s at lift | AX `bar closed` after the start | row at the lift | row's first move after the lift | WindowManager tracked the fingers |
+|---|---|---|---|---|---|
+| swipe1 2, 4, 6 | 1.79–3.70 | +17 to +27ms | −11.1 to −7.2 | moving | yes |
+| b2-watch1 4, 6, 8, 10 | 2.23–3.38 | +7 to +57ms | −17.1 to −0.5 | moving | yes |
+| b2-watch2 9, 13 | 2.06, 4.27 | +16, +11ms | −13.2, −5.5 | moving | yes |
+| b2-watch1 2 | 1.63 | +47ms | at rest | +43ms, at −30.0 | no |
+| b2-watch2 4 | 1.22 | +65ms | at rest | +129ms, at −30.1 | no |
+| b2-watch2 7 | 1.08 | +63ms | at rest | +75ms, at −2.4 | no |
+| b2-watch2 15 | 3.71 | +16ms | at rest | +62ms, at −35.5 | no |
+| b2-watch2 11, 17 | 1.73, 1.03 | +20, +13ms | at rest | +8, +42ms | no: begun during the open's finish |
+
+- **Tracked closes (9 of 15): the spring from the row on screen at the lift, ω 24.0, released at the lift.**
+  rms 1.77, worst 3.87 on 58 pictures.
+  - Each alone fits ω 21.25–27.5 with the release at the lift. With one ω and a release for each, the releases
+    fall 10ms either side of the lift.
+  - The app's model (from the trail at lift − 60ms, ω 22.25): rms 2.13, worst 3.97. With ω 25.5 and the release
+    6ms after the lift: 1.84.
+  - Carrying the finger's speed in doesn't help: its best weight is 0. Starting from the finger's place at the
+    lift fits worse: 3.03, worst 8.60.
+- **Untracked closes (6 of 15): the bar doesn't follow the fingers.** It sits at rest while they are down, then
+  runs the ordinary close from rest (section 4's: a spring from 0 to −44, ω 24.75), each at its own release:
+
+  | close | released, after the lift | after AX `bar closed` | fit, rms / worst, on n |
+  |---|---|---|---|
+  | b2-watch2 15 | −62ms | −14ms | 0.12 / 0.13 on 2 |
+  | b2-watch1 2 | −56ms | +17ms | 1.01 / 1.16 on 2 |
+  | b2-watch2 11 (during an open's finish) | −12ms | +36ms | 1.26 / 2.65 on 6 |
+  | b2-watch2 17 (during an open's finish) | −10ms | +62ms | 1.68 / 3.55 on 6 |
+  | b2-watch2 4 | +30ms | +14ms | 0.99 / 1.12 on 2 |
+  | b2-watch2 7 | +62ms | +103ms | 2.24 / 5.34 on 7 |
+
+  - In 15, 2 and 4 the close ran unseen: WindowManager drew nothing for its first 100–125ms, then the first
+    picture was already 30–35pt up. These three were released within 17ms of AX `bar closed`, near where a
+    keyboard close starts (20–30ms after AX, section 4).
+  - In 7 it started 62ms after the lift, 103ms after AX, and was drawn as it went.
+  - Swipe 11's "faster than the spring" is this. It was begun while swipe 10's open was still settling. Its bar
+    ran the ordinary close from 12ms before the lift, while the app released its spring from the trail (at rest)
+    at the lift, with ω 22.25. So the labels were 6–10pt behind it.
+- **One model can't fit every close.** Over all 15, the best single spring is rms 5.84, worst 21.5:
+  - from the screen, ω 24.25;
+  - with the release free too: 5.70;
+  - with the finger's speed: 5.72;
+  - from the trail or the finger: 5.67–5.77;
+  - the ordinary close joined where the row is: 6.35;
+  - a fixed-duration curve from the lift (472ms, (0.306, 1.097, 0.084, 0.616)): 5.60, worst 22.3.
+
+  The spread is all in the untracked closes' release times. With a release for each close, ω 24.5 fits all 15 at
+  rms 1.28, worst 5.13 on 83 pictures.
+- **What tells them apart is not at the lift.** The app can't see whether WindowManager tracked a close.
+  - 3 of the 4 untracked closes begun from rest had AX `bar closed` late, 47–65ms after the start. Tracked closes
+    had it at 7–27ms, but b2-watch1's slow swipe 4 had it at 57ms and was tracked.
+  - The fourth (b2-watch2 15) had AX at 16ms, as the tracked ones did.
+  - Both closes begun during an open's finish (the only two on film) were untracked.
+
+**The open's finish: one ω, not a speed rule.**
+
+Each open's ω, released at the lift from the app's trail at lift − 44ms, fitted from 55ms after the lift:
+
+| | opens | ω |
+|---|---|---|
+| let go below 3.2 \|p\|/s | 9, and swipe1's 7 with one picture (17.5) | 22.0–24.0, median 23.5 |
+| let go at 3.2 \|p\|/s or faster | b2-watch1 5, 7, 9 | 36.5–39.5 |
+| | b2-watch2 14 | 32.25 |
+| | b2-watch2 8, 12 | 22.75, 24.0 |
+| | b2-watch2 18 | can't say: a 3-refresh hold at −32 from +63ms |
+
+- **Speed lets an open run stiff but doesn't make it.** No open let go below 3.2 |p|/s fitted stiffer than 24.0.
+  Of the 6 fast ones that can be read, 4 ran at 32–39.5 and 2 at 22.75–24.
+  - No measure of the speed separates them: over the last 20, 30, 50 or 80ms, the last event, the peak, or
+    the mean.
+  - The best, the last 80ms, has stiff opens at 3.37–4.59 and ordinary ones up to 4.25.
+  - The correlation of ω with the last-50ms speed is +0.51, and b2-watch1 carries it: on their own, its 5 opens
+    fit one ω of 31.75; b2-watch2's 8 fit 24.5, and swipe1's 4 fit 22.5.
+- **Pooled over the 17 opens, on 140 pictures from +55ms:**
+
+  | model | rms / worst |
+  |---|---|
+  | one ω, 24.25 | 2.71 / 10.70 |
+  | one ω, best: 25.75 | 2.58 / 11.91 |
+  | the app's rule (24.25 to 2.1 \|p\|/s, 36.5 from 3.2) | 3.24 / 19.22 |
+  | the best step of that shape (23 to 2.75, 29 from 3.25) | 2.23 / 14.37 |
+  | each open its own ω, the floor | 1.18 |
+
+  The app's rule is worse than one ω, because it puts b2-watch2's fast opens 8 and 12 on 36.5. The best step gains
+  0.35pt rms at the cost of a worse worst case. That is not enough to call it a rule on 6 fast opens.
+
+**What this means for the app:**
+1. **A swipe up from an open bar is no swipe.** Leave the labels at rest. The bar was open on the film at the
+   start, and the swipe is opening, so nothing moves. AX's `bar closed` during it, and its return 35–38ms after
+   the lift, are not motion. Today the labels fly off, and 2 times in 3 stay off.
+2. **Opens: one ω, 24.25, for every speed.** Drop the stiffening. It made b2-watch2's fast opens worse and has no
+   rule behind it. The stiff opens it was for go back to lagging, rms about 5.5pt from +55ms, as before.
+3. **Tracked closes: ω 24 rather than 22.25.** This takes the 9 from rms 2.13 to about 1.8. The trail at lift − 60
+   is a good enough start.
+4. **Untracked closes need something the app doesn't have.** Their release runs from 62ms before the lift to 62ms
+   after. Holding the labels until AX `bar closed` + 15ms, then running the ordinary close from rest, would fit 3 of
+   the 4 from rest. But it rests on "AX late means untracked", which one tracked close breaks and one untracked
+   close misses. Not worth building on these films.
+5. **Snap-backs: nothing to build from yet.**
 
 ## 8. The open without a swipe
 
@@ -743,9 +882,19 @@ Fits, the 23 opens pooled, on the band edge from 44pt above rest to rest. The st
   show the whole curve.
 - **The open from a hot corner.** The keyboard and `open -a` opens are measured (section 8); no film has a hot
   corner's.
-- **When a swipe snaps back.** All 7 swipes in swipe1 finished the way they were going (section 7). A film of short,
-  slow swipes let go at |p| 0.05–0.3, and of swipes reversed before the lift, would show where the threshold lies,
-  whether speed moves it, and whether the snap back is the same spring.
+- **When a swipe snaps back.** All 15 closes and 16 opens in swipe1, b2-watch1 and b2-watch2 finished the way they
+  were going, the least close let go at |p| 0.077 and the least open at 0.228 (section 7). A `--watch` film would
+  show where the threshold lies, whether speed moves it, whether the snap back is a spring, and what AX and 1508
+  say. Each of these about 5 times, from rest:
+  - closes nudged to |p| 0.01–0.07 and held still before the lift;
+  - opens let go at |p| 0.05–0.2, slowly;
+  - both pulled to about 0.3, then turned back to 0.02–0.15 before the lift.
+- **What makes WindowManager leave a close untracked** (section 7): 6 of 15 closes didn't follow the fingers, and
+  their finish started anywhere from 62ms before the lift to 62ms after. A film of 20 or so quick closes from a
+  settled bar, and as many begun while an open is still settling, would show how often it happens and whether AX's
+  timing gives it away.
+- **What makes a fast open run stiff** (section 7): 4 of 6 opens let go faster than 3.2 |p|/s ran at ω 32–39.5, and
+  2 at 23–24. 20 or so fast flicks up would show whether it is chance or something the events carry.
 - **A swipe from the thumbnails, or at 15 desktops.** swipe1's are all from the names row at 16.
 - **The first 9pt of an open.** The bar starts 44pt above rest and shows from 35 (keyboard) or 39 (swipe). The
   44pt is the fingers-down line's, not filmed.
@@ -776,6 +925,7 @@ $PY tools/measure/analysis/leave.py runs/r1 thumbs.csv          # section 5
 $PY tools/measure/analysis/swipes.py runs/swipe1 [--frames]     # section 7: fingers down, the lift, AX and 1508
 $PY tools/measure/analysis/swipe_labels.py runs/swipe1 168281.321 168283.021   # section 7: Spaceman's labels
 $PY tools/measure/analysis/swipe_follow.py runs/b2-watch1 [--frames]   # section 7: the following labels, fast swipes
+$PY tools/measure/analysis/swipe_finish.py runs/swipe1 runs/b2-watch1 runs/b2-watch2 [--frames]   # section 7: after the lift
 $PY tools/measure/analysis/keyboard.py runs/r1 runs/r2 runs/e2 runs/probe     # sections 8 and 4's check
 $PY tools/measure/analysis/closes.py runs/probe                 # section 4's check, probe's Escape alone
 ```
