@@ -644,10 +644,12 @@ Swipe 2's close never showed the row with the fingers down, and 11's open ran pa
   server draws only while Spaceman's tick changes the window. So these refreshes are ticks that didn't reach the
   screen. The film can't say why. The app's motion recorder, its `drawn` lines, would tell.
 
-What would remove the fast swipes' error:
+What would remove the fast swipes' error (Spaceman now does 1 and 2):
 
 1. **The open's finish ω set by how fast the fingers lift:** 24.25 up to about 2.1 |p|/s, 36.5 from about 3.2.
-   This takes the fast opens from rms 5.5 to 1.0. The 2.1–3.2 band needs a film (below).
+   This takes the fast opens from rms 5.5 to 1.0. The 2.1–3.2 band needs a film (below); until then the app takes
+   ω on the line from 24.25 at 2.1 to 36.5 at 3.2, a guess. The speed is the one `swipe_follow.py` measures: from
+   the earliest report within 50ms of the lift to the lift, about the last 30–50ms.
 2. **About 7ms more on both lags and on the spring's release**, so the app counts from when the event reaches it, as
    these numbers do. Slower swipes' labels lead by 0.8–1.2pt now; this makes it about 0.
 3. **The closes' ω 25 rather than 22.25** is within the noise: one clean fast close fits 23, and the others fit

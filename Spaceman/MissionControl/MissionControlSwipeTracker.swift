@@ -165,10 +165,11 @@ final class MissionControlSwipeTracker: SwipeSource {
         return uptime
     }
 
-    /// Bar heights per second over the last `velocityWindow`, positive sliding off the screen.
+    /// Bar heights per second from the earliest sample within `velocityWindow` of the latest to it, about the last
+    /// 30-50ms at the trackpad's 60 reports a second, as `swipe_follow.py` measures it; positive sliding off.
     static func velocity(of samples: [(time: TimeInterval, retraction: CGFloat)]) -> Double {
         guard let last = samples.last,
-              let first = samples.last(where: { last.time - $0.time >= velocityWindow }) ?? samples.first,
+              let first = samples.first(where: { last.time - $0.time <= velocityWindow }),
               last.time - first.time > 0.005
         else { return 0 }
         return Double(last.retraction - first.retraction) / (last.time - first.time)

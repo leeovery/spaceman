@@ -76,13 +76,35 @@ final class BarMotionTests: XCTestCase {
     }
 
     /// WindowManager shows a swipe 44ms behind the fingers opening and 60ms closing, and finishes it on a critically
-    /// damped spring from the lift, ω 24.25/s opening and 22.25/s closing (section 7).
+    /// damped spring released at the lift (section 7): ω 22.25/s closing; opening, 24.25/s for fingers lifting at up
+    /// to 2.1 bar heights a second and 36.5/s from 3.2. Those count from film27's tap getting each event, which the
+    /// event's own timestamp, Spaceman's clock, leads by 7ms: so 7ms more on each.
     func testWindowManagerShowsASwipeBehindTheFingersAndFinishesItOnASpring() {
         let swipe = SpacesBarHost.windowManager.fakeSource().swipe
-        XCTAssertEqual(swipe.opening, SwipeMotion.Way(lag: 0.044, finish: .spring(omega: 24.25, delay: 0)))
-        XCTAssertEqual(swipe.closing, SwipeMotion.Way(lag: 0.060, finish: .spring(omega: 22.25, delay: 0)))
+        XCTAssertEqual(WindowManagerMotion.eventLead, 0.007)
+        XCTAssertEqual(swipe.opening.lag, 0.051, accuracy: 1e-12)
+        XCTAssertEqual(swipe.opening.finish,
+                       SwipeFinish(delay: 0.007, omega: 24.25, stiffOmega: 36.5, stiffening: 2.1...3.2))
+        XCTAssertEqual(swipe.closing.lag, 0.067, accuracy: 1e-12)
+        XCTAssertEqual(swipe.closing.finish, .spring(omega: 22.25, delay: 0.007))
         XCTAssertEqual(swipe.way(startingAt: 1), swipe.opening)
         XCTAssertEqual(swipe.way(startingAt: 0), swipe.closing)
+    }
+
+    /// A finish's ω is its own up to the lower end of its stiffening, the stiff one from the upper, and on the line
+    /// between them in it, however the fingers lift; a plain spring's is the same at any speed.
+    func testASwipeFinishStiffensWithTheFingersSpeedAtTheLift() {
+        let finish = SwipeFinish(delay: 0.007, omega: 24.25, stiffOmega: 36.5, stiffening: 2.1...3.2)
+        XCTAssertEqual(finish.omega(liftingAt: 0), 24.25)
+        XCTAssertEqual(finish.omega(liftingAt: 2.1), 24.25)
+        XCTAssertEqual(finish.omega(liftingAt: 2.65), 30.375, accuracy: 1e-9)
+        XCTAssertEqual(finish.omega(liftingAt: -2.65), 30.375, accuracy: 1e-9)
+        XCTAssertEqual(finish.omega(liftingAt: 3.2), 36.5)
+        XCTAssertEqual(finish.omega(liftingAt: -5), 36.5)
+        XCTAssertEqual(finish.timing(liftingAt: 4), .spring(omega: 36.5, delay: 0.007))
+        let plain = SwipeFinish.spring(omega: 22.25, delay: 0.007)
+        XCTAssertEqual(plain.omega(liftingAt: 0), 22.25)
+        XCTAssertEqual(plain.omega(liftingAt: 9), 22.25)
     }
 
     // MARK: - A spring
@@ -762,7 +784,7 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
 final class SwipeMotionTests: MotionOnFakesTestCase {
 
     /// A host whose bar trails the fingers by `lag` either way and finishes a swipe on `finish`, if any.
-    private func makeLabels(lag: TimeInterval, finish: MotionTiming? = nil) -> MissionControlLabels {
+    private func makeLabels(lag: TimeInterval, finish: SwipeFinish? = nil) -> MissionControlLabels {
         var environment = system.environment()
         let way = SwipeMotion.Way(lag: lag, finish: finish)
         environment.source.swipe = SwipeMotion(opening: way, closing: way)
@@ -770,7 +792,9 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }
 
-    private let finish = MotionTiming.spring(omega: 24, delay: 0)
+    private let finish = SwipeFinish.spring(omega: 24, delay: 0)
+    /// `finish`'s spring, the same at any speed.
+    private var spring: MotionTiming { finish.timing(liftingAt: 0) }
 
     /// The fingers down, the swipe starting with the bar where the tracker has it.
     private func fingersDown() {
@@ -786,11 +810,11 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
         swipe.onSwipe?()
     }
 
-    /// The fingers lifting at `time`, at `retraction`.
-    private func lift(at retraction: CGFloat, at time: TimeInterval) {
+    /// The fingers lifting at `time`, at `retraction`, at `velocity` bar heights a second.
+    private func lift(at retraction: CGFloat, at time: TimeInterval, velocity: Double = 0) {
         system.now = time
         swipe.isGestureActive = false
-        swipe.state = .released(time: time, retraction: retraction, direction: 0, velocity: 0)
+        swipe.state = .released(time: time, retraction: retraction, direction: 0, velocity: velocity)
         swipe.onSwipe?()
     }
 
@@ -905,14 +929,14 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
         lift(at: 0.5, at: start + 0.1)
         frame(reaching: start + 0.115, showing: [names])
         let slide = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(slide.timing, finish)
+        XCTAssertEqual(slide.timing, spring)
         XCTAssertEqual(slide.reference, start + 0.1)
         XCTAssertEqual(slide.from, 0.7, accuracy: 1e-9)
         XCTAssertEqual(slide.to, 0)
         XCTAssertEqual(swipe.state, .idle)
         XCTAssertEqual(overlay.renders.last?.slide, slide.earlier(by: clock.frameDuration / 2))
 
-        frame(reaching: finish.end(from: start + 0.1) + 0.01, showing: [names])
+        frame(reaching: spring.end(from: start + 0.1) + 0.01, showing: [names])
         XCTAssertNil(labels.slide)
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
@@ -941,8 +965,26 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
         XCTAssertEqual(slide.to, 1)
         XCTAssertEqual(labels.closeBegan, start + 0.08)
 
-        frame(reaching: finish.end(from: start + 0.08) + 0.01, showing: [])
+        frame(reaching: spring.end(from: start + 0.08) + 0.01, showing: [])
         XCTAssertFalse(labels.isTracking)
+    }
+
+    /// A finish released after the lift starts from where the host shows the bar as it is released, its lag behind
+    /// the fingers then, and runs on the spring for how fast the fingers lifted.
+    func testAFinishStartsWhereTheHostShowsTheBarAsItIsReleasedOnTheSpringForTheLiftsSpeed() throws {
+        let finish = SwipeFinish(delay: 0.01, omega: 24, stiffOmega: 36, stiffening: 2...3)
+        let labels = makeLabels(lag: 0.05, finish: finish)
+        let names = try layout(.names(3))
+        let start = system.now
+        swipeOpen(from: start)
+        frame(reaching: start + 0.095, showing: [names])
+
+        lift(at: 0.5, at: start + 0.1, velocity: -2.5)
+        frame(reaching: start + 0.115, showing: [names])
+        let slide = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(slide.timing, .spring(omega: 30, delay: 0.01))
+        XCTAssertEqual(slide.reference, start + 0.1)
+        XCTAssertEqual(slide.from, 0.65, accuracy: 1e-9)
     }
 }
 
@@ -971,7 +1013,7 @@ extension SwipeMotionTests {
         let labels = makeLabels(lag: 0.06, finish: finish)
         let names = try layout(.names(3))
         open(labels, onto: names)
-        let running = TimedSlide(timing: finish, reference: system.now, from: 0.6, to: 0)
+        let running = TimedSlide(timing: spring, reference: system.now, from: 0.6, to: 0)
         labels.slide = running
         frame(reaching: running.reference + 0.04, showing: [names])
         fingersDown()

@@ -241,8 +241,8 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// swipe1's swipe 3, opening: WindowManager reports the names row 27ms in and announces it 36ms in, and the
     /// fingers lift 303ms in, a third of the way. Once WindowManager has the bar the labels follow the fingers 44ms
-    /// behind, as the row does on screen; once they lift, they finish on the spring, ω 24.25/s, from where the row
-    /// shows then, to rest.
+    /// behind, as the row does on screen, 51ms by the events' own times; once they lift, slowly, they finish on the
+    /// spring, ω 24.25/s, released 7ms on, from where the row shows then, to rest.
     func testASwipeOpenFollowsTheFingers44msBehindAndFinishesOnTheSpring() {
         let trace = harness(desktops: 16)
         swipe(trace, opening: true, at: 100, lift: 303, progress: 0.337, meanwhile: [
@@ -253,10 +253,23 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// b2-watch1's swipe 9, an open let go fast: WindowManager reports the names row 27ms in and announces it 33ms in,
+    /// and the fingers lift 85ms in, 0.32 of the way, at 3.8 bar heights a second. The finish runs on the stiffer
+    /// spring fast opens fit, ω 36.5/s, from where the row shows as it is released, 7ms after the lift.
+    func testAFastSwipeOpenFinishesOnTheStifferSpring() {
+        let trace = harness(desktops: 16)
+        swipe(trace, opening: true, at: 100, lift: 85, progress: 0.321, meanwhile: [
+            (127, { trace.windowManagerShows([.names(16)], at: 127) }),
+            (133, { trace.windowServerAnnounces(at: 133) }),
+        ])
+        trace.wait(until: 600)
+        assertTrace(trace)
+    }
+
     /// swipe1's swipe 4, closing from the names row: WindowManager has the bar gone 27ms in and announces it 36ms in;
-    /// the labels follow the fingers 60ms behind, and once they lift, 603ms in, 0.43 of the way, finish off the
-    /// screen on the spring, ω 22.25/s. The window server's event 13ms after the lift is the close's: it opens
-    /// nothing.
+    /// the labels follow the fingers 60ms behind, 67ms by the events' own times, and once they lift, 603ms in, 0.43 of
+    /// the way, finish off the screen on the spring, ω 22.25/s, released 7ms on. The window server's event 13ms after
+    /// the lift is the close's: it opens nothing.
     func testASwipeCloseFollowsTheFingers60msBehindAndFinishesOffTheScreen() {
         let trace = harness(desktops: 16)
         open(trace, onto: [.names(16)], at: 10)

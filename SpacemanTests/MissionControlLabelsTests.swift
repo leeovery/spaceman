@@ -913,6 +913,13 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(MissionControlSwipeTracker.velocity(of: [(0, 1)]), 0)
     }
 
+    /// The lifting speed is measured from the earliest report within 50ms of the last, as `swipe_follow.py` measures
+    /// it: one older than that, however close, plays no part.
+    func testTheLiftingSpeedCountsOnlyTheReportsWithinTheLast50ms() {
+        let samples: [(time: TimeInterval, retraction: CGFloat)] = [(0, 1), (0.015, 0.98), (0.035, 0.9), (0.07, 0.7)]
+        XCTAssertEqual(MissionControlSwipeTracker.velocity(of: samples), -0.2 / 0.035, accuracy: 0.0001)
+    }
+
     // MARK: - Watching the captions during a drag
 
     /// 15 thumbnails 162 points apart, as filmed on macOS 26.7.

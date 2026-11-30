@@ -93,9 +93,9 @@ extension MissionControlLabels {
             // The host never acted on this swipe: carry on as before it.
             swipe.settle()
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
-        case let .released(time, released, direction, _):
+        case let .released(time, released, direction, velocity):
             return releasedPlacement(
-                SwipeRelease(time: time, retraction: released, direction: direction),
+                SwipeRelease(time: time, retraction: released, direction: direction, velocity: velocity),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
         case .idle:
             // Fingers down opening, before the trackpad's first report moves the bar: the host may show it anywhere.
@@ -121,6 +121,8 @@ extension MissionControlLabels {
         let time: TimeInterval
         let retraction: CGFloat
         let direction: CGFloat
+        /// Bar heights a second, positive sliding off.
+        let velocity: Double
     }
 
     /// Once the fingers lift, the host finishes the swipe: replayed on its finish where it has one, as
@@ -134,7 +136,7 @@ extension MissionControlLabels {
         let way = environment.source.swipe.way(startingAt: swipe.gestureStart)
         if let finish = way.finish {
             if abs(release.retraction - swipe.gestureStart) > Self.restSlack {
-                return finishSwipe(release, on: finish, lag: way.lag)
+                return finishSwipe(release, on: finish.timing(liftingAt: release.velocity), lag: way.lag)
             }
             if reading.time <= release.time { return .hidden }
             swipe.settle()
@@ -156,10 +158,12 @@ extension MissionControlLabels {
     }
 
     /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift: from where its bar
-    /// shows then, `lag` behind the fingers, the way the swipe was going, to rest opening, off the screen closing.
+    /// shows as the finish starts, `lag` behind the fingers, the way the swipe was going, to rest opening, off the
+    /// screen closing.
     private func finishSwipe(_ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval) -> Placement {
         let closing = swipe.gestureStart < 0.5
-        let shown = swipeTrail.retraction(at: release.time - lag, of: swipe.gesture) ?? release.retraction
+        let shown = swipeTrail.retraction(at: release.time + finish.delay - lag, of: swipe.gesture)
+            ?? release.retraction
         swipe.settle()
         let finishing = TimedSlide(timing: finish, reference: release.time, from: shown, to: closing ? 1 : 0)
         slide = finishing
