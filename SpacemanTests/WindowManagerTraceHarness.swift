@@ -26,10 +26,11 @@ final class WindowManagerTraceHarness: TraceRun {
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
     /// them, the current ones selected; the labels turned on when the trace starts unless not `on`; the bar watched on
-    /// screen where `watched` says how, as live, Screen Recording granted unless not `screenRecording`.
+    /// screen where `watched` says how, as live, Screen Recording granted unless not `screenRecording`; the display
+    /// refreshing `frameRate` times a second.
     init(
         defaults: UserDefaults, desktops: Int, screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4,
-        on: Bool = true, watched: TracingBarWatcher.Stream? = nil, screenRecording: Bool = true
+        on: Bool = true, watched: TracingBarWatcher.Stream? = nil, screenRecording: Bool = true, frameRate: Double = 60
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.host = .windowManager
@@ -41,7 +42,7 @@ final class WindowManagerTraceHarness: TraceRun {
             if let uuid = screen.uuid { system.spaceOrder[uuid] = spaces[screen.displayID] }
         }
         system.currentSpaceIDs = Self.currentSpaces(among: spaces)
-        super.init(system: system, frameRate: 60)
+        super.init(system: system, frameRate: frameRate)
         let accessibility = FakeWindowManagerAccessibility()
         for (display, shown) in spaces {
             accessibility.shown.selected[display] = shown.firstIndex(where: system.currentSpaceIDs.contains)

@@ -67,7 +67,6 @@ extension MissionControlLabels {
         let model = modelled(placement, at: frameTime)
         let overNames = bar.map { !environment.source.geometry.showsThumbnails($0) } ?? true
         guard let model, overNames, barWatcher?.isWatching == true, var correction = barWatch.correction else {
-            if case .at(let place) = placement { barWatch.correction?.observe(place, at: frameTime) }
             barWatch.modelling = false
             return placement
         }

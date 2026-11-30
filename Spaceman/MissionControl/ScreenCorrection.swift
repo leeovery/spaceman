@@ -15,20 +15,24 @@ import Foundation
 /// showed, until a newer one: the bar sits still for seconds before a close. Its caller corrects nothing once the
 /// stream has stopped. Every rule sets the screen against the model only at the time the screen showed it: a sighting
 /// against the model at its display time; one with none newer `standsAfter` on, the row still, against the model
-/// `standsAfter` before now, the latest the screen surely had it. A model running ahead of the screen's last frame is
-/// no disagreement.
-/// - **Held at rest:** closing, the screen has the row at rest, within `restSlack`, while the model then was more than
-///   `disagreement` off it: an untracked close, WindowManager leaving the row at rest as the fingers move. The labels
-///   stay where they are. Once the fingers are up, a hold lasts no more than `holdFor` after the model's motion was
-///   released, the lift or a keyboard close's start: a row still at rest then, as a stream stalled on it would show,
-///   has the close from rest replayed from now.
+/// `standsAfter` before now, the latest the screen surely had it. And every rule allows the screen a frame behind the
+/// model, the timing between the two being no finer: how far the model was past the screen is how far it was from
+/// anywhere the model was in the frame before, nothing within it. Without the model's place a frame before, nothing
+/// is set against it.
+/// - **Held at rest:** closing, the screen has the row at rest and still, within `restSlack`, while the model a frame
+///   before then was more than `disagreement` off it: an untracked close, WindowManager leaving the row at rest as the
+///   fingers move. The labels stay where they are. Once the fingers are up, a hold lasts no more than `holdFor` after
+///   the model's motion was released, the lift or a keyboard close's start: a row still at rest then, as a stream
+///   stalled on it would show, has the close from rest replayed from now.
 /// - **Replayed:** after such a hold, closing, the screen shows the row `restSlack` or more off rest while the model
 ///   was more than `disagreement` past it then, and `replayClear` or more with the fingers down: the close
 ///   WindowManager plays from rest begun. It is replayed from rest, released when it would have reached that
-///   sighting by its display time, so backdated however late it showed, and stands for the rest of the close. A frame
-///   the finder can't read straight after the hold has the row gone past where its captions read,
-///   `NamesRowFinder.captionsReadTo`, as three of section 7's six untracked closes first showed: the replay reaches
-///   that by its display time. A row that leaves rest with the model is no replay: the labels go back onto the model.
+///   sighting by its display time, so backdated however late it showed, and stands for the rest of the close. With
+///   the fingers up, a frame the finder can't read straight after the hold has the row gone past where its captions
+///   read, `NamesRowFinder.captionsReadTo`, as three of section 7's six untracked closes first showed: the replay
+///   reaches that by its display time, and the first frame read after it may release it earlier, never later. With
+///   the fingers down such a frame keeps the hold. A row that leaves rest with the model is no replay: the labels go
+///   back onto the model.
 /// - **Agreeing:** the screen moves and is within `disagreement` of the model: the labels go back onto the model.
 /// - **Drifting:** both move, more than `disagreement` apart, the same way as at the sighting before: the labels go
 ///   that far off the model, as a fast open's stiffer finish leaves it behind, never past rest or gone. One sighting
@@ -99,6 +103,9 @@ struct ScreenCorrection {
     private(set) var held = false
     /// The close replayed after a hold, once the screen showed it moving.
     private(set) var replay: TimedSlide?
+    /// When the frame the finder couldn't read showed, for a replay that frame started: the first frame read after it
+    /// may release the replay earlier.
+    private var replayedUnread: TimeInterval?
 
     init(travel: CGFloat, close: MotionTiming?) {
         self.travel = travel
@@ -114,14 +121,6 @@ struct ScreenCorrection {
         }
     }
 
-    /// Takes in where the labels were in the frame reaching the screen at `frameTime`, at rest or still, while the
-    /// motion model doesn't place them: the model's places through a pause, to set the screen against when a motion
-    /// starts.
-    mutating func observe(_ place: CGFloat, at frameTime: TimeInterval) {
-        models.append((frameTime, place))
-        models.removeAll { frameTime - $0.time > Self.kept }
-    }
-
     /// Forgets where the labels went, the hold and the replay, for a motion the model starts after a pause: what the
     /// screen showed stands.
     mutating func resume() {
@@ -132,14 +131,18 @@ struct ScreenCorrection {
 
     /// Where the labels go for `model`, `now` the time the frame is made.
     mutating func correct(_ model: Model, now: TimeInterval) -> Outcome {
-        observe(model.place, at: model.frameTime)
+        models.append((model.frameTime, model.place))
+        models.removeAll { model.frameTime - $0.time > Self.kept }
         if !model.closing { replay = nil }
+        if replay == nil { replayedUnread = nil }
+        firmUpReplay()
         if let replay { return following(replay, at: model.frameTime) }
         let rule = rule(for: model, now: now)
         held = rule == .hold
         switch rule {
         case .replay(let slide):
             replay = slide
+            replayedUnread = sightings.last.flatMap { $0.retraction == nil ? $0.shown : nil }
             return following(slide, at: model.frameTime)
         case .hold:
             return placed(min(max(last?.placed ?? model.place, 0), 1), model: model.place)
@@ -181,21 +184,27 @@ struct ScreenCorrection {
         let before: (shown: TimeInterval, at: CGFloat)?
     }
 
-    /// How far the model was past the screen when it showed the row `at`, at `shown`, in points; nil before the model's
-    /// first place kept.
+    /// How far the model was past the screen when it showed the row `at`, at `shown`, in points, the screen allowed a
+    /// frame behind: nothing while the row is anywhere the model was in the frame before; nil without the model's
+    /// place a frame before. The screen trails the model by up to a frame, as a keyboard close's start, taken between
+    /// two readings, and a swipe's fitted lag leave it, so a fast close is that far behind it with nothing amiss. The
+    /// model's place at the last frame at or before `shown`, what the screen had drawn then, is always in that span,
+    /// so a time between frames credits the screen with nothing it hasn't drawn.
     private func past(_ at: CGFloat, shownAt shown: TimeInterval) -> CGFloat? {
-        model(at: shown).map { ($0 - at) * travel }
+        guard models.count > 1 else { return nil }
+        let refresh = models[models.count - 1].time - models[models.count - 2].time
+        guard let then = model(at: shown), let frameBefore = model(at: shown - refresh) else { return nil }
+        let nearest = min(max(at, min(then, frameBefore)), max(then, frameBefore))
+        return (nearest - at) * travel
     }
 
     /// Which rule what the screen shows brings in, the model having the labels at `model` this frame.
     private func rule(for model: Model, now: TimeInterval) -> Rule {
-        if held, model.closing, let close, let latest = sightings.last, latest.retraction == nil {
-            let gone = NamesRowFinder.captionsReadTo / travel
-            return .replay(Self.backdated(close, reaching: gone, shownAt: latest.shown))
+        if held, model.closing, let latest = sightings.last, latest.retraction == nil {
+            return unreadAfterHold(shownAt: latest.shown, model: model)
         }
-        guard let screen = screen(now: now), let modelThen = self.model(at: screen.asOf) else { return .none }
-        let past = (modelThen - screen.at) * travel
-        if model.closing, abs(screen.at) * travel < Self.restSlack, past > Self.disagreement {
+        guard let screen = screen(now: now), let past = past(screen.at, shownAt: screen.asOf) else { return .none }
+        if model.closing, !screen.moving, abs(screen.at) * travel < Self.restSlack, past > Self.disagreement {
             guard let released = model.released, now - released > Self.holdFor, let close else { return .hold }
             return .replay(TimedSlide(timing: close, reference: now, from: 0, to: 1))
         }
@@ -209,7 +218,27 @@ struct ScreenCorrection {
         let pastBefore = screen.before.flatMap { self.past($0.at, shownAt: $0.shown) }
         let drifting = pastBefore.map { $0 * past > 0 && abs($0) > Self.disagreement } == true
         let modelMoved = last.map { abs(model.place - $0.model) > 1e-6 } ?? false
-        return drifting && modelMoved ? .drift(min(max(model.place + screen.at - modelThen, 0), 1)) : .none
+        return drifting && modelMoved ? .drift(min(max(model.place - past / travel, 0), 1)) : .none
+    }
+
+    /// The rule for a frame the finder couldn't read after a hold. The fingers up, the row has gone past where its
+    /// captions read, and the close is replayed to have reached that when the frame showed. The fingers down, the row
+    /// may be leaving rest with them: the hold stands.
+    private func unreadAfterHold(shownAt shown: TimeInterval, model: Model) -> Rule {
+        guard !model.fingersDown else { return .hold }
+        guard let close else { return .none }
+        return .replay(Self.backdated(close, reaching: NamesRowFinder.captionsReadTo / travel, shownAt: shown))
+    }
+
+    /// A replay an unread frame started, released earlier if the first frame read after it shows the close further
+    /// on than it had it: never later.
+    private mutating func firmUpReplay() {
+        guard let unread = replayedUnread, let replay else { return }
+        guard let seen = sightings.first(where: { $0.shown > unread && $0.retraction != nil }),
+              let at = seen.retraction else { return }
+        replayedUnread = nil
+        let firmed = Self.backdated(replay.timing, reaching: at, shownAt: seen.shown)
+        if firmed.reference < replay.reference { self.replay = firmed }
     }
 
     /// `replay`'s place at `frameTime`, the labels waiting where they are while it hasn't reached them.

@@ -248,14 +248,18 @@
       107 1123.50,16.31 108 1213.00,16.31 109 1303.00,16.31 110 1396.00,16.31 111 1491.00,16.31 112 1586.00,16.31
       113 1682.00,16.31 114 1778.00,16.31 115 1874.00,16.31 116 1970.00,16.31
 0.8913 swipe to r0.14
-0.9000 frame: request, window manager measures no bar, render r0.0953, same labels
+0.9000 frame: request, window manager measures no bar
+  render r0.1072, same labels:
+    drawn 101 586.50,15.78 102 674.50,15.78 103 764.00,15.78 104 854.00,15.78 105 944.00,15.78 106 1034.00,15.78
+      107 1123.50,15.78 108 1213.00,15.78 109 1303.00,15.78 110 1396.00,15.78 111 1491.00,15.78 112 1586.00,15.78
+      113 1682.00,15.78 114 1778.00,15.78 115 1874.00,15.78 116 1970.00,15.78
 0.9030 poll
 0.9080 swipe to r0.15
-0.9167 frame: request, window manager measures no bar, render r0.0953, same labels
+0.9167 frame: request, window manager measures no bar, render r0.1072, same labels
 0.9247 swipe to r0.16
-0.9333 frame: request, window manager measures no bar, render r0.0953, same labels
+0.9333 frame: request, window manager measures no bar, render r0.1072, same labels
 0.9413 swipe to r0.17
-0.9500 frame: request, window manager measures no bar, render r0.0953, same labels
+0.9500 frame: request, window manager measures no bar, render r0.1072, same labels
 0.9530 poll
 0.9540 screen shows -5.99 at 0.9500
 0.9580 swipe to r0.18
