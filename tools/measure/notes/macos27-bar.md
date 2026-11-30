@@ -643,6 +643,22 @@ Swipe 2's close never showed the row with the fingers down, and 11's open ran pa
   captions show 3.4–4.2pt out of their labels at 177714.275. The finish is a Core Animation slide, which the window
   server draws only while Spaceman's tick changes the window. So these refreshes are ticks that didn't reach the
   screen. The film can't say why. The app's motion recorder, its `drawn` lines, would tell.
+- **What the app's recording of this run shows** (`motion.log`, on the films' clock; a tick draws the frame about
+  16ms before it reaches the screen, and logs it at that frame's time):
+  - **Swipe 4: the main thread missed two frames.** The tick drawing the lift's frame ran at 177714.259, the finish
+    starting there, and the window server's 1508 was handled at 177714.266. Then nothing ran on the main thread
+    until 177714.318: no tick, no reading asked for, for the frames at 177714.291 and 308. The next tick ran late,
+    at 177714.318, for the frame then. Those are the plate's three held refreshes, +42 to +75ms. The log records
+    nothing in that gap. Gaps of 25-75ms come dozens of times in this log, with the bar at rest too (177754.274 to
+    315).
+  - **Swipes 6 and 2: every tick on time.** Each ran a frame ahead, the finish was started once at the lift and
+    moved on every frame (swipe 6 drawn 0.18, 0.30, 0.42), nothing hid the labels, and a running finish waits on
+    no reading. Yet the plate held at 6's +41 and +57 and 2's +76, a refresh after WindowManager's own holds (6's
+    +24 and +41, 2's +60), and labels.mov has no frame at all at 6's +57: the window server took no new frame of
+    Spaceman's window though the tick changed it. Swipe 8, its log line for line like 6's, has no hold.
+  - So neither is the tick's own placement: a trace of the close's lift draws a moved label every frame. Swipe 4's
+    is a stalled main thread, which a finish redrawn only by the tick can't ride out; 6's and 2's, the window
+    server's, around a close's lift.
 
 What would remove the fast swipes' error (Spaceman now does 1 and 2):
 
