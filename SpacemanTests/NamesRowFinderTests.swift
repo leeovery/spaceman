@@ -55,13 +55,21 @@ final class NamesRowFinderTests: XCTestCase {
         XCTAssertEqual(greys, [92, 87, 84.5, 79], "the band under each caption, darker to the right with the wallpaper")
     }
 
-    /// The band's grey is learned window by window: a grey from another bar's captions, or one the band no longer
-    /// shows, as on another wallpaper, reads no edge.
-    func testTheBandsEdgeIsReadOnlyAgainstItsOwnGrey() throws {
+    /// The band's grey is learned window by window: an edge counts only in a window whose grey above it is within 8
+    /// of the one it learned there. At closing-31 the first and last windows find the edge, the middle two the menu
+    /// bar's items: greys off in the middle two leave it read; off in the first, too few agree.
+    func testTheBandsEdgeIsReadOnlyAgainstEachWindowsOwnGrey() throws {
         let greys = try restingGreys()
+        let off = { (windows: Set<Int>) in greys.indices.map { windows.contains($0) ? greys[$0] + 20 : greys[$0] } }
 
-        XCTAssertNil(spread.find(in: try frame("closing-31"), bandGreys: Array(greys.dropLast())))
-        XCTAssertNil(spread.find(in: try frame("closing-31"), bandGreys: greys.map { $0 + 20 }))
+        try assertOffset(spread.find(in: frame("closing-31"), bandGreys: off([1, 2])), -31.54)
+        XCTAssertNil(spread.find(in: try frame("closing-31"), bandGreys: off([0])))
+        XCTAssertNil(spread.find(in: try frame("closing-31"), bandGreys: off([0, 1, 2, 3])))
+    }
+
+    /// Greys learned for another bar's captions, as many as its windows, are no greys for these: nothing is read.
+    func testGreysForAnotherCountOfCaptionsReadNothing() throws {
+        XCTAssertNil(spread.find(in: try frame("closing-31"), bandGreys: Array(try restingGreys().dropLast())))
     }
 
     /// b2-watch2's swipe 7, an untracked close drawn as it went: the captions read where the film has them.
@@ -92,8 +100,9 @@ final class NamesRowFinderTests: XCTestCase {
         XCTAssertNil(spread.find(in: try frame("off"), bandGreys: nil))
     }
 
-    /// r2, the pointer on Desktop 9's caption just before the grow, among the captions looked for: the others still
-    /// read the row at rest. The watcher's stream leaves the pointer out; the films have it.
+    /// r2, the pointer drawn into the frame over Desktop 9's caption just before the grow, among the captions looked
+    /// for: the others still read the row at rest. The watcher's stream leaves the pointer out (`showsCursor` off), so
+    /// this stands for anything else drawn over one caption, as the pill or a full screen app's name.
     func testThePointerOverACaptionLeavesTheRowReadAtRest() throws {
         let around = NamesRowFinder(captionXs: [1213, 1303, 1396])
 
