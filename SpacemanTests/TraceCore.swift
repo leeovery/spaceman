@@ -248,6 +248,8 @@ final class TracingOverlay: LabelDrawing {
     /// Each render's frame time and where it drew the labels, as the trace writes them, and each hide's, for runs to
     /// be set against each other frame for frame.
     private(set) var drawnByFrame: [String] = []
+    /// Each render's frame time and the bar's retraction it drew the labels for.
+    private(set) var placedByFrame: [(time: TimeInterval, retraction: CGFloat)] = []
 
     init(format: TraceFormat, frameTime: @escaping () -> TimeInterval) {
         self.format = format
@@ -268,6 +270,7 @@ final class TracingOverlay: LabelDrawing {
         let lines = labels.flatMap(format.label)
         let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
         drawnByFrame.append(([TraceLog.number(frameTime(), 4)] + drawn).joined(separator: " "))
+        placedByFrame.append((frameTime(), retraction))
         if labels.isEmpty {
             format.log.call(header + ", no labels")
         } else if lines == lastLabels {
@@ -527,6 +530,8 @@ class TraceRun {
     private var overlay: TracingOverlay!
     /// Each frame rendered, at its time, with where the labels were drawn.
     var drawnByFrame: [String] { overlay.drawnByFrame }
+    /// Each frame rendered, at its time, with the bar's retraction the labels were drawn for.
+    var placedByFrame: [(time: TimeInterval, retraction: CGFloat)] { overlay.placedByFrame }
     /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
     private var frames = 0
     private var nextPolls: [Int: TimeInterval] = [:]

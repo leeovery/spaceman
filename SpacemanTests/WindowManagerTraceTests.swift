@@ -324,12 +324,14 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// The screen showing the names row at `offset(ms)` points from rest at each refresh from `from` to `to`, nil
-    /// where it can't be read, each sighting handed on 4ms after it showed: about the films' delivery.
+    /// where it can't be read, each sighting handed on `late` ms after it showed: 4, about the films' delivery, unless
+    /// given.
     private func sightings(
-        _ trace: WindowManagerTraceHarness, from: Double, to: Double, _ offset: @escaping (Double) -> CGFloat?
+        _ trace: WindowManagerTraceHarness, from: Double, to: Double, late: Double = 4,
+        _ offset: @escaping (Double) -> CGFloat?
     ) -> [(ms: Double, act: () -> Void)] {
         refreshes(from: from, to: to).map { shown in
-            (shown + 4, { trace.screenShows(offset(shown), shownAt: shown, at: shown + 4) })
+            (shown + late, { trace.screenShows(offset(shown), shownAt: shown, at: shown + late) })
         }
     }
 
@@ -351,70 +353,113 @@ final class WindowManagerTraceTests: XCTestCase {
         { shown in screen(abs(shown - repeated) < 1 ? shown - 1000.0 / 60 : shown) }
     }
 
-    /// Runs `scenario` on a harness with no watcher, and on one watching the screen show the names row as `screen`
-    /// has it from `from` to `to`, its stream sending every frame, and on one sending changes only, late to start:
-    /// the labels are drawn frame for frame alike.
+    /// Where `trace`'s model had the names row at each frame's time, in points from rest, between the frames either
+    /// side, `ms` into the trace; nil before its first frame, and over 40pt up, too little of the row showing to read.
+    private func modelOnScreen(_ trace: WindowManagerTraceHarness) -> (Double) -> CGFloat? {
+        let placed = trace.placedByFrame
+        return { ms in
+            let time = trace.start + ms / 1000
+            guard let next = placed.firstIndex(where: { $0.time >= time }), next > 0 else { return nil }
+            let from = placed[next - 1], to = placed[next]
+            let share = to.time > from.time ? CGFloat((time - from.time) / (to.time - from.time)) : 1
+            let offset = -44 * (from.retraction + (to.retraction - from.retraction) * share)
+            return offset < -40 ? nil : offset
+        }
+    }
+
+    /// Runs `scenario` with no watcher, then twice watched, the screen showing the names row where that run's model
+    /// had it, as `alter` changes it, from `from` to `to`: once by a stream sending every frame 4ms after it showed,
+    /// once by one sending changes only, a frame late and 50ms late to start. The labels are drawn frame for frame
+    /// alike.
     private func assertDrawnAsTheModelAlone(
-        seeing screen: @escaping (Double) -> CGFloat?, from: Double, to: Double,
+        from: Double, to: Double,
+        altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
         file: StaticString = #filePath, line: UInt = #line,
         _ scenario: (WindowManagerTraceHarness, [(ms: Double, act: () -> Void)]) -> Void
     ) {
         let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)
-        let watched = [TracingBarWatcher.Stream.everyFrame, .live].map {
-            WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: $0)
-        }
-        for trace in [unwatched] + watched {
-            scenario(trace, sightings(trace, from: from, to: to, screen))
-        }
-
+        scenario(unwatched, [])
         XCTAssertTrue(unwatched.drawnByFrame.contains { $0.contains("586.50") }, file: file, line: line)
-        for trace in watched {
+        let screen = alter(modelOnScreen(unwatched))
+        for (stream, late) in [(TracingBarWatcher.Stream.everyFrame, 4.0), (.live, 1000.0 / 60 - 1)] {
+            let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: stream)
+            scenario(trace, sightings(trace, from: from, to: to, late: late, screen))
             XCTAssertTrue(trace.log.text.contains("screen shows -"), "the row seen moving", file: file, line: line)
-            XCTAssertEqual(trace.drawnByFrame, unwatched.drawnByFrame, file: file, line: line)
+            XCTAssertEqual(trace.drawnByFrame, unwatched.drawnByFrame, "\(stream)", file: file, line: line)
         }
     }
 
-    /// The keyboard open from 1508 at 110ms, on screen as the model has it.
-    private func keyboardOpenOnScreen(_ shown: Double) -> CGFloat? {
-        comingIn(on: WindowManagerMotion.open, at: 110, shown: shown)
+    /// The keyboard open from 1508 at 110ms.
+    private func keyboardOpen(_ trace: WindowManagerTraceHarness, _ seen: [(ms: Double, act: () -> Void)]) {
+        run([(110, { self.open(trace, onto: [.names(16)], at: 110) })] + seen)
+        trace.wait(until: 900)
     }
 
-    /// The open from 1508 with WindowManager drawing one refresh twice, 50ms in, a third of the way, or holding the
-    /// row for three refreshes 28pt up before landing back on its spring, as it held b2-watch1's swipe 5: a row the
-    /// screen shows still mid-way is no hold, and the labels move as with no watcher.
+    /// The open from 1508 as the model has it, with WindowManager drawing one refresh twice, 50ms in, a third of the
+    /// way, or holding the row for three refreshes 28pt up before landing back on its spring, as it held b2-watch1's
+    /// swipe 5: a row the screen shows still mid-way is no hold, and the labels move as with no watcher.
     func testAKeyboardOpenDrawnTwiceOrHeldMidWayMovesTheLabelsAsTheModelAlone() {
-        let opened = 110.0
-        let drawnTwice = repeating(refreshes(from: opened + 50, to: 1000)[0], of: keyboardOpenOnScreen)
-        let held = refreshes(from: opened, to: 1000).first { (keyboardOpenOnScreen($0) ?? -44) > -28 } ?? 0
-        let heldMidWay = { (shown: Double) -> CGFloat? in
-            shown >= held && shown < held + 3 * 1000 / 60 ? -28 : self.keyboardOpenOnScreen(shown)
-        }
-        for screen in [drawnTwice, heldMidWay] {
-            assertDrawnAsTheModelAlone(seeing: screen, from: opened, to: 700) { trace, seen in
-                run([(opened, { self.open(trace, onto: [.names(16)], at: opened) })] + seen)
-                trace.wait(until: 900)
-            }
-        }
+        let twice = refreshes(from: 160, to: 1000)[0]
+        assertDrawnAsTheModelAlone(from: 110, to: 700, altered: { self.repeating(twice, of: $0) }, keyboardOpen)
+        assertDrawnAsTheModelAlone(from: 110, to: 700, altered: { model in
+            let held = self.refreshes(from: 110, to: 1000).first { (model($0) ?? -44) > -28 } ?? 0
+            return { shown in shown >= held && shown < held + 3 * 1000 / 60 ? -28 : model(shown) }
+        }, keyboardOpen)
     }
 
-    /// b2-watch1's swipe 9 as the model finishes it, ω 24.25/s released 7ms after the lift from where the row shows,
-    /// with WindowManager drawing one refresh of the finish twice, 20ms after the lift: the labels move as with no
-    /// watcher.
+    /// b2-watch1's swipe 9 as the model has it, with WindowManager drawing one refresh of the finish twice, 20ms after
+    /// the lift: the labels move as with no watcher.
     func testASwipeOpensFinishDrawnTwiceMovesTheLabelsAsTheModelAlone() {
-        let start = 100.0, lift = 185.0, shownAtLift: CGFloat = 1 - 0.321 * 41 / 85
-        let finish = MotionTiming.spring(omega: 24.25, delay: 0.007)
-        let screen = { (shown: Double) -> CGFloat? in
-            shown < lift
-                ? -44 * (1 - 0.321 * CGFloat(max(shown - start - 44, 0) / 85))
-                : self.comingIn(on: finish, from: shownAtLift, at: lift, shown: shown)
-        }
-        let drawnTwice = repeating(refreshes(from: lift + 20, to: 1000)[0], of: screen)
-        assertDrawnAsTheModelAlone(seeing: drawnTwice, from: start, to: 700) { trace, seen in
-            swipe(trace, opening: true, at: start, lift: lift - start, progress: 0.321, meanwhile: [
+        let twice = refreshes(from: 205, to: 1000)[0]
+        assertDrawnAsTheModelAlone(from: 100, to: 700, altered: { self.repeating(twice, of: $0) }) { trace, seen in
+            swipe(trace, opening: true, at: 100, lift: 85, progress: 0.321, meanwhile: [
                 (127, { trace.windowManagerShows([.names(16)], at: 127) }),
                 (133, { trace.windowServerAnnounces(at: 133) }),
             ] + seen)
             trace.wait(until: 900)
+        }
+    }
+
+    /// Ctrl+Up from the names row, as the model has it on `WindowManagerMotion.close` from its event, plain and with
+    /// WindowManager drawing a refresh twice mid-way: no hold at rest, no replay, the labels as with no watcher.
+    func testAKeyboardCloseAsTheModelHasItMovesTheLabelsAsTheModelAlone() {
+        let scenario = { (trace: WindowManagerTraceHarness, seen: [(ms: Double, act: () -> Void)]) in
+            self.run([(110, { self.open(trace, onto: [.names(16)], at: 110) }),
+                      (607, { trace.windowServerAnnounces(at: 607) }),
+                      (608, { trace.windowManagerShowsNoBar(at: 608) })] + seen)
+            trace.wait(until: 1000)
+        }
+        let twice = refreshes(from: 607 + 19 + 100, to: 1000)[0]
+        assertDrawnAsTheModelAlone(from: 110, to: 950, scenario)
+        assertDrawnAsTheModelAlone(from: 110, to: 950, altered: { self.repeating(twice, of: $0) }, scenario)
+    }
+
+    /// A close WindowManager takes, 26pt in 180ms, about 150pt/s, timed as swipe1's swipe 4 is, as the model has it:
+    /// the labels as with no watcher. With the fingers down the model runs two frames past the screen's last frame,
+    /// over 3pt here, so a hold judged against the model's place now would hold the labels as the row leaves rest.
+    func testATrackedSwipeCloseAsTheModelHasItMovesTheLabelsAsTheModelAlone() {
+        assertDrawnAsTheModelAlone(from: 10, to: 1250) { trace, seen in
+            run([(10, { self.open(trace, onto: [.names(16)], at: 10) })] + seen.filter { $0.ms < 700 })
+            swipe(trace, opening: false, at: 700, lift: 180, progress: 0.6, meanwhile: [
+                (727, { trace.windowManagerShowsNoBar(at: 727) }),
+                (736, { trace.windowServerAnnounces(at: 736) }),
+                (893, { trace.windowServerAnnounces(at: 893) }),
+            ] + seen.filter { $0.ms >= 700 })
+            trace.wait(until: 1300)
+        }
+    }
+
+    /// A fast flick closing, 12pt in 30ms, 400pt/s, WindowManager taking it 19ms in, as the model has it: the labels
+    /// as with no watcher.
+    func testAFastFlickCloseAsTheModelHasItMovesTheLabelsAsTheModelAlone() {
+        assertDrawnAsTheModelAlone(from: 10, to: 1150) { trace, seen in
+            run([(10, { self.open(trace, onto: [.names(16)], at: 10) })] + seen.filter { $0.ms < 700 })
+            swipe(trace, opening: false, at: 700, lift: 30, progress: 12.0 / 44, meanwhile: [
+                (719, { trace.windowManagerShowsNoBar(at: 719) }),
+                (726, { trace.windowServerAnnounces(at: 726) }),
+                (743, { trace.windowServerAnnounces(at: 743) }),
+            ] + seen.filter { $0.ms >= 700 })
+            trace.wait(until: 1200)
         }
     }
 
@@ -461,15 +506,15 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// swipe1's swipe 4, a close WindowManager took, with the row left at rest for its first 180ms, then following the
-    /// fingers 60ms behind as the model does: the labels are held where they are until the screen shows the row
-    /// moving with them, then go back onto the model at once. The model is never 8pt clear of the row, so nothing is
-    /// replayed while the fingers are down.
+    /// swipe1's swipe 4, a close WindowManager took, with the row left at rest for its first 250ms, then following the
+    /// fingers 60ms behind as the model does: once the model was over 3pt off the row at rest, the labels are held
+    /// where they are until the screen shows the row moving with it, then go back onto the model at once. Nothing is
+    /// replayed: the row leaves rest where the model was.
     func testAHoldWithTheFingersDownInATrackedCloseReplaysNothing() {
         let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
         let screen = { (shown: Double) -> CGFloat? in
             guard shown >= 700 else { return self.comingIn(on: WindowManagerMotion.open, at: 10, shown: shown) }
-            return shown < 880 ? 0 : -44 * 0.432 * CGFloat((shown - 760) / 603)
+            return shown < 950 ? 0 : -44 * 0.432 * CGFloat((shown - 760) / 603)
         }
         let seen = sightings(trace, from: 10, to: 1250, screen)
         run([(10, { self.open(trace, onto: [.names(16)], at: 10) })] + seen.filter { $0.ms < 700 })
@@ -506,13 +551,14 @@ final class WindowManagerTraceTests: XCTestCase {
     func testAStreamStoppedByAnErrorLeavesTheLabelsToTheModel() {
         let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)
         let failing = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
-        let failed = untrackedCloseStart + 150
+        let failed = untrackedCloseStart + 160
         for trace in [unwatched, failing] {
             let fails = (ms: failed, act: { trace.streamFails(at: failed) })
             untrackedClose(trace, seen: untrackedCloseOnScreen, meanwhile: [fails])
         }
 
-        let failedAt = failing.start + failed / 1000
+        // Frames reach the screen a frame after they are made: the first made after the failure is a frame on.
+        let failedAt = failing.start + failed / 1000 + 1.0 / 60
         let after = { (trace: WindowManagerTraceHarness) in
             trace.drawnByFrame.filter { (Double($0.prefix { $0 != " " }) ?? 0) > failedAt }
         }

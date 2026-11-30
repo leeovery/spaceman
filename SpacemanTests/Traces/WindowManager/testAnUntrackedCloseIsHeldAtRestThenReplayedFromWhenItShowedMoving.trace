@@ -370,15 +370,31 @@
       107 1123.50,18.14 108 1213.00,18.14 109 1303.00,18.14 110 1396.00,18.14 111 1491.00,18.14 112 1586.00,18.14
       113 1682.00,18.14 114 1778.00,18.14 115 1874.00,18.14 116 1970.00,18.14
 2.7913 swipe to r0.15
-2.8000 frame: request, window manager measures no bar, render r0.0536, same labels
+2.8000 frame: request, window manager measures no bar
+  render r0.0807, same labels:
+    drawn 101 586.50,16.95 102 674.50,16.95 103 764.00,16.95 104 854.00,16.95 105 944.00,16.95 106 1034.00,16.95
+      107 1123.50,16.95 108 1213.00,16.95 109 1303.00,16.95 110 1396.00,16.95 111 1491.00,16.95 112 1586.00,16.95
+      113 1682.00,16.95 114 1778.00,16.95 115 1874.00,16.95 116 1970.00,16.95
 2.8030 poll
 2.8040 fingers lift at r0.17
-2.8167 frame: request, window manager measures no bar, swipes settle, render r0.0536, same labels
+2.8167 frame: request, window manager measures no bar, swipes settle
+  render r0.1656, slide 0.0715>1.0000 at 2.7957 [0.007+0.385 spring w24.00], same labels:
+    drawn 101 586.50,10.47 102 674.50,10.47 103 764.00,10.47 104 854.00,10.47 105 944.00,10.47 106 1034.00,10.47
+      107 1123.50,10.47 108 1213.00,10.47 109 1303.00,10.47 110 1396.00,10.47 111 1491.00,10.47 112 1586.00,10.47
+      113 1682.00,10.47 114 1778.00,10.47 115 1874.00,10.47 116 1970.00,10.47
 2.8190 window server 1508, Mission Control opening or closing
-2.8333 frame: request, latest waits 0, render r0.0536, same labels
-2.8500 frame: window manager measures no bar, request, render r0.0536, same labels
+2.8333 frame: request, latest waits 0
+  render r0.2950, same slide, same labels:
+    drawn 101 586.50,4.52 102 674.50,4.52 103 764.00,4.52 104 854.00,4.52 105 944.00,4.52 106 1034.00,4.52
+      107 1123.50,4.52 108 1213.00,4.52 109 1303.00,4.52 110 1396.00,4.52 111 1491.00,4.52 112 1586.00,4.52
+      113 1682.00,4.52 114 1778.00,4.52 115 1874.00,4.52 116 1970.00,4.52
+2.8500 frame: window manager measures no bar, request
+  render r0.2950, same labels:
+    drawn 101 586.50,7.52 102 674.50,7.52 103 764.00,7.52 104 854.00,7.52 105 944.00,7.52 106 1034.00,7.52
+      107 1123.50,7.52 108 1213.00,7.52 109 1303.00,7.52 110 1396.00,7.52 111 1491.00,7.52 112 1586.00,7.52
+      113 1682.00,7.52 114 1778.00,7.52 115 1874.00,7.52 116 1970.00,7.52
 2.8530 poll
-2.8667 frame: window manager measures no bar, request, render r0.0536, same labels
+2.8667 frame: window manager measures no bar, request, render r0.2950, same labels
 2.8707 screen shows -2.40 at 2.8667
 2.8833 frame: window manager measures no bar, request
   render r0.3368, slide 0.0000>1.0000 at 2.8432 [0.000+0.373 spring w24.75], same labels:

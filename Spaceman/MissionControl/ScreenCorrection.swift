@@ -13,20 +13,22 @@ import Foundation
 ///
 /// The stream sends a frame only when the screen changes, so the latest sighting stands, the row still where it
 /// showed, until a newer one: the bar sits still for seconds before a close. Its caller corrects nothing once the
-/// stream has stopped. Each frame the model is set against the sighting at its display time; one with none newer
-/// `standsAfter` on shows the row still, and is set against the model `standsAfter` before now, the latest the screen
-/// surely had it.
-/// - **Held at rest:** closing, the screen has the row at rest, within `restSlack`, while the model takes the labels
-///   more than `disagreement` off it this frame: an untracked close, WindowManager leaving the row at rest as the
-///   fingers move. The labels stay where they are. The row at rest stands still, so it is set against the model's
-///   place now rather than back when it showed: a hold judged that late would land with the model well clear. Once
-///   the fingers are up, a hold lasts no more than `holdFor` after the model's motion was released, the lift or a
-///   keyboard close's start: a row still at rest then, as a stream stalled on it would show, has the close from rest
-///   replayed from now.
-/// - **Replayed:** after such a hold, closing, the screen shows the row `restSlack` or more off rest, the fingers up or
-///   the model `replayClear` or more past it: the close WindowManager plays from rest begun. It is replayed from rest,
-///   released when it would have reached that sighting by its display time, so backdated however late it showed, and
-///   stands for the rest of the close.
+/// stream has stopped. Every rule sets the screen against the model only at the time the screen showed it: a sighting
+/// against the model at its display time; one with none newer `standsAfter` on, the row still, against the model
+/// `standsAfter` before now, the latest the screen surely had it. A model running ahead of the screen's last frame is
+/// no disagreement.
+/// - **Held at rest:** closing, the screen has the row at rest, within `restSlack`, while the model then was more than
+///   `disagreement` off it: an untracked close, WindowManager leaving the row at rest as the fingers move. The labels
+///   stay where they are. Once the fingers are up, a hold lasts no more than `holdFor` after the model's motion was
+///   released, the lift or a keyboard close's start: a row still at rest then, as a stream stalled on it would show,
+///   has the close from rest replayed from now.
+/// - **Replayed:** after such a hold, closing, the screen shows the row `restSlack` or more off rest while the model
+///   was more than `disagreement` past it then, and `replayClear` or more with the fingers down: the close
+///   WindowManager plays from rest begun. It is replayed from rest, released when it would have reached that
+///   sighting by its display time, so backdated however late it showed, and stands for the rest of the close. A frame
+///   the finder can't read straight after the hold has the row gone past where its captions read,
+///   `NamesRowFinder.captionsReadTo`, as three of section 7's six untracked closes first showed: the replay reaches
+///   that by its display time. A row that leaves rest with the model is no replay: the labels go back onto the model.
 /// - **Agreeing:** the screen moves and is within `disagreement` of the model: the labels go back onto the model.
 /// - **Drifting:** both move, more than `disagreement` apart, the same way as at the sighting before: the labels go
 ///   that far off the model, as a fast open's stiffer finish leaves it behind, never past rest or gone. One sighting
@@ -103,10 +105,21 @@ struct ScreenCorrection {
         self.close = close
     }
 
-    /// Takes in what the screen showed.
+    /// Takes in what the screen showed: sightings older than `kept` are dropped but the newest of them, the row at rest
+    /// a long while before a close.
     mutating func note(_ sighting: BarSighting) {
         sightings.append((sighting.shown, sighting.offset.map { -$0 / travel }))
-        sightings.removeAll { sighting.shown - $0.shown > Self.kept }
+        if let newestOld = sightings.lastIndex(where: { sighting.shown - $0.shown > Self.kept }) {
+            sightings.removeFirst(newestOld)
+        }
+    }
+
+    /// Takes in where the labels were in the frame reaching the screen at `frameTime`, at rest or still, while the
+    /// motion model doesn't place them: the model's places through a pause, to set the screen against when a motion
+    /// starts.
+    mutating func observe(_ place: CGFloat, at frameTime: TimeInterval) {
+        models.append((frameTime, place))
+        models.removeAll { frameTime - $0.time > Self.kept }
     }
 
     /// Forgets where the labels went, the hold and the replay, for a motion the model starts after a pause: what the
@@ -119,8 +132,7 @@ struct ScreenCorrection {
 
     /// Where the labels go for `model`, `now` the time the frame is made.
     mutating func correct(_ model: Model, now: TimeInterval) -> Outcome {
-        models.append((model.frameTime, model.place))
-        models.removeAll { model.frameTime - $0.time > Self.kept }
+        observe(model.place, at: model.frameTime)
         if !model.closing { replay = nil }
         if let replay { return following(replay, at: model.frameTime) }
         let rule = rule(for: model, now: now)
@@ -177,19 +189,22 @@ struct ScreenCorrection {
 
     /// Which rule what the screen shows brings in, the model having the labels at `model` this frame.
     private func rule(for model: Model, now: TimeInterval) -> Rule {
-        guard let screen = screen(now: now) else { return .none }
-        let modelThen = self.model(at: screen.asOf)
-        let past = modelThen.map { ($0 - screen.at) * travel }
-        let begun = screen.at * travel >= Self.restSlack
-        let clear = !model.fingersDown || past.map { $0 >= Self.replayClear } == true
-        if held, model.closing, begun, clear, let close {
-            return .replay(Self.backdated(close, reaching: screen.at, shownAt: screen.shown))
+        if held, model.closing, let close, let latest = sightings.last, latest.retraction == nil {
+            let gone = NamesRowFinder.captionsReadTo / travel
+            return .replay(Self.backdated(close, reaching: gone, shownAt: latest.shown))
         }
-        if model.closing, abs(screen.at) * travel < Self.restSlack, model.place * travel > Self.disagreement {
+        guard let screen = screen(now: now), let modelThen = self.model(at: screen.asOf) else { return .none }
+        let past = (modelThen - screen.at) * travel
+        if model.closing, abs(screen.at) * travel < Self.restSlack, past > Self.disagreement {
             guard let released = model.released, now - released > Self.holdFor, let close else { return .hold }
             return .replay(TimedSlide(timing: close, reference: now, from: 0, to: 1))
         }
-        guard screen.moving, let modelThen, let past else { return .none }
+        let begun = screen.at * travel >= Self.restSlack
+        let clear = past > Self.disagreement && (!model.fingersDown || past >= Self.replayClear)
+        if held, model.closing, begun, clear, let close {
+            return .replay(Self.backdated(close, reaching: screen.at, shownAt: screen.shown))
+        }
+        guard screen.moving else { return .none }
         if abs(past) <= Self.disagreement { return .agree }
         let pastBefore = screen.before.flatMap { self.past($0.at, shownAt: $0.shown) }
         let drifting = pastBefore.map { $0 * past > 0 && abs($0) > Self.disagreement } == true

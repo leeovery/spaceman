@@ -59,11 +59,18 @@ final class ScreenCorrectionTests: XCTestCase {
         }
     }
 
-    /// Fingers down closing, the model rising a point a frame from rest, while the screen sent the row at rest once
-    /// and nothing since: held from the frame the model is over 3pt off it, at 3pt.
-    private func heldAtRest(through last: Int = 9, fingersDown: Bool = true) {
-        run(0, model: 0, screen: 0, fingersDown: fingersDown)
-        for index in 1...last { run(index, model: CGFloat(index), fingersDown: fingersDown) }
+    /// The first frame of the close `heldAtRest` runs, its rest before.
+    private let closeStart = 20
+
+    /// The row at rest, sent once and nothing since, the labels at rest for `closeStart` frames, over 250ms; then the
+    /// model closing 2pt a frame, the fingers down or not, for `frames` frames: held from the frame the model was over
+    /// 3pt off the row 25ms back, at 6pt.
+    private func heldAtRest(frames: Int = 10, fingersDown: Bool = true) {
+        run(0, model: 0, screen: 0, closing: false)
+        for index in 1..<closeStart { run(index, model: 0, closing: false) }
+        for index in closeStart..<closeStart + frames {
+            run(index, model: CGFloat(2 * (index - closeStart)), fingersDown: fingersDown)
+        }
     }
 
     func testWithNothingSeenTheModelStands() {
@@ -80,14 +87,28 @@ final class ScreenCorrectionTests: XCTestCase {
         }
     }
 
-    /// The row left at rest, sent once, while the model closes: once the model is over 3pt off it the labels stay
-    /// where they are, never stepping back.
+    /// The row left at rest, sent once, while the model closes: once the model was over 3pt off it 25ms back, the
+    /// labels stay where they are, never stepping back.
     func testARowAtRestWhileTheModelClosesHoldsTheLabelsWhereTheyAre() {
         heldAtRest()
 
-        XCTAssertEqual(Array(drawn.prefix(4)), [0, 1, 2, 3], "the model, until it is over 3pt off")
-        for place in drawn.dropFirst(4) { XCTAssertEqual(place, 3, accuracy: 1e-6) }
+        XCTAssertEqual(Array(drawn[closeStart..<closeStart + 4]), [0, 2, 4, 6], "the model, until it was 3pt off")
+        for place in drawn.dropFirst(closeStart + 4) { XCTAssertEqual(place, 6, accuracy: 1e-6) }
         XCTAssertTrue(correction.held)
+    }
+
+    /// A close the row follows, the model two frames past the screen's last frame and 6pt off rest before the row's
+    /// first move comes: set against the screen when it showed, the model agrees throughout, and stands.
+    func testAModelAheadOfTheScreensLastFrameIsNoHold() {
+        run(0, model: 0, screen: 0, closing: false)
+        for index in 1..<closeStart { run(index, model: 0, closing: false) }
+        for index in closeStart..<closeStart + 15 {
+            let screen = CGFloat(3 * (index - closeStart - 2))
+            let outcome = run(index, model: CGFloat(3 * (index - closeStart)), screen: screen > 0 ? screen : nil,
+                              fingersDown: true)
+            XCTAssertEqual(outcome, .model, "frame \(index)")
+        }
+        XCTAssertFalse(correction.held)
     }
 
     /// An open coming to rest behind the row is no close: nothing is held.
@@ -113,31 +134,46 @@ final class ScreenCorrectionTests: XCTestCase {
         }
     }
 
-    /// An untracked close: held at rest, then, the fingers up, the screen shows the row 8.2pt up. The close the host
-    /// plays from rest is replayed from rest, released so it showed 8.2pt up when that frame was shown.
+    /// An untracked close: held at rest, then, the fingers up, the screen shows the row 8.2pt up, the model 16pt then.
+    /// The close the host plays from rest is replayed from rest, released so it showed 8.2pt up when that frame was
+    /// shown.
     func testAHeldCloseThatStartsMovingIsReplayedFromWhenItStarted() throws {
         heldAtRest(fingersDown: false)
 
-        guard case .replay(let close) = run(10, model: 10, screen: 8.2) else { return XCTFail("no replay: \(outcome)") }
+        guard case .replay(let close) = run(30, model: 20, screen: 8.2) else { return XCTFail("no replay: \(outcome)") }
         XCTAssertEqual(close.timing, WindowManagerMotion.closeFromRest)
         XCTAssertEqual(close.from, 0)
         XCTAssertEqual(close.to, 1)
-        XCTAssertEqual(close.retraction(at: time(10) - frame) * travel, 8.2, accuracy: 0.05)
+        XCTAssertEqual(close.retraction(at: time(30) - frame) * travel, 8.2, accuracy: 0.05)
     }
 
     /// The first picture after the hold already 30pt up, as WindowManager drew nothing for 100-125ms of three
-    /// untracked closes: released well before that frame.
+    /// untracked closes, the model at 40pt then: released well before that frame.
     func testACloseFirstSeenFarUpIsReleasedFarBack() throws {
         heldAtRest(fingersDown: false)
+        run(30, model: 40)
+        run(31, model: 41)
 
-        guard case .replay(let close) = run(10, model: 10, screen: 30) else { return XCTFail("no replay: \(outcome)") }
-        let shown = time(10) - frame
+        guard case .replay(let close) = run(32, model: 42, screen: 30) else { return XCTFail("no replay: \(outcome)") }
+        let shown = time(32) - frame
         XCTAssertEqual(close.retraction(at: shown) * travel, 30, accuracy: 0.1)
         XCTAssertGreaterThan(shown - close.reference, 0.09, "the spring reaches 30pt 95ms after its release")
     }
 
-    /// The stream's first frame late, the model already 20pt off when it shows the row at rest: the labels are held
-    /// there, and, higher than the replay starts, wait for it rather than step back.
+    /// A frame the finder can't read straight after the hold, as WindowManager drew the row first 30-35pt up where only
+    /// the band's edge shows, and not in every frame: the row is past where the captions read, and the close is
+    /// replayed to reach that when the frame was shown.
+    func testAFrameThatCantBeReadAfterAHoldIsTheRowGonePastItsCaptions() throws {
+        heldAtRest(fingersDown: false)
+
+        guard case .replay(let close) = run(30, model: 20, screen: .some(nil)) else {
+            return XCTFail("no replay: \(outcome)")
+        }
+        XCTAssertEqual(close.retraction(at: time(30) - frame) * travel, NamesRowFinder.captionsReadTo, accuracy: 0.1)
+    }
+
+    /// The stream's first frame late, the model already 16pt off when it showed the row at rest: the labels are held
+    /// at 20pt, and, higher than the replay starts, wait for it rather than step back.
     func testLabelsHeldAboveTheReplayWaitForIt() throws {
         for index in 0..<6 { run(index, model: CGFloat(4 * index)) }
         run(6, model: 21, screen: 0)
@@ -156,31 +192,40 @@ final class ScreenCorrectionTests: XCTestCase {
     /// longer closing goes back to the model at once.
     func testTheReplayStandsUntilTheMotionIsNoLongerAClose() throws {
         heldAtRest(fingersDown: false)
-        guard case .replay(let close) = run(10, model: 10, screen: 8.2) else { return XCTFail("no replay") }
+        guard case .replay(let close) = run(30, model: 20, screen: 8.2) else { return XCTFail("no replay") }
 
-        XCTAssertEqual(run(11, model: 40, screen: 3), .replay(close))
-        XCTAssertEqual(run(12, model: 44), .replay(close))
-        XCTAssertEqual(run(13, model: 44, screen: .some(nil)), .replay(close))
-        XCTAssertEqual(run(14, model: 30, closing: false), .model, "the model's at once")
+        XCTAssertEqual(run(31, model: 40, screen: 3), .replay(close))
+        XCTAssertEqual(run(32, model: 44), .replay(close))
+        XCTAssertEqual(run(33, model: 44, screen: .some(nil)), .replay(close))
+        XCTAssertEqual(run(34, model: 30, closing: false), .model, "the model's at once")
     }
 
-    /// The fingers down, the row leaving rest with the model under 8pt past it is the row taking the fingers: no
-    /// replay, and, agreeing, the labels go back onto the model at once.
+    /// The row leaving rest within 3pt of where the model was then, its rest over 250ms before: the row taking the
+    /// fingers, no replay. Moving from the rest still kept, it agrees, and the labels go back onto the model at once.
+    func testTheRowLeavingRestWithTheModelIsNoReplay() {
+        for fingersDown in [true, false] {
+            correction = ScreenCorrection(travel: travel, close: WindowManagerMotion.closeFromRest)
+            heldAtRest(fingersDown: fingersDown)
+
+            XCTAssertEqual(run(30, model: 20, screen: 14, fingersDown: fingersDown), .model)
+            XCTAssertNil(correction.replay)
+            XCTAssertFalse(correction.held)
+        }
+    }
+
+    /// The fingers down, the row leaving rest 4pt behind where the model was then: under 8pt, so no replay.
     func testWithTheFingersDownTheRowLeavingRestNearTheModelIsNoReplay() {
         heldAtRest()
 
-        XCTAssertEqual(run(10, model: 10, screen: 6, fingersDown: true), .model)
+        run(30, model: 20, screen: 12, fingersDown: true)
         XCTAssertNil(correction.replay)
-        XCTAssertFalse(correction.held)
     }
 
     /// The fingers down, the model 8pt or more past the row as it leaves rest: WindowManager's own close, replayed.
     func testWithTheFingersDownTheRowLeavingRestFarBehindTheModelIsReplayed() {
-        run(0, model: 0, screen: 0, fingersDown: true)
-        for index in 1...9 { run(index, model: CGFloat(2 * index), fingersDown: true) }
-        XCTAssertTrue(correction.held)
+        heldAtRest()
 
-        guard case .replay = run(10, model: 20, screen: 2, fingersDown: true) else {
+        guard case .replay = run(30, model: 20, screen: 2, fingersDown: true) else {
             return XCTFail("no replay: \(outcome)")
         }
     }
@@ -236,40 +281,29 @@ final class ScreenCorrectionTests: XCTestCase {
         }
     }
 
-    /// A frame the finder couldn't read stands for nothing: the labels held go back towards the model, its 1pt a
-    /// frame and 4pt more.
-    func testAFrameThatCantBeReadEndsAHold() {
-        heldAtRest()
-
-        run(10, model: 10, screen: .some(nil))
-
-        XCTAssertEqual(drawn.last ?? 0, 8, accuracy: 1e-6)
-        XCTAssertFalse(correction.held)
-    }
-
     /// A stream that stops sending after showing the row at rest: once the fingers are up, the hold lasts 150ms after
     /// the lift, then the close from rest is replayed from then, not backdated, rather than the labels held to the end.
     func testARowStillAtRestOnceTheHoldRunsOutHasTheCloseReplayedFromThen() throws {
         heldAtRest()
-        var index = 10
-        while correction.replay == nil, index < 40 {
-            run(index, model: CGFloat(index), releasedAt: 10)
+        var index = 30
+        while correction.replay == nil, index < 60 {
+            run(index, model: CGFloat(2 * (index - closeStart)), releasedAt: 30)
             index += 1
         }
 
         let close = try XCTUnwrap(correction.replay)
         let replayed = time(index - 1)
         XCTAssertEqual(close.reference, replayed)
-        XCTAssertGreaterThan(replayed - time(10), ScreenCorrection.holdFor)
-        XCTAssertLessThanOrEqual(replayed - time(10), ScreenCorrection.holdFor + frame)
-        for place in drawn.dropLast() { XCTAssertLessThanOrEqual(place, 3 + 1e-6, "held until then") }
+        XCTAssertGreaterThan(replayed - time(30), ScreenCorrection.holdFor)
+        XCTAssertLessThanOrEqual(replayed - time(30), ScreenCorrection.holdFor + frame)
+        for place in drawn.dropLast() { XCTAssertLessThanOrEqual(place, 6 + 1e-6, "held until then") }
         XCTAssertEqual(close.from, 0)
         XCTAssertEqual(close.timing, WindowManagerMotion.closeFromRest)
     }
 
     /// While the fingers are down the hold stands as long as the row shows at rest.
     func testWithTheFingersDownAHoldAtRestStands() {
-        heldAtRest(through: 60)
+        heldAtRest(frames: 60)
 
         XCTAssertTrue(correction.held)
         XCTAssertNil(correction.replay)
@@ -279,10 +313,10 @@ final class ScreenCorrectionTests: XCTestCase {
     /// stands, the labels are held, and replayed once the row shows the close begun.
     func testARowAtRestForTwoSecondsStillHoldsAnUntrackedClose() {
         run(0, model: 0, screen: 0, closing: false)
-        for index in 120...130 { run(index, model: CGFloat(index - 120), fingersDown: true) }
+        for index in 120...130 { run(index, model: CGFloat(3 * (index - 120)), fingersDown: true) }
         XCTAssertTrue(correction.held)
 
-        guard case .replay = run(131, model: 11, screen: 8.2) else { return XCTFail("no replay: \(outcome)") }
+        guard case .replay = run(131, model: 33, screen: 8.2) else { return XCTFail("no replay: \(outcome)") }
     }
 
     /// The close, released from rest so it reaches the sighting when it was shown.

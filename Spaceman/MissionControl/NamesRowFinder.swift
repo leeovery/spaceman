@@ -68,6 +68,8 @@ struct NamesRowFinder {
     static let restingBottom = 28.0
     /// The lowest the captions' bottom is read from: higher, too little of them shows.
     static let lowestBottom = 2.0
+    /// How far up the captions are read, in points: further up only the band's edge shows, where it can be read.
+    static let captionsReadTo = CGFloat(restingBottom - lowestBottom)
     /// The band's bottom edge at rest (section 1).
     static let restingEdge = 40.5
     /// How many rows down the band's edge is looked for once the captions have gone: where it is, 22pt or less.
