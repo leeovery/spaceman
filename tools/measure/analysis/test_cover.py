@@ -1112,6 +1112,39 @@ class Phases(unittest.TestCase):
         phases = self.phases([(10.0, 'bar closed'), (11.0, self.names), (11.3, self.thumbnails)])
         self.assertEqual([phases.at(t) for t in (11.1, 11.25, 11.4)], ['open', 'grow', 'grow'])
 
+    def test_a_slow_close_swipe_is_the_close_until_its_finish_has_ended(self):
+        phases = self.phases([
+            (10.0, 'bar closed'), (11.0, self.names),
+            (13.0, 'swipe began 0.01 motion 2 hid 23'), (13.05, 'bar closed'),
+            (13.3, 'swipe changed 0.2 motion 2 hid 23'), (13.7, 'swipe ended 0.5 motion 2 hid 23'),
+        ])
+        self.assertEqual([phases.span_at(t) for t in (12.9, 13.02, 13.6, 14.05)],
+                         [('rest', None), ('close', 13.0), ('close', 13.0), ('close', 13.0)])
+        self.assertEqual(phases.at(14.15), 'closed')
+
+    def test_a_slow_open_swipe_is_the_open_while_its_fingers_are_down(self):
+        phases = self.phases([
+            (10.0, 'bar closed'),
+            (11.0, 'swipe began -0.01 motion 2 hid 23'), (11.03, self.names),
+            (11.5, 'swipe changed -0.3 motion 2 hid 23'), (12.0, 'swipe ended -0.6 motion 2 hid 23'),
+        ])
+        self.assertEqual([phases.span_at(t) for t in (11.02, 11.6, 12.35)],
+                         [('open', 11.0), ('open', 11.0), ('open', 11.0)])
+        self.assertEqual([phases.at(t) for t in (10.9, 12.45)], ['closed', 'rest'])
+
+    def test_a_swipe_begun_during_anothers_finish_takes_the_phase_and_sideways_swipes_none(self):
+        phases = self.phases([
+            (10.0, 'bar closed'), (11.0, self.names),
+            (13.0, 'swipe began 0.01 motion 2 hid 23'), (13.02, 'bar closed'),
+            (13.1, 'swipe ended 0.3 motion 2 hid 23'),
+            (13.3, 'swipe began -0.01 motion 2 hid 23'), (13.33, self.names),
+            (13.4, 'swipe ended -0.3 motion 2 hid 23'),
+            (16.0, 'swipe began 0.01 motion 1 hid 23'), (16.2, 'swipe ended 0.3 motion 1 hid 23'),
+        ])
+        self.assertEqual(phases.span_at(13.2), ('close', 13.0))
+        self.assertEqual(phases.span_at(13.35), ('open', 13.3))
+        self.assertEqual(phases.at(16.1), 'rest')
+
     def test_captions_are_looked_for_down_to_the_band_ax_reported_last(self):
         self.assertEqual(self.session.limit(12.0, 'rest'), cover.NAMES_LIMIT_PT)
         self.assertEqual(self.session.limit(14.5, 'hover'), cover.THUMBS_LIMIT_PT)

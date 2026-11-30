@@ -128,6 +128,8 @@ def down_samples(s, lag, use='band'):
 
 
 def fit_down(group, use='band', free_intercept=False):
+    """The best fit of the line over the lags tried; None where no lag has a frame with the fingers down, as a fast
+    close's may not: the bar doesn't move until after its lift."""
     best = None
     for lag in np.arange(0.0, 0.2001, 0.002):
         P, V = [], []
@@ -135,6 +137,8 @@ def fit_down(group, use='band', free_intercept=False):
             for p, v in down_samples(s, lag, use):
                 P.append(p)
                 V.append(v)
+        if not V:
+            continue
         P, V = np.array(P), np.array(V)
         x = (1 - P) if group[0]['open'] else P  # offset = -G x (+ c)
         if free_intercept:
@@ -154,6 +158,10 @@ for kind, group in (('opens', [s for s in swipes if s['open']]), ('closes', [s f
     for use in ('band', 'cap'):
         for free in (False, True):
             f = fit_down(group, use, free)
+            if f is None:
+                print(f'- {kind}, {"band edge" if use == "band" else "caption baseline"}: no frames with the fingers '
+                      f'down')
+                continue
             line = (f'{kind}, {"band edge" if use == "band" else "caption baseline"}: lag {f["lag"] * 1000:.0f}ms, '
                     f'travel G {f["gain"]:.2f}pt')
             if free:
@@ -162,13 +170,18 @@ for kind, group in (('opens', [s for s in swipes if s['open']]), ('closes', [s f
     # each swipe alone, band, through the rest place
     for s in group:
         f = fit_down([s])
+        if f is None:
+            print(f'  - swipe at {s["began"]:.3f} alone: no frames with the fingers down')
+            continue
         print(f'  - swipe at {s["began"]:.3f} alone: lag {f["lag"] * 1000:.0f}ms, G {f["gain"]:.2f}, '
               f'rms {f["rms"]:.2f} on {f["n"]}')
     # lag profile, pooled
     prof = []
     for lag in (0, 0.017, 0.033, 0.05, 0.067, 0.083, 0.1, 0.133):
-        P, V = zip(*[sv for s in group for sv in down_samples(s, lag)])
-        P, V = np.array(P), np.array(V)
+        samples = [sv for s in group for sv in down_samples(s, lag)]
+        if not samples:
+            continue
+        P, V = (np.array(v) for v in zip(*samples))
         x = (1 - P) if group[0]['open'] else P
         g = float(-(x @ V) / (x @ x))
         prof.append(f'{lag * 1000:.0f}ms {np.sqrt(np.mean((-g * x - V) ** 2)):.2f}')

@@ -675,7 +675,8 @@ The lead is the 6–8ms above, plus the model's own 0.2–1.1pt.
   y 0–8), and their cut centres move apart. The label is 1.3pt ahead of the row (the lead above) and 2.3pt at the
   hold at the lift. It reads 0.5–2.2pt below its place.
 - **The fix for both is cover.py's:** while a swipe's fingers are down, and until its finish has had time to end,
-  the phase is the swipe's, judged in motion.
+  the phase is the swipe's, judged in motion. cover.py now does so: from the fingers down to 0.4s after the lift,
+  run on to the end of the open or close AX reports during it.
 
 ## 8. The open without a swipe
 
