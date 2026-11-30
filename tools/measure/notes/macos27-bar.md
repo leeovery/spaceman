@@ -4,6 +4,9 @@ Measured on 2026-11-28 from two filmed runs on macOS 27 (Darwin 27.2): `runs/r1`
 16, plus the entry log of `runs/e2`. All from `native.mov`. Every number is in points, y down from the top of the
 main display (2560x1440pt at 2x), and every AX position is a button's centre.
 
+Sections 7 and 8 were added on 2026-11-30 from `runs/swipe1` (a `film27 --watch` film of the owner's own trackpad
+swipes, 16 desktops, Spaceman 2.1.0 running) and from the opens in r1, r2, e2 and `runs/probe`.
+
 The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "Measured" means read from pixels.
 "Inferred" is marked as such.
 
@@ -31,6 +34,17 @@ The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "
   - At 15 nothing moves, unless the strip was off centre: entered at x 600, it slides back after the pointer leaves.
 - **The films drop or repeat frames in every fast motion.** Of the frames in a motion, 10-25% showed what belonged a
   refresh earlier or later. Each fit below is given on the on-time frames, with the error on all of them alongside.
+- **A swipe moves the names row in proportion to its progress, as on 26** (section 7). Its offset from rest is
+  −44·(1 − |p|) while opening and −44·|p| while closing, 44–60ms behind the progress events. The 44pt travel is the
+  band's 40.5pt and 3.5pt more: the bar starts 44pt above rest, so nothing shows until |p| reaches about 0.12.
+- **After the fingers lift, the bar finishes on a spring.** Critically damped, ω ≈ 23/s, released at rest from
+  wherever the bar is at the lift, with no delay. It settles about 290ms after the lift, whatever the distance left
+  or the finger's speed. All 7 swipes finished the way they were going; none snapped back.
+- **The keyboard open is the same spring** (section 8), from 44pt above rest, released about 10ms after 1508. The
+  bar first shows 31–62ms after 1508, already at −35, and rests 298–329ms after it. The close from the names row
+  fits the same spring as well as section 4's curve.
+- **1508 comes at the start of every open and close**, within 5ms of AX's jump, and again about 13ms after the
+  lift of a swipe that closes.
 
 ## 1. Resting geometry
 
@@ -367,6 +381,29 @@ fixed at 44pt:
 - **Click and Escape run the same motion.** Fitted alone, r2's click and Escape closes gave the same curve to
   three decimals: 219–221ms, (0.238, 0.006, 0.28, 0.92), travel 44pt.
 
+**Checked on 2026-11-30** (`keyboard.py`): r1, r2, e2 and probe hold 5 closes from a resting names row: r1's and r2's
+click and Escape, which the fit above was made on, and probe's Escape (Ctrl+Up open, Escape at 80094.757), which is
+new. e2's closes are all from the thumbnails.
+
+| close | AX `bar closed` after the input | 1508 against AX | the fit above: rms / worst, pt |
+|---|---|---|---|
+| r1, click | +64ms | not logged | 2.03 / 3.02 |
+| r1, Escape | +112ms | not logged | 1.36 / 2.20 |
+| r2, click | +60ms | not logged | 1.25 / 1.95 |
+| r2, Escape | +107ms | not logged | 0.18 / 0.41 |
+| probe, Escape | +123ms | **+1.7ms** | 1.29 / 1.89 |
+
+- **The fit holds on the new close.** probe's Escape, fitted alone (`closes.py runs/probe`), gives 20ms after AX,
+  219ms, (0.238, 0.004, 0.282, 0.924), travel 44pt, rms 0.06: r2's curve to the third decimal.
+- **1508 is AX's `bar closed`, on the window server's clock.** It came 1.7ms after the AX sample; AX is sampled
+  every 10ms, so the two are one moment. Time the close from 1508: the bar starts about 20ms after it.
+- **The 5 pooled**, travel 44: 19ms after AX, 261ms, (0.251, 0.010, 0.238, 1.025), rms 1.35, worst 2.77 on 48.
+- **It is also the open's spring** (section 8): a critically damped spring from rest at 0 towards −44, ω 24.75/s,
+  released 30ms after AX, fits these closes with rms 1.38, worst 2.73: as well as the curve.
+- **probe's Escape from the thumbnails was odd:** AX reported `bar closed` 332ms after the key (120–143ms in r1
+  and r2), and 1508 came 434ms after that. It is one close, 14ms after the probe's AX record; nothing is concluded
+  from it.
+
 **The thumbnails: no fit is good enough to use.**
 
 - **The start:** the first moved frame comes 31–61ms after AX `bar closed` in 7 of the 8 closes, and 99ms in one.
@@ -423,10 +460,10 @@ Measured on 3 leaves a run.
   - The right edge is the names caption's until about +250ms after the pointer: 7.5–9pt wider than the thumbnail
     caption's.
   - Vertically, the ink box is 12.5pt tall until the swap, then 11.5pt.
-- **The opening:** the names row slides down from above the screen, without fading. The r1 warm-up, opened with
-  `open -a "Mission Control"` at 2240.992, shows it: nothing in frame 38 (2241.110), part of the row in frames
-  39–40, and the row at rest by frame 41 (2241.177). That is 118–185ms after the open command, and 62–129ms after AX
-  first reported the bar (2241.048). This was not measured further. A film of a few opens would give its curve.
+- **The opening:** the names row slides down from above the screen, without fading. Section 8 measures it on 23
+  opens. (Corrected on 2026-11-30: this said the r1 warm-up's row was at rest 62–129ms after AX. That open never
+  reached rest: film27 pressed Escape 11ms after AX reported the bar, so the close cut it short. An open left alone
+  takes about 300ms.)
 - **The film's timing:**
   - About one frame in five during a fast motion repeats the frame before it, or arrives a refresh off. One layer
     (band, pictures or captions) can update while another doesn't.
@@ -437,13 +474,174 @@ Measured on 3 leaves a run.
     - The second falls in the rest before the click close, and touches no motion.
 - **The pointer's own picture:** the films show the cursor. Captions under it were left out of every fit.
 
+## 7. The trackpad swipe (swipe1)
+
+`runs/swipe1` films 30s of the owner's own three-finger swipes, with every dock-swipe event logged on the films'
+clock (`swipe <phase> <progress>`): 4 opens and 3 closes, all from rest, all on the names row at 16 desktops.
+
+The names row's place is read in every native frame two ways (`mc27.names_row_offset`): the band's bottom edge in a
+strip with no caption or menu bar item (x 400–540), which shows from about 1.5pt of band on screen; and the
+baseline of the Desktop 1 and 2 captions, once on screen. Both are given as the offset from rest, negative above it.
+The two agree to 0.3–0.8pt while the row moves, the captions a little behind the band. Progress is the event's,
+interpolated between events.
+
+| swipe | began | lift after | \|p\| at lift | its speed then, \|p\|/s | AX after began | 1508 after began |
+|---|---|---|---|---|---|---|
+| 1 open | 168278.821 | 167ms | 0.302 | 2.26 | bar open, +26ms | +30ms |
+| 2 close | 168279.787 | 451ms | 0.370 | 1.79 | bar closed, +20ms | +35ms, and +464ms (lift +13ms) |
+| 3 open | 168281.321 | 301ms | 0.337 | 1.15 | bar open, +27ms | +34ms |
+| 4 close | 168283.021 | 600ms | 0.432 | 2.21 | bar closed, +27ms | +34ms |
+| 5 open | 168284.954 | 2385ms | 0.744 | 0.23 | bar open, +34ms | not logged |
+| 6 close | 168288.320 | 601ms | 0.390 | 3.70 | bar closed, +17ms | not logged |
+| 7 open | 168289.770 | 851ms | 0.446 | 1.94 | bar open, +27ms | not logged |
+
+The speed is over the last 50ms before the lift. Swipe 7's lift came 75ms before the films stopped, so only its
+first 4 frames after the lift are on film.
+
+### With the fingers down: proportional, as on 26
+
+- **The offset is a straight line in progress,** through rest and through 44pt above it:
+  - opening: offset = −G·(1 − |p(t − L)|);
+  - closing: offset = −G·|p(t − L)|.
+- **The fits** (`swipes.py`), on every frame from the bar's first showing to the lift:
+
+  | | lag L | travel G | frames | rms / worst, pt |
+  |---|---|---|---|---|
+  | opens, band edge | 44ms | 45.1 | 144 | 0.88 / 3.67 |
+  | opens, caption baseline | 44ms | 43.9 | 52 | 0.36 / 1.15 |
+  | closes, band edge | 60ms | 45.8 | 83 | 0.75 / 4.66 |
+  | closes, caption baseline | 60ms | 44.3 | 83 | 0.75 / 4.56 |
+
+- **The line goes through rest.** Fitted with its intercept free too, it lands within 0.3–0.8pt of rest, and the
+  rms barely moves (0.88 to 0.88 on the opens' band).
+- **The lag is 45–60ms.** Refitting G at each lag, the rms is least between 50 and 67ms: opens 1.67 at 0ms, 1.02 at
+  50ms, 0.96 at 67ms, 2.06 at 83ms; closes 1.59 at 0ms, 0.91 at 50ms, 1.17 at 67ms. It counts from when the event
+  tap got the event to when the frame reached the screen.
+- **The gain is 44pt for a whole unit of progress**, with the travel 44pt, the same as the close's in section 4:
+  the bar is fully off the screen, 3.5pt above its band's height, at progress 0 of an open or 1 of a close.
+- **Nothing shows at the start of an open.** At |p| below about 0.12, the band is less than 1.5pt on screen. That
+  looks like a dead zone, but it is the line: the bar starts 44pt up, and only its bottom 40.5pt can show.
+- **Swipe 5, a slow open,** shows the line most plainly (frames at about 0.2 progress a second, so the lag adds
+  little):
+
+  | \|p\| | 0.14 | 0.20 | 0.30 | 0.40 | 0.50 | 0.61 | 0.74 |
+  |---|---|---|---|---|---|---|---|
+  | offset, measured | −38.5 | −36.0 | −31.5 | −26.9 | −23.0 | −18.0 | −11.8 |
+  | −45.1·(1 − \|p\|) | −38.8 | −35.9 | −31.5 | −26.9 | −22.6 | −17.6 | −11.7 |
+
+- **The bar holds when the fingers hold.** In swipe 7 the progress stayed at 0.149 for 400ms and the band stayed at
+  −38.0 throughout; in swipe 6 it stayed at 0.127 for 200ms and the band at −5.65. No drift, no smoothing beyond the
+  lag.
+- **It is drawn on a coarser grid than the film.** During the slow swipe the offset moves in steps of about 0.5pt,
+  and some frames repeat the one before.
+
+### After the fingers lift: a spring from wherever the bar is
+
+- **Every swipe finished the way it was going.** The 4 opens went on to rest, the 3 closes off the top. None snapped
+  back, from lifts at |p| 0.30 to 0.74 and speeds of 0.23 to 3.70 a second. So these films can't say where the
+  threshold lies.
+- **It moves on a critically damped spring, released at rest from the bar's place on screen at the lift.** Pooled
+  over all 7 swipes: ω 23.0/s, delay 0ms after the `ended` event, rms 1.07, worst 2.81 on 79 samples. The bar comes
+  within 1% of its end 289ms after the lift.
+  - Damping set free gives 0.95 and the same rms.
+  - The opens alone: ω 24.25/s, rms 0.91. The closes alone: ω 22.25/s, rms 1.19.
+  - Each swipe alone: ω 19.75–25.25/s, delay −6 to +10ms.
+- **Distance and speed don't change it.** The swipes left from 7.5 to 39pt to go and lifted at 0.23 to 3.70 progress a
+  second; their own ω spread over 20–25 without following either. The bar's speed in its first 45ms after the lift
+  (0.06–0.27pt/ms) is 1.5–6.4 times the finger's just before it (G times its progress speed): the finger's speed does
+  not carry into the spring.
+- **The lag is dropped at the lift.** The spring starts at once from where the screen shows the bar, which is the
+  progress of about 50ms before. The finger's travel in those last 50ms is never shown.
+- **Fitted as curves instead** (delay, duration, cubic Bézier from the lift, each from its own start):
+  - opens pooled: 24ms, 263ms, (0.241, 1.231, 1.000, 0.885), rms 0.52, worst 1.47 on 49 of 51;
+  - closes pooled, the end fixed at −44 (off the film from −39): 1ms, 255ms, (0.434, 0.569, 0.282, 0.882), rms 1.04,
+    worst 2.17 on 28.
+  - Single swipes range from 184 to 320ms and their curves differ. The spring is the one model that fits them all.
+- **The opens reached rest 244–312ms after the lift** (295–312ms from 35–39pt out, 244ms from 11.8pt out).
+
+### AX and 1508 against the swipe
+
+- **AX jumps to the end at the start.** It reported the open bar 26–34ms after each open began, and `bar closed`
+  17–27ms after each close began: before the bar had moved, and long before the lift.
+- **1508 fires 30–35ms after each swipe begins**, open or close, a few ms after AX's jump.
+- **A close fires 1508 again at its lift.** Swipe 2's came 13ms after its `ended` event. Only the first 5 events of a
+  type are logged; the counts line gives 10 for the run, which is the 7 starts and one at each of the 3 closes'
+  lifts (inferred). The opens' lifts fire none: swipes 1 and 3 ended while 1508 was still logged one by one, and
+  none came.
+- **So neither AX nor 1508 says where the bar is during a swipe.** Both say what the swipe will do, at its start.
+  The progress events are the only measure while the fingers are down, and the lift is the only signal for the
+  spring.
+
+### What Spaceman 2.1.0's labels did (`swipe_labels.py`)
+
+The baseline before the labels follow the swipe: Desktop 1's plate in `labels.mov`, against the native row.
+
+- **Open (swipe 3):** no label while the fingers were down, nor for 61ms after the lift.
+  - At +362ms the plate appeared at its resting place (y 10.5–30.5), 22% opaque, with the native row still 24.4pt
+    above rest.
+  - It faded in over about 250ms: 0.22, 0.36, 0.51, 0.62, 0.71, 0.79, 0.84, 0.89 and 0.96 opaque by +512ms, and
+    1.0 at +629ms, without moving.
+  - The native row slid in under it, reaching rest at +595ms. So the plate sat half-transparent below captions
+    that hadn't arrived for 150ms, then over captions sliding into it.
+  - Swipe 1 did the same: the plate appeared 62ms after the lift. Swipe 7: 61ms after the lift. Swipe 5, the slow
+    one, showed it at +1846ms, 539ms before the lift, about 130ms after the progress passed 0.5.
+- **Close (swipe 4):** the plate stayed at rest and fully opaque while the native row had already started up
+  (−0.8pt at +62 and +79ms). At +95ms (|p| 0.078) it was gone in one frame, with no fade. The native captions then
+  rose bare until they left the screen at about +680ms. Swipes 2 and 6 cut their plates at +96 and +113ms.
+
+## 8. The open without a swipe
+
+Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16
+desktops). All are film27's `open -a "Mission Control"` but one, probe's Ctrl+Up. The warm-ups of r1 and r2 are
+left out: Escape came 11ms after AX's first open bar, before the bar could rest.
+
+- **Every open is the same motion,** frame for frame, whatever the desktop count or the way it was opened. Each
+  first shows the band at −34.9 (−29.0 in 3 of them, a frame later on the same curve), then, a frame about 17ms
+  apart, roughly: −29.0, −22.0, −17.5, −12.4, −6.6, −5.4, −3.5, −2.5, −1.7, −1.2, −0.5, 0. The tail moves in half
+  points.
+- **1508 and AX are one moment.** probe logged both: 1508 4.1ms before AX's first open bar for `open -a`, 0.5ms after
+  it for Ctrl+Up. r1, r2 and e2 log no window-server events, so their opens are timed from AX, which stands in for
+  1508 to within its 10ms sampling.
+- **The input reaches AX** 39ms after Ctrl+Up, and 56–87ms after `open -a`.
+- **The bar first shows 31–62ms after 1508,** already at −35 (its top 5.6pt of band), and **rests 298–329ms after
+  it**.
+
+Fits, the 23 opens pooled, on the band edge from 44pt above rest to rest. The start lies off the screen: the first
+9pt of the motion, from −44 to −35, are never filmed.
+
+| model | timed from | parameters | samples | rms / worst, pt |
+|---|---|---|---|---|
+| critically damped spring | 1508 (AX) | ω 24.00/s, released 10ms after | 297 | 2.03 / 6.55 |
+| spring, damping free | 1508 (AX) | ω 22.50/s, damping 0.95, released 8ms after | 297 | 2.02 / 6.42 |
+| delay + duration + Bézier | 1508 (AX) | −65ms, 419ms, (0.557, 0.138, 0.092, 1.037) | 273 of 297 | 1.40 / 4.09 (1.95 / 6.45 on all) |
+| the same, caption baseline | 1508 (AX) | −116ms, 643ms, (0.588, 0.723, 0.102, 1.057) | 243 of 274 | 0.86 / 2.61 (1.40 / 4.96) |
+| critically damped spring | the command | ω 22.50/s, released 74ms after | 297 | 3.02 / 12.75 |
+| delay + duration + Bézier | the command | −17ms, 463ms, (0.592, 0.210, 0.126, 1.056) | 254 of 297 | 1.54 / 4.05 (2.87 / 12.94) |
+
+- **Time it from 1508.** The command reaches AX 39–87ms later, depending on how it was sent, and the fits from the
+  command are worse for it.
+- **The spring is the swipe's.** ω 24/s from 1508 against 23/s after a swipe's lift, and the close from the names
+  row fits 24.75/s (section 4). One critically damped spring, ω about 23–25/s, released at rest from wherever the
+  bar is, covers the keyboard open, the names row's close, and the end of every swipe.
+- **The Bézier's negative delay is real:** it puts the curve's start 65ms before 1508, at −44, to reach −35 by the
+  first frame. Its start is a fiction of the fit, since the bar is off the screen there. Neither model is pinned
+  down above −35.
+- **The worst errors are frames a refresh off**, as in every fast motion in these films: 6pt is the bar's travel in
+  a refresh at its fastest.
+
 ## What these films can't answer
 
 - **The thumbnails' close at full length.** The bar leaves the film, or goes under the menu bar, within about 6
   frames, so the fits above leave the end free. A film of the top 300pt, or a close with the menu bar hidden, would
   show the whole curve.
-- **The open from the keyboard or a hot corner.** Neither film has one. Film 5 or more opens from rest, with Ctrl+Up
-  and with `open -a`.
+- **The open from a hot corner.** The keyboard and `open -a` opens are measured (section 8); no film has a hot
+  corner's.
+- **When a swipe snaps back.** All 7 swipes in swipe1 finished the way they were going (section 7). A film of short,
+  slow swipes let go at |p| 0.05–0.3, and of swipes reversed before the lift, would show where the threshold lies,
+  whether speed moves it, and whether the snap back is the same spring.
+- **A swipe from the thumbnails, or at 15 desktops.** swipe1's are all from the names row at 16.
+- **The first 9pt of an open.** The bar starts 44pt above rest and shows from 35 (keyboard) or 39 (swipe). The
+  44pt is the fingers-down line's, not filmed.
 - **Whether the 15-desktop AX spread is fixed or depends on the entry point.** Entry 600 showed the same 0.5pt a
   desktop. A film entered at 300, 900, 1700 and 2300 at 15 desktops would settle it.
 - **The hovered caption's own timing at 16** against the pointer crossing a picture's edge. It changes in one frame;
@@ -468,11 +666,16 @@ $PY tools/measure/analysis/magnify.py runs/r2 thumbs.csv        # section 3
 $PY tools/measure/analysis/closes.py runs/r1 > closes_r1.txt    # section 4, frame by frame
 $PY tools/measure/analysis/closes_fixed.py "names row" 44 closes_r1.txt closes_r2.txt   # section 4, pooled fits
 $PY tools/measure/analysis/leave.py runs/r1 thumbs.csv          # section 5
+$PY tools/measure/analysis/swipes.py runs/swipe1 [--frames]     # section 7: fingers down, the lift, AX and 1508
+$PY tools/measure/analysis/swipe_labels.py runs/swipe1 168281.321 168283.021   # section 7: Spaceman's labels
+$PY tools/measure/analysis/keyboard.py runs/r1 runs/r2 runs/e2 runs/probe     # sections 8 and 4's check
+$PY tools/measure/analysis/closes.py runs/probe                 # section 4's check, probe's Escape alone
 ```
 
 Helpers:
 
 - `mc27.py`: log parsing, the decode cache, detectors, and Bézier fitting. `fit_robust` refits without the frames a
-  refresh off and reports both fits.
+  refresh off and reports both fits. `names_row_offset` reads the names row's offset from rest in a frame, and
+  `spring` and `fit_spring` fit the damped spring of sections 7 and 8.
 - `crop.py`, `sheet.py` and `follow.py`: images for checking by eye.
 - `ax.py`: the AX layout at any uptime.
