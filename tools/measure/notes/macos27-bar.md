@@ -589,6 +589,94 @@ The baseline before the labels follow the swipe: Desktop 1's plate in `labels.mo
   (−0.8pt at +62 and +79ms). At +95ms (|p| 0.078) it was gone in one frame, with no fade. The native captions then
   rose bare until they left the screen at about +680ms. Swipes 2 and 6 cut their plates at +96 and +113ms.
 
+### The labels that follow the swipe, on fast swipes (`swipe_follow.py`, b2-watch1)
+
+`runs/b2-watch1` films 30s of the owner's swipes on the build that follows them (the lag and spring above): 11
+swipes at 16 desktops, 6 opens and 5 closes, 7 of them let go within 50–137ms of starting. At every refresh,
+`swipe_follow.py` reads the native row, Desktop 1's plate in labels.mov (its bottom edge; at rest 30.48pt), and
+the app's own model of where the plate should be: the trail at (t − L) with the fingers down, the measured spring
+from the trail at (lift − L) after. A **hold** is a refresh where a row stays put, to 0.1pt, while the model moves
+more than 1pt.
+
+| swipe | way | lift after | \|p\|/s at lift | after the lift: label − native, rms / worst, no holds | model − native |
+|---|---|---|---|---|---|
+| 1 | open | 137ms | 2.12 | 1.22 / 2.61 | 0.36 / 0.76 |
+| 3 | open | 937ms | 1.04 | 0.99 / 1.96 | 0.46 / 1.09 |
+| 5 | open | 285ms | 3.58 | 5.41 / 10.39 | 5.53 / 8.26 |
+| 7 | open | 83ms | 3.23 | 3.99 / 5.35 | 5.34 / 7.39 |
+| 9 | open | 85ms | 3.32 | 5.50 / 6.72 | 7.23 / 8.95 |
+| 4 | close | 687ms | 2.62 | 0.53 (1 refresh) | 1.10 |
+| 6 | close | 69ms | 2.23 | 0.92 / 1.22 | 2.57 / 3.39 |
+| 8 | close | 69ms | 2.83 | 1.20 / 1.77 | 2.03 / 3.22 |
+| 10 | close | 50ms | 3.38 | 2.58 / 3.21 | 0.44 / 0.94 |
+
+Swipe 2's close never showed the row with the fingers down, and 11's open ran past the films' end.
+
+- **The error is after the lift.** With the fingers down a fast swipe moves the row little: 44–60ms behind its
+  lift, a fast open has 4–14pt of band on screen and a fast close has risen 0–4pt. Where it shows, the label is
+  within 1.6pt of the row. The
+  fast opens' failures (177715.64, 177716.375) are 91 and 107ms after their lifts.
+- **The screen's lag doesn't grow with speed.** Each fingers-down frame turned back into the progress the line
+  gives for it: the lag has no trend with the progress's speed (correlation −0.25 opening, +0.28 closing over 31 and
+  32 frames); the 5 frames at 2 |p|/s or more lag 53–58ms. Swipe 3 alone refits to 42ms and G 44.7 on the band, as in
+  swipe1.
+- **Opens let go fast run on a stiffer spring.** From 55ms after the lift on, the three fast opens (3.2–3.6 |p|/s)
+  fit the measured spring at rms 5.54pt, worst 8.95. With ω free they fit 36.5/s, rms 1.02, worst 3.74; each alone
+  36.5, 36.5 and 36.75. The opens let go at 1.0–2.1 |p|/s fit 23.0–23.5, as in swipe1. Nothing between 2.1 and 3.2
+  was filmed, so whether ω steps or climbs between is open. Other readings fit worse:
+  - the measured ω released 38ms before the lift: rms 1.67;
+  - the finger's speed carried in: rms 4.30 (4 times it: 1.69, but the slow opens want none of it);
+  - from the finger's place at the lift rather than the screen's: 3.51, or 1.20 with ω 32.5.
+- **The closes keep about their ω.** Swipe 10, the fastest (3.38), fits 23.0, rms 0.71. Swipes 4, 6 and 8 fit
+  25.3–27 after holds, 2–3pt ahead of 22.25 for 100ms.
+- **WindowManager holds the row around the lift.** For 1–3 refreshes from about 25ms after the `ended` event
+  (−8 to +42ms), in 9 of the 10 swipes on film, then catches up: in swipe 5 the row stays at about −28 for 3
+  refreshes, then lands at −11.0. Swipe 2's close didn't move for its first 145ms, its lift included, then
+  jumped to −30. The labels move on through these, so for those refreshes they are 2–10pt ahead of the row. No
+  model follows a hold.
+- **Spaceman's own drawing is on time.** The labels fit the model 6–8ms early (rms 0.40 on 151 refreshes), the
+  same for fast and slow. film27's log has the time its tap got each event; the app uses each event's own
+  timestamp, which comes earlier. The lag and the spring's release in this section count from the log's times, so
+  the app runs those 6–8ms ahead: about 1pt at 150pt/s.
+- **Spaceman's own holds, at a close's lift.** The plate stayed put for 2–4 refreshes (swipe 4 from +42 to +75ms,
+  6 at +41 and +57, 2 at +76), in shown.mov as in labels.mov, while the native row moved on. In swipe 4 the
+  captions show 3.4–4.2pt out of their labels at 177714.275. The finish is a Core Animation slide, which the window
+  server draws only while Spaceman's tick changes the window. So these refreshes are ticks that didn't reach the
+  screen. The film can't say why. The app's motion recorder, its `drawn` lines, would tell.
+
+What would remove the fast swipes' error:
+
+1. **The open's finish ω set by how fast the fingers lift:** 24.25 up to about 2.1 |p|/s, 36.5 from about 3.2.
+   This takes the fast opens from rms 5.5 to 1.0. The 2.1–3.2 band needs a film (below).
+2. **About 7ms more on both lags and on the spring's release**, so the app counts from when the event reaches it, as
+   these numbers do. Slower swipes' labels lead by 0.8–1.2pt now; this makes it about 0.
+3. **The closes' ω 25 rather than 22.25** is within the noise: one clean fast close fits 23, and the others fit
+   25–27 only after a hold.
+
+The holds, WindowManager's and Spaceman's, are left. A label can only follow a hold once it shows, a refresh late.
+
+**Normal-speed swipes are within about 1pt:**
+- swipe 3, open at 1.04: fingers down, the label is +1.16pt from the row on average, 5 refreshes. After the lift,
+  holds left out: rms 0.99, worst 1.96, 69% within 1pt.
+- swipe 4, close at 2.62: fingers down, rms 0.67 over 33 refreshes, 97% within 1pt. The one outlier, 2.51, is at
+  +179ms, where the row was slow to start.
+- swipe 1, open at 2.12: after the lift, rms 1.22, worst 2.61.
+
+The lead is the 6–8ms above, plus the model's own 0.2–1.1pt.
+
+**cover.py's failures in this run:**
+- **`closed`, 14 refreshes from 177714.025:** a phase artefact. Swipe 4's close is slow: AX reported `bar closed` at
+  177713.620, 57ms in, and cover.py's close phase ends 0.4s later. But the fingers stayed down until 177714.250,
+  holding the row 10–19pt up and on screen. In `closed` cover.py looks for no captions, so every label counts as
+  over nothing. In fact they sat on their captions: label − native was −0.46 to +0.99 over those refreshes. The
+  next 4 refreshes, 177714.275–325, are real: Spaceman's hold at the lift, above.
+- **`rest`, from 177713.108:** swipe 3's open, fingers down until 177713.133, falls in `rest` after the open phase's
+  0.5s, so the resting window judges it. The label and caption are both cut by the screen's top there (plate
+  y 0–8), and their cut centres move apart. The label is 1.3pt ahead of the row (the lead above) and 2.3pt at the
+  hold at the lift. It reads 0.5–2.2pt below its place.
+- **The fix for both is cover.py's:** while a swipe's fingers are down, and until its finish has had time to end,
+  the phase is the swipe's, judged in motion.
+
 ## 8. The open without a swipe
 
 Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16
@@ -668,6 +756,7 @@ $PY tools/measure/analysis/closes_fixed.py "names row" 44 closes_r1.txt closes_r
 $PY tools/measure/analysis/leave.py runs/r1 thumbs.csv          # section 5
 $PY tools/measure/analysis/swipes.py runs/swipe1 [--frames]     # section 7: fingers down, the lift, AX and 1508
 $PY tools/measure/analysis/swipe_labels.py runs/swipe1 168281.321 168283.021   # section 7: Spaceman's labels
+$PY tools/measure/analysis/swipe_follow.py runs/b2-watch1 [--frames]   # section 7: the following labels, fast swipes
 $PY tools/measure/analysis/keyboard.py runs/r1 runs/r2 runs/e2 runs/probe     # sections 8 and 4's check
 $PY tools/measure/analysis/closes.py runs/probe                 # section 4's check, probe's Escape alone
 ```
