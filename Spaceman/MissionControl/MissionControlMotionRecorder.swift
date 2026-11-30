@@ -76,14 +76,22 @@ final class MissionControlMotionRecorder: NSObject, SCStreamDelegate {
     private var starts = FilmStarts()
     /// How many bands of each kind a recording keeps.
     static let bandsKept = 5
-    /// The bands kept this recording, by kind. Used only on `logQueue`.
+    /// The bands kept this recording, by kind, counted as each is taken, on whatever thread, so one over the cap is
+    /// never handed on.
     private var bandsKeptByKind: [String: Int] = [:]
+    private let bandsLock = NSLock()
+
+    /// The folder kept bands go in.
+    private static var bandsFolder: URL? {
+        folder?.appendingPathComponent("bands", isDirectory: true)
+    }
 
     /// Opens the log and, filming, starts streaming if allowed to record the screen. Main thread.
     func start() {
         guard Self.isEnabled else { return }
+        bandsLock.withLock { bandsKeptByKind = [:] }
         logQueue.async {
-            self.bandsKeptByKind = [:]
+            if let bands = Self.bandsFolder { try? FileManager.default.removeItem(at: bands) }
             self.openFile()
         }
         let filming = Self.savesVideo && CGPreflightScreenCaptureAccess()
@@ -119,17 +127,25 @@ final class MissionControlMotionRecorder: NSObject, SCStreamDelegate {
     }
 
     /// Keeps `band`, the top of the screen as the bar watcher read it, as bands/<kind>-<shown>.png beside the log,
-    /// up to `bandsKept` of each `kind` a recording, and notes it. Any thread.
+    /// up to `bandsKept` of each `kind` a recording, the folder emptied as one starts, and notes it. Any thread.
     func keepBand(_ band: LumaImage, kind: String, shownAt shown: TimeInterval) {
+        guard takesBand(of: kind) else { return }
         logQueue.async {
-            let kept = self.bandsKeptByKind[kind, default: 0]
-            guard kept < Self.bandsKept, let folder = Self.folder?.appendingPathComponent("bands", isDirectory: true)
-            else { return }
-            self.bandsKeptByKind[kind] = kept + 1
+            guard let folder = Self.bandsFolder else { return }
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let name = String(format: "%@-%.4f.png", kind, shown)
             guard band.writePNG(to: folder.appendingPathComponent(name)) else { return }
             self.write(Self.stamped("bar watch kept band \(name)", at: shown))
+        }
+    }
+
+    /// Whether a band of `kind` is under the cap, counting it if so. Any thread.
+    private func takesBand(of kind: String) -> Bool {
+        bandsLock.withLock {
+            let kept = bandsKeptByKind[kind, default: 0]
+            guard kept < Self.bandsKept else { return false }
+            bandsKeptByKind[kind] = kept + 1
+            return true
         }
     }
 
