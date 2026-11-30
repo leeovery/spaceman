@@ -115,8 +115,8 @@ struct SwipeMotion: Equatable {
         /// the swipe as it was this long before their frame reaches the screen.
         var lag: TimeInterval
         /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows as it starts to
-        /// where the swipe was taking it; nil where the labels follow the reader instead.
-        var finish: SwipeFinish?
+        /// where the swipe was taking it, however fast they lift; nil where the labels follow the reader instead.
+        var finish: MotionTiming?
     }
 
     /// Opening Mission Control, from closed.
@@ -127,34 +127,5 @@ struct SwipeMotion: Equatable {
     /// The way a swipe goes that started with the bar `start` of its travel off its screen: closing from open.
     func way(startingAt start: CGFloat) -> Way {
         start < 0.5 ? closing : opening
-    }
-}
-
-/// How the host finishes a swipe once the fingers lift: on a critically damped spring released `delay` after the lift,
-/// whose ω may climb with the fingers' speed as they lift, in bar heights a second: `omega` up to `stiffening`'s lower
-/// bound, `stiffOmega` from its upper, on a line between.
-struct SwipeFinish: Equatable {
-    var delay: TimeInterval
-    var omega: Double
-    var stiffOmega: Double
-    var stiffening: ClosedRange<Double>
-
-    /// A spring of the same ω however fast the fingers lift.
-    static func spring(omega: Double, delay: TimeInterval) -> SwipeFinish {
-        SwipeFinish(delay: delay, omega: omega, stiffOmega: omega, stiffening: 0...0)
-    }
-
-    /// The spring's ω for fingers lifting at `speed` bar heights a second, either way.
-    func omega(liftingAt speed: Double) -> Double {
-        let speed = abs(speed)
-        guard speed > stiffening.lowerBound else { return omega }
-        guard speed < stiffening.upperBound else { return stiffOmega }
-        let share = (speed - stiffening.lowerBound) / (stiffening.upperBound - stiffening.lowerBound)
-        return omega + (stiffOmega - omega) * share
-    }
-
-    /// The finish of a swipe whose fingers lift at `speed` bar heights a second, timed from the lift.
-    func timing(liftingAt speed: Double) -> MotionTiming {
-        .spring(omega: omega(liftingAt: speed), delay: delay)
     }
 }

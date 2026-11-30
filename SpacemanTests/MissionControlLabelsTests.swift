@@ -51,6 +51,15 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(MissionControlSwipeTracker.drivesBar(start: 1, progress: -0.05))
     }
 
+    /// Of the swipes that move no bar, only one up with Mission Control open leaves the open bar: down while it is
+    /// closed is App Exposé, with no bar to leave.
+    func testOnlyASwipeUpWithMissionControlOpenLeavesTheOpenBar() {
+        XCTAssertTrue(MissionControlSwipeTracker.leavesOpenBar(start: 0, progress: -0.05))
+        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 0, progress: 0.05))
+        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 1, progress: 0.05))
+        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 1, progress: -0.05))
+    }
+
     /// A swipe's events are timed by their own timestamps, the host's absolute time, which the system uptime counts:
     /// not by when the main thread hands them on.
     func testASwipeEventIsTimedByItsOwnTimestamp() throws {

@@ -93,10 +93,13 @@ extension MissionControlLabels {
             // The host never acted on this swipe: carry on as before it.
             swipe.settle()
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
-        case let .released(time, released, direction, velocity):
+        case let .released(time, released, direction, _):
             return releasedPlacement(
-                SwipeRelease(time: time, retraction: released, direction: direction, velocity: velocity),
+                SwipeRelease(time: time, retraction: released, direction: direction),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
+        case .leavingBar(let lifted):
+            return barLeftPlacement(liftedAt: lifted, reading: reading, reported: reported, now: now,
+                                    frameTime: frameTime)
         case .idle:
             // Fingers down opening, before the trackpad's first report moves the bar: the host may show it anywhere.
             if swipe.isGestureActive, swipe.gestureStart >= 0.5 { return .hidden }
@@ -117,12 +120,26 @@ extension MissionControlLabels {
         return .at(reported ?? retraction)
     }
 
+    /// Where the labels go during a swipe up begun with Mission Control open, which moves no bar, though
+    /// WindowManager's Accessibility reports the bar closed 59-66ms in and open again 35-38ms after the lift (section
+    /// 7). Begun at rest, they stay there, a reading without the bar meanwhile starting no close, until one after the
+    /// lift has the bar back or `releaseGrace` has passed. Begun anywhere else, the bar goes on as it was.
+    private func barLeftPlacement(
+        liftedAt lifted: TimeInterval?, reading: BarReading, reported: CGFloat?, now: TimeInterval,
+        frameTime: TimeInterval
+    ) -> Placement {
+        let holdOver = lifted.map { (reported != nil && reading.time > $0) || now - $0 >= Self.releaseGrace } ?? false
+        guard swipe.gestureStart <= Self.restSlack, !holdOver else {
+            if lifted != nil { swipe.settle() }
+            return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
+        }
+        return .at(retraction)
+    }
+
     private struct SwipeRelease {
         let time: TimeInterval
         let retraction: CGFloat
         let direction: CGFloat
-        /// Bar heights a second, positive sliding off.
-        let velocity: Double
     }
 
     /// Once the fingers lift, the host finishes the swipe: replayed on its finish where it has one, as
@@ -136,7 +153,7 @@ extension MissionControlLabels {
         let way = environment.source.swipe.way(startingAt: swipe.gestureStart)
         if let finish = way.finish {
             if abs(release.retraction - swipe.gestureStart) > Self.restSlack {
-                return finishSwipe(release, on: finish.timing(liftingAt: release.velocity), lag: way.lag)
+                return finishSwipe(release, on: finish, lag: way.lag)
             }
             if reading.time <= release.time { return .hidden }
             swipe.settle()

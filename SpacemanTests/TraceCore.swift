@@ -680,6 +680,27 @@ class TraceRun {
         }
     }
 
+    /// The fingers' first move up with Mission Control open, a swipe that leaves the bar where it is.
+    func swipeLeavesBar(at ms: Double) {
+        wait(until: ms)
+        step("swipe leaves the bar") {
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .leavingBar(liftedAt: nil)
+            swipe.fake.onSwipe?()
+        }
+    }
+
+    /// The fingers lifting from a swipe that left the bar where it was.
+    func liftLeavingBar(at ms: Double) {
+        wait(until: ms)
+        step("fingers lift, the bar left") {
+            swipe.fake.isGestureActive = false
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .leavingBar(liftedAt: system.now)
+            swipe.fake.onSwipe?()
+        }
+    }
+
     // MARK: The labels
 
     // The preference's own observer answers on the real main queue, which a script never runs: each turn of it is
