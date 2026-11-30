@@ -112,21 +112,50 @@ references (add files one PR at a time).
   pictures or off the bar; 15's slide-back covered from its first moved frame to its last (a second slide, for B4's
   replay); a desktop added and removed at 15 against the 1s guess; every close's captions bare only between AX's
   report and the first moved frame; the zoom (R69).
-- B2a straight after B1b, the names-row close: replay from AX (27ms, 243ms, (0.222, 0.060, 0.270, 1.005)) once B0
-  answers R28, with R28's tracker half (what 27's "bar closed" means) and R29. B2b the thumbnails' closes, measured in
-  `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow + draw-in at 16 (cut). B4 grow at 15
-  (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and the slide-back's replay if B1b still
-  hides it. B5 opens (needs opens film).
+- B2 (done 2026-11-30) the labels move with the bar on 27, from `runs/swipe1` and the opens of r1, r2, e2 and probe
+  (`macos27-bar.md` sections 4, 7 and 8), B2a's names-row close among them:
+  - never fade: the label windows go up, empty, as the labels are turned on and again after a reset, and stay in;
+    `hide()` empties them. swipe1 filmed 2.1.0's labels, ordered in at 1508 as a swipe opened Mission Control, held
+    off the screen until it settled and faded in from 22% over 250ms; one ordered out went in a frame. Every layer of
+    theirs is a `StillLayer` or `StillTextLayer`, taking no implicit action for any key (the action dictionaries left
+    `onOrderIn` and `opacity` animated). Pinned by `testNoLayerTheLabelsAreDrawnWithTakesAnImplicitAction` and
+    `testHidingTheLabelsKeepsTheirWindowsInUntilClosed`; every golden moved by the `prepare` at "labels on".
+  - `.swipes` on for WindowManager, split from a new `.clicks` (clicks, their closes and zooms, desktops added and
+    removed by a click, drags), which stays off; the swipe tracker's tap listens for either.
+  - the swipe: `BarSource.swipe`, a `SwipeMotion` per host, its lag and its finish each way. Fingers down, the labels
+    draw the fingers' place at their frame's time less the lag (`SwipeTrail`, the trackpad's reports noted as they
+    come, interpolated): 44ms opening, 60ms closing, the captions' fits; gain is the geometry's travel, 44 on the names
+    row. The frame's time is when Spaceman's own drawing reaches the screen, so its frames are allowed for. Once they
+    lift, the finish is replayed as a slide from where the bar showed at the lift to rest opening, off closing: a
+    critically damped spring, ω 24.25/s opening, 22.25/s closing, released at the lift (`MotionTiming.spring`, an
+    `Easing` beside the Bézier, cut within 0.1% of its end). The Dock's lag is 0 and its finish nil: unchanged.
+    A close swipe is the host's once the reader has the bar gone, as WindowManager's has it 17-27ms in.
+  - the keyboard open: replayed from 1508 on the spring, ω 24/s, released 10ms after, from 44pt above; the hide gone.
+    It slides in the reader's first bar where there is no kept layout, as WindowManager reports its bar as the open
+    starts (`MissionControlEvents.barReportedWithin`, 30ms; nil for the Dock, which answers only once its bar is in).
+  - the names row's close (B2a): replayed on section 4's pooled curve, 19ms, 261ms, (0.251, 0.010, 0.238, 1.025),
+    from 1508 where it came between the reading that had the bar and the one without, else the readings' midpoint.
+    R28's tracker half and R29 below. The thumbnails' close stays followed (B2b).
+  - phantom sessions (R72): an event is a close's while tracked, while a swipe moves or has just been let go, and for
+    1s from the close's own start; the poll finding Mission Control open under 0.1s after such an event replays the
+    open from it.
+  - goldens: every Dock golden moved by the `prepare` alone; none by the motion. WindowManager's re-recorded, three
+    renamed, four new (the swipe open and close, the close from its event, the open taken for a close's event).
+  Next, matching the grow and the slide-back, which keep their hides (B3, B4).
+- B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
+  draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
+  the slide-back's replay if B1b still hides it. B5 the hot corner's open (needs its film).
 - D1-D3 native look on 27 (per-OS caption metrics, Screen Recording, strips at 16, riding looks at 15).
 - E swipes (the feature), thumbnail clicks, switching while open, add/remove, drag: each after its own film.
 
 ## Film still needed
-1508 from a hot corner and a swipe, and after more closes from both rows (R72, R73); full thumbnails close (taller
-band or menu bar hidden); 15-desktop entry map + ends; more off-centre leaves at 15; opens x5 each (Ctrl+Up,
-open -a, hot corner, trackpad); E's interactions; a second display / another width; 120fps edge crossings at 16, onto
-pictures from the side and from above (R19); AX's lead over the film while magnifying at 16 (about 20ms), for a
-per-host reading lag; a trackpad swipe open and close (R64); how many bars show with the displays sharing spaces
-(R65); 15's x correction at other desktop counts and screen widths (R71).
+cover.py on B2's build, per motion: the swipe's lag and finish, the keyboard open and close, no fade (R75, R76);
+swipes snapping back, reversed, from the thumbnails and at 15 (R77); 1508 from a hot corner, and after more closes from
+both rows (R72, R73); full thumbnails close (taller band or menu bar hidden); 15-desktop entry map + ends; more
+off-centre leaves at 15; opens x5 from a hot corner; E's interactions; a second display / another width; 120fps edge
+crossings at 16, onto pictures from the side and from above (R19); AX's lead over the film while magnifying at 16
+(about 20ms), for a per-host reading lag; how many bars show with the displays sharing spaces (R65); 15's x correction
+at other desktop counts and screen widths (R71).
 
 ## Traps for later steps
 Each says the step that clears it. Merged traps go under one of their numbers, not always the lower, and name the
@@ -200,26 +229,27 @@ Left by A4c.
   `testWindowManagerPassesTheGateTrackingPerFrameWithAnyFeatures` and
   `testWindowManagerHidesWhatItsAccessibilityLeadsAndFollowsTheRest` pin B1b's answers. Following is wrong wherever
   27's AX leads, so each follow's why says what makes it safe; those cover.py must still settle:
-  - reverse: only a replayed close starts it, so while the closes are followed the gate refuses a replay or a hide
-    of it, until B2a replays a close.
+  - reverse: B2 replays the names row's close, so the gate would take a replay of it, but WindowManager's one event
+    marks a close while Mission Control shows: only the reader reporting the bar back in turns a replayed close, and
+    the labels go to rest with it. Unfilmed.
   - clickClose, choose, zoom: AX reports the bar closed 60-76ms after the click goes down, and the first moved frame
     comes 101-127ms after; a followed zoom leaves the labels over the zooming desktop until the reader reports the
     close. E hides them at the click, or a step turns clicks on first (a feature of their own) and builds the
     click's hide. The zoom fix's own trap is R69.
   - makeRoom, dropSettle: with `.swipes` off nothing sees a drag, so only a follow passes.
-  Not among the 13 motions: the swipe (R64); the hovered label at 16 follows AX, which leads the film by about 20ms
-  while magnifying, a reading lag for the reader rather than a motion to answer; and 16's draw-in after the pointer
-  leaves, the ends drawing in 28pt, where nothing is labelled.
-- R27. B5: `timedPlacement`'s "not Mission Control" assumes the Dock answers an open only once the bar is in;
-  WindowManager answers at once and has the bar ~56ms later, so a first no-bar reading ends tracking. A hidden open
-  has no slide, so B1b doesn't reach it. B1b's open hide outlasts the reader's first bar: tracking starts at 1508,
-  within 5ms of AX's first bar, and the hide lasts 135ms, so the `.hidden` wait, which orders the windows out, never
-  outlives it.
-- R28. What AX shows of 27's bar closed: whether `mc.spaces` leaves the tree, or stays with its frame moved, and when.
-  B0 probes it; B1b follows every close; B2a replays the names-row close from AX only once it is known, and decides
-  what 27's "bar closed" means for the tracker, `reported >= 0.9` being the Dock's "fully up at once".
-- R29. B2a: a nil reverse with a replayed close re-arms the close, `restingPlacement` restarting it while the bar
-  returns; suppress it until the reader reports the bar in.
+  Not among the 13 motions: the swipe (`SwipeMotion`); the hovered label at 16 follows AX, which leads the film by
+  about 20ms while magnifying, a reading lag for the reader rather than a motion to answer; and 16's draw-in after the
+  pointer leaves, the ends drawing in 28pt, where nothing is labelled.
+- R27. `timedPlacement`'s "not Mission Control" takes a reading with no bar for it only once it was taken
+  `barReportedWithin` after the event (30ms on WindowManager, whose bar comes within 5ms of 1508; nil on the Dock,
+  which answers an open only once its bar is in). A stray event's session therefore slides in for 30ms before it ends:
+  invisible, the labels still above the screen until about 45ms. A slower WindowManager would end a real open there,
+  which the poll would then track unreplayed.
+- R28. (Tracker half done by B2.) film27's sampler logs `bar closed` when WindowManager's app has no Accessibility
+  children: its Mission Control leaves the tree at once, before the bar moves, at every close. The reader reports no
+  bar, and from rest that starts the close, as Ctrl+Up does on the Dock; `reported >= 0.9`, the Dock's "fully up at
+  once", never comes on 27. Whether `mc.spaces` lingers in some closes is unprobed; `retraction` and `travel` still
+  assume the group would rise with the bar (R10).
 - R30. B3/B4: `GrowMotion` is the Dock's shape. `growTiming` picks captions or thumbnails by `magnifies`, led by 0 or
   half a frame (the Dock's fit), which 27 inverts; `thumbnails` also times `growStart`, `growIsOver` and the record;
   the grow's `delay` comes after 27's 11pt jump.
@@ -296,11 +326,11 @@ Left by A6c.
   grow at the reading that first shows the names grown, or a bar first seen grown (`noticeHiddenGrow` in `take()`;
   no hide starts at the pointer); an add or remove with it from its "began"; the reverse from the window server's
   event or when the reader noticed the bar coming back in.
-- R57. (With R3's tail.) A hide draws its screens empty, their windows kept in: `render`'s `held` screens, never
-  `hide()`'s `orderOut`, as a window ordered back in reaches the screen about 3 frames late. The overlay shows a held
-  screen's window empty, orders it back in if it is out (a hide starting after the `.hidden` wait ordered the windows
-  out), and raises it with the labelled ones, so Mission Control reordering its windows can't bury it. A frame waiting
-  on the reader under a hide renders held too. While hidden the tracker still places the bar where the reader has it
+- R57. (With R3's tail.) A hide draws its screens empty, their windows kept in: `render`'s `held` screens. Since B2
+  no window is ordered out until the labels are turned off or reset (`hide()` empties them), as a window ordered back
+  in reaches the screen about 3 frames late on 26 and, on 27, fades in once Mission Control has settled. The overlay
+  shows a held screen's window empty, orders it back in if it is out, and raises it with the labelled ones, so
+  Mission Control reordering its windows can't bury it. A frame waiting on the reader under a hide renders held too. While hidden the tracker still places the bar where the reader has it
   (`retraction`), undrawn, so a close, a grow or a remeasure starts as it would, and a hidden frame counts as motion,
   so no capture or strip is taken. Magnification is still learned under a hide: AX's readings then are end states,
   not transients, and 27's first session at 16 learns it in the first reading of the thumbnails, under the grow's
@@ -334,10 +364,6 @@ Left by A6d.
   or moves it into the host's own types.
 
 Found by the phase reviews, left by A6e.
-- R64. The trackpad swipe is outside the 13 motions: with `.swipes` off nothing sees it, so under per-frame tracking
-  the labels follow the reader through an open or close the fingers drive, and it is the default way to open Mission
-  Control on a MacBook. B0 filmed no swipe, so B1b follows it, and the poll, at 50ms, starts tracking a swipe's open
-  if 1508 doesn't (R73). A film of a swipe open and close as the owner swipes decides its answer.
 - R65. B1b deleted shared-spaces mirroring with the resting draw and its golden: the tracker labels each bar the
   reader measures on its own screen, and porting the mirror (one bar's labels copied onto every screen) into the
   follower, the hides and the screens' windows isn't small. If WindowManager shows one bar with the displays sharing
@@ -362,20 +388,41 @@ Found by the phase reviews, left by A6e.
   move the rects by the raw dx (R15).
 
 Left by B1b.
-- R72. 1508 marks the open and the close alike, told apart by the tracker's own state: an event while tracked, or
-  under 0.6s (`closeEventWindow`) after tracking ended, is the close's; any other an open. The window rests on one
-  probe close whose event came 434ms after AX had the bar closed (the other 2ms). A close's event later than that
-  starts a tracking that finds no bar and ends after `appearGrace` (0.3s), drawing nothing; an open inside that
-  wait has its own event taken for a close, and is hidden from its first bar's reading instead
-  (`testAnOpenInsideASessionAStrayEventBeganIsHiddenFromItsFirstBar`). An open within the window after tracking ends
-  is left to the poll, up to 60ms late. An event while the poll has just begun tracking an open is taken for a close
-  and only sets `missionControlEndedAt`, harmless while no close is replayed. Films of more closes, from both rows,
-  time it.
-- R73. `MissionControlEvents.announcesEveryOpen` keeps WindowManager's poll at 50ms: 1508 was filmed for `open -a` and
-  Ctrl+Up only. Once a hot corner and a swipe are shown to send it, set it true for the 1s safety net, as the Dock's.
-- R74. A reset while tracked (screens changed, wake, unlock) ends tracking, and the next poll begins it again with the
-  open's hide: the labels go for 135ms over a bar at rest, or 670ms over thumbnails, as the bar's first reading has
-  it grown already. Harmless while resets are rare; a reset that keeps tracking would skip it.
+- R72. 1508 marks the open and the close alike, told apart by the tracker's own state (B2): an event while tracked,
+  while a swipe moves or has been let go unsettled, or under 1s (`closeEventWindow`) after the last close began (its
+  replay's reference, a swipe's at the lift, else tracking's end), is the close's; any other an open. The window
+  covers a keyboard close's event up to 0.8s after AX had the bar closed, and a swipe close's 13ms after its lift,
+  which comes while its finish runs. An open inside the window has its event taken for a close's; the poll, finding
+  Mission Control open under 0.1s (`openEventReach`) after it, replays the open from it
+  (`testAnOpenTakenForTheClosesEventIsReplayedFromItOnceThePollFindsIt`), so such an open starts up to 60ms late but
+  on time. A close's event later than 1s starts a session that slides in for 30ms, invisibly, and ends (R27). An
+  event while the poll has just begun tracking an open is taken for a close and only sets `missionControlEndedAt`.
+  Films of more closes, from both rows, time the window.
+- R73. `MissionControlEvents.announcesEveryOpen` keeps WindowManager's poll at 50ms: 1508 was filmed for `open -a`,
+  Ctrl+Up and a trackpad swipe (30-35ms in). Once a hot corner is shown to send it, set it true for the 1s safety
+  net, as the Dock's. Until then an open the poll finds with no event near is followed: the labels drawn at rest at
+  once, while the names row is still sliding in.
+- R74. A reset while tracked (screens changed, wake, unlock) ends tracking, closes the windows and puts them back, and
+  the next poll begins it again, following the reader: the labels at rest at once over a bar at rest, or gone 670ms
+  over thumbnails, as the bar's first reading has it grown already. Harmless while resets are rare.
+
+Left by B2.
+- R75. The fade's cause is inferred, not filmed: 2.1.0's windows, ordered in at 1508 during a swipe's open, stayed off
+  the screen until Mission Control settled, then faded in; B2 keeps them in from "labels on" (empty, click-through,
+  their backing 1/255 white, over the top 400pt of every screen). cover.py on B2's build decides whether a window
+  already in shows from the first frame on 27; if it fades still, the window server fades every window over Mission
+  Control's opening and the labels need another window type or level.
+- R76. The swipe's lag is applied at the frame's target time, Spaceman's drawing taken to reach the screen then, as
+  `HoverLag.drawFrames` has it at most two frames after an input. If cover.py finds the labels a frame behind the
+  row in a swipe, the lag shrinks by a frame, or the slides' half-frame lead applies to per-frame placement too.
+- R77. A swipe's finish goes the way the swipe started (opening to rest, closing off), whatever its last direction:
+  swipe1's 7 all finished their way, so no snap back or reverse is filmed. A swipe from the thumbnails, or at 15, uses
+  the names row's lag and spring over the thumbnails' travel, the bar's height: unfilmed.
+- R78. A close the reader reports before its 1508 is timed from the readings' midpoint, half a frame either way;
+  1508, coming within 2ms of AX, is used only where it came first. Retiming a running close from a later event needs
+  telling it from a swipe's lift, whose event is 13ms late.
+- R79. `.clicks` is off on 27, so clicks, their closes and zooms, desktops added or removed by a click, and drags are
+  followed or hidden as before; the tap listens for the swipes and drops the clicks it sees.
 
 Cleared, struck from the list:
 - R2 (reader made by the source; remainder with R44) and R36 (readers take order and names from the environment), by
@@ -396,6 +443,8 @@ Cleared, struck from the list:
 - R11, R45 (with R36): the reader is host-agnostic and takes the environment's geometry, Accessibility and bar finding
   from its `BarSource` (A6e).
 - R39: merged into R15. R23 into R10. R34 into R26. R47 into R8. R59 into R25. R3's tail into R57.
+- By B2: R29 (a replayed close turned back with no reverse replayed starts no close until the reader has the bar in,
+  waiting hidden for it up to `appearGrace`); R64 (the swipe answered, `SwipeMotion`).
 - By B1b: R5 (the resting draw deleted); R67 (the open hidden from 1508's own time, which comes within 5ms of AX's
   first bar; the poll's start, without it, carries its jitter in the span's end).
 - R62: `BarSource.dock(through:)` and `windowManager(tunedBy:through:reportingUnmeasured:)` hold the client they are
