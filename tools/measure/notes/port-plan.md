@@ -172,16 +172,19 @@ references (add files one PR at a time).
     1pt off, nothing read with Mission Control closed, and the band read in half to three quarters of its frames.
     Fixtures: `SpacemanTests/Fixtures/NamesRow`, cut by `analysis/watch_fixtures.py`.
   - `ScreenCorrection`: the stream sends a frame only when the screen changes, so the latest sighting stands while
-    the stream is live, up to 0.5s after it last sent anything (an idle frame included); with none newer 25ms on,
-    the row is taken to be still, and set against the model 25ms back, else against the model at its display time.
-    Closing, the row at rest (within 1pt) while the model is over 3pt off rest this frame holds the labels where they
-    are. After such a hold, the row 1pt or more off rest, closing, the fingers up or the model 8pt or more past it,
-    replays the close from rest (`WindowManagerMotion.closeFromRest`, section 4's spring, ω 24.75, which section 7
-    fits to the untracked closes), released to reach that sighting at its display time; it stands for the rest of
-    the close, labels held above it waiting until it reaches them. The row moving within 3pt of the model puts the
-    labels back on it at once; both moving over 3pt apart move them that far off it, never past rest or gone;
-    otherwise the model. A row still mid-way, as a frame WindowManager draws twice, holds nothing. The labels never
-    step back against the model's way beyond 4pt a frame, and wait where a correction left them ahead of it.
+    the stream runs (started, not stopped, no error since; a stopped stream corrects nothing), however old; with none
+    newer 25ms on, the row is taken to be still, and set against the model 25ms back, else against the model at its
+    display time. Closing, the row at rest (within 1pt) while the model is over 3pt off rest this frame holds the
+    labels where they are: as long as the fingers are down, and at most 150ms after the release once they are up
+    (the lift, or a keyboard close's start), when a row still at rest has the close from rest replayed from then. After
+    a hold, the row 1pt or more off rest, closing, the fingers up or the model 8pt or more past it, replays the close
+    from rest (`WindowManagerMotion.closeFromRest`, section 4's spring, ω 24.75, which section 7 fits to the untracked
+    closes), released to reach that sighting at its display time; it stands for the rest of the close, labels held
+    above it waiting until it reaches them. The row moving within 3pt of the model puts the labels back on it at
+    once; both moving over 3pt apart the same way two sightings running move them that far off it, never past rest
+    or gone; otherwise the model. A row still mid-way, as a frame WindowManager draws twice, holds nothing, and one
+    sighting short of the model, as its first held frame, is no drift. The labels never step back against the
+    model's way beyond 4pt a frame, and wait where a correction left them ahead of it.
   - Screen Recording: asked once a launch while the labels are shown on 27, whatever the style, at launch and as
     tracking starts; Preferences notes it, beside the note that the native look is 26 only. Without it the
     watch never starts and the labels move as before.
@@ -190,8 +193,10 @@ references (add files one PR at a time).
     the tick within a frame. The motion recording notes each, "screen …, Nms after it showed", to check the watcher's.
   - goldens: none moved; three WindowManager goldens new (an untracked close held then replayed, a hold with the
     fingers down in a tracked close replaying nothing, a stiff open eased), on a fake stream 50ms late to start that
-    sends changes only. The labels are drawn alike with no watcher, without Screen Recording, with nothing read, and
-    with a keyboard open or a swipe open's finish drawn twice for a refresh, or held three refreshes mid-way.
+    sends changes only, the untracked close after the row has stood at rest over 2s. The labels are drawn alike, by
+    what the trace's overlay draws frame by frame, with no watcher, without Screen Recording, with nothing read, with
+    a keyboard open or a swipe open's finish drawn twice for a refresh or held three refreshes mid-way, and from a
+    stream stopped by an error on.
 - B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
   draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
   the slide-back's replay if B1b still hides it. B5 the hot corner's open (needs its film).
@@ -498,12 +503,14 @@ Left by B2c.
   slower, unmeasured. A row with no frame newer 25ms after its last (`standsAfter`) is taken to be still; if the
   recording's "after it showed" runs past that, a moving row reads as still for a frame, which holds nothing mid-way
   but can start a hold from rest a frame early.
-- R81. CPU and the stream's frames: a 2560x50 stream at up to 120fps for the whole session, the finder on four 80px
+- R81. CPU and a stalled stream: a 2560x50 stream at up to 120fps for the whole session, the finder on four 80px
   windows each changed frame; unmeasured in the app. ScreenCaptureKit is taken to send frames only on change, so a
-  sighting stands while the stream is live, but at most 0.5s after it last sent anything (`standsFor`). If no idle
-  frames come while the band is still, a row at rest for over 0.5s stands no longer, and an untracked close begun
-  after that rest isn't caught. The recording's "bar watch tally" lines, complete and idle frames a second, decide
-  it: idle frames each second keep it live; if none come, the cap goes or rests on the stream's own state.
+  sighting stands as long as the stream runs, the row at rest for seconds before a close. A stream that runs but has
+  stalled on the row at rest would hold the labels: with the fingers down for as long as they stay down, and with
+  them up at most 150ms (`holdFor`) after the release, then the close from rest is replayed from then, not
+  backdated, so a slow WindowManager close that first moves later than that is replayed early. A stream stopped by an
+  error corrects nothing from then, the session's labels on the model alone; it is not restarted within the session.
+  The recording's "bar watch tally" lines, complete and idle frames a second, show how it really sends.
 - R82. Screen Recording on 27: `needsScreenRecording()` and the launch's check now preflight there whenever the labels
   are shown (R54's short-circuit is gone on 27), and both the launch and the first tracking ask, macOS prompting
   once. A grant counts only after a relaunch, as the native look's; the watch starts on the next launch.
