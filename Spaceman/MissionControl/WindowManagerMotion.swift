@@ -25,6 +25,12 @@ enum WindowManagerMotion {
     /// (section 4). 1508 is that report on the window server's clock, within 2ms of it.
     static let close = MotionTiming(delay: 0.019, duration: 0.261, curve: CubicBezier(0.251, 0.010, 0.238, 1.025))
 
+    /// The names row closing by itself from rest, as WindowManager closes one it left at rest under the fingers, once
+    /// the screen shows it begin: section 4's close as a critically damped spring, ω 24.75/s, released at rest, which
+    /// section 7 fits to the six untracked closes, each from its own release, at rms 0.12-2.24pt. `close`'s Bézier
+    /// starts slower, so a close found already moving, backdated on it, ran far ahead of the screen.
+    static let closeFromRest = MotionTiming.spring(omega: 24.75, delay: 0)
+
     /// The names growing into thumbnails, hidden from the reading that shows the thumbnails, or that first shows a
     /// bar already grown, the pointer in the names' band as Mission Control opened. Accessibility switches 27-41ms
     /// after the pointer enters; at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms
