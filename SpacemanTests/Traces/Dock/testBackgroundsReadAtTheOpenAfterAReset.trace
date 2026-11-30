@@ -1,5 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 1.000s, reads backgrounds, swipes start
-  asks for Screen Recording, recorder starts
+0.0000 labels on: listens to the window server, polls every 1.000s, prepare 0.00,0.00 2560.00x1440.00
+  reads backgrounds, swipes start, asks for Screen Recording, recorder starts
 0.0000 kept from before: looks for Code, Mail, Music: reads backgrounds
 0.0000 dock busy until 0.2800
 0.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00, reader begins, request
@@ -116,8 +116,8 @@
 1.0030 poll: swipes start, reads backgrounds
 1.0300 window server 1328, Mission Control ended
 2.0000 dock busy until 2.2800
-2.0000 screens changed, Mission Control began: close, swipes stop, swipes start, prepare 0.00,0.00 2560.00x1440.00
-  reads backgrounds, reader begins, request, latest waits 4ms, hide
+2.0000 screens changed, Mission Control began: close, prepare 0.00,0.00 2560.00x1440.00, swipes stop, swipes start
+  prepare 0.00,0.00 2560.00x1440.00, reads backgrounds, reader begins, request, latest waits 4ms, hide
 2.0000 frame: request, hide
 2.0030 poll
 2.0050 window server 1327, Mission Control began

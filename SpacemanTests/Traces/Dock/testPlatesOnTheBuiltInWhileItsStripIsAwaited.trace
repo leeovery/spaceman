@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 1.000s, reads backgrounds, swipes start
+0.0000 labels on: listens to the window server, polls every 1.000s
+  prepare 0.00,0.00 2560.00x1440.00 2560.00,904.00 1728.00x1117.00, reads backgrounds, swipes start
   asks for Screen Recording, recorder starts
 0.0000 kept from before: looks for Chat, Notes, Photos, FAKE-BUILT-IN|1728|16 magnifies: reads backgrounds
 0.0000 dock busy until 0.2800

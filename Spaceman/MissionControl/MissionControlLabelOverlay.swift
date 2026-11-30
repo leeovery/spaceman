@@ -18,6 +18,14 @@
 //  draws the slide as at the frame's time or one frame before, depending on when the change reaches
 //  it (measured in Mission Control on macOS 26.7).
 //
+//  The windows are ordered in once, as the labels are turned on, and stay in, empty while no label shows, until the
+//  labels are turned off or the screens change. A window ordered in while Mission Control opens on macOS 27 stays
+//  off the screen until Mission Control has settled, then fades in over about 250ms: filmed in `runs/swipe1`, where
+//  the labels of Spaceman 2.1.0, ordered in at 1508 as a swipe opened Mission Control, first showed 61ms after the
+//  fingers lifted, 22% opaque, and were opaque only 250ms later. Ordered out, a window goes in one frame. No layer
+//  of theirs takes an implicit action either, so nothing in them fades, slides or crossfades unless Spaceman
+//  animates it.
+//
 
 import AppKit
 
@@ -120,7 +128,8 @@ final class MissionControlLabelOverlay: LabelDrawing {
 
     /// Puts an empty window on each of `screens` ahead of the labels: a window ordered in reaches the screen
     /// about three frames after (filmed on macOS 26.7), one made afresh about six, while the labels it then shows
-    /// would be on time. Each stays until `hide`, empty while its screen has no labels.
+    /// would be on time; on macOS 27 one ordered in as Mission Control opens fades in once it has settled (see the
+    /// header). Each stays in until `close`, empty while its screen has no labels.
     func prepare(screens: [CGRect]) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -133,13 +142,20 @@ final class MissionControlLabelOverlay: LabelDrawing {
     /// Whether any label window is on screen.
     var isShowing: Bool { windows.contains { $0.isVisible } }
 
+    /// Takes every label off the screens in one frame, the windows kept in, empty: ordered out, a window ordered back
+    /// in would fade in late (see the header).
     func hide() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         for window in windows {
-            window.stopSlide()
-            window.stopShift()
-            if window.isVisible { window.orderOut(nil) }
+            window.show([], style: .current, retraction: 0, slide: nil)
         }
+        CATransaction.commit()
+        CATransaction.flush()
     }
+
+    /// Each window's root layer, under which every layer it draws sits.
+    var rootLayers: [CALayer] { windows.map(\.rootLayer) }
 
     func close() {
         for window in windows { window.close() }
@@ -265,9 +281,9 @@ private final class OverlayWindow: NSWindow {
 
     /// The screen's frame in AX coordinates.
     let axScreen: CGRect
-    private let root = CALayer()
+    private let root = StillLayer()
     /// Holds the labels at their resting places and moves them up together.
-    private let slider = CALayer()
+    private let slider = StillLayer()
     private var layers: [LabelLayer] = []
     /// Changed whenever a label is hidden or shown, so the window server redraws the whole window: it
     /// has been seen to keep showing a label hidden as a thumbnail was picked up.
@@ -278,7 +294,7 @@ private final class OverlayWindow: NSWindow {
     private var runningSlideTravel: CGFloat = 0
     private var runningShift: TimedShift?
     /// Changed a little each frame while a slide runs, so the window server redraws the window.
-    private let nudgeLayer = CALayer()
+    private let nudgeLayer = StillLayer()
     private var nudged = false
     private static let slideKey = "slide"
     private static let shiftKey = "shift"
@@ -313,15 +329,13 @@ private final class OverlayWindow: NSWindow {
         contentView = content
         slider.anchorPoint = .zero
         slider.frame = CGRect(origin: .zero, size: frame.size)
-        slider.actions = ["position": NSNull(), "bounds": NSNull(), "frame": NSNull()]
-        root.actions = ["backgroundColor": NSNull()]
         root.backgroundColor = NSColor(white: 1, alpha: 1 / 255).cgColor
         root.addSublayer(slider)
         nudgeLayer.frame = CGRect(x: 0, y: frame.height - 2, width: 2, height: 2)
-        nudgeLayer.actions = ["backgroundColor": NSNull()]
         root.addSublayer(nudgeLayer)
     }
 
+    var rootLayer: CALayer { root }
 
     func joinsEveryDesktop(_ every: Bool) {
         if every {
@@ -470,11 +484,29 @@ private final class OverlayWindow: NSWindow {
     }
 }
 
+// MARK: - Layers
+
+/// A layer that takes no implicit action for any change, inside a transaction or not: Core Animation's own would fade
+/// a layer in as it is added or shown, crossfade its contents and glide its moves over a quarter of a second. The
+/// labels change only as Spaceman animates them, or in one frame.
+class StillLayer: CALayer {
+    override func action(forKey event: String) -> CAAction? {
+        nil
+    }
+}
+
+/// A text layer that takes no implicit action, as `StillLayer`.
+final class StillTextLayer: CATextLayer {
+    override func action(forKey event: String) -> CAAction? {
+        nil
+    }
+}
+
 // MARK: - LabelLayer
 
 /// One name label, covering a "Desktop N" caption: the matched look's image, a caption strip cropped
 /// under the name, or a box with the name in its space's colour.
-private final class LabelLayer: CALayer {
+private final class LabelLayer: StillLayer {
 
     struct Style: Equatable {
         let decoration: Int
@@ -499,27 +531,20 @@ private final class LabelLayer: CALayer {
     private var runningMove: TimedMove?
     private static let moveKey = "move"
 
-    private let text = CATextLayer()
+    private let text = StillTextLayer()
     private var content: Content?
     /// The matched look's image, while showing one, and how far past it its plate reaches.
     private var lookImage: CGImage?
     private var lookPadding: CGFloat = 0
     /// While showing a strip face, whose strip is the layer's contents: the face, and its name.
     private var stripFace: StripFace?
-    private let stripName = CALayer()
+    private let stripName = StillLayer()
 
     private static let padding = NSSize(width: 6, height: 2)
     /// Room either side of the name inside the box, as the text field this replaced left.
     private static let textInset: CGFloat = 2
     private static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
     private static let plateFont = NSFont.systemFont(ofSize: MissionControlCaptionLook.nativeFontSize)
-
-    /// Labels jump to each frame's place: no implicit animation of anything they change.
-    private static let noActions: [String: CAAction] = [
-        "position": NSNull(), "bounds": NSNull(), "frame": NSNull(), "contents": NSNull(),
-        "hidden": NSNull(), "backgroundColor": NSNull(), "cornerRadius": NSNull(),
-        "contentsScale": NSNull(), "string": NSNull(), "foregroundColor": NSNull(), "contentsRect": NSNull(),
-    ]
 
     static var height: CGFloat { height(of: font) }
 
@@ -530,16 +555,13 @@ private final class LabelLayer: CALayer {
     override init() {
         super.init()
         anchorPoint = .zero
-        actions = Self.noActions
         backgroundColor = NSColor.black.cgColor
-        text.actions = Self.noActions
         text.font = Self.font
         text.fontSize = Self.font.pointSize
         text.foregroundColor = NSColor.white.cgColor
         text.alignmentMode = .center
         text.truncationMode = .end
         addSublayer(text)
-        stripName.actions = Self.noActions
         stripName.isHidden = true
         addSublayer(stripName)
         stripName.contentsGravity = .resize

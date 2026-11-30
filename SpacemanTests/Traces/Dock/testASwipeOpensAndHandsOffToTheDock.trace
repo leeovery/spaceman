@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 1.000s, swipes start, recorder starts
+0.0000 labels on: listens to the window server, polls every 1.000s, prepare 0.00,0.00 2560.00x1440.00, swipes start
+  recorder starts
 0.0000 dock busy until 0.2060
 0.0000 fingers down
 0.0080 swipe to r0.98: prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request

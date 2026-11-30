@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, which won't tell, polls every 0.050s, swipes start, recorder starts
+0.0000 labels on: listens to the window server, which won't tell, polls every 0.050s
+  prepare 0.00,0.00 2560.00x1440.00, swipes start, recorder starts
 0.0200 dock busy until 0.2800
 0.0200 dock shows names row of 15
 0.0530 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request

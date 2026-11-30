@@ -59,6 +59,32 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.background.pending.count, 0)
     }
 
+    /// The labels' windows go on the screens as the labels are turned on, and again as a reset closes them, so none is
+    /// ordered in as Mission Control opens: on macOS 27 such a window shows late and fades in. Turned off, they go.
+    func testTheLabelsWindowsAreOnTheScreensBeforeMissionControlOpens() {
+        let labels = makeLabels(host: .windowManager)
+
+        labels.start()
+        XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
+        XCTAssertTrue(overlay.isShowing)
+        labels.reset(reason: "screens changed")
+        XCTAssertEqual(overlay.closes, 1)
+        XCTAssertEqual(overlay.prepared.count, 2)
+        XCTAssertTrue(overlay.isShowing)
+        labels.stop()
+        XCTAssertEqual(overlay.prepared.count, 2)
+        XCTAssertFalse(overlay.isShowing)
+    }
+
+    /// Without per-frame tracking nothing is drawn, so no window is put up.
+    func testWithoutPerFrameTrackingNoWindowGoesUp() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.perFrameTracking))
+
+        labels.start()
+        labels.reset(reason: "wake")
+        XCTAssertEqual(overlay.prepared, [])
+    }
+
     func testATrackerOnFakesTracksMissionControlAndTicksOnThemAlone() {
         let labels = makeLabels()
 

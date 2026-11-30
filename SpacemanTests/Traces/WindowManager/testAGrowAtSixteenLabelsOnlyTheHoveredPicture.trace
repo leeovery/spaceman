@@ -1,4 +1,5 @@
-0.0000 labels on: listens to the window server, polls every 0.050s, recorder starts
+0.0000 labels on: listens to the window server, polls every 0.050s, prepare 0.00,0.00 2560.00x1440.00
+  recorder starts
 0.0530 poll: asks for com.apple.WindowManager
 0.1030 poll
 0.1100 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00

@@ -40,6 +40,7 @@ extension MissionControlLabels {
             && environment.source.features.contains(.perFrameTracking)
         let interval = eventBacked ? Self.eventBackedPollInterval : pollInterval
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
+        readyWindows()
         readBackgroundsIfDue()
         if environment.source.features.contains(.swipes) { swipe.start() }
         requestCaptureAccessIfNeeded()
@@ -53,6 +54,14 @@ extension MissionControlLabels {
         swipe.stop()
         environment.stopRecorder()
         reset(reason: "disabled")
+    }
+
+    /// Puts the labels' windows on the screens, empty, while the labels are on and drawn: there they stay until the
+    /// labels are turned off or reset, as a window ordered in once Mission Control has begun to open shows late, and
+    /// fades in (`MissionControlLabelOverlay`).
+    private func readyWindows() {
+        guard isRunning, environment.source.features.contains(.perFrameTracking) else { return }
+        overlay.prepare(screens: environment.screens().map(\.frame))
     }
 
     /// Calls `poll` on the main run loop every `interval`, up to `pollToleranceFraction` of it late, until stopped.
@@ -69,6 +78,7 @@ extension MissionControlLabels {
         Self.log.log("Reset (\(reason, privacy: .public))")
         endTracking()
         overlay.close()
+        readyWindows()
         apps.removeAll()
         restingLayouts = []
         namesRows = [:]
