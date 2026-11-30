@@ -3,7 +3,7 @@
 //  Spaceman
 //
 //  What a replayed motion is made of: when it starts after the event it is timed from, how long it
-//  takes and the curve it follows, and the moves, shifts and slides those timings drive.
+//  takes and the curve it follows, a cubic Bézier or a spring, and the moves, shifts and slides those timings drive.
 //
 
 import Foundation
@@ -12,7 +12,7 @@ import Foundation
 struct MotionTiming: Equatable {
     let delay: TimeInterval
     let duration: TimeInterval
-    let curve: CubicBezier
+    let curve: Easing
 
     /// How far through the motion it is at `time`, eased, from 0 to 1, when timed from `reference`.
     func progress(at time: TimeInterval, from reference: TimeInterval) -> CGFloat {
@@ -33,6 +33,55 @@ struct MotionTiming: Equatable {
             if curve.value(at: middle / duration) < Double(fraction) { low = middle } else { high = middle }
         }
         return delay + (low + high) / 2
+    }
+}
+
+extension MotionTiming {
+    /// A motion on the cubic Bézier `curve`.
+    init(delay: TimeInterval, duration: TimeInterval, curve: CubicBezier) {
+        self.init(delay: delay, duration: duration, curve: .bezier(curve))
+    }
+
+    /// A critically damped spring of natural frequency `omega` (radians a second), released at rest `delay` after the
+    /// event it is timed from, lasting until it is within `Spring.settled` of its end: where it starts makes no
+    /// difference to how long it takes.
+    static func spring(omega: Double, delay: TimeInterval) -> MotionTiming {
+        let duration = Spring.settledPhase / omega
+        return MotionTiming(delay: delay, duration: duration, curve: .spring(Spring(omega: omega, duration: duration)))
+    }
+}
+
+/// The path a motion takes from its start to its end: how far along it is, from 0 to 1, `x` of the way through its
+/// time.
+enum Easing: Equatable {
+    case bezier(CubicBezier)
+    case spring(Spring)
+
+    /// How far along, 0 before the start and 1 after the end.
+    func value(at x: Double) -> Double {
+        switch self {
+        case .bezier(let curve): return curve.value(at: x)
+        case .spring(let spring): return spring.value(at: x)
+        }
+    }
+}
+
+/// A critically damped spring of natural frequency `omega`, released at rest, run over `duration`: from its start, it
+/// has gone 1 - (1 + ωt)e^-ωt of the way t seconds in, landing at the end in one step from within `settled` of it.
+struct Spring: Equatable {
+    let omega: Double
+    let duration: TimeInterval
+
+    /// How close to its end the spring is when it is cut, as a share of its travel: 0.04pt of the names row's 44.
+    static let settled = 0.001
+    /// The phase ωt at which (1 + ωt)e^-ωt falls to `settled`.
+    static let settledPhase = 9.24
+
+    func value(at x: Double) -> Double {
+        guard x > 0 else { return 0 }
+        guard x < 1 else { return 1 }
+        let phase = omega * duration * x
+        return 1 - (1 + phase) * exp(-phase)
     }
 }
 

@@ -202,35 +202,6 @@ final class DockTraceHarness: TraceRun {
         step("release") { swipe.fake.release(at: pointer) }
     }
 
-    func fingersDown(at ms: Double) {
-        wait(until: ms)
-        step("fingers down") {
-            swipe.fake.gesture += 1
-            swipe.fake.gestureStart = swipe.fake.currentRetraction()
-            swipe.fake.isGestureActive = true
-        }
-    }
-
-    /// The fingers having moved the bar to `retraction` of its height off the screen.
-    func swipe(to retraction: CGFloat, at ms: Double) {
-        wait(until: ms)
-        step("swipe to r\(TraceLog.number(retraction, 2))") {
-            swipe.fake.state = .swiping(retraction: retraction)
-            swipe.fake.onSwipe?()
-        }
-    }
-
-    /// The fingers lifting with the bar at `retraction`, last moving in `direction`: 1 off the screen, -1 onto it.
-    func lift(at retraction: CGFloat, direction: CGFloat, velocity: Double, at ms: Double) {
-        wait(until: ms)
-        step("fingers lift at r\(TraceLog.number(retraction, 2))") {
-            swipe.fake.isGestureActive = false
-            swipe.fake.state = .released(
-                time: system.now, retraction: retraction, direction: direction, velocity: velocity)
-            swipe.fake.onSwipe?()
-        }
-    }
-
     // MARK: The Dock
 
     /// The Dock showing Mission Control's `bars`, `retraction` of their height off their screens. Fails the test if

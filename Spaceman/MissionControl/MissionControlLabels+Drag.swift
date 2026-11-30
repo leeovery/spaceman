@@ -13,7 +13,7 @@ extension MissionControlLabels {
     /// A thumbnail dragged to another place and let go: the Dock reorders the desktops at once, and
     /// says so in its preferences, so measure the bars again now rather than at the next due time.
     func handleDrop(at point: CGPoint) {
-        guard isTracking else { return }
+        guard isTracking, environment.source.features.contains(.clicks) else { return }
         record(String(format: "drop at %.0f,%.0f", point.x, point.y))
         let now = environment.now()
         stopWatching()

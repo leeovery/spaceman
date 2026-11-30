@@ -49,15 +49,22 @@ final class BarSourceTests: XCTestCase {
 
     func testTheDockHasEveryFeatureOn() {
         XCTAssertEqual(BarSource.dock().features, .all)
-        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook] {
+        for feature in [BarFeatures.perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook] {
             XCTAssertTrue(BarSource.dock().features.contains(feature), "\(feature.rawValue) is off on the Dock")
         }
     }
 
-    /// WindowManager is tracked every frame and listened for; its swipes, clicks, drags and native look wait for
-    /// their films.
-    func testWindowManagerHasOnlyTrackingAndItsEventsOnUntilTheRestIsFilmed() {
-        XCTAssertEqual(windowManager.features, [.perFrameTracking, .windowServerEvents])
+    /// WindowManager is tracked every frame, listened for and swiped, as `runs/swipe1` filmed; its clicks, drags and
+    /// native look wait for their films.
+    func testWindowManagerHasTrackingItsEventsAndSwipesOnUntilTheRestIsFilmed() {
+        XCTAssertEqual(windowManager.features, [.perFrameTracking, .swipes, .windowServerEvents])
+    }
+
+    /// The swipe tracker's tap listens for swipes, clicks or both.
+    func testTheTrackpadIsListenedToForSwipesOrClicks() {
+        XCTAssertTrue(BarFeatures.swipes.listensToTheTrackpad)
+        XCTAssertTrue(BarFeatures.clicks.listensToTheTrackpad)
+        XCTAssertFalse(BarFeatures.all.subtracting([.swipes, .clicks]).listensToTheTrackpad)
     }
 
     /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
@@ -69,13 +76,18 @@ final class BarSourceTests: XCTestCase {
 
     // MARK: - Mission Control's events
 
-    /// The Dock announces Mission Control's start and its end, every open among them; WindowManager one event for
-    /// both, filmed for some opens only.
+    /// The Dock announces Mission Control's start and its end, every open among them, and answers an open only once
+    /// its bar is in; WindowManager one event for both, filmed for some opens only, its bar reported within 30ms of
+    /// it.
     func testEachHostsSourceCarriesTheEventsItsMissionControlIsAnnouncedBy() {
         XCTAssertEqual(BarSource.dock().events.types, [1327, 1328])
         XCTAssertTrue(BarSource.dock().events.announcesEveryOpen)
+        XCTAssertFalse(BarSource.dock().events.announcesBothAlike)
+        XCTAssertNil(BarSource.dock().events.barReportedWithin)
         XCTAssertEqual(windowManager.events.types, [1508])
         XCTAssertFalse(windowManager.events.announcesEveryOpen)
+        XCTAssertTrue(windowManager.events.announcesBothAlike)
+        XCTAssertEqual(windowManager.events.barReportedWithin, 0.03)
     }
 
     /// The Dock's events say what they announce whether Mission Control shows or not.

@@ -1,34 +1,34 @@
-0.0000 labels on: listens to the window server, polls every 0.050s, prepare 0.00,0.00 2560.00x1440.00
+0.0000 labels on: listens to the window server, polls every 0.050s, prepare 0.00,0.00 2560.00x1440.00, swipes start
   recorder starts
 0.0100 window server 1508, Mission Control opening or closing: asks for com.apple.WindowManager
   prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request, following no thumbnails
-  latest waits 4ms, window manager measures no bar, window manager answers in 1ms, render r1.0000, no labels
-0.0140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00
-0.0167 frame: request, window manager measures, 15 thumbnails but 14 spaces
-  render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels, on this desktop only
-0.0333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.0500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+  latest waits 0, render r1.0000, slide 1.0000>0.0000 at 0.0017 [0.010+0.385 spring w24.00], no labels
+0.0140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
+  window manager answers in 1ms
+0.0167 frame: request, render r0.9585, same slide, no labels
+0.0333 frame: window manager measures, 15 thumbnails but 14 spaces, request, render r0.8372, same slide, no labels
+0.0500 frame: request, render r0.6917, same slide, no labels
 0.0530 poll
-0.0667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.0833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.1000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.0667 frame: request, render r0.5512, same slide, no labels
+0.0833 frame: request, render r0.4281, same slide, no labels
+0.1000 frame: request, render r0.3263, same slide, no labels
 0.1030 poll
-0.1167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.1333 frame: request remeasure, render r0.0000, no labels
-0.1500 frame: request remeasure, render r0.0000, no labels
+0.1167 frame: request, render r0.2451, same slide, no labels
+0.1333 frame: request, render r0.1819, same slide, no labels
+0.1500 frame: request, render r0.1338, same slide, no labels
 0.1530 poll
-0.1667 frame: request remeasure, render r0.0000, no labels
-0.1833 frame: request remeasure, render r0.0000, no labels
-0.2000 frame: request remeasure, render r0.0000, no labels
+0.1667 frame: request, render r0.0976, same slide, no labels
+0.1833 frame: request, render r0.0708, same slide, no labels
+0.2000 frame: request, render r0.0510, same slide, no labels
 0.2030 poll
-0.2167 frame: request remeasure, render r0.0000, no labels
-0.2333 frame: request remeasure, render r0.0000, no labels
-0.2500 frame: request remeasure, render r0.0000, no labels
+0.2167 frame: request, render r0.0366, same slide, no labels
+0.2333 frame: request, render r0.0261, same slide, no labels
+0.2500 frame: request, render r0.0186, same slide, no labels
 0.2530 poll
-0.2667 frame: request remeasure, render r0.0000, no labels
-0.2833 frame: request remeasure, render r0.0000, no labels
+0.2667 frame: request, render r0.0132, same slide, no labels
+0.2833 frame: request, render r0.0093, same slide, no labels
 0.3000 window manager shows no bar
-0.3000 frame: request remeasure, window manager measures no bar, hide
+0.3000 frame: request, render r0.0066, same slide, no labels
 0.3030 poll
-0.3167 frame: request remeasure, window manager measures no bar, on every desktop, reader ends, hide, swipes settle
-0.3530 poll
+0.3167 frame: window manager measures no bar, request, reader ends, hide, swipes settle
+0.3530 poll: swipes start

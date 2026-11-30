@@ -45,23 +45,69 @@ final class BarMotionTests: XCTestCase {
             captionsGone: 0.25, pillGone: 0.5, rideSpread: 0.02)))
     }
 
-    /// WindowManager replays nothing yet. Its open, grow, shift and desktops added and removed are hidden, on spans
-    /// from film or, for the desktops, a stated guess; every close, click and drag is followed, with why.
-    func testWindowManagerHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
+    /// WindowManager replays its open and its names row's close as filmed: the open on a critically damped spring, ω
+    /// 24/s, released 10ms after 1508; the close on the five closes' pooled curve. Its grow, shift and desktops added
+    /// and removed are hidden, on spans from film or, for the desktops, a stated guess; the thumbnails' close, every
+    /// click and drag and the reverse are followed, with why.
+    func testWindowManagerReplaysItsOpenAndNamesCloseHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
+        XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.010)))
+        XCTAssertEqual(motion.close, .replay(timing(0.019, 0.261, 0.251, 0.010, 0.238, 1.025)))
         var spans: [BarMotion.Kind: TimeInterval] = [:]
         for kind in BarMotion.Kind.allCases {
             if case .hide(let span, _)? = answer(kind, in: motion) { spans[kind] = span }
         }
-        XCTAssertEqual(spans, [.open: 0.135, .grow: 0.67, .shift: 0.67, .add: 1, .remove: 1])
+        XCTAssertEqual(spans, [.grow: 0.67, .shift: 0.67, .add: 1, .remove: 1])
         let followed: [BarMotion.Kind] = [
-            .close, .closeExpanded, .clickClose, .choose, .reverse, .makeRoom, .zoom, .dropSettle,
+            .closeExpanded, .clickClose, .choose, .reverse, .makeRoom, .zoom, .dropSettle,
         ]
         for kind in followed {
             guard case .follow(let why)? = answer(kind, in: motion) else { return XCTFail("\(kind) isn't followed") }
             XCTAssertFalse(why.isEmpty, "\(kind)")
         }
-        XCTAssertEqual(motion.closeExpanded, motion.close)
+    }
+
+    /// The Dock's bar follows the fingers as they go and finishes a swipe as it reports, which the labels follow:
+    /// no lag, no finish replayed.
+    func testTheDockFollowsASwipeAsItComesAndFinishesItAsItReports() {
+        let still = SwipeMotion.Way(lag: 0, finish: nil)
+        XCTAssertEqual(BarSource.dock().swipe, SwipeMotion(opening: still, closing: still))
+    }
+
+    /// WindowManager shows a swipe 44ms behind the fingers opening and 60ms closing, and finishes it on a critically
+    /// damped spring from the lift, ω 24.25/s opening and 22.25/s closing (section 7).
+    func testWindowManagerShowsASwipeBehindTheFingersAndFinishesItOnASpring() {
+        let swipe = SpacesBarHost.windowManager.fakeSource().swipe
+        XCTAssertEqual(swipe.opening, SwipeMotion.Way(lag: 0.044, finish: .spring(omega: 24.25, delay: 0)))
+        XCTAssertEqual(swipe.closing, SwipeMotion.Way(lag: 0.060, finish: .spring(omega: 22.25, delay: 0)))
+        XCTAssertEqual(swipe.way(startingAt: 1), swipe.opening)
+        XCTAssertEqual(swipe.way(startingAt: 0), swipe.closing)
+    }
+
+    // MARK: - A spring
+
+    /// A critically damped spring released at rest goes 1 - (1 + ωt)e^-ωt of the way t seconds in, from no speed,
+    /// and lasts until it is within 0.1% of its end, whatever its start: about 0.39s at ω 24.
+    func testASpringGoesAsACriticallyDampedSpringReleasedAtRest() {
+        let spring = MotionTiming.spring(omega: 24, delay: 0.010)
+        XCTAssertEqual(spring.delay, 0.010)
+        XCTAssertEqual(spring.duration, 9.24 / 24, accuracy: 1e-12)
+        for seconds in [0.01, 0.05, 0.1, 0.2, 0.3] {
+            let expected = 1 - (1 + 24 * seconds) * exp(-24 * seconds)
+            XCTAssertEqual(Double(spring.progress(at: 10.010 + seconds, from: 10)), expected, accuracy: 1e-9)
+        }
+        XCTAssertEqual(spring.progress(at: 10.010, from: 10), 0)
+        XCTAssertLessThan(spring.progress(at: 10.0101, from: 10), 1e-5)
+        let cut = 1 - spring.curve.value(at: 0.999_999)
+        XCTAssertLessThanOrEqual(cut, Spring.settled)
+        XCTAssertGreaterThan(cut, Spring.settled / 2)
+        XCTAssertEqual(spring.progress(at: spring.end(from: 10) + 1e-9, from: 10), 1)
+    }
+
+    /// The bar's spring after a swipe's lift, ω 23/s pooled, comes within 1% of its end 289ms on (section 7).
+    func testASwipesSpringSettlesAsFilmed() {
+        let finish = MotionTiming.spring(omega: 23, delay: 0)
+        XCTAssertEqual(Double(finish.progress(at: 0.289, from: 0)), 0.99, accuracy: 0.001)
     }
 
     /// Only the host's bar source asks for its motion: nowhere else in the app is the Dock's or WindowManager's asked,
@@ -142,8 +188,8 @@ final class BarMotionTests: XCTestCase {
         case .closeTurnedBack:
             let closes: [BarMotion.Kind] = [.close, .closeExpanded]
             return closes.contains { replays($0, with: features, motion: motion) }
-        case .click: return features.contains(.swipes)
-        case .confirmedClick, .drag: return features.isSuperset(of: [.swipes, .windowServerEvents])
+        case .click: return features.contains(.clicks)
+        case .confirmedClick, .drag: return features.isSuperset(of: [.clicks, .windowServerEvents])
         }
     }
 
@@ -255,20 +301,22 @@ final class BarMotionTests: XCTestCase {
         }
     }
 
-    /// WindowManager passes the gate tracking per frame alone, and with every feature on, as it does with tracking
-    /// off; a motion of its left unanswered is caught.
-    func testWindowManagerPassesTheGateTrackingPerFrameWithAnyFeatures() {
+    /// WindowManager passes the gate with its events and every feature on, as it does with tracking off; tracking per
+    /// frame without the window server's events, nothing starts its replayed open. A motion left unanswered is caught.
+    func testWindowManagerPassesTheGateWithItsEventsAndAnyOtherFeatures() {
         var motion = SpacesBarHost.windowManager.fakeSource().motion
-        for features in [BarFeatures.perFrameTracking, .all, BarFeatures.all.subtracting(.perFrameTracking)] {
+        let withEvents: BarFeatures = [.perFrameTracking, .windowServerEvents]
+        for features in [withEvents, .all, BarFeatures.all.subtracting(.perFrameTracking)] {
             XCTAssertEqual(faults(motion, features: features), [:], "\(features)")
         }
+        XCTAssertEqual(faults(motion, features: .perFrameTracking), [.open: .unstarted])
         motion.zoom = nil
-        XCTAssertEqual(faults(motion, features: .perFrameTracking), [.zoom: .unanswered])
+        XCTAssertEqual(faults(motion, features: withEvents), [.zoom: .unanswered])
     }
 
-    /// Without the swipe tracker and the window server's events, the Dock's replays of the open, the clicks and the
-    /// drags start nothing, though those motions still happen. The closes, the reverse, the shift, the grow and the
-    /// desktops added and removed start from the reader and the pointer alone.
+    /// Without the clicks and the window server's events, the Dock's replays of the open, the clicks and the drags
+    /// start nothing, though those motions still happen; the swipes alone see none of them. The closes, the reverse,
+    /// the shift, the grow and the desktops added and removed start from the reader and the pointer alone.
     func testAReplayNeedsATriggerTheTrackerSees() {
         let motion = BarSource.dock().motion
         XCTAssertEqual(faults(motion, features: .perFrameTracking), [
@@ -279,8 +327,12 @@ final class BarMotionTests: XCTestCase {
             .clickClose: .unstarted, .choose: .unstarted, .makeRoom: .unstarted, .zoom: .unstarted,
             .dropSettle: .unstarted,
         ])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .swipes]), [
+        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .clicks]), [
             .open: .unstarted, .makeRoom: .unstarted, .dropSettle: .unstarted,
+        ])
+        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .swipes, .windowServerEvents]), [
+            .clickClose: .unstarted, .choose: .unstarted, .makeRoom: .unstarted, .zoom: .unstarted,
+            .dropSettle: .unstarted,
         ])
     }
 
@@ -292,7 +344,7 @@ final class BarMotionTests: XCTestCase {
         motion.close = .follow("why")
         motion.closeExpanded = .follow("why")
         XCTAssertEqual(faults(motion, features: .all), [:])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .swipes]), [
+        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .clicks]), [
             .open: .unstarted, .reverse: .unstarted, .makeRoom: .unstarted, .dropSettle: .unstarted,
         ])
         motion.reverse = .hide(for: 0.3, "why")
@@ -531,6 +583,48 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
 
+    /// A replayed close turned back by the window server's event with no reverse replayed, the reader still reporting
+    /// the bar up as it returns: no close starts again, and the labels go back to rest once it reports the bar in.
+    func testWithoutAReverseACloseTurnedBackStartsNoCloseUntilTheBarIsBackIn() throws {
+        let labels = makeLabels { $0.reverse = .follow(Self.why) }
+        let names = try layout(.names(3)), up = try layout(.names(3), retraction: 1)
+        open(labels, onto: names)
+        frame(showing: [up])
+        XCTAssertEqual(labels.slide?.to, 1)
+
+        labels.missionControlBegan(at: system.now)
+        XCTAssertNil(labels.slide)
+        for _ in 0..<3 {
+            frame(showing: [up])
+            XCTAssertNil(labels.slide)
+        }
+        frame(showing: [names])
+        XCTAssertNil(labels.closeTurnedBackAt)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        frame(showing: [up])
+        XCTAssertEqual(labels.slide?.to, 1)
+    }
+
+    /// Turned back, the reader having the bar gone: the labels wait hidden for it to come back, and go with Mission
+    /// Control if it doesn't.
+    func testWithoutAReverseACloseTurnedBackWaitsHiddenForTheBar() throws {
+        let labels = makeLabels { $0.reverse = .follow(Self.why) }
+        open(labels, onto: try layout(.names(3)))
+        frame(showing: [])
+        XCTAssertEqual(labels.slide?.to, 1)
+
+        labels.missionControlBegan(at: system.now)
+        let turned = system.now
+        while system.now - turned < 0.28 {
+            frame(showing: [])
+            XCTAssertTrue(labels.isTracking)
+            XCTAssertNil(labels.slide)
+        }
+        frame(showing: [])
+        frame(showing: [])
+        XCTAssertFalse(labels.isTracking)
+    }
+
     // MARK: The thumbnails moving
 
     /// The pointer into the names, and the reader reporting the thumbnails two frames later, as a grow under way: the
@@ -659,5 +753,177 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
         labels.windowServerEvent(WindowServerEvents.missionControlEnded, at: system.now, payload: [])
         frame(showing: [thumbnails])
         XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["1", "2", "3"])
+    }
+}
+
+/// The tracker on fakes following a trackpad swipe as its host shows it: the fingers' place its lag behind them while
+/// they are down, and, once they lift, its finish replayed or its reports followed.
+final class SwipeMotionTests: MotionOnFakesTestCase {
+
+    /// A host whose bar trails the fingers by `lag` either way and finishes a swipe on `finish`, if any.
+    private func makeLabels(lag: TimeInterval, finish: MotionTiming? = nil) -> MissionControlLabels {
+        var environment = system.environment()
+        let way = SwipeMotion.Way(lag: lag, finish: finish)
+        environment.source.swipe = SwipeMotion(opening: way, closing: way)
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    private let finish = MotionTiming.spring(omega: 24, delay: 0)
+
+    /// The fingers down, the swipe starting with the bar where the tracker has it.
+    private func fingersDown() {
+        swipe.gesture += 1
+        swipe.gestureStart = swipe.currentRetraction()
+        swipe.isGestureActive = true
+    }
+
+    /// The trackpad reporting the fingers' place as `retraction`, at `time`.
+    private func swipe(to retraction: CGFloat, at time: TimeInterval) {
+        system.now = time
+        swipe.state = .swiping(retraction: retraction)
+        swipe.onSwipe?()
+    }
+
+    /// The fingers lifting at `time`, at `retraction`.
+    private func lift(at retraction: CGFloat, at time: TimeInterval) {
+        system.now = time
+        swipe.isGestureActive = false
+        swipe.state = .released(time: time, retraction: retraction, direction: 0, velocity: 0)
+        swipe.onSwipe?()
+    }
+
+    /// A frame reaching the screen at `target`, drawn a frame before, the reader answering with `bars`.
+    private func frame(reaching target: TimeInterval, showing bars: [BarLayout]) {
+        system.now = target - clock.frameDuration
+        reader.answer(layouts: bars, barFrame: bars.first?.frame, selected: bars.map { _ in 0 }, at: system.now,
+                      measured: false)
+        clock.frame(target: target)
+    }
+
+    /// An opening swipe from closed: the fingers at 0.9, 0.8, 0.7, 0.6 and 0.5, 20ms apart from 10ms in.
+    private func swipeOpen(from start: TimeInterval) {
+        fingersDown()
+        for (index, retraction) in [0.9, 0.8, 0.7, 0.6, 0.5].enumerated() {
+            swipe(to: CGFloat(retraction), at: start + 0.010 + 0.020 * Double(index))
+        }
+    }
+
+    // MARK: The trail
+
+    func testATrailIsOnTheLineBetweenTwoReportsAndWhereTheSwipeStartedBeforeThem() {
+        var trail = SwipeTrail()
+        trail.note(.swiping(retraction: 0.8), of: 1, startingAt: 1, at: 10)
+        trail.note(.swiping(retraction: 0.6), of: 1, startingAt: 1, at: 10.02)
+        XCTAssertEqual(trail.retraction(at: 9.99, of: 1), 1)
+        XCTAssertEqual(trail.retraction(at: 10, of: 1) ?? .nan, 0.8, accuracy: 1e-9)
+        XCTAssertEqual(trail.retraction(at: 10.015, of: 1) ?? .nan, 0.65, accuracy: 1e-9)
+    }
+
+    /// From the latest report on, the fingers are where the swipe has them now, which the trail leaves to the swipe;
+    /// another gesture's trail tells nothing; nor does a report with the fingers lifted.
+    func testATrailAnswersNothingFromItsLatestReportOnOrForAnotherGesture() {
+        var trail = SwipeTrail()
+        trail.note(.swiping(retraction: 0.8), of: 1, startingAt: 1, at: 10)
+        trail.note(.swiping(retraction: 0.6), of: 1, startingAt: 1, at: 10.02)
+        trail.note(.released(time: 10.03, retraction: 0.5, direction: -1, velocity: 0), of: 1, startingAt: 1, at: 10.03)
+        XCTAssertNil(trail.retraction(at: 10.02, of: 1))
+        XCTAssertNil(trail.retraction(at: 10.01, of: 2))
+        trail.note(.swiping(retraction: 0.1), of: 2, startingAt: 0, at: 11)
+        XCTAssertEqual(trail.retraction(at: 10.5, of: 2), 0)
+        XCTAssertNil(trail.retraction(at: 10.01, of: 1))
+    }
+
+    /// A trail keeps a quarter of a second: before its first report kept, the fingers were where the last one dropped
+    /// had them.
+    func testATrailKeepsAQuarterSecond() {
+        var trail = SwipeTrail()
+        for step in 0...40 {
+            trail.note(.swiping(retraction: 1 - CGFloat(step) / 40), of: 1, startingAt: 1, at: 10 + Double(step) / 100)
+        }
+        XCTAssertEqual(trail.retraction(at: 10.1, of: 1) ?? .nan, 0.65, accuracy: 1e-9)
+        XCTAssertEqual(trail.retraction(at: 10.375, of: 1) ?? .nan, 0.0625, accuracy: 1e-9)
+    }
+
+    // MARK: Fingers down
+
+    /// Once the host has the bar, the labels draw the swipe where the fingers had it the host's lag before their
+    /// frame reaches the screen, between the trackpad's reports.
+    func testFingersDownTheLabelsDrawTheSwipeTheHostsLagBeforeTheirFrameReachesTheScreen() throws {
+        let labels = makeLabels(lag: 0.05)
+        let names = try layout(.names(3))
+        let start = system.now
+        swipeOpen(from: start)
+
+        frame(reaching: start + 0.09, showing: [names])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertEqual(overlay.renders.last?.retraction ?? .nan, 0.75, accuracy: 1e-9)
+        frame(reaching: start + 0.105, showing: [names])
+        XCTAssertEqual(overlay.renders.last?.retraction ?? .nan, 0.675, accuracy: 1e-9)
+    }
+
+    /// With no lag, as on the Dock, the labels draw the fingers' latest place.
+    func testWithNoLagTheLabelsDrawTheFingersLatestPlace() throws {
+        let labels = makeLabels(lag: 0)
+        let start = system.now
+        swipeOpen(from: start)
+
+        frame(reaching: start + 0.105, showing: [try layout(.names(3))])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0.5)
+    }
+
+    // MARK: The lift
+
+    /// The fingers lifting, an opening swipe finishes on the host's finish, timed from the lift, from where the
+    /// host showed the bar then, its lag behind the fingers, to rest; the swipe is settled.
+    func testAnOpeningSwipeFinishesFromWhereTheHostShowedItAtTheLiftToRest() throws {
+        let labels = makeLabels(lag: 0.05, finish: finish)
+        let names = try layout(.names(3))
+        let start = system.now
+        swipeOpen(from: start)
+        frame(reaching: start + 0.095, showing: [names])
+
+        lift(at: 0.5, at: start + 0.1)
+        frame(reaching: start + 0.115, showing: [names])
+        let slide = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(slide.timing, finish)
+        XCTAssertEqual(slide.reference, start + 0.1)
+        XCTAssertEqual(slide.from, 0.7, accuracy: 1e-9)
+        XCTAssertEqual(slide.to, 0)
+        XCTAssertEqual(swipe.state, .idle)
+        XCTAssertEqual(overlay.renders.last?.slide, slide.earlier(by: clock.frameDuration / 2))
+
+        frame(reaching: finish.end(from: start + 0.1) + 0.01, showing: [names])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    /// A closing swipe is the host's once the reader has the bar gone, as WindowManager's has it as the close begins;
+    /// once the fingers lift it finishes off the screen, and Mission Control is gone.
+    func testAClosingSwipeTakenAsTheBarGoesFinishesOffTheScreen() throws {
+        let labels = makeLabels(lag: 0.05, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        XCTAssertEqual(swipe.gestureStart, 0)
+        swipe(to: 0.1, at: start + 0.010)
+        frame(reaching: start + 0.03, showing: [names])
+        XCTAssertNotEqual(labels.confirmedGesture, swipe.gesture)
+        swipe(to: 0.2, at: start + 0.030)
+        frame(reaching: start + 0.05, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        swipe(to: 0.3, at: start + 0.050)
+
+        lift(at: 0.3, at: start + 0.08)
+        frame(reaching: start + 0.09, showing: [])
+        let slide = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(slide.from, 0.2, accuracy: 1e-9)
+        XCTAssertEqual(slide.to, 1)
+        XCTAssertEqual(labels.closeBegan, start + 0.08)
+
+        frame(reaching: finish.end(from: start + 0.08) + 0.01, showing: [])
+        XCTAssertFalse(labels.isTracking)
     }
 }

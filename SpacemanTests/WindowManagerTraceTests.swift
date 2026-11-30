@@ -83,17 +83,18 @@ final class WindowManagerTraceTests: XCTestCase {
 
     // MARK: Opening and closing
 
-    /// Opened by the window server's event: tracking begins at it and the labels are drawn empty, their windows in,
-    /// until the names row has landed, 135ms on; then over every name, named or not.
-    func testAnOpenTheWindowServerAnnouncesIsHiddenFromItsEventUntilTheNamesLand() {
+    /// Opened by the window server's event, as `open -a` and Ctrl+Up open it: tracking begins at it and the labels
+    /// slide in with the names row on its spring, from 44pt above, released 10ms after the event; the reader's first
+    /// bar, 4ms after it, gives them their places.
+    func testAnOpenTheWindowServerAnnouncesSlidesTheLabelsInOnTheNamesSpring() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
-        trace.wait(until: 320)
+        trace.wait(until: 560)
         assertTrace(trace)
     }
 
-    /// The window server silent, as it may be for a swipe's open, which isn't filmed: the poll after the bar shows
-    /// starts tracking, and the open is hidden from then.
+    /// The window server silent, as a hot corner's open may be, unfilmed: the poll after the bar shows starts
+    /// tracking, and with no event to time the open from, the labels are drawn where the reader has the bar.
     func testThePollStartsTrackingAnOpenNoEventAnnounces() {
         let trace = harness(desktops: 15)
         trace.windowManagerShows([.names(15)], at: 70)
@@ -101,47 +102,70 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// Escape from the names row: the labels go with the reading that has the bar gone, and the close's event, 2ms
-    /// after WindowManager reported it closed in B0's probe, opens nothing.
-    func testTheLabelsGoWithTheBarAndTheClosesEventOpensNothing() {
+    /// Escape from the names row: the reading that has the bar gone starts the close, replayed on its curve from
+    /// about when the reader noticed, the close's event coming 2ms after WindowManager reported it, as in B0's probe,
+    /// and opening nothing.
+    func testAnEscapeFromTheNamesReplaysTheCloseAndItsEventOpensNothing() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
-        trace.windowManagerShowsNoBar(at: 500)
-        trace.windowServerAnnounces(at: 502)
-        trace.wait(until: 620)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 602)
+        trace.wait(until: 950)
         assertTrace(trace)
     }
 
-    /// The close's event 434ms after the bar went, as from the thumbnails in B0's probe: still the close's, it opens
-    /// nothing; the next, a real open, does.
+    /// Ctrl+Up from the names row, its event coming just before WindowManager reports the bar gone: the close is
+    /// replayed from the event, which is that report on the window server's clock.
+    func testACloseIsReplayedFromItsEventWhereItCameAsTheBarWent() {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowServerAnnounces(at: 607)
+        trace.windowManagerShowsNoBar(at: 608)
+        trace.wait(until: 950)
+        assertTrace(trace)
+    }
+
+    /// The close's event 0.8s after the bar went, as a keyboard close's has come: still the close's, within a second
+    /// of its start, it opens nothing; the next, a real open over a second after the close began, opens.
     func testAClosesEventComingLateOpensNothingAndTheNextOpens() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
-        trace.windowManagerShowsNoBar(at: 500)
-        trace.windowServerAnnounces(at: 934)
-        open(trace, onto: [.names(15)], at: 1310)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 1400)
+        open(trace, onto: [.names(15)], at: 1660)
+        trace.wait(until: 2000)
+        assertTrace(trace)
+    }
+
+    /// Mission Control opened again 0.5s after a close began, its event taken for the close's: the poll finds it open
+    /// 50ms on and replays the open from that event, the labels still above the screen.
+    func testAnOpenTakenForTheClosesEventIsReplayedFromItOnceThePollFindsIt() {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowManagerShowsNoBar(at: 600)
+        open(trace, onto: [.names(15)], at: 1100)
         trace.wait(until: 1500)
         assertTrace(trace)
     }
 
-    /// A stray 1508, or a close's later than the window allows, starts a session that finds no bar; Mission Control
-    /// opened 200ms on, inside its wait for one, has its event taken for a close. The open is hidden all the same,
-    /// from the session's first reading of the bar, and the labels wait for the names row to land.
-    func testAnOpenInsideASessionAStrayEventBeganIsHiddenFromItsFirstBar() {
+    /// A stray 1508 starts a session: its open slides in from 44pt above, so nothing shows before the reader, 30ms
+    /// on, still finds no bar, and the session ends as not Mission Control. Mission Control opened 200ms on has its
+    /// event taken for that session's close, and the poll replays its open from it.
+    func testAStrayEventsSessionShowsNothingAndTheOpenAfterIsReplayedFromItsEvent() {
         let trace = harness(desktops: 15)
         trace.windowServerAnnounces(at: 110)
         open(trace, onto: [.names(15)], at: 310)
-        trace.wait(until: 520)
+        trace.wait(until: 760)
         assertTrace(trace)
     }
 
-    /// The screens changing while tracked: the reset ends tracking, closes the labels' windows and forgets
-    /// WindowManager, which the next poll asks for again, starting tracking afresh.
+    /// The screens changing while tracked: the reset ends tracking, closes the labels' windows and puts them back,
+    /// and forgets WindowManager, which the next poll asks for again, starting tracking afresh.
     func testAResetWhileTrackedEndsItAndTheNextPollTracksAfresh() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 10)
-        trace.screensChanged(at: 300)
-        trace.wait(until: 520)
+        trace.screensChanged(at: 400)
+        trace.wait(until: 620)
         assertTrace(trace)
     }
 
@@ -152,6 +176,60 @@ final class WindowManagerTraceTests: XCTestCase {
         open(trace, onto: [.names(15)], at: 10)
         trace.windowManagerShowsNoBar(at: 300)
         trace.wait(until: 370)
+        assertTrace(trace)
+    }
+
+    // MARK: Swipes
+
+    /// What the fingers, WindowManager and the window server do in a swipe: the fingers down at `ms`, moving the bar
+    /// at an even pace until they lift `lift` later, `progress` of the way, opening from closed or closing from open;
+    /// the trackpad reporting 60 times a second, as swipe1's did, halfway between display frames; and `meanwhile`, at
+    /// its times. Each is scripted off a frame's read, as the harness needs.
+    private func swipe(
+        _ trace: WindowManagerTraceHarness, opening: Bool, at ms: Double, lift: Double, progress: CGFloat,
+        meanwhile: [(ms: Double, act: () -> Void)]
+    ) {
+        trace.fingersDown(at: ms)
+        var moments = meanwhile
+        for time in stride(from: ms + 8, to: ms + lift, by: 1000.0 / 60) {
+            let done = progress * CGFloat((time - ms) / lift)
+            moments.append((time, { trace.swipe(to: opening ? 1 - done : done, at: time) }))
+        }
+        let speed = Double(progress) / (lift / 1000)
+        moments.append((ms + lift, {
+            trace.lift(at: opening ? 1 - progress : progress, direction: opening ? -1 : 1,
+                       velocity: opening ? -speed : speed, at: ms + lift)
+        }))
+        for moment in moments.sorted(by: { $0.ms < $1.ms }) { moment.act() }
+    }
+
+    /// swipe1's swipe 3, opening: WindowManager reports the names row 27ms in and announces it 36ms in, and the
+    /// fingers lift 303ms in, a third of the way. Once WindowManager has the bar the labels follow the fingers 44ms
+    /// behind, as the row does on screen; once they lift, they finish on the spring, ω 24.25/s, from where the row
+    /// shows then, to rest.
+    func testASwipeOpenFollowsTheFingers44msBehindAndFinishesOnTheSpring() {
+        let trace = harness(desktops: 16)
+        swipe(trace, opening: true, at: 100, lift: 303, progress: 0.337, meanwhile: [
+            (127, { trace.windowManagerShows([.names(16)], at: 127) }),
+            (136, { trace.windowServerAnnounces(at: 136) }),
+        ])
+        trace.wait(until: 900)
+        assertTrace(trace)
+    }
+
+    /// swipe1's swipe 4, closing from the names row: WindowManager has the bar gone 27ms in and announces it 36ms in;
+    /// the labels follow the fingers 60ms behind, and once they lift, 603ms in, 0.43 of the way, finish off the
+    /// screen on the spring, ω 22.25/s. The window server's event 13ms after the lift is the close's: it opens
+    /// nothing.
+    func testASwipeCloseFollowsTheFingers60msBehindAndFinishesOffTheScreen() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        swipe(trace, opening: false, at: 700, lift: 603, progress: 0.432, meanwhile: [
+            (727, { trace.windowManagerShowsNoBar(at: 727) }),
+            (736, { trace.windowServerAnnounces(at: 736) }),
+            (1316, { trace.windowServerAnnounces(at: 1316) }),
+        ])
+        trace.wait(until: 1800)
         assertTrace(trace)
     }
 
@@ -171,8 +249,8 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// Mission Control opened with the pointer already in the names' band, at the screen's top, as a hot corner or
     /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, so the grow is
-    /// hidden from that reading too, for 670ms, past the open's 135ms, and the labels wait for the captions to ride
-    /// down under the thumbnails (invented: the open of a bar grown at once is unfilmed).
+    /// hidden from that reading, for 670ms, and the labels wait for the captions to ride down under the thumbnails
+    /// (invented: the open of a bar grown at once is unfilmed).
     func testABarFirstSeenGrownIsHiddenForTheGrow() {
         let trace = harness(desktops: 15)
         trace.movePointer(to: CGPoint(x: 1280, y: 0), at: 50)

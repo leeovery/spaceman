@@ -103,3 +103,29 @@ struct GrowMotion: Equatable {
     /// How far, as a share of its travel, a label riding onto a magnifying bar reaches past its look either side.
     var rideSpread: CGFloat
 }
+
+/// How the host moves the bar under a trackpad swipe that opens or closes Mission Control, which isn't among its
+/// motions: the fingers drive it. While they are down the bar trails their progress on screen by a lag; once they lift,
+/// the host finishes the swipe from where its bar shows then, as the labels replay it or as its reader reports it.
+struct SwipeMotion: Equatable {
+
+    /// One way of swiping.
+    struct Way: Equatable {
+        /// How long after the trackpad reports the fingers' progress the host's bar shows it on screen: the labels draw
+        /// the swipe as it was this long before their frame reaches the screen.
+        var lag: TimeInterval
+        /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows then to where
+        /// the swipe was taking it; nil where the labels follow the reader instead.
+        var finish: MotionTiming?
+    }
+
+    /// Opening Mission Control, from closed.
+    var opening: Way
+    /// Closing it, from open.
+    var closing: Way
+
+    /// The way a swipe goes that started with the bar `start` of its travel off its screen: closing from open.
+    func way(startingAt start: CGFloat) -> Way {
+        start < 0.5 ? closing : opening
+    }
+}

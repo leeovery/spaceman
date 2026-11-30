@@ -51,8 +51,11 @@ final class MissionControlLabels {
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
-    /// When tracking last ended, which an event announcing Mission Control's start and end alike is told apart by.
-    var trackingEndedAt: TimeInterval?
+    /// When the last close began: as its replay starts, or as tracking ends where none was replayed. An event
+    /// announcing Mission Control's start and end alike is told apart by it.
+    var closeBegan: TimeInterval?
+    /// When such an event, taken for a close's, came after tracking had ended: it may yet have been an open's.
+    var closeEventAfterTracking: TimeInterval?
     /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
     var restingLayouts: [BarLayout] = []
@@ -66,13 +69,20 @@ final class MissionControlLabels {
     /// The last swipe the host was seen to act on.
     var confirmedGesture: Int?
     /// A motion of the bar the host reports only the end of, being replayed: opening and closing from
-    /// the keyboard, a hot corner or a click. Moving every bar, one starting under a hide holds it until it ends.
+    /// the keyboard, a hot corner or a click, and finishing a swipe. Moving every bar, one starting under a hide holds
+    /// it until it ends; a close starts the window its own event may still come in.
     var slide: TimedSlide? {
         didSet {
             guard let slide, slide != oldValue else { return }
             hides.hold(until: slide.timing.end(from: slide.reference), on: nil)
+            if slide.to > slide.from { closeBegan = slide.reference }
         }
     }
+    /// When a replayed close was turned back with nothing replayed in its place, until the reader has the bar in
+    /// again: no close starts meanwhile, as the reader may report the bar gone or up while it returns.
+    var closeTurnedBackAt: TimeInterval?
+    /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
+    var swipeTrail = SwipeTrail()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
     /// reader has it.
     var hides = Hides()
@@ -221,7 +231,7 @@ final class MissionControlLabels {
             guard let self, self.isTracking else { return 1 }
             return self.retraction
         }
-        swipe.onSwipe = { [weak self] in self?.beginTracking() }
+        swipe.onSwipe = { [weak self] in self?.swipeMoved() }
         swipe.onClick = { [weak self] point in self?.handleClick(at: point) }
         swipe.onDrop = { [weak self] point in self?.handleDrop(at: point) }
     }

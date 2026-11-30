@@ -42,7 +42,7 @@ extension MissionControlLabels {
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readyWindows()
         readBackgroundsIfDue()
-        if environment.source.features.contains(.swipes) { swipe.start() }
+        if environment.source.features.listensToTheTrackpad { swipe.start() }
         requestCaptureAccessIfNeeded()
         environment.startRecorder()
     }
@@ -87,7 +87,7 @@ extension MissionControlLabels {
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if isRunning, environment.source.features.contains(.swipes) {
+        if isRunning, environment.source.features.listensToTheTrackpad {
             swipe.stop()
             swipe.start()
         }
@@ -108,11 +108,11 @@ extension MissionControlLabels {
         }
         guard !isTracking else { return }
         // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if environment.source.features.contains(.swipes) { swipe.start() }
+        if environment.source.features.listensToTheTrackpad { swipe.start() }
 
         if environment.source.features.contains(.perFrameTracking),
            let app = apps.appElement(environment.source.bundleID), environment.source.showsMissionControl(in: app) {
-            beginTracking()
+            pollFoundMissionControl()
         } else {
             logOutcome("Spaces Bar not found")
             readBackgroundsIfDue()
@@ -184,8 +184,9 @@ extension MissionControlLabels {
     func endTracking() {
         guard isTracking else { return }
         isTracking = false
-        trackingEndedAt = environment.now()
+        if (closeBegan ?? -.infinity) < trackingStarted { closeBegan = environment.now() }
         slide = nil
+        closeTurnedBackAt = nil
         hides = Hides()
         shift = nil
         grow = nil

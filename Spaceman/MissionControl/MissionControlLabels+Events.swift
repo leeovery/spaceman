@@ -17,9 +17,13 @@ extension MissionControlLabels {
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
     private static let changeClickWindow: TimeInterval = 0.3
-    /// How long after tracking ends an event announcing Mission Control's start and end alike is still its close's:
-    /// B0's probe had it come 2ms and 434ms after WindowManager reported the bar closed.
-    private static let closeEventWindow: TimeInterval = 0.6
+    /// How long after a close began an event announcing Mission Control's start and end alike is still its own:
+    /// WindowManager's comes within 2ms of reporting the bar closed, but has come 434ms after (B0's probe), and a
+    /// keyboard close's up to 0.8s after; a swipe's comes again 13ms after its lift.
+    private static let closeEventWindow: TimeInterval = 1
+    /// How soon after an event taken for a close's the poll finding Mission Control open makes it that open's: the
+    /// poll's 50ms and its timer's leeway, WindowManager reporting the bar within 5ms of its event.
+    private static let openEventReach: TimeInterval = 0.1
 
     /// Listens for the host's Mission Control events, once per launch.
     func observeWindowServer() {
@@ -36,6 +40,7 @@ extension MissionControlLabels {
     /// bars while one shows thumbnails. A click on the add button, or on a thumbnail's close button, waits for the
     /// window server to confirm it.
     func handleClick(at point: CGPoint) {
+        guard environment.source.features.contains(.clicks) else { return }
         let time = environment.now()
         let geometry = environment.source.geometry
         let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point, geometry: geometry) }.first
@@ -200,15 +205,19 @@ extension MissionControlLabels {
     }
 
     /// Whether Mission Control shows at `time`, for an event announcing its start and its end alike: while it is
-    /// tracked, and for `closeEventWindow` after, as the close's own event may come once the reader has had the bar
-    /// gone. An open that soon after is left to the poll.
+    /// tracked; while a swipe moves it or is let go, as the window server announces a swipe's start, and a closing
+    /// one's lift; and for `closeEventWindow` after a close began, as its own event may come once tracking has ended.
+    /// An open that soon after is the poll's to find (`pollFoundMissionControl`).
     private func missionControlShows(at time: TimeInterval) -> Bool {
-        isTracking || trackingEndedAt.map { time - $0 < Self.closeEventWindow } ?? false
+        isTracking || swipe.isGestureActive || swipe.state != .idle
+            || closeBegan.map { time - $0 < Self.closeEventWindow } ?? false
     }
 
-    /// The window server says Mission Control has finished closing.
+    /// The window server says Mission Control has finished closing, or, where one event announces its start and end
+    /// alike, that it is closing.
     private func missionControlEnded(at time: TimeInterval) {
         missionControlEndedAt = time
+        if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
         guard isTracking, drag != nil else { return }
         // The dragged thumbnail has settled in its new place.
         drag = nil
@@ -244,20 +253,34 @@ extension MissionControlLabels {
                 spaceChangeBeganAt = time
                 if let pending = pendingChange, time - pending.time < Self.changeClickWindow {
                     startReflow(pending.change, at: time)
-                } else if let pressed = swipe.pressedAt {
+                } else if environment.source.features.contains(.clicks), let pressed = swipe.pressedAt {
                     startDrag(from: pressed, at: time)
                 }
                 pendingChange = nil
             }
             return
         }
-        // Without an earlier session's layout, or the host's open to replay, there is nothing to slide in: wait for
-        // the host.
-        if !restingLayouts.isEmpty, let open = environment.source.motion.open?.timing {
+        // Slid in on the host's timing, from the last session's layout, or from the reader's first bar where the host
+        // reports it as the open starts; with neither there is nothing to slide in: wait for the host.
+        let barComing = environment.source.events.barReportedWithin != nil
+        if !restingLayouts.isEmpty || barComing, let open = environment.source.motion.open?.timing {
             slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
             record("open", at: time)
         }
         beginTracking(announcedAt: time)
         if !isTracking { slide = nil }
+    }
+
+    /// The poll found Mission Control open, nothing tracking it: an open whose event came under `openEventReach`
+    /// before, taken for a close's as it came within `closeEventWindow` of one, opens from that event, as any other
+    /// event's open would; any other open is tracked from now.
+    func pollFoundMissionControl() {
+        if let event = closeEventAfterTracking, environment.now() - event < Self.openEventReach {
+            closeEventAfterTracking = nil
+            record("the close's event was the open's", at: event)
+            missionControlBegan(at: event)
+            if isTracking { return }
+        }
+        beginTracking()
     }
 }
