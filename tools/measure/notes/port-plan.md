@@ -172,19 +172,24 @@ references (add files one PR at a time).
     1pt off, nothing read with Mission Control closed, and the band read in half to three quarters of its frames.
     Fixtures: `SpacemanTests/Fixtures/NamesRow`, cut by `analysis/watch_fixtures.py`.
   - `ScreenCorrection`: the stream sends a frame only when the screen changes, so the latest sighting stands while
-    the stream runs (started, not stopped, no error since; a stopped stream corrects nothing), however old; with none
-    newer 25ms on, the row is taken to be still, and set against the model 25ms back, else against the model at its
-    display time. Closing, the row at rest (within 1pt) while the model is over 3pt off rest this frame holds the
-    labels where they are: as long as the fingers are down, and at most 150ms after the release once they are up
-    (the lift, or a keyboard close's start), when a row still at rest has the close from rest replayed from then. After
-    a hold, the row 1pt or more off rest, closing, the fingers up or the model 8pt or more past it, replays the close
-    from rest (`WindowManagerMotion.closeFromRest`, section 4's spring, ω 24.75, which section 7 fits to the untracked
-    closes), released to reach that sighting at its display time; it stands for the rest of the close, labels held
-    above it waiting until it reaches them. The row moving within 3pt of the model puts the labels back on it at
-    once; both moving over 3pt apart the same way two sightings running move them that far off it, never past rest
-    or gone; otherwise the model. A row still mid-way, as a frame WindowManager draws twice, holds nothing, and one
-    sighting short of the model, as its first held frame, is no drift. The labels never step back against the
-    model's way beyond 4pt a frame, and wait where a correction left them ahead of it.
+    the stream runs (started, not stopped, no error since; a stopped stream corrects nothing), however old: the
+    oldest kept is the newest older than 250ms, the row at rest before a close. Every rule sets the screen against
+    the model only at the time the screen showed it: a sighting against the model at its display time; one with none
+    newer 25ms on, the row still, against the model 25ms back. A model running ahead of the screen's last frame is no
+    disagreement. Closing, the row at rest (within 1pt) while the model then was over 3pt off rest holds the labels
+    where they are: as long as the fingers are down, and at most 150ms after the release once they are up (the lift,
+    or a keyboard close's start), when a row still at rest has the close from rest replayed from then. After a hold,
+    the row 1pt or more off rest while the model then was over 3pt past it, and 8pt with the fingers down, replays the
+    close from rest (`WindowManagerMotion.closeFromRest`, section 4's spring, ω 24.75, which section 7 fits to the
+    untracked closes), released to reach that sighting at its display time; a frame the finder can't read straight
+    after the hold, the row past where the captions read (26pt), replays it to reach that. The replay stands for the
+    rest of the close, labels held above it waiting until it reaches them. The row moving within 3pt of the model
+    puts the labels back on it at once, after a hold too; both moving over 3pt apart the same way two sightings
+    running move them that far off it, never past rest or gone; otherwise the model. A row still mid-way, as a frame
+    WindowManager draws twice, holds nothing, and one sighting short of the model, as its first held frame, is no
+    drift. The labels never step back against the model's way beyond 4pt a frame, and wait where a correction left
+    them ahead of it. The model's places through a pause are kept as the labels rest, to set a motion's first
+    sightings against.
   - Screen Recording: asked once a launch while the labels are shown on 27, whatever the style, at launch and as
     tracking starts; Preferences notes it, beside the note that the native look is 26 only. Without it the
     watch never starts and the labels move as before.
@@ -196,7 +201,10 @@ references (add files one PR at a time).
     sends changes only, the untracked close after the row has stood at rest over 2s. The labels are drawn alike, by
     what the trace's overlay draws frame by frame, with no watcher, without Screen Recording, with nothing read, with
     a keyboard open or a swipe open's finish drawn twice for a refresh or held three refreshes mid-way, and from a
-    stream stopped by an error on.
+    stream stopped by an error on. Those runs show the screen where the unwatched run's model had the row, and send it
+    also a frame late, changes only: so too a keyboard close on `WindowManagerMotion.close`, plain and drawn twice
+    mid-way, a tracked swipe close at about 150pt/s, and a flick lifted 30ms in at 400pt/s, each of which the hold
+    judged against the model's place now held, then replayed.
 - B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
   draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
   the slide-back's replay if B1b still hides it. B5 the hot corner's open (needs its film).
@@ -519,9 +527,12 @@ Left by B2c.
   grey is learned per set of captions, from a frame where they showed; a desktop switched to another wallpaper reads
   no band edge until the captions show again. The finder's levels are the films', run through ffmpeg; the stream's
   420v luma after ScreenCaptureKit's scaler may differ, so the next filmed run's kept bands become its fixtures.
-- R84. A hold needs the row at rest, sent once and standing, and the model over 3pt off rest this frame: a tracked
-  close the model runs 2 frames ahead of the screen's last frame, fast enough (over about 90pt/s) to be 3pt off before
-  WindowManager's first moved frame comes, is held a frame or two at about 3pt, then put back on the model at once.
+- R84. A hold costs where it lands: set against the model when the screen showed the row, 25ms back for a row at
+  rest, it comes once the model was 3pt off then, so the labels have gone on with the model about 2.5 frames more:
+  5-6pt up at a swipe's 2pt a frame, and 13pt in swipe 7's golden, whose lift's finish jumps the model 7pt in those
+  frames. Held, they never step back to the row. A close the row follows is held only if the model was over 3pt off
+  it when it last showed rest: with the fingers down or up, the row's first move within 3pt of the model puts the
+  labels back on it at once, and nothing is replayed.
 - R85. An untracked close first seen far up (3 of section 7's 6 ran unseen 100-125ms and showed at 30-35pt) is
   backdated about 95ms, so the labels jump there in one frame, and one first seen moving jumps 10-15pt from the hold.
   The replay's spring and its release are fitted to six closes; one that runs on another curve is left to it, since
