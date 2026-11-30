@@ -2,11 +2,12 @@
   recorder starts
 0.0100 window server 1508, Mission Control opening or closing: asks for com.apple.WindowManager
   prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request, following no thumbnails
-  latest waits 0, render r1.0000, slide 1.0000>0.0000 at 0.0017 [0.010+0.385 spring w24.00], no labels
+  latest waits 0, hide
 0.0140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
   window manager answers in 1ms
-0.0167 frame: request, render r0.9585, same slide, no labels
-0.0333 frame: window manager measures, 15 thumbnails but 14 spaces, request, render r0.8372, same slide, no labels
+0.0167 frame: request, hide
+0.0333 frame: window manager measures, 15 thumbnails but 14 spaces, request
+  render r0.8372, slide 1.0000>0.0000 at 0.0017 [0.010+0.385 spring w24.00], no labels
 0.0500 frame: request, render r0.6917, same slide, no labels
 0.0530 poll
 0.0667 frame: request, render r0.5512, same slide, no labels
@@ -30,5 +31,9 @@
 0.3000 window manager shows no bar
 0.3000 frame: request, render r0.0066, same slide, no labels
 0.3030 poll
-0.3167 frame: window manager measures no bar, request, reader ends, hide, swipes settle
-0.3530 poll: swipes start
+0.3167 frame: window manager measures no bar, request
+  render r0.0523, slide 0.0066>1.0000 at 0.2843 [0.019+0.261 c0.251,0.010,0.238,1.025], no labels
+0.3333 frame: window manager measures no bar, request, render r0.1530, same slide, no labels
+0.3500 frame: window manager measures no bar, request, render r0.2960, same slide, no labels
+0.3530 poll
+0.3667 frame: window manager measures no bar, request, render r0.4446, same slide, no labels

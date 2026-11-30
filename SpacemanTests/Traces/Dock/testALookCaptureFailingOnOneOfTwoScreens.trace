@@ -23,6 +23,7 @@
 0.2667 frame: request, hide
 0.2800 dock shows names row of 15, names row of 4 on display 2
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms, render r0.0000, no labels
+  on this desktop only
 0.3000 frame: request remeasure, following the thumbnails of display 2's 4, render r0.0000, no labels
 0.3167 frame: request remeasure, render r0.0000, no labels
 0.3333 frame: request remeasure, render r0.0000, no labels
@@ -76,7 +77,6 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,7.50 102 696.00,7.50 103 774.00,7.50
-  on this desktop only
 0.8167 frame: request remeasure, render r0.0000, same labels
 0.8333 frame: request remeasure, render r0.0000, same labels
 0.8500 frame: request remeasure, render r0.0000, same labels

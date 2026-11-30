@@ -63,7 +63,7 @@ enum SwipeState: Equatable {
     case idle
     /// Fingers down, with the Spaces Bar `retraction` of the way off its screen.
     case swiping(retraction: CGFloat)
-    /// Fingers lifted at `time` (system uptime) with the bar at `retraction`, last moving in
+    /// Fingers lifted at `time` (system uptime), as the trackpad sent it, with the bar at `retraction`, last moving in
     /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
     /// second, positive sliding off.
     case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
@@ -75,6 +75,9 @@ protocol SwipeSource: AnyObject {
     var gesture: Int { get }
     var gestureStart: CGFloat { get }
     var isGestureActive: Bool { get }
+    /// When the trackpad sent the swipe's latest report (system uptime), by the event's own time; nil where the event
+    /// carries none, as a synthetic one may not.
+    var reportedAt: TimeInterval? { get }
     var pressedAt: CGPoint? { get }
     var onSwipe: (() -> Void)? { get set }
     var onClick: ((CGPoint) -> Void)? { get set }

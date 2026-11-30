@@ -17,12 +17,17 @@ extension MissionControlLabels {
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
     private static let changeClickWindow: TimeInterval = 0.3
+    /// How long after a replayed close's start an event announcing Mission Control's start and end alike is surely the
+    /// close's own: WindowManager's comes within 2ms of reporting the bar closed, and a swipe close's again 13ms after
+    /// its lift. One later, as the close runs, asks Mission Control back.
+    private static let closeOwnEventWindow: TimeInterval = 0.03
     /// How long after a close began an event announcing Mission Control's start and end alike is still its own:
     /// WindowManager's comes within 2ms of reporting the bar closed, but has come 434ms after (B0's probe), and a
     /// keyboard close's up to 0.8s after; a swipe's comes again 13ms after its lift.
     private static let closeEventWindow: TimeInterval = 1
-    /// How soon after an event taken for a close's the poll finding Mission Control open makes it that open's: the
-    /// poll's 50ms and its timer's leeway, WindowManager reporting the bar within 5ms of its event.
+    /// How soon after an event taken for a close's the poll finding Mission Control open makes it that open's, and how
+    /// soon after the poll found it open with no event one is still the open's: the poll's 50ms and its timer's
+    /// leeway, WindowManager reporting the bar within 5ms of its event, either side.
     private static let openEventReach: TimeInterval = 0.1
 
     /// Listens for the host's Mission Control events, once per launch.
@@ -216,7 +221,17 @@ extension MissionControlLabels {
     /// The window server says Mission Control has finished closing, or, where one event announces its start and end
     /// alike, that it is closing.
     private func missionControlEnded(at time: TimeInterval) {
+        if isAwaitedOpenEvent(at: time) {
+            openAwaitsEvent = false
+            record("the event was the open's", at: time)
+            replayOpen(from: time)
+            return
+        }
         missionControlEndedAt = time
+        if let close = closeAskedBack(at: time) {
+            turnBack(close, at: time)
+            return
+        }
         if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
         guard isTracking, drag != nil else { return }
         // The dragged thumbnail has settled in its new place.
@@ -263,12 +278,35 @@ extension MissionControlLabels {
         // Slid in on the host's timing, from the last session's layout, or from the reader's first bar where the host
         // reports it as the open starts; with neither there is nothing to slide in: wait for the host.
         let barComing = environment.source.events.barReportedWithin != nil
-        if !restingLayouts.isEmpty || barComing, let open = environment.source.motion.open?.timing {
-            slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
-            record("open", at: time)
-        }
+        if !restingLayouts.isEmpty || barComing { replayOpen(from: time) }
         beginTracking(announcedAt: time)
         if !isTracking { slide = nil }
+    }
+
+    /// Replays the host's open, where it is replayed, from its event at `time`.
+    private func replayOpen(from time: TimeInterval) {
+        guard let open = environment.source.motion.open?.timing else { return }
+        slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
+        record("open", at: time)
+    }
+
+    /// The replayed close the event at `time`, taken for a close's, asks Mission Control back during, where one event
+    /// announces its start and end alike: one coming later than the close's own, with no swipe under way. A
+    /// keyboard close's own event late by that much turns it back wrongly, until the reader, 30ms on, still has no
+    /// bar, and the close starts again from where the labels are (`timedPlacement`).
+    private func closeAskedBack(at time: TimeInterval) -> TimedSlide? {
+        guard isTracking, environment.source.events.announcesBothAlike, let close = slide, close.to > close.from,
+              close.turnsBack, time > close.reference + Self.closeOwnEventWindow, swipe.state == .idle,
+              !swipe.isGestureActive
+        else { return nil }
+        return close
+    }
+
+    /// Whether the event at `time`, taken for a close's, is the open's of the session the poll found with no event:
+    /// within `openEventReach` of it, before anything has moved the bar.
+    private func isAwaitedOpenEvent(at time: TimeInterval) -> Bool {
+        isTracking && openAwaitsEvent && slide == nil && swipe.state == .idle && !swipe.isGestureActive
+            && (closeBegan ?? -.infinity) < trackingStarted && time - trackingStarted < Self.openEventReach
     }
 
     /// The poll found Mission Control open, nothing tracking it: an open whose event came under `openEventReach`
@@ -281,6 +319,6 @@ extension MissionControlLabels {
             missionControlBegan(at: event)
             if isTracking { return }
         }
-        beginTracking()
+        beginTracking(foundByThePoll: true)
     }
 }

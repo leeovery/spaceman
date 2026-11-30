@@ -85,6 +85,12 @@ final class MissionControlLabelOverlay: LabelDrawing {
     private var lastRaise: TimeInterval = 0
     /// Mission Control can reorder its windows; keep the labels on top, at most this often.
     private static let raiseInterval: TimeInterval = 0.25
+    /// Orders a label window in, in front of the others at its level.
+    private let orderFront: (NSWindow) -> Void
+
+    init(orderingFrontWith orderFront: @escaping (NSWindow) -> Void = { $0.orderFrontRegardless() }) {
+        self.orderFront = orderFront
+    }
 
     /// Draws `labels`, moved up off their screens by `retraction` of their bars' heights, or by
     /// `slide` as it runs.
@@ -122,34 +128,36 @@ final class MissionControlLabelOverlay: LabelDrawing {
         let raise = now - lastRaise >= Self.raiseInterval
         if raise { lastRaise = now }
         for window in windows where screens.contains(window.axScreen) || held.contains(window.axScreen) {
-            if raise || !window.isVisible { window.orderFrontRegardless() }
+            if raise || !window.isVisible { orderFront(window) }
         }
     }
 
     /// Puts an empty window on each of `screens` ahead of the labels: a window ordered in reaches the screen
     /// about three frames after (filmed on macOS 26.7), one made afresh about six, while the labels it then shows
     /// would be on time; on macOS 27 one ordered in as Mission Control opens fades in once it has settled (see the
-    /// header). Each stays in until `close`, empty while its screen has no labels.
+    /// header). Each stays in until `close`, empty while its screen has no labels. One already in is left where it
+    /// is: ordered again, macOS 27 may fade it in afresh.
     func prepare(screens: [CGRect]) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for screen in screens { window(for: screen).show([], style: .current, retraction: 0, slide: nil) }
         CATransaction.commit()
         CATransaction.flush()
-        for screen in screens { window(for: screen).orderFrontRegardless() }
+        for screen in screens {
+            let window = window(for: screen)
+            if !window.isVisible { orderFront(window) }
+        }
     }
 
     /// Whether any label window is on screen.
     var isShowing: Bool { windows.contains { $0.isVisible } }
 
-    /// Takes every label off the screens in one frame, the windows kept in, empty: ordered out, a window ordered back
-    /// in would fade in late (see the header).
+    /// Takes every label off the screens in one frame, the windows kept in, empty and clear until labels show again:
+    /// ordered out, a window ordered back in would fade in late (see the header).
     func hide() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for window in windows {
-            window.show([], style: .current, retraction: 0, slide: nil)
-        }
+        for window in windows { window.empty() }
         CATransaction.commit()
         CATransaction.flush()
     }
@@ -288,6 +296,8 @@ private final class OverlayWindow: NSWindow {
     /// Changed whenever a label is hidden or shown, so the window server redraws the whole window: it
     /// has been seen to keep showing a label hidden as a thumbnail was picked up.
     private var redrawn = false
+    /// Whether the root has its shade: not once the window has been emptied, until a label shows again.
+    private var backed = true
     /// The slides the slider is animating, if any.
     private var runningSlide: TimedSlide?
     /// The travel `runningSlide` moves the labels by.
@@ -329,13 +339,26 @@ private final class OverlayWindow: NSWindow {
         contentView = content
         slider.anchorPoint = .zero
         slider.frame = CGRect(origin: .zero, size: frame.size)
-        root.backgroundColor = NSColor(white: 1, alpha: 1 / 255).cgColor
+        root.backgroundColor = backing
         root.addSublayer(slider)
         nudgeLayer.frame = CGRect(x: 0, y: frame.height - 2, width: 2, height: 2)
         root.addSublayer(nudgeLayer)
     }
 
     var rootLayer: CALayer { root }
+
+    /// The root's all-but-transparent shade, which changes to have the window redrawn whole, or clear while the window
+    /// has been emptied and no label has shown since.
+    private var backing: CGColor {
+        backed ? NSColor(white: 1, alpha: redrawn ? 2 / 255 : 1 / 255).cgColor : NSColor.clear.cgColor
+    }
+
+    /// Takes every label out, the window left in with nothing in it to draw.
+    func empty() {
+        show([], style: .current, retraction: 0, slide: nil)
+        backed = false
+        root.backgroundColor = backing
+    }
 
     func joinsEveryDesktop(_ every: Bool) {
         if every {
@@ -377,10 +400,13 @@ private final class OverlayWindow: NSWindow {
             if layer.isHidden { layer.isHidden = false }
             layer.move(label.grow, steps: Self.slideSteps)
         }
+        var repaint = !labels.isEmpty && !backed
+        if !labels.isEmpty { backed = true }
         if redrawing || layers.filter({ !$0.isHidden }).map(\.key) != wereShown {
             redrawn.toggle()
-            root.backgroundColor = NSColor(white: 1, alpha: redrawn ? 2 / 255 : 1 / 255).cgColor
+            repaint = true
         }
+        if repaint { root.backgroundColor = backing }
         lift(travel: labels.first?.travel ?? 0, retraction: retraction, slide: slide)
         glide(labels.first?.shift)
         if runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) { nudge() }

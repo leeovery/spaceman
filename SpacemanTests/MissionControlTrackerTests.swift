@@ -600,7 +600,9 @@ final class MissionControlTrackerTests: XCTestCase {
         swipe.isGestureActive = true
         system.post(openedOrClosed)
         XCTAssertFalse(labels.isTracking)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
 
+        system.now += 1
         swipe.isGestureActive = false
         swipe.state = .released(time: system.now, retraction: 0.6, direction: 1, velocity: 2)
         system.post(openedOrClosed)
@@ -648,6 +650,54 @@ final class MissionControlTrackerTests: XCTestCase {
         try XCTUnwrap(system.polls.first).poll()
         XCTAssertTrue(labels.isTracking)
         XCTAssertNil(labels.slide)
+    }
+
+    /// The poll finding Mission Control with no event, as WindowManager's Accessibility can report the bar just
+    /// before 1508: an event within 0.1s of it is the open's, replayed from it, not a close's.
+    func testAnEventSoonAfterThePollFoundMissionControlIsItsOpens() throws {
+        let labels = try polledWindowManagersLabels()
+        XCTAssertNil(labels.slide)
+
+        system.now += 0.002
+        system.post(openedOrClosed)
+        XCTAssertEqual(labels.slide?.reference, system.now)
+        XCTAssertEqual(labels.slide?.timing, WindowManagerMotion.open)
+        XCTAssertNil(labels.missionControlEndedAt)
+    }
+
+    /// One later than that is a close's, as any other while Mission Control shows.
+    func testAnEventLongAfterThePollFoundMissionControlIsAClosesOwn() throws {
+        let labels = try polledWindowManagersLabels()
+
+        system.now += 0.15
+        system.post(openedOrClosed)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(labels.missionControlEndedAt, system.now)
+    }
+
+    /// WindowManager's tracker, Mission Control found open by its poll with no event.
+    private func polledWindowManagersLabels() throws -> MissionControlLabels {
+        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
+        let labels = makeLabels(host: .windowManager) { environment in
+            environment.source.finding.showsMissionControl = { _, _ in true }
+        }
+        labels.start()
+        try XCTUnwrap(system.polls.first).poll()
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertTrue(labels.openAwaitsEvent)
+        return labels
+    }
+
+    /// A close turned back and then ended unreplayed, its second starts as tracking ends, not at the close turned
+    /// back: the event of the close that ended may yet come.
+    func testACloseEndingUnreplayedStartsItsSecondAsTrackingEnds() {
+        let labels = windowManagersLabels()
+        system.post(openedOrClosed)
+        labels.slide = TimedSlide(timing: WindowManagerMotion.close, reference: system.now + 0.5, from: 0, to: 1)
+        labels.slide = TimedSlide(timing: WindowManagerMotion.open, reference: system.now + 0.6, from: 0.5, to: 0)
+        system.now += 1
+        labels.endTracking()
+        XCTAssertEqual(labels.closeBegan, system.now)
     }
 
     /// With clicks off, the trackpad's clicks and drops reach the tracker and do nothing, though its swipes are

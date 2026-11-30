@@ -22,6 +22,7 @@
 0.2667 frame: request, hide
 0.2800 dock shows names row of 15
 0.2833 frame: dock measures, dock answers in 280ms, request, dock answers in 1ms, render r0.0000, no labels
+  on this desktop only
 0.3000 frame: request remeasure, render r0.0000, no labels
 0.3167 frame: request remeasure, render r0.0000, no labels
 0.3333 frame: request remeasure, render r0.0000, no labels
@@ -71,7 +72,7 @@
 0.9333 frame: request, render r1.0164, same slide, no labels
 0.9500 frame: request, render r1.0150, same slide, no labels
 0.9667 frame: request, render r1.0070, same slide, no labels
-0.9833 frame: request, reader ends, hide, swipes settle
+0.9833 frame: request, on every desktop, reader ends, hide, swipes settle
 1.0000 dock shows no Mission Control: an earlier session's read, answered at 0.9843, discarded
 1.0030 poll: swipes start, reads backgrounds
 1.0300 window server 1328, Mission Control ended

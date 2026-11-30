@@ -51,9 +51,12 @@ final class MissionControlLabels {
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
-    /// When the last close began: as its replay starts, or as tracking ends where none was replayed. An event
-    /// announcing Mission Control's start and end alike is told apart by it.
+    /// When the last close began: as its replay starts, or as tracking ends where the close ending it wasn't
+    /// replayed. An event announcing Mission Control's start and end alike is told apart by it.
     var closeBegan: TimeInterval?
+    /// Whether the session, which the poll found open with no event, may yet have its open's event: on a host that
+    /// reports its bar as an open starts, the poll can find the bar just before the event comes.
+    var openAwaitsEvent = false
     /// When such an event, taken for a close's, came after tracking had ended: it may yet have been an open's.
     var closeEventAfterTracking: TimeInterval?
     /// The last session's bars, moved to rest, for a swipe that starts before the reader reports

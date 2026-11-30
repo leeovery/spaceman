@@ -9,14 +9,16 @@ import Foundation
 
 /// WindowManager's Spaces Bar on macOS 27, each motion answered from `tools/measure/notes/macos27-bar.md`. Its
 /// Accessibility leads the screen, jumping to each motion's end as it starts, so a motion left to the reader puts
-/// labels over nothing, save those whose end state is the bar gone. The open and the names row's close are replayed,
-/// and the swipe followed on its measured lag and finish; the rest are hidden, on spans from film, until each is
-/// filmed well enough to replay.
+/// labels over nothing, save those whose end state is the bar gone. The open and the names row's close are replayed, a
+/// close turned back on the open's spring, and the swipe followed on its measured lag and finish; the rest are hidden,
+/// on spans from film, until each is filmed well enough to replay.
 enum WindowManagerMotion {
 
     /// Opening, from the window server's event: the bar drops from 44pt above the screen's top on a critically damped
     /// spring, ω 24/s, released 10ms after 1508, fitted on 23 opens, from `open -a` and Ctrl+Up alike (section 8),
-    /// rms 2.0pt. The bar first shows 31-62ms after the event and rests 298-329ms after it.
+    /// rms 2.0pt. The bar first shows 31-62ms after the event and rests 298-329ms after it. A close turned back, by
+    /// the keyboard during a close or a swipe's finish, unfilmed, is taken to be this spring from where the close has
+    /// the bar, from its event, later than the close's own, or from WindowManager reporting the bar back in, if sooner.
     static let open = MotionTiming.spring(omega: 24, delay: 0.010)
     /// The names row closing, from WindowManager reporting the bar gone, or from its event where that came between the
     /// reading that had the bar and the one without: five closes, Escape and a click, pooled, travel 44pt, rms 1.35pt
@@ -39,7 +41,7 @@ enum WindowManagerMotion {
     static let motion = BarMotion(
         open: .replay(open), close: .replay(close), closeExpanded: .follow(closeExpandedFollowed),
         clickClose: .follow(clickFollowed), choose: .follow(clickFollowed),
-        reverse: .follow(reverseFollowed),
+        reverse: .replay(open),
         shift: .hide(for: shiftSpan, "Accessibility reports the thumbnails centred before they slide back"),
         grow: .hide(for: growSpan, "Accessibility reports the thumbnails in one step before the names move"),
         add: .hide(for: desktopsSpan, desktopsHidden), remove: .hide(for: desktopsSpan, desktopsHidden),
@@ -61,9 +63,6 @@ enum WindowManagerMotion {
     /// Why a click's close or zoom is followed: clicks aren't seen until they are filmed.
     private static let clickFollowed = "clicks are off until filmed: the labels stay until WindowManager reports the "
         + "bar closed, 60-76ms after the click and before the bar moves"
-    /// Why a close turned back is followed.
-    private static let reverseFollowed = "unfilmed, and WindowManager's one event marks a close while Mission Control "
-        + "shows, so only its report of the bar back in turns a replayed close: the labels go to rest with it"
     /// Why a drag's motions are followed: drags aren't seen until they are filmed.
     private static let dragFollowed = "drags are off until filmed: the labels go where WindowManager reports the "
         + "thumbnails"

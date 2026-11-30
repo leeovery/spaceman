@@ -3,13 +3,12 @@
 0.0530 poll: swipes start, asks for com.apple.WindowManager
 0.1030 poll: swipes start
 0.1100 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00
-  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0
-  render r1.0000, slide 1.0000>0.0000 at 0.1017 [0.010+0.385 spring w24.00], no labels
+  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0, hide
 0.1140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
   window manager answers in 1ms
-0.1167 frame: request, render r0.9585, same slide, no labels
+0.1167 frame: request, hide
 0.1333 frame: window manager measures, request
-  render r0.8372, same slide:
+  render r0.8372, slide 1.0000>0.0000 at 0.1017 [0.010+0.385 spring w24.00]:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 634.50,20.50 max 87.96 bar 44.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 726.46,20.50 max 87.96 bar 44.00 colour 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 818.43,20.50 max 87.96 bar 44.00 colour 30A46C
@@ -250,8 +249,11 @@
 1.6030 poll: swipes start
 1.6530 poll: swipes start
 1.6600 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00
-  reader begins labelling unnamed spaces, an earlier session's read, answered at 0.8677, discarded, request
-  render r1.0000, slide 1.0000>0.0000 at 1.6517 [0.010+0.385 spring w24.00]:
+  reader begins labelling unnamed spaces, an earlier session's read, answered at 0.8677, discarded, request, hide
+1.6640 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
+1.6667 frame: request, hide
+1.6833 frame: window manager measures, request
+  render r0.8372, slide 1.0000>0.0000 at 1.6517 [0.010+0.385 spring w24.00]:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 634.50,20.50 max 87.96 bar 44.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 726.46,20.50 max 87.96 bar 44.00 colour 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 818.43,20.50 max 87.96 bar 44.00 colour 30A46C
@@ -267,17 +269,6 @@
     113 "Desktop 13" on 0,0 2560x1440 at 1738.07,20.50 max 87.96 bar 44.00 colour none
     114 "Desktop 14" on 0,0 2560x1440 at 1830.04,20.50 max 87.96 bar 44.00 colour none
     115 "Desktop 15" on 0,0 2560x1440 at 1922.00,20.50 max 87.96 bar 44.00 colour none
-    drawn 101 634.50,-23.50 102 726.46,-23.50 103 818.43,-23.50 104 910.39,-23.50 105 1002.36,-23.50
-      106 1094.32,-23.50 107 1186.29,-23.50 108 1278.25,-23.50 109 1370.21,-23.50 110 1462.18,-23.50
-      111 1554.14,-23.50 112 1646.11,-23.50 113 1738.07,-23.50 114 1830.04,-23.50 115 1922.00,-23.50
-1.6640 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
-1.6667 frame: request
-  render r0.9585, same slide, same labels:
-    drawn 101 634.50,-19.26 102 726.46,-19.26 103 818.43,-19.26 104 910.39,-19.26 105 1002.36,-19.26
-      106 1094.32,-19.26 107 1186.29,-19.26 108 1278.25,-19.26 109 1370.21,-19.26 110 1462.18,-19.26
-      111 1554.14,-19.26 112 1646.11,-19.26 113 1738.07,-19.26 114 1830.04,-19.26 115 1922.00,-19.26
-1.6833 frame: window manager measures, request
-  render r0.8372, same slide, same labels:
     drawn 101 634.50,-13.17 102 726.46,-13.17 103 818.43,-13.17 104 910.39,-13.17 105 1002.36,-13.17
       106 1094.32,-13.17 107 1186.29,-13.17 108 1278.25,-13.17 109 1370.21,-13.17 110 1462.18,-13.17
       111 1554.14,-13.17 112 1646.11,-13.17 113 1738.07,-13.17 114 1830.04,-13.17 115 1922.00,-13.17

@@ -384,6 +384,7 @@ final class TracingSwipe: SwipeSource {
     var gesture: Int { fake.gesture }
     var gestureStart: CGFloat { fake.gestureStart }
     var isGestureActive: Bool { fake.isGestureActive }
+    var reportedAt: TimeInterval? { fake.reportedAt }
     var pressedAt: CGPoint? { fake.pressedAt }
 
     var onSwipe: (() -> Void)? {
@@ -650,6 +651,7 @@ class TraceRun {
     func fingersDown(at ms: Double) {
         wait(until: ms)
         step("fingers down") {
+            swipe.fake.reportedAt = system.now
             swipe.fake.gesture += 1
             swipe.fake.gestureStart = swipe.fake.currentRetraction()
             swipe.fake.isGestureActive = true
@@ -660,6 +662,7 @@ class TraceRun {
     func swipe(to retraction: CGFloat, at ms: Double) {
         wait(until: ms)
         step("swipe to r\(TraceLog.number(retraction, 2))") {
+            swipe.fake.reportedAt = system.now
             swipe.fake.state = .swiping(retraction: retraction)
             swipe.fake.onSwipe?()
         }
@@ -670,6 +673,7 @@ class TraceRun {
         wait(until: ms)
         step("fingers lift at r\(TraceLog.number(retraction, 2))") {
             swipe.fake.isGestureActive = false
+            swipe.fake.reportedAt = system.now
             swipe.fake.state = .released(
                 time: system.now, retraction: retraction, direction: direction, velocity: velocity)
             swipe.fake.onSwipe?()

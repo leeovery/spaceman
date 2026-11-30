@@ -4,13 +4,12 @@
 0.0530 poll: swipes start, asks for com.apple.WindowManager
 0.1030 poll: swipes start
 0.1100 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00
-  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0
-  render r1.0000, slide 1.0000>0.0000 at 0.1017 [0.010+0.385 spring w24.00], no labels
+  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0, hide
 0.1140 window manager shows 15 thumbnails in 0.00,0.00 2560.00x146.00: window manager measures no bar
   window manager answers in 1ms
-0.1167 frame: request, render r0.9585, same slide, no labels
+0.1167 frame: request, hide
 0.1333 frame: window manager measures, request
-  render r0.8372, same slide, held 0.00,0.00 2560.00x1440.00, no labels
+  render r0.8372, slide 1.0000>0.0000 at 0.1017 [0.010+0.385 spring w24.00], held 0.00,0.00 2560.00x1440.00, no labels
 0.1500 frame: request, following the thumbnails of display 1's 15
   render r0.6917, same slide, held 0.00,0.00 2560.00x1440.00, no labels
 0.1530 poll

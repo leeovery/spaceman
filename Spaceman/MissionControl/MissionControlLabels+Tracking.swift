@@ -122,14 +122,16 @@ extension MissionControlLabels {
     // MARK: - Tracking, from Mission Control appearing until it is gone
 
     /// Starts following Mission Control every display frame, its open `announcedAt` the window server's event where
-    /// one started it: a hidden open is hidden from then, or else from now.
-    func beginTracking(announcedAt announced: TimeInterval? = nil) {
+    /// one started it: a hidden open is hidden from then, or else from now. `foundByThePoll` with no event, its open's
+    /// may yet come, on a host that reports its bar as an open starts (`openAwaitsEvent`).
+    func beginTracking(announcedAt announced: TimeInterval? = nil, foundByThePoll: Bool = false) {
         let bundleID = environment.source.bundleID
         guard !isTracking, environment.source.features.contains(.perFrameTracking), let reader, environment.isTrusted(),
               apps.appElement(bundleID) != nil, let pid = apps.keptPID(of: bundleID)
         else { return }
         isTracking = true
         trackingStarted = environment.now()
+        openAwaitsEvent = foundByThePoll && environment.source.events.barReportedWithin != nil
         if let span = environment.source.motion.open?.span {
             let opened = announced ?? trackingStarted
             hides.add(for: span, from: opened, on: nil)
@@ -184,8 +186,9 @@ extension MissionControlLabels {
     func endTracking() {
         guard isTracking else { return }
         isTracking = false
-        if (closeBegan ?? -.infinity) < trackingStarted { closeBegan = environment.now() }
+        if slide.map({ $0.to <= $0.from }) ?? true { closeBegan = environment.now() }
         slide = nil
+        openAwaitsEvent = false
         closeTurnedBackAt = nil
         hides = Hides()
         shift = nil

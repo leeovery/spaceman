@@ -3,12 +3,10 @@
 0.0530 poll: swipes start, asks for com.apple.WindowManager
 0.1030 poll: swipes start
 0.1100 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00
-  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0
-  render r1.0000, slide 1.0000>0.0000 at 0.1017 [0.010+0.385 spring w24.00], no labels
-0.1167 frame: window manager measures no bar, window manager answers in 1ms, request
-  render r0.9585, same slide, no labels
-0.1333 frame: window manager measures no bar, request, render r0.8372, same slide, no labels
-0.1500 frame: window manager measures no bar, request, render r0.6917, same slide, no labels
+  reader begins labelling unnamed spaces, request, following no thumbnails, latest waits 0, hide
+0.1167 frame: window manager measures no bar, window manager answers in 1ms, request, hide
+0.1333 frame: window manager measures no bar, request, hide
+0.1500 frame: window manager measures no bar, request, hide
 0.1530 poll
 0.1667 frame: window manager measures no bar, request, reader ends, hide, swipes settle
 0.2030 poll: swipes start
@@ -17,10 +15,9 @@
 0.3100 window server 1508, Mission Control opening or closing
 0.3140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00
   an earlier session's read, answered at 0.1677, discarded
-0.3530 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request
-  render r0.8117, slide 1.0000>0.0000 at 0.3017 [0.010+0.385 spring w24.00], no labels
+0.3530 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces, request, hide
 0.3667 frame: window manager measures, request
-  render r0.5512, same slide:
+  render r0.5512, slide 1.0000>0.0000 at 0.3017 [0.010+0.385 spring w24.00]:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 634.50,20.50 max 87.96 bar 44.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 726.46,20.50 max 87.96 bar 44.00 colour 3E63DD
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 818.43,20.50 max 87.96 bar 44.00 colour 30A46C

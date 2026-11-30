@@ -46,20 +46,21 @@ final class BarMotionTests: XCTestCase {
     }
 
     /// WindowManager replays its open and its names row's close as filmed: the open on a critically damped spring, ω
-    /// 24/s, released 10ms after 1508; the close on the five closes' pooled curve. Its grow, shift and desktops added
-    /// and removed are hidden, on spans from film or, for the desktops, a stated guess; the thumbnails' close, every
-    /// click and drag and the reverse are followed, with why.
-    func testWindowManagerReplaysItsOpenAndNamesCloseHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
+    /// 24/s, released 10ms after 1508; the close on the five closes' pooled curve; a close turned back on the open's
+    /// spring. Its grow, shift and desktops added and removed are hidden, on spans from film or, for the desktops, a
+    /// stated guess; the thumbnails' close and every click and drag are followed, with why.
+    func testWindowManagerReplaysItsOpenNamesCloseAndReverseHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
         XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.010)))
         XCTAssertEqual(motion.close, .replay(timing(0.019, 0.261, 0.251, 0.010, 0.238, 1.025)))
+        XCTAssertEqual(motion.reverse, motion.open)
         var spans: [BarMotion.Kind: TimeInterval] = [:]
         for kind in BarMotion.Kind.allCases {
             if case .hide(let span, _)? = answer(kind, in: motion) { spans[kind] = span }
         }
         XCTAssertEqual(spans, [.grow: 0.67, .shift: 0.67, .add: 1, .remove: 1])
         let followed: [BarMotion.Kind] = [
-            .closeExpanded, .clickClose, .choose, .reverse, .makeRoom, .zoom, .dropSettle,
+            .closeExpanded, .clickClose, .choose, .makeRoom, .zoom, .dropSettle,
         ]
         for kind in followed {
             guard case .follow(let why)? = answer(kind, in: motion) else { return XCTFail("\(kind) isn't followed") }
@@ -862,6 +863,23 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
         XCTAssertEqual(overlay.renders.last?.retraction ?? .nan, 0.675, accuracy: 1e-9)
     }
 
+    /// The fingers' place is timed by the trackpad's event, as it was sent, not by when the main thread handed it on.
+    func testTheFingersPlaceIsTimedByItsEventNotItsHandling() throws {
+        let labels = makeLabels(lag: 0.05)
+        let names = try layout(.names(3))
+        let start = system.now
+        fingersDown()
+        for (index, retraction) in [0.9, 0.8, 0.7, 0.6, 0.5].enumerated() {
+            let sent = start + 0.010 + 0.020 * Double(index)
+            swipe.reportedAt = sent
+            swipe(to: CGFloat(retraction), at: sent + 0.008)
+        }
+
+        frame(reaching: start + 0.09, showing: [names])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertEqual(overlay.renders.last?.retraction ?? .nan, 0.75, accuracy: 1e-9)
+    }
+
     /// With no lag, as on the Dock, the labels draw the fingers' latest place.
     func testWithNoLagTheLabelsDrawTheFingersLatestPlace() throws {
         let labels = makeLabels(lag: 0)
@@ -925,5 +943,200 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
 
         frame(reaching: finish.end(from: start + 0.08) + 0.01, showing: [])
         XCTAssertFalse(labels.isTracking)
+    }
+}
+
+extension SwipeMotionTests {
+
+    // MARK: Before the host takes a swipe
+
+    /// Fingers down opening, before the trackpad's first report moves the bar, the labels are hidden: the host may
+    /// show the bar anywhere, though the reader has it at rest.
+    func testFingersDownOpeningTheLabelsHideBeforeTheFirstReport() throws {
+        let labels = makeLabels(lag: 0.044, finish: finish)
+        labels.missionControlBegan(at: system.now)
+        fingersDown()
+        XCTAssertEqual(swipe.gestureStart, 1)
+        let hidden = overlay.hides, drawn = overlay.renders.count
+
+        frame(reaching: system.now + 0.02, showing: [try layout(.names(3))])
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(overlay.hides, hidden + 1)
+        XCTAssertEqual(overlay.renders.count, drawn)
+    }
+
+    /// A closing swipe started while an opening finish runs, on a host that finishes swipes itself, keeps the finish
+    /// running until the host takes the swipe, and only then draws the fingers.
+    func testAClosingSwipeDuringAnOpeningFinishKeepsItUntilTheHostTakesTheSwipe() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let running = TimedSlide(timing: finish, reference: system.now, from: 0.6, to: 0)
+        labels.slide = running
+        frame(reaching: running.reference + 0.04, showing: [names])
+        fingersDown()
+        XCTAssertLessThan(swipe.gestureStart, 0.5)
+
+        swipe(to: 0.55, at: running.reference + 0.045)
+        frame(reaching: running.reference + 0.06, showing: [names])
+        XCTAssertNotEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertEqual(labels.slide, running)
+        XCTAssertEqual(overlay.renders.last?.slide, running.earlier(by: clock.frameDuration / 2))
+
+        frame(reaching: running.reference + 0.08, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertNil(labels.slide)
+        XCTAssertNil(overlay.renders.last?.slide)
+    }
+
+    /// A swipe let go about where it started, turned back before the lift, isn't finished: the labels are hidden
+    /// until the host answers after the lift, then drawn where it has the bar.
+    func testASwipeLetGoWhereItStartedIsFollowedNotFinished() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        swipe(to: 0.2, at: start + 0.01)
+        frame(reaching: start + 0.03, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        swipe(to: 0.02, at: start + 0.04)
+
+        reader.answer(layouts: [], barFrame: nil, selected: [], at: start + 0.045, measured: false)
+        lift(at: 0.02, at: start + 0.05)
+        let hidden = overlay.hides
+        clock.frame(target: start + 0.06)
+        XCTAssertEqual(overlay.hides, hidden + 1)
+        XCTAssertNil(labels.slide)
+
+        frame(reaching: start + 0.08, showing: [names])
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(swipe.state, .idle)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertFalse(noted("swipe finishes closing"))
+    }
+}
+
+/// The tracker on fakes with WindowManager's events, which announce an open and a close alike and come as its
+/// Accessibility reports the bar: an open drawn once the bar is seen, a close during an open, and a close turned back.
+final class WindowManagerEventMotionTests: MotionOnFakesTestCase {
+
+    private let openedOrClosed = WindowServerEvents.missionControlOpenedOrClosed
+
+    /// A tracker with WindowManager's events, its open and its reverse on WindowManager's spring.
+    private func makeLabels() -> MissionControlLabels {
+        var environment = system.environment()
+        environment.source.events = .windowManager
+        environment.source.motion.open = .replay(WindowManagerMotion.open)
+        environment.source.motion.reverse = .replay(WindowManagerMotion.open)
+        return MissionControlLabels(
+            environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
+    }
+
+    /// Opened by its event and settled at rest on `bar`.
+    private func open(_ labels: MissionControlLabels, onto bar: BarLayout) {
+        labels.missionControlBegan(at: system.now)
+        frame(showing: [bar], measured: true)
+        for _ in 0..<30 { frame(showing: [bar]) }
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+    }
+
+    /// An open replayed from the event is drawn only once the reader has seen the bar: until then the event may not
+    /// have been Mission Control's.
+    func testAnOpenFromItsEventIsDrawnOnlyOnceTheBarIsSeen() throws {
+        let labels = makeLabels()
+        labels.missionControlBegan(at: system.now)
+        let open = try XCTUnwrap(labels.slide)
+        let hidden = overlay.hides, drawn = overlay.renders.count
+
+        frame(showing: [])
+        XCTAssertEqual(overlay.hides, hidden + 1)
+        XCTAssertEqual(overlay.renders.count, drawn)
+
+        frame(showing: [try layout(.names(3))])
+        XCTAssertEqual(overlay.renders.count, drawn + 1)
+        XCTAssertEqual(overlay.renders.last?.slide, open.earlier(by: clock.frameDuration / 2))
+    }
+
+    /// The bar seen, its going during the open's replay is a close, started from where the labels are, not the end of
+    /// something that wasn't Mission Control.
+    func testTheBarGoingDuringTheOpenSlideClosesFromWhereTheLabelsAre() throws {
+        let labels = makeLabels()
+        let names = try layout(.names(3))
+        labels.missionControlBegan(at: system.now)
+        frame(showing: [names])
+        frame(showing: [names])
+        let shown = labels.retraction
+        XCTAssertGreaterThan(shown, 0)
+
+        frame(showing: [])
+        let close = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(close.from, shown)
+        XCTAssertEqual(close.to, 1)
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertFalse(noted("not Mission Control"))
+    }
+
+    /// Mission Control asked back during a replayed close, its event later than the close's own: the close turns
+    /// back on the open's spring from that event, from where the close had the labels then, the bar back in after.
+    func testACloseAskedBackTurnsBackOnTheOpensSpringFromItsEvent() throws {
+        let labels = makeLabels()
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        frame(showing: [])
+        let close = try XCTUnwrap(labels.slide)
+        labels.windowServerEvent(openedOrClosed, at: close.reference + 0.002, payload: [])
+        XCTAssertEqual(labels.slide, close)
+        for _ in 0..<3 { frame(showing: []) }
+
+        let asked = system.now
+        labels.windowServerEvent(openedOrClosed, at: asked, payload: [])
+        let back = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(back.timing, WindowManagerMotion.open)
+        XCTAssertEqual(back.reference, asked)
+        XCTAssertEqual(back.from, close.retraction(at: asked), accuracy: 1e-9)
+        XCTAssertEqual(back.to, 0)
+        frame(showing: [names])
+        XCTAssertEqual(labels.slide, back)
+    }
+
+    /// A keyboard close's own event coming that late turns the close back as an open's would; the reader still having
+    /// no bar 30ms after it, the close starts again from where the labels are.
+    func testACloseTurnedBackByItsOwnLateEventClosesAgainOnceTheReaderHasNoBar() throws {
+        let labels = makeLabels()
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        frame(showing: [])
+        let close = try XCTUnwrap(labels.slide)
+        for _ in 0..<3 { frame(showing: []) }
+        labels.windowServerEvent(openedOrClosed, at: system.now, payload: [])
+        XCTAssertLessThan(try XCTUnwrap(labels.slide).to, close.to)
+
+        frame(showing: [])
+        frame(showing: [])
+        let shown = labels.retraction
+        frame(showing: [])
+        let again = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(again.from, shown)
+        XCTAssertEqual(again.to, 1)
+        XCTAssertTrue(labels.isTracking)
+    }
+
+    /// The close's own event, as a swipe close's comes 13ms after its lift, times no turn back: the bar back in turns
+    /// the close back from about when the reader saw it.
+    func testACloseTurnedBackWithOnlyItsOwnEventTurnsBackAsTheReaderSawIt() throws {
+        let labels = makeLabels()
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        frame(showing: [])
+        let close = try XCTUnwrap(labels.slide)
+        labels.windowServerEvent(openedOrClosed, at: close.reference + 0.013, payload: [])
+        for _ in 0..<3 { frame(showing: []) }
+
+        frame(showing: [names])
+        let back = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(back.reference, labels.readingChangedAt)
+        XCTAssertEqual(back.to, 0)
     }
 }

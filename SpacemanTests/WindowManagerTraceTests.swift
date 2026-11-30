@@ -94,11 +94,23 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// The window server silent, as a hot corner's open may be, unfilmed: the poll after the bar shows starts
-    /// tracking, and with no event to time the open from, the labels are drawn where the reader has the bar.
+    /// tracking, nothing drawn for 30ms while its event may yet come, and with none to time the open from, the labels
+    /// are drawn where the reader has the bar.
     func testThePollStartsTrackingAnOpenNoEventAnnounces() {
         let trace = harness(desktops: 15)
         trace.windowManagerShows([.names(15)], at: 70)
         trace.wait(until: 320)
+        assertTrace(trace)
+    }
+
+    /// Ctrl+Up, WindowManager's Accessibility reporting the bar just before 1508, as it has by 0.5ms: the poll finds
+    /// Mission Control open between the two, and the event 2ms after the poll is the open's, the labels sliding in on
+    /// the spring from it.
+    func testAnOpenThePollFindsJustBeforeItsEventSlidesInFromTheEvent() {
+        let trace = harness(desktops: 15)
+        trace.windowManagerShows([.names(15)], at: 102)
+        trace.windowServerAnnounces(at: 105)
+        trace.wait(until: 520)
         assertTrace(trace)
     }
 
@@ -134,6 +146,18 @@ final class WindowManagerTraceTests: XCTestCase {
         trace.windowServerAnnounces(at: 1400)
         open(trace, onto: [.names(15)], at: 1660)
         trace.wait(until: 2000)
+        assertTrace(trace)
+    }
+
+    /// Ctrl+Up again 100ms into a close from Escape, its own event long past: the event, then WindowManager reporting
+    /// the bar back in, turn the close back on the open's spring from that event, from where the close has the labels.
+    func testAnOpenDuringACloseTurnsItBackOnTheOpensSpringFromItsEvent() {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 602)
+        open(trace, onto: [.names(15)], at: 704)
+        trace.wait(until: 1150)
         assertTrace(trace)
     }
 
@@ -230,6 +254,21 @@ final class WindowManagerTraceTests: XCTestCase {
             (1316, { trace.windowServerAnnounces(at: 1316) }),
         ])
         trace.wait(until: 1800)
+        assertTrace(trace)
+    }
+
+    /// Ctrl+Up while a closing swipe finishes, 90ms after the lift, 77ms after its event: the finish turns back on
+    /// the open's spring from Ctrl+Up's event, from where the finish has the labels.
+    func testAnOpenDuringASwipeClosesFinishTurnsItBackOnTheOpensSpring() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        swipe(trace, opening: false, at: 700, lift: 603, progress: 0.432, meanwhile: [
+            (727, { trace.windowManagerShowsNoBar(at: 727) }),
+            (736, { trace.windowServerAnnounces(at: 736) }),
+            (1316, { trace.windowServerAnnounces(at: 1316) }),
+        ])
+        open(trace, onto: [.names(16)], at: 1393)
+        trace.wait(until: 1850)
         assertTrace(trace)
     }
 

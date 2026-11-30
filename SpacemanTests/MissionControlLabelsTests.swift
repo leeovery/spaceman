@@ -51,6 +51,24 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(MissionControlSwipeTracker.drivesBar(start: 1, progress: -0.05))
     }
 
+    /// A swipe's events are timed by their own timestamps, the host's absolute time, which the system uptime counts:
+    /// not by when the main thread hands them on.
+    func testASwipeEventIsTimedByItsOwnTimestamp() throws {
+        let sent = mach_absolute_time()
+        let now = ProcessInfo.processInfo.systemUptime + 0.02
+        let uptime = try XCTUnwrap(MissionControlSwipeTracker.uptime(ofTimestamp: sent, now: now))
+        XCTAssertEqual(uptime, now - 0.02, accuracy: 0.005)
+    }
+
+    /// An event with no timestamp, as a synthetic one may have, or one not on the uptime's clock, gives no time.
+    func testASwipeEventsTimestampNotItsOwnTimeGivesNone() {
+        let ticksPerSecond = Double(mach_absolute_time()) / ProcessInfo.processInfo.systemUptime
+        let now = ProcessInfo.processInfo.systemUptime
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: 0, now: now))
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: UInt64((now + 0.5) * ticksPerSecond), now: now))
+        XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: UInt64((now - 1.5) * ticksPerSecond), now: now))
+    }
+
     // MARK: - Hand-off from trackpad to Dock
 
     func testHandOffHoldsTheReleasedPositionAgainstTheSwipe() {
@@ -785,6 +803,43 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(overlay.drawnLabels(at: 0), [])
         overlay.close()
         XCTAssertFalse(overlay.isShowing)
+    }
+
+    /// Hidden, the windows are clear as well as empty, an empty window drawn meanwhile too; the first labels shown give
+    /// them back their all-but-transparent shade.
+    func testHiddenTheWindowsAreClearUntilLabelsShowAgain() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        let root = try XCTUnwrap(overlay.rootLayers.first)
+        func shade() -> CGFloat { root.backgroundColor?.alpha ?? 0 }
+        XCTAssertGreaterThan(shade(), 0)
+
+        overlay.hide()
+        XCTAssertEqual(shade(), 0)
+        overlay.render([], retraction: 0, slide: nil, redrawing: true, held: [offscreen])
+        XCTAssertEqual(shade(), 0)
+
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertGreaterThan(shade(), 0)
+        XCTAssertLessThanOrEqual(shade(), 2 / 255 + 1e-6)
+    }
+
+    /// Prepared again, as each session starts, a window already in is left where it is: ordered again, macOS 27 may
+    /// fade it in afresh.
+    func testPreparingAgainLeavesAWindowAlreadyInWhereItIs() {
+        var ordered = 0
+        let overlay = MissionControlLabelOverlay { window in
+            ordered += 1
+            window.orderFrontRegardless()
+        }
+        defer { overlay.close() }
+        overlay.prepare(screens: [offscreen])
+        XCTAssertEqual(ordered, 1)
+        XCTAssertTrue(overlay.isShowing)
+
+        overlay.prepare(screens: [offscreen])
+        XCTAssertEqual(ordered, 1)
     }
 
     func testASlidesKeyframesFollowItsCurve() {

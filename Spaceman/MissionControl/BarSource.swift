@@ -83,9 +83,9 @@ extension BarSource {
     /// the clicks, drags and native look off until each is filmed; its geometry tuned by `defaults`, each of its
     /// answers asked that isn't yet measured told to `report` with the step that films it; its bars read through `ax`
     /// where it keeps them, its buttons' frames turned from centres into rects and its thumbnails at 15 desktops moved
-    /// to where the film has them, every frame by a `SpacesBarReader`. Which bars magnify is learned as on the Dock: AX at 16 reports even widths once the pointer
-    /// leaves, so no reading alone tells. Its cadence is the Dock's, unmeasured on 27; what is kept is filed apart
-    /// from the Dock's.
+    /// to where the film has them, every frame by a `SpacesBarReader`. Which bars magnify is learned as on the Dock:
+    /// AX at 16 reports even widths once the pointer leaves, so no reading alone tells. Its cadence is the Dock's,
+    /// unmeasured on 27; what is kept is filed apart from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
