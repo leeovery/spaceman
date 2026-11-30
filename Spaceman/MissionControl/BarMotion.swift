@@ -114,8 +114,8 @@ struct SwipeMotion: Equatable {
         /// How long after the trackpad reports the fingers' progress the host's bar shows it on screen: the labels draw
         /// the swipe as it was this long before their frame reaches the screen.
         var lag: TimeInterval
-        /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows then to where
-        /// the swipe was taking it; nil where the labels follow the reader instead.
+        /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows as it starts to
+        /// where the swipe was taking it, however fast they lift; nil where the labels follow the reader instead.
         var finish: MotionTiming?
     }
 

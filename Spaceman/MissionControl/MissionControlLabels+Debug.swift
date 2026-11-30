@@ -101,6 +101,7 @@ extension MissionControlLabels {
         case .swiping: state = "swiping"
         case let .released(_, released, _, velocity):
             state = String(format: "released %.3f at %.2f/s", released, velocity)
+        case .leavingBar(let lifted): state = lifted == nil ? "leaving the bar" : "leaving the bar, lifted"
         }
         let line = "swipe \(state)" + (swipe.gesture == confirmedGesture ? " taken" : "")
         guard line != lastSwipeRecord else { return }
@@ -158,6 +159,7 @@ extension MissionControlLabels {
         case .idle: state = "idle"
         case .swiping(let value): state = String(format: "swiping %.3f", value)
         case .released(_, let value, _, _): state = String(format: "released %.3f", value)
+        case .leavingBar: state = "leaving the bar"
         }
         let line = String(format: "v%d bar %.0f,%.0f %.0fx%.0f r=%.3f %@: ", layoutsVersion, bar.frame.minX,
                           bar.frame.minY, bar.frame.width, bar.frame.height, retraction, state)

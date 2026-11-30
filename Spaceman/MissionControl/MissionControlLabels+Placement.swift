@@ -17,6 +17,10 @@ extension MissionControlLabels {
     /// How long after the fingers lift to keep waiting for the host to report the bar.
     private static let releaseGrace: TimeInterval = 0.4
 
+    /// How long after a swipe that leaves the bar begins to stop waiting for its lift, should the trackpad's last event
+    /// be lost: the longest filmed swipe held the fingers down 2.4s.
+    static let leavingBarLimit: TimeInterval = 2.5
+
     /// How long to wait for the host to report a bar once Mission Control has appeared.
     private static let appearGrace: TimeInterval = 0.3
 
@@ -97,6 +101,9 @@ extension MissionControlLabels {
             return releasedPlacement(
                 SwipeRelease(time: time, retraction: released, direction: direction),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
+        case .leavingBar(let lifted):
+            return barLeftPlacement(liftedAt: lifted, reading: reading, reported: reported, now: now,
+                                    frameTime: frameTime)
         case .idle:
             // Fingers down opening, before the trackpad's first report moves the bar: the host may show it anywhere.
             if swipe.isGestureActive, swipe.gestureStart >= 0.5 { return .hidden }
@@ -115,6 +122,35 @@ extension MissionControlLabels {
         if environment.source.swipe.closing.finish != nil { return slide.map(Placement.slide) ?? .at(retraction) }
         slide = nil
         return .at(reported ?? retraction)
+    }
+
+    /// Where the labels go during a swipe up begun with Mission Control open, which moves no bar, though
+    /// WindowManager's Accessibility reports the bar closed 59-66ms in and open again 35-38ms after the lift (section
+    /// 7). The labels stay where they are, a slide running on, a reading without the bar meanwhile starting no close,
+    /// until the swipe is over (`leftBarIsOver`).
+    private func barLeftPlacement(
+        liftedAt lifted: TimeInterval?, reading: BarReading, reported: CGFloat?, now: TimeInterval,
+        frameTime: TimeInterval
+    ) -> Placement {
+        if reported == nil { barGoneInGesture = swipe.gesture }
+        guard !leftBarIsOver(liftedAt: lifted, reading: reading, reported: reported, now: now) else {
+            swipe.settle()
+            return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
+        }
+        return slide.map(Placement.slide) ?? .at(retraction)
+    }
+
+    /// Whether a swipe that left the bar is over: once the fingers have lifted, a reading after the lift has the bar
+    /// back, after one without it, as a lift may come before WindowManager reports it gone; or `releaseGrace` has
+    /// passed. A lift the trackpad never reported is taken at its latest report once the fingers are up, and while
+    /// they are down the swipe is over `leavingBarLimit` after it began.
+    private func leftBarIsOver(
+        liftedAt lifted: TimeInterval?, reading: BarReading, reported: CGFloat?, now: TimeInterval
+    ) -> Bool {
+        let lift = lifted ?? (swipe.isGestureActive ? nil : swipe.reportedAt ?? swipe.gestureBeganAt)
+        guard let lift else { return now - swipe.gestureBeganAt >= Self.leavingBarLimit }
+        let barBack = barGoneInGesture == swipe.gesture && reported != nil && reading.time > lift
+        return barBack || now - lift >= Self.releaseGrace
     }
 
     private struct SwipeRelease {
@@ -156,10 +192,12 @@ extension MissionControlLabels {
     }
 
     /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift: from where its bar
-    /// shows then, `lag` behind the fingers, the way the swipe was going, to rest opening, off the screen closing.
+    /// shows as the finish starts, `lag` behind the fingers, the way the swipe was going, to rest opening, off the
+    /// screen closing.
     private func finishSwipe(_ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval) -> Placement {
         let closing = swipe.gestureStart < 0.5
-        let shown = swipeTrail.retraction(at: release.time - lag, of: swipe.gesture) ?? release.retraction
+        let shown = swipeTrail.retraction(at: release.time + finish.delay - lag, of: swipe.gesture)
+            ?? release.retraction
         swipe.settle()
         let finishing = TimedSlide(timing: finish, reference: release.time, from: shown, to: closing ? 1 : 0)
         slide = finishing

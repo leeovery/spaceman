@@ -383,6 +383,7 @@ final class TracingSwipe: SwipeSource {
     var state: SwipeState { fake.state }
     var gesture: Int { fake.gesture }
     var gestureStart: CGFloat { fake.gestureStart }
+    var gestureBeganAt: TimeInterval { fake.gestureBeganAt }
     var isGestureActive: Bool { fake.isGestureActive }
     var reportedAt: TimeInterval? { fake.reportedAt }
     var pressedAt: CGPoint? { fake.pressedAt }
@@ -654,6 +655,7 @@ class TraceRun {
             swipe.fake.reportedAt = system.now
             swipe.fake.gesture += 1
             swipe.fake.gestureStart = swipe.fake.currentRetraction()
+            swipe.fake.gestureBeganAt = system.now
             swipe.fake.isGestureActive = true
         }
     }
@@ -676,6 +678,27 @@ class TraceRun {
             swipe.fake.reportedAt = system.now
             swipe.fake.state = .released(
                 time: system.now, retraction: retraction, direction: direction, velocity: velocity)
+            swipe.fake.onSwipe?()
+        }
+    }
+
+    /// The fingers' first move up with Mission Control open, a swipe that leaves the bar where it is.
+    func swipeLeavesBar(at ms: Double) {
+        wait(until: ms)
+        step("swipe leaves the bar") {
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .leavingBar(liftedAt: nil)
+            swipe.fake.onSwipe?()
+        }
+    }
+
+    /// The fingers lifting from a swipe that left the bar where it was.
+    func liftLeavingBar(at ms: Double) {
+        wait(until: ms)
+        step("fingers lift, the bar left") {
+            swipe.fake.isGestureActive = false
+            swipe.fake.reportedAt = system.now
+            swipe.fake.state = .leavingBar(liftedAt: system.now)
             swipe.fake.onSwipe?()
         }
     }

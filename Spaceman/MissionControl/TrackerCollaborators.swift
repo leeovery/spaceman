@@ -67,6 +67,17 @@ enum SwipeState: Equatable {
     /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
     /// second, positive sliding off.
     case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
+    /// A swipe up begun with Mission Control open, which moves no bar: fingers down while `liftedAt` is nil, else
+    /// lifted then (system uptime), as the trackpad sent it.
+    case leavingBar(liftedAt: TimeInterval?)
+
+    /// Whether the fingers move the bar, or have just let go of a swipe that did.
+    var movesBar: Bool {
+        switch self {
+        case .swiping, .released: true
+        case .idle, .leavingBar: false
+        }
+    }
 }
 
 /// Follows the trackpad's swipes that open and close Mission Control, and the clicks and drops in it.
@@ -74,6 +85,8 @@ protocol SwipeSource: AnyObject {
     var state: SwipeState { get }
     var gesture: Int { get }
     var gestureStart: CGFloat { get }
+    /// When the current swipe began (system uptime), by its event's own time.
+    var gestureBeganAt: TimeInterval { get }
     var isGestureActive: Bool { get }
     /// When the trackpad sent the swipe's latest report (system uptime), by the event's own time; nil where the event
     /// carries none, as a synthetic one may not.

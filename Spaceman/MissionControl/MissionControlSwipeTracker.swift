@@ -71,10 +71,10 @@ final class MissionControlSwipeTracker: SwipeSource {
     private static let dockControlType: UInt32 = 30
     private static let hidDockSwipe: Int64 = 23
     private static let motionVertical: Int64 = 2
-    private static let phaseBegan: Int64 = 1
-    private static let phaseChanged: Int64 = 2
-    private static let phaseEnded: Int64 = 4
-    private static let phaseCancelled: Int64 = 8
+    static let phaseBegan: Int64 = 1
+    static let phaseChanged: Int64 = 2
+    static let phaseEnded: Int64 = 4
+    static let phaseCancelled: Int64 = 8
 
     /// The bar's retraction during a swipe that started at retraction `start` and has reached
     /// `progress`.
@@ -88,6 +88,13 @@ final class MissionControlSwipeTracker: SwipeSource {
     /// way later in the same swipe moves no bar either.
     static func drivesBar(start: CGFloat, progress: CGFloat) -> Bool {
         start < 0.5 ? progress > 0 : progress < 0
+    }
+
+    /// Whether a swipe that started at retraction `start` and first moved to `progress` is one up with Mission Control
+    /// open, which moves no bar: the Dock pushes the windows back, and WindowManager leaves its bar at rest, though its
+    /// Accessibility reports it closed until just after the lift.
+    static func leavesOpenBar(start: CGFloat, progress: CGFloat) -> Bool {
+        start < 0.5 && progress < 0
     }
 
     /// Listens for swipes. Needs the Accessibility permission Spaceman already has; without it the
@@ -165,10 +172,11 @@ final class MissionControlSwipeTracker: SwipeSource {
         return uptime
     }
 
-    /// Bar heights per second over the last `velocityWindow`, positive sliding off the screen.
+    /// Bar heights per second from the earliest sample within `velocityWindow` of the latest to it, about the last
+    /// 30-50ms at the trackpad's 60 reports a second, as `swipe_follow.py` measures it; positive sliding off.
     static func velocity(of samples: [(time: TimeInterval, retraction: CGFloat)]) -> Double {
         guard let last = samples.last,
-              let first = samples.last(where: { last.time - $0.time >= velocityWindow }) ?? samples.first,
+              let first = samples.first(where: { last.time - $0.time <= velocityWindow }),
               last.time - first.time > 0.005
         else { return 0 }
         return Double(last.retraction - first.retraction) / (last.time - first.time)
@@ -200,10 +208,16 @@ final class MissionControlSwipeTracker: SwipeSource {
               event.getIntegerValueField(Self.swipeMotion) == Self.motionVertical
         else { return }
 
-        let progress = CGFloat(event.getDoubleValueField(Self.swipeProgress))
         reportedAt = Self.uptime(ofTimestamp: event.timestamp)
-        let sent = reportedAt ?? ProcessInfo.processInfo.systemUptime
-        switch event.getIntegerValueField(Self.gesturePhase) {
+        follow(
+            phase: event.getIntegerValueField(Self.gesturePhase),
+            progress: CGFloat(event.getDoubleValueField(Self.swipeProgress)),
+            at: reportedAt ?? ProcessInfo.processInfo.systemUptime)
+    }
+
+    /// Follows a vertical dock swipe's event in `phase`, at `progress`, sent at `sent` (system uptime).
+    func follow(phase: Int64, progress: CGFloat, at sent: TimeInterval) {
+        switch phase {
         case Self.phaseBegan:
             startRetraction = currentRetraction()
             gesture += 1
@@ -219,6 +233,10 @@ final class MissionControlSwipeTracker: SwipeSource {
             startRetraction = start
             if drivesBar == nil, abs(progress) > Self.directionThreshold {
                 drivesBar = Self.drivesBar(start: start, progress: progress)
+                if Self.leavesOpenBar(start: start, progress: progress) {
+                    state = .leavingBar(liftedAt: nil)
+                    onSwipe?()
+                }
             }
             guard drivesBar == true else { return }
             move(to: Self.retraction(start: start, progress: progress), at: sent)
@@ -226,6 +244,11 @@ final class MissionControlSwipeTracker: SwipeSource {
             onSwipe?()
         case Self.phaseEnded, Self.phaseCancelled:
             isGestureActive = false
+            if case .leavingBar = state {
+                state = .leavingBar(liftedAt: sent)
+                onSwipe?()
+                return
+            }
             // A swipe with no movement, such as a burst of synthetic events, moved nothing.
             guard drivesBar == true, let start = startRetraction, lastRetraction != nil else {
                 settle()

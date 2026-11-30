@@ -106,11 +106,14 @@ the ink 3px in short of the plate's edges by more than the padding's 4pt; each s
 rest, against the margins above; and how far a correct label's centre less its caption's wanders in motion, against
 the 1pt tolerance.
 
-Phases, from the log, the first that applies: `close` from AX's `bar closed` to 0.4s after it; `grow` from 0.1s
-before AX switches from the names row to the thumbnails to 0.75s after; `open` from 0.3s before AX first reports the
-bar to 0.5s after; `leave` for 0.75s after the pointer leaves the thumbnails' band; `hover` while it is on
-the thumbnails' band; `rest` the rest of the time Mission Control is open; `closed` otherwise, where any label is
-over nothing.
+Phases, from the log, the first that applies: a trackpad swipe's (`swipe` lines, vertical ones) `open` or `close`,
+by which way it goes, from its fingers down to `SWIPE_FINISH` after they lift, as its finish has had time to end,
+joined to the open or close AX reports during it (a slow close's fingers hold the bar on screen long after AX's
+`bar closed`, and a slow open's long after the open's 0.5s), the latest swipe begun winning; `close` from AX's
+`bar closed` to 0.4s after it; `grow` from 0.1s before AX switches from the names row to the thumbnails to 0.75s
+after; `open` from 0.3s before AX first reports the bar to 0.5s after; `leave` for 0.75s after the pointer leaves
+the thumbnails' band; `hover` while it is on the thumbnails' band; `rest` the rest of the time Mission Control is
+open; `closed` otherwise, where any label is over nothing.
 
 Not checked, so not passed either:
 - The hovered caption riding in at 16, for its first frames: small and drawn twice, it isn't found until about +91ms
@@ -160,6 +163,7 @@ DEFAULT_HZ = 60  # the display's refresh rate when the run doesn't log it: r1, r
 PHASES = ('close', 'open', 'grow', 'leave', 'hover', 'rest', 'closed')
 MOVING = ('close', 'open', 'grow', 'leave')  # the phases the bar moves in
 BAND_PT = 146.5  # the thumbnails' band's bottom edge: the pointer above it hovers them
+SWIPE_FINISH = 0.4  # s after a swipe's lift its finish has ended: within 1% of its end 289ms after (b2-watch1's 0.3)
 
 
 def pool(img):
@@ -889,12 +893,39 @@ def words(run, film):
 
 # -- phases --
 
+def swipe_spans(lines):
+    """Each vertical trackpad swipe in the log's `swipe <phase> <progress> motion <m> ...` lines, as (start, end,
+    phase): from its `began` to `SWIPE_FINISH` after its `ended` or `cancelled` (its last event, where the log stops
+    first), `open` where its progress is negative, `close` where positive."""
+    out, events = [], None
+    for t, line in lines:
+        parts = line.split()
+        if parts[0] != 'swipe' or len(parts) < 3 or 'motion' not in parts:
+            continue
+        if parts[parts.index('motion') + 1] != '2':
+            continue
+        phase, progress = parts[1], float(parts[2])
+        if phase == 'began':
+            events = []
+            out.append(events)
+        if events is None:
+            continue
+        events.append((t, progress))
+        if phase in ('ended', 'cancelled'):
+            events = None
+    return [(e[0][0], e[-1][0] + SWIPE_FINISH, 'open' if e[-1][1] < 0 else 'close') for e in out]
+
+
 class Phases:
     def __init__(self, run):
         self.run = run
         self.spans = {name: [] for name in PHASES}
+        swipes = swipe_spans(run.lines)
+        self.held = [(a, b) for a, b, phase in swipes if phase == 'open' and self.open_at(a)]
         opened = None
         for before, bar in zip([None] + run.bars, run.bars):
+            if self.held_at(bar.t):
+                continue
             if bar.open and opened is None:
                 opened = bar.t
                 self.spans['open'].append((bar.t - 0.3, bar.t + 0.5))
@@ -910,22 +941,48 @@ class Phases:
             if on and thumbnails and y > BAND_PT:
                 self.spans['leave'].append((t, t + 0.75))
             on = thumbnails and y <= BAND_PT
+        self.swipes = [self.joined(*swipe) for swipe in swipes if (swipe[0], swipe[1]) not in self.held]
         for spans in self.spans.values():
             spans.sort()
+
+    def open_at(self, t):
+        bar = self.run.bar_at(t)
+        return bool(bar and bar.open)
+
+    def held_at(self, t):
+        """When the swipe up begun with Mission Control already open that t falls in began, or None. macOS moves no
+        bar for it, though AX reports the bar closed 59-66ms in and open again 35-38ms after the lift (section 7): so
+        AX's flip there is no close or open, and the phase stays the one before it."""
+        return next((a for a, b in self.held if a <= t <= b), None)
+
+    def joined(self, start, end, phase):
+        """A swipe's span, run on to the end of any span of its phase from AX it overlaps, which no longer stands
+        alone: a swipe starts with its fingers, whatever AX's open has before it."""
+        spans = self.spans[phase]
+        overlapping = [span for span in spans if span[0] <= end and start <= span[1]]
+        for span in overlapping:
+            spans.remove(span)
+        return start, max([end] + [b for _, b in overlapping]), phase
 
     def at(self, t):
         return self.span_at(t)[0]
 
     def span_at(self, t):
         """The phase at t, and when the span of it t falls in began: a moving phase's own span, the latest to begin
-        of those holding t; None for the other phases, whose spans are their unbroken stretches (see `spans`)."""
+        of those holding t; None for the other phases, whose spans are their unbroken stretches (see `spans`). A
+        swipe's span comes first, the latest begun of those holding t."""
+        swiped = [(a, phase) for a, b, phase in self.swipes if a <= t <= b]
+        if swiped:
+            began, phase = max(swiped)
+            return phase, began
         for name in ('close', 'grow', 'open', 'leave'):
             spans = self.spans[name]
             i = bisect.bisect_right(spans, (t, math.inf)) - 1
             began = next((a for a, b in reversed(spans[max(i - 2, 0):i + 1]) if a <= t <= b), None)
             if began is not None:
                 return name, began
-        bar = self.run.bar_at(t)
+        held = self.held_at(t)
+        bar = self.run.bar_at(t if held is None else held)
         if not bar or not bar.open:
             return 'closed', None
         p = self.run.pointer_at(t)

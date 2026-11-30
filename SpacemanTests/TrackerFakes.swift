@@ -411,6 +411,7 @@ final class FakeSwipeSource: SwipeSource {
     var state = SwipeState.idle
     var gesture = 0
     var gestureStart: CGFloat = 1
+    var gestureBeganAt: TimeInterval = 0
     var isGestureActive = false
     var reportedAt: TimeInterval?
     var pressedAt: CGPoint?

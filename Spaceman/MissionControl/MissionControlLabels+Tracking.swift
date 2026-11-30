@@ -290,7 +290,7 @@ extension MissionControlLabels {
             hides.add(for: environment.source.motion.open?.span, from: readingChangedAt, on: nil)
             noteWindowsOverBars(at: "bar in")
         }
-        if swipe.gesture != confirmedGesture, swipe.state != .idle, hostTookSwipe(reported: reported) {
+        if swipe.gesture != confirmedGesture, swipe.state.movesBar, hostTookSwipe(reported: reported) {
             confirmedGesture = swipe.gesture
             // The swipe moves the bar up and down itself; the sideways motions hidden on a bar stay hidden.
             hides.endAllScreen()

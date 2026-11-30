@@ -49,12 +49,18 @@ enum WindowManagerMotion {
 
     /// The trackpad's swipes (section 7). Fingers down, the names row's offset from rest is the progress times its
     /// 44pt travel, shown 44ms after the event opening and 60ms after it closing (the captions' fits). Once they lift,
-    /// it finishes the way it was going on a critically damped spring from where it shows then, released at the
-    /// lift: ω 24.25/s opening, 22.25/s closing, whatever the distance left or the fingers' speed. All 7 filmed
-    /// finished the way they were going; when one turns back is unfilmed.
+    /// it finishes the way it was going on a critically damped spring from where it shows then, released at the lift,
+    /// whatever the distance left or the fingers' speed: opening, ω 24.25/s, rms 2.71pt over the three films' 17
+    /// opens, whose fast ones run stiff or not by no measure of their speed; closing, ω 24/s, fitted on the 9 closes
+    /// WindowManager tracked (rms 1.77pt). All filmed finished the way they were going; when one turns back is
+    /// unfilmed. Those times count from when film27's tap got each event; Spaceman times the fingers by the event's own
+    /// timestamp, 6-8ms sooner, so `eventLead` more on the lags and on the release.
     static let swipe = SwipeMotion(
-        opening: SwipeMotion.Way(lag: 0.044, finish: .spring(omega: 24.25, delay: 0)),
-        closing: SwipeMotion.Way(lag: 0.060, finish: .spring(omega: 22.25, delay: 0)))
+        opening: SwipeMotion.Way(lag: 0.044 + eventLead, finish: .spring(omega: 24.25, delay: eventLead)),
+        closing: SwipeMotion.Way(lag: 0.060 + eventLead, finish: .spring(omega: 24, delay: eventLead)))
+    /// How much sooner a trackpad event's own timestamp is than film27's tap getting it: the labels fit their model
+    /// 6-8ms early on b2-watch1's swipes.
+    static let eventLead: TimeInterval = 0.007
 
     /// Why the thumbnails' close is followed until B2b films it at full length.
     private static let closeExpandedFollowed = "the thumbnails leave the film under the menu bar within 6 frames, so "
