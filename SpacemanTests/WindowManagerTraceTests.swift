@@ -137,6 +137,18 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// Ctrl+Up from the names row, a second 1508 coming 85ms after the first, as Spaceman's own recording on 27 has
+    /// one: it turns nothing back, and the close runs cleanly off the screen.
+    func testAKeyboardClosesSecondEventLeavesTheCloseRunning() {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowServerAnnounces(at: 602)
+        trace.windowManagerShowsNoBar(at: 603)
+        trace.windowServerAnnounces(at: 687)
+        trace.wait(until: 950)
+        assertTrace(trace)
+    }
+
     /// The close's event 0.8s after the bar went, as a keyboard close's has come: still the close's, within a second
     /// of its start, it opens nothing; the next, a real open over a second after the close began, opens.
     func testAClosesEventComingLateOpensNothingAndTheNextOpens() {
@@ -149,8 +161,8 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// Ctrl+Up again 100ms into a close from Escape, its own event long past: the event, then WindowManager reporting
-    /// the bar back in, turn the close back on the open's spring from that event, from where the close has the labels.
+    /// Ctrl+Up again 100ms into a close from Escape, its own event long past: once WindowManager reports the bar back
+    /// in, the close turns back on the open's spring from that event, from where the close had the labels then.
     func testAnOpenDuringACloseTurnsItBackOnTheOpensSpringFromItsEvent() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
@@ -257,8 +269,8 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// Ctrl+Up while a closing swipe finishes, 90ms after the lift, 77ms after its event: the finish turns back on
-    /// the open's spring from Ctrl+Up's event, from where the finish has the labels.
+    /// Ctrl+Up while a closing swipe finishes, 90ms after the lift, 77ms after its event: once WindowManager reports
+    /// the bar back in, the finish turns back on the open's spring from Ctrl+Up's event, from where it had the labels.
     func testAnOpenDuringASwipeClosesFinishTurnsItBackOnTheOpensSpring() {
         let trace = harness(desktops: 16)
         open(trace, onto: [.names(16)], at: 10)

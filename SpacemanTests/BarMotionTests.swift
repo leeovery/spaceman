@@ -1078,49 +1078,47 @@ final class WindowManagerEventMotionTests: MotionOnFakesTestCase {
         XCTAssertFalse(noted("not Mission Control"))
     }
 
-    /// Mission Control asked back during a replayed close, its event later than the close's own: the close turns
-    /// back on the open's spring from that event, from where the close had the labels then, the bar back in after.
-    func testACloseAskedBackTurnsBackOnTheOpensSpringFromItsEvent() throws {
+    /// Mission Control asked back during a replayed close, its event later than the close's own: the event alone turns
+    /// nothing back; once the reader has the bar back in, the close turns back on the open's spring from that event,
+    /// from where the close had the labels then.
+    func testACloseAskedBackTurnsBackOnTheOpensSpringFromItsEventOnceTheBarIsBack() throws {
         let labels = makeLabels()
         let names = try layout(.names(3))
         open(labels, onto: names)
         frame(showing: [])
         let close = try XCTUnwrap(labels.slide)
         labels.windowServerEvent(openedOrClosed, at: close.reference + 0.002, payload: [])
-        XCTAssertEqual(labels.slide, close)
         for _ in 0..<3 { frame(showing: []) }
 
         let asked = system.now
         labels.windowServerEvent(openedOrClosed, at: asked, payload: [])
+        XCTAssertEqual(labels.slide, close)
+        frame(showing: [names])
         let back = try XCTUnwrap(labels.slide)
         XCTAssertEqual(back.timing, WindowManagerMotion.open)
         XCTAssertEqual(back.reference, asked)
         XCTAssertEqual(back.from, close.retraction(at: asked), accuracy: 1e-9)
         XCTAssertEqual(back.to, 0)
-        frame(showing: [names])
-        XCTAssertEqual(labels.slide, back)
     }
 
-    /// A keyboard close's own event coming that late turns the close back as an open's would; the reader still having
-    /// no bar 30ms after it, the close starts again from where the labels are.
-    func testACloseTurnedBackByItsOwnLateEventClosesAgainOnceTheReaderHasNoBar() throws {
+    /// A keyboard close's second event, 85ms in as Spaceman's recording on 27 has one, turns nothing back: the close
+    /// runs on to its end, and tracking ends.
+    func testAClosesSecondEventLeavesItRunning() throws {
         let labels = makeLabels()
         let names = try layout(.names(3))
         open(labels, onto: names)
         frame(showing: [])
         let close = try XCTUnwrap(labels.slide)
-        for _ in 0..<3 { frame(showing: []) }
-        labels.windowServerEvent(openedOrClosed, at: system.now, payload: [])
-        XCTAssertLessThan(try XCTUnwrap(labels.slide).to, close.to)
+        labels.windowServerEvent(openedOrClosed, at: close.reference + 0.002, payload: [])
+        for _ in 0..<5 { frame(showing: []) }
 
-        frame(showing: [])
-        frame(showing: [])
-        let shown = labels.retraction
-        frame(showing: [])
-        let again = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(again.from, shown)
-        XCTAssertEqual(again.to, 1)
-        XCTAssertTrue(labels.isTracking)
+        labels.windowServerEvent(openedOrClosed, at: close.reference + 0.085, payload: [])
+        while labels.isTracking {
+            XCTAssertEqual(labels.slide, close)
+            XCTAssertEqual(overlay.renders.last?.slide, close.earlier(by: clock.frameDuration / 2))
+            frame(showing: [])
+        }
+        XCTAssertNil(labels.closeTurnedBackAt)
     }
 
     /// The close's own event, as a swipe close's comes 13ms after its lift, times no turn back: the bar back in turns

@@ -142,17 +142,17 @@ references (add files one PR at a time).
   - goldens: every Dock golden moved by the `prepare` alone; none by the motion. WindowManager's re-recorded, three
     renamed, four new (the swipe open and close, the close from its event, the open taken for a close's event).
   - after review: an open the poll finds just before its 1508 waits hidden 30ms for it and replays from it (R73); a
-    close turned back, by a later 1508 or the reader's bar, replays the open's spring from where the close has the
-    labels (R78); the bar going during a replayed open, once seen, closes from where the labels are (R27); an
-    event-started open draws only once the bar is seen; a closing swipe started mid-slide keeps the slide until the
-    host takes it; fingers down opening hide the labels before the first report; a swipe let go where it started is
-    followed (R77); `closeBegan` is tracking's end unless the close ending it was replayed (R72); swipe reports and
+    close turned back, once the reader has the bar back in, replays the open's spring from a later 1508, else the
+    readings' midpoint, from where the close had the labels, a close's second 1508 alone turning nothing back (R78);
+    the bar going during a replayed open, once seen, closes from where the labels are (R27); an event-started open
+    draws only once the bar is seen; a closing swipe started mid-slide keeps the slide until the host takes it;
+    fingers down opening hide the labels before the first report; a swipe let go where it started is followed (R77); `closeBegan` is tracking's end unless the close ending it was replayed (R72); swipe reports and
     lifts are timed by their events' own timestamps (R76); `prepare` orders in only windows not in, and `hide()`
     clears the windows' backing until labels show again (R75). The fake overlay's `hide()` leaves it showing, as the
     real one's windows stay in. Ten Dock goldens moved, by that and by fingers down hiding: the look captures',
     the strips', `testAGrowAndAHoverOnTheBuiltIn`, `testPlatesOnTheBuiltInWhileItsStripIsAwaited` and
-    `testASwipeStartedDuringTheKeyboardOpensSlide`. Three WindowManager goldens new: the poll's open just before its
-    event, an open during a close and during a swipe close's finish.
+    `testASwipeStartedDuringTheKeyboardOpensSlide`. Four WindowManager goldens new: the poll's open just before its
+    event, an open during a close and during a swipe close's finish, and a keyboard close's second 1508.
   Next, matching the grow and the slide-back, which keep their hides (B3, B4).
 - B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
   draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
@@ -444,11 +444,12 @@ Left by B2.
   travel, the bar's height: unfilmed. Fingers down opening, the labels are hidden until the first report moves the
   bar; a closing swipe the host hasn't taken keeps a running slide, or the labels where they are, until it does.
 - R78. A close the reader reports before its 1508 is timed from the readings' midpoint, half a frame either way;
-  1508, coming within 2ms of AX, is used only where it came first. A 1508 more than 30ms after a replayed close's start
-  (past a swipe close's lift event, 13ms late) turns it back on the open's spring from the event, from where the close
-  has the labels; the reader's bar back in does the same from the readings' midpoint, if sooner. The reverse is
-  unfilmed on 27. A keyboard close's own event that late (up to 0.8s) turns the close back wrongly: the reader still
-  without a bar 30ms on starts the close again from where the labels are, a dip of a frame or two.
+  1508, coming within 2ms of AX, is used only where it came first. A 1508 during a replayed close is only noted: a
+  keyboard close's second is common (Spaceman's recording on 27 has one 85ms after the first, others at 425, 695 and
+  830ms), a reopen rare. The close turns back once the reader has the bar back in, on the open's spring from where it
+  had the labels, timed from the latest 1508 where it came more than 30ms after the close's start (past a swipe
+  close's lift event, 13ms late) and under 0.1s before that reading, else from the readings' midpoint; the labels
+  catch up a frame at the reader's confirmation. The reverse is unfilmed on 27.
 - R79. `.clicks` is off on 27, so clicks, their closes and zooms, desktops added or removed by a click, and drags are
   followed or hidden as before; the tap listens for the swipes and drops the clicks it sees.
 

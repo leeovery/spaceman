@@ -17,10 +17,6 @@ extension MissionControlLabels {
     private static let spaceChangeWindow: TimeInterval = 1.5
     /// How long after a click on the add or close button the window server's event belongs to it.
     private static let changeClickWindow: TimeInterval = 0.3
-    /// How long after a replayed close's start an event announcing Mission Control's start and end alike is surely the
-    /// close's own: WindowManager's comes within 2ms of reporting the bar closed, and a swipe close's again 13ms after
-    /// its lift. One later, as the close runs, asks Mission Control back.
-    private static let closeOwnEventWindow: TimeInterval = 0.03
     /// How long after a close began an event announcing Mission Control's start and end alike is still its own:
     /// WindowManager's comes within 2ms of reporting the bar closed, but has come 434ms after (B0's probe), and a
     /// keyboard close's up to 0.8s after; a swipe's comes again 13ms after its lift.
@@ -228,10 +224,6 @@ extension MissionControlLabels {
             return
         }
         missionControlEndedAt = time
-        if let close = closeAskedBack(at: time) {
-            turnBack(close, at: time)
-            return
-        }
         if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
         guard isTracking, drag != nil else { return }
         // The dragged thumbnail has settled in its new place.
@@ -288,18 +280,6 @@ extension MissionControlLabels {
         guard let open = environment.source.motion.open?.timing else { return }
         slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
         record("open", at: time)
-    }
-
-    /// The replayed close the event at `time`, taken for a close's, asks Mission Control back during, where one event
-    /// announces its start and end alike: one coming later than the close's own, with no swipe under way. A
-    /// keyboard close's own event late by that much turns it back wrongly, until the reader, 30ms on, still has no
-    /// bar, and the close starts again from where the labels are (`timedPlacement`).
-    private func closeAskedBack(at time: TimeInterval) -> TimedSlide? {
-        guard isTracking, environment.source.events.announcesBothAlike, let close = slide, close.to > close.from,
-              close.turnsBack, time > close.reference + Self.closeOwnEventWindow, swipe.state == .idle,
-              !swipe.isGestureActive
-        else { return nil }
-        return close
     }
 
     /// Whether the event at `time`, taken for a close's, is the open's of the session the poll found with no event:

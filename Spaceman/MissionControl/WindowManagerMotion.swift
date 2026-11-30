@@ -18,7 +18,7 @@ enum WindowManagerMotion {
     /// spring, ω 24/s, released 10ms after 1508, fitted on 23 opens, from `open -a` and Ctrl+Up alike (section 8),
     /// rms 2.0pt. The bar first shows 31-62ms after the event and rests 298-329ms after it. A close turned back, by
     /// the keyboard during a close or a swipe's finish, unfilmed, is taken to be this spring from where the close has
-    /// the bar, from its event, later than the close's own, or from WindowManager reporting the bar back in, if sooner.
+    /// the bar, once WindowManager reports the bar back in, timed from its event where one came after the close's own.
     static let open = MotionTiming.spring(omega: 24, delay: 0.010)
     /// The names row closing, from WindowManager reporting the bar gone, or from its event where that came between the
     /// reading that had the bar and the one without: five closes, Escape and a click, pooled, travel 44pt, rms 1.35pt

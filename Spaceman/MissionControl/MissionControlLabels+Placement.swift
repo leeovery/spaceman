@@ -23,6 +23,15 @@ extension MissionControlLabels {
     /// How long after a replayed open ends to hold the labels in place for the host's first answer.
     private static let openAnswerLimit: TimeInterval = 0.3
 
+    /// How long after a replayed close's start an event announcing Mission Control's start and end alike is surely the
+    /// close's own: WindowManager's comes within 2ms of reporting the bar closed, and a swipe close's again 13ms after
+    /// its lift. A later one, a keyboard close's second as often as a reopen's, times the turn back only once the
+    /// reader has the bar back in.
+    private static let closeOwnEventWindow: TimeInterval = 0.03
+    /// How long before the reading that has the bar back in an event can be the reopen's: WindowManager reports its
+    /// bar within 5ms of its event, and the reader may answer a frame or two on.
+    private static let reopenEventReach: TimeInterval = 0.1
+
     /// Where the labels go on a frame.
     enum Placement {
         case at(CGFloat)
@@ -201,6 +210,16 @@ extension MissionControlLabels {
         return event
     }
 
+    /// When Mission Control was asked back during the replayed close `timed`, the reader now having the bar back in:
+    /// at the latest event announcing its start and end alike, where one did, later than the close's own and within
+    /// `reopenEventReach` of this reading. WindowManager's Accessibility can report the bar just before it.
+    private func reopenEvent(during timed: TimedSlide) -> TimeInterval? {
+        guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
+              event > timed.reference + Self.closeOwnEventWindow, latestReadingTime - event < Self.reopenEventReach
+        else { return nil }
+        return event
+    }
+
     /// Where a replayed slide puts the labels, or nil once it is over and the host has the bar.
     private func timedPlacement(
         _ timed: TimedSlide, reading: BarReading, reported: CGFloat?, frameTime: TimeInterval
@@ -221,11 +240,10 @@ extension MissionControlLabels {
         // then, the event may not have been Mission Control's.
         if !closing, barReportedWithin != nil, !sawBar { return .hidden }
         if !timed.isFinished(at: frameTime) {
-            // A close turned back: the host reports the bar coming back in, WindowManager's Accessibility before its
-            // event as it may.
+            // A close turned back: the host reports the bar coming back in.
             if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
-                turnBack(timed, at: readingChangedAt)
+                turnBack(timed, at: reopenEvent(during: timed) ?? readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(reported)
             }
             return .slide(timed)
