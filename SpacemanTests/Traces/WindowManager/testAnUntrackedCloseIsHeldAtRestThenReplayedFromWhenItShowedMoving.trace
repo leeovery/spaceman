@@ -185,160 +185,320 @@
 0.6530 poll
 0.6667 frame: request remeasure, render r0.0000, same labels
 0.6833 frame: request remeasure, render r0.0000, same labels
-0.7000 fingers down
 0.7000 frame: request remeasure, render r0.0000, same labels
 0.7030 poll
-0.7080 swipe to r0.01
-0.7167 frame: request, render r0.0000, same labels
-0.7247 swipe to r0.04
-0.7333 frame: request, render r0.0000, same labels
-0.7350 window server 1508, Mission Control opening or closing
-0.7413 swipe to r0.07
-0.7500 frame: request, render r0.0000, same labels
+0.7167 frame: request remeasure, render r0.0000, same labels
+0.7333 frame: request remeasure, render r0.0000, same labels
+0.7500 frame: request remeasure, render r0.0000, same labels
 0.7530 poll
-0.7580 swipe to r0.09
-0.7630 window manager shows no bar
-0.7667 frame: request, window manager measures no bar
+0.7667 frame: request remeasure, render r0.0000, same labels
+0.7833 frame: request remeasure, render r0.0000, same labels
+0.8000 frame: request remeasure, render r0.0000, same labels
+0.8030 poll
+0.8167 frame: request remeasure, render r0.0000, same labels
+0.8333 frame: request remeasure, render r0.0000, same labels
+0.8500 frame: request remeasure, render r0.0000, same labels
+0.8530 poll
+0.8667 frame: request remeasure, render r0.0000, same labels
+0.8833 frame: request remeasure, render r0.0000, same labels
+0.9000 frame: request remeasure, render r0.0000, same labels
+0.9030 poll
+0.9167 frame: request remeasure, render r0.0000, same labels
+0.9333 frame: request remeasure, render r0.0000, same labels
+0.9500 frame: request remeasure, render r0.0000, same labels
+0.9530 poll
+0.9667 frame: request remeasure, render r0.0000, same labels
+0.9833 frame: request remeasure, render r0.0000, same labels
+1.0000 frame: request remeasure, render r0.0000, same labels
+1.0030 poll
+1.0167 frame: request remeasure, window manager measures, render r0.0000, same labels
+1.0333 frame: request remeasure, render r0.0000, same labels
+1.0500 frame: request remeasure, render r0.0000, same labels
+1.0530 poll
+1.0667 frame: request remeasure, render r0.0000, same labels
+1.0833 frame: request remeasure, render r0.0000, same labels
+1.1000 frame: request remeasure, render r0.0000, same labels
+1.1030 poll
+1.1167 frame: request remeasure, render r0.0000, same labels
+1.1333 frame: request remeasure, render r0.0000, same labels
+1.1500 frame: request remeasure, render r0.0000, same labels
+1.1530 poll
+1.1667 frame: request remeasure, render r0.0000, same labels
+1.1833 frame: request remeasure, render r0.0000, same labels
+1.2000 frame: request remeasure, render r0.0000, same labels
+1.2030 poll
+1.2167 frame: request remeasure, render r0.0000, same labels
+1.2333 frame: request remeasure, render r0.0000, same labels
+1.2500 frame: request remeasure, render r0.0000, same labels
+1.2530 poll
+1.2667 frame: request remeasure, render r0.0000, same labels
+1.2833 frame: request remeasure, render r0.0000, same labels
+1.3000 frame: request remeasure, render r0.0000, same labels
+1.3030 poll
+1.3167 frame: request remeasure, render r0.0000, same labels
+1.3333 frame: request remeasure, render r0.0000, same labels
+1.3500 frame: request remeasure, render r0.0000, same labels
+1.3530 poll
+1.3667 frame: request remeasure, render r0.0000, same labels
+1.3833 frame: request remeasure, render r0.0000, same labels
+1.4000 frame: request remeasure, render r0.0000, same labels
+1.4030 poll
+1.4167 frame: request remeasure, render r0.0000, same labels
+1.4333 frame: request remeasure, render r0.0000, same labels
+1.4500 frame: request remeasure, render r0.0000, same labels
+1.4530 poll
+1.4667 frame: request remeasure, render r0.0000, same labels
+1.4833 frame: request remeasure, render r0.0000, same labels
+1.5000 frame: request remeasure, render r0.0000, same labels
+1.5030 poll
+1.5167 frame: request remeasure, window manager measures, render r0.0000, same labels
+1.5333 frame: request remeasure, render r0.0000, same labels
+1.5500 frame: request remeasure, render r0.0000, same labels
+1.5530 poll
+1.5667 frame: request remeasure, render r0.0000, same labels
+1.5833 frame: request remeasure, render r0.0000, same labels
+1.6000 frame: request remeasure, render r0.0000, same labels
+1.6030 poll
+1.6167 frame: request remeasure, render r0.0000, same labels
+1.6333 frame: request remeasure, render r0.0000, same labels
+1.6500 frame: request remeasure, render r0.0000, same labels
+1.6530 poll
+1.6667 frame: request remeasure, render r0.0000, same labels
+1.6833 frame: request remeasure, render r0.0000, same labels
+1.7000 frame: request remeasure, render r0.0000, same labels
+1.7030 poll
+1.7167 frame: request remeasure, render r0.0000, same labels
+1.7333 frame: request remeasure, render r0.0000, same labels
+1.7500 frame: request remeasure, render r0.0000, same labels
+1.7530 poll
+1.7667 frame: request remeasure, render r0.0000, same labels
+1.7833 frame: request remeasure, render r0.0000, same labels
+1.8000 frame: request remeasure, render r0.0000, same labels
+1.8030 poll
+1.8167 frame: request remeasure, render r0.0000, same labels
+1.8333 frame: request remeasure, render r0.0000, same labels
+1.8500 frame: request remeasure, render r0.0000, same labels
+1.8530 poll
+1.8667 frame: request remeasure, render r0.0000, same labels
+1.8833 frame: request remeasure, render r0.0000, same labels
+1.9000 frame: request remeasure, render r0.0000, same labels
+1.9030 poll
+1.9167 frame: request remeasure, render r0.0000, same labels
+1.9333 frame: request remeasure, render r0.0000, same labels
+1.9500 frame: request remeasure, render r0.0000, same labels
+1.9530 poll
+1.9667 frame: request remeasure, render r0.0000, same labels
+1.9833 frame: request remeasure, render r0.0000, same labels
+2.0000 frame: request remeasure, render r0.0000, same labels
+2.0030 poll
+2.0167 frame: request remeasure, window manager measures, render r0.0000, same labels
+2.0333 frame: request remeasure, render r0.0000, same labels
+2.0500 frame: request remeasure, render r0.0000, same labels
+2.0530 poll
+2.0667 frame: request remeasure, render r0.0000, same labels
+2.0833 frame: request remeasure, render r0.0000, same labels
+2.1000 frame: request remeasure, render r0.0000, same labels
+2.1030 poll
+2.1167 frame: request remeasure, render r0.0000, same labels
+2.1333 frame: request remeasure, render r0.0000, same labels
+2.1500 frame: request remeasure, render r0.0000, same labels
+2.1530 poll
+2.1667 frame: request remeasure, render r0.0000, same labels
+2.1833 frame: request remeasure, render r0.0000, same labels
+2.2000 frame: request remeasure, render r0.0000, same labels
+2.2030 poll
+2.2167 frame: request remeasure, render r0.0000, same labels
+2.2333 frame: request remeasure, render r0.0000, same labels
+2.2500 frame: request remeasure, render r0.0000, same labels
+2.2530 poll
+2.2667 frame: request remeasure, render r0.0000, same labels
+2.2833 frame: request remeasure, render r0.0000, same labels
+2.3000 frame: request remeasure, render r0.0000, same labels
+2.3030 poll
+2.3167 frame: request remeasure, render r0.0000, same labels
+2.3333 frame: request remeasure, render r0.0000, same labels
+2.3500 frame: request remeasure, render r0.0000, same labels
+2.3530 poll
+2.3667 frame: request remeasure, render r0.0000, same labels
+2.3833 frame: request remeasure, render r0.0000, same labels
+2.4000 frame: request remeasure, render r0.0000, same labels
+2.4030 poll
+2.4167 frame: request remeasure, render r0.0000, same labels
+2.4333 frame: request remeasure, render r0.0000, same labels
+2.4500 frame: request remeasure, render r0.0000, same labels
+2.4530 poll
+2.4667 frame: request remeasure, render r0.0000, same labels
+2.4833 frame: request remeasure, render r0.0000, same labels
+2.5000 frame: request remeasure, render r0.0000, same labels
+2.5030 poll
+2.5167 frame: request remeasure, window manager measures, render r0.0000, same labels
+2.5333 frame: request remeasure, render r0.0000, same labels
+2.5500 frame: request remeasure, render r0.0000, same labels
+2.5530 poll
+2.5667 frame: request remeasure, render r0.0000, same labels
+2.5833 frame: request remeasure, render r0.0000, same labels
+2.6000 frame: request remeasure, render r0.0000, same labels
+2.6030 poll
+2.6167 frame: request remeasure, render r0.0000, same labels
+2.6333 frame: request remeasure, render r0.0000, same labels
+2.6500 frame: request remeasure, render r0.0000, same labels
+2.6530 poll
+2.6667 frame: request remeasure, render r0.0000, same labels
+2.6833 frame: request remeasure, render r0.0000, same labels
+2.7000 fingers down
+2.7000 frame: request remeasure, render r0.0000, same labels
+2.7030 poll
+2.7080 swipe to r0.01
+2.7167 frame: request, render r0.0000, same labels
+2.7247 swipe to r0.04
+2.7333 frame: request, render r0.0000, same labels
+2.7350 window server 1508, Mission Control opening or closing
+2.7413 swipe to r0.07
+2.7500 frame: request, render r0.0000, same labels
+2.7530 poll
+2.7580 swipe to r0.09
+2.7630 window manager shows no bar
+2.7667 frame: request, window manager measures no bar
   render r0.0265, same labels:
     drawn 101 586.50,19.33 102 674.50,19.33 103 764.00,19.33 104 854.00,19.33 105 944.00,19.33 106 1034.00,19.33
       107 1123.50,19.33 108 1213.00,19.33 109 1303.00,19.33 110 1396.00,19.33 111 1491.00,19.33 112 1586.00,19.33
       113 1682.00,19.33 114 1778.00,19.33 115 1874.00,19.33 116 1970.00,19.33
-0.7747 swipe to r0.12
-0.7833 frame: request, window manager measures no bar
+2.7747 swipe to r0.12
+2.7833 frame: request, window manager measures no bar
   render r0.0536, same labels:
     drawn 101 586.50,18.14 102 674.50,18.14 103 764.00,18.14 104 854.00,18.14 105 944.00,18.14 106 1034.00,18.14
       107 1123.50,18.14 108 1213.00,18.14 109 1303.00,18.14 110 1396.00,18.14 111 1491.00,18.14 112 1586.00,18.14
       113 1682.00,18.14 114 1778.00,18.14 115 1874.00,18.14 116 1970.00,18.14
-0.7913 swipe to r0.15
-0.8000 frame: request, window manager measures no bar, render r0.0536, same labels
-0.8030 poll
-0.8040 fingers lift at r0.17
-0.8167 frame: request, window manager measures no bar, swipes settle, render r0.0536, same labels
-0.8190 window server 1508, Mission Control opening or closing
-0.8333 frame: request, latest waits 0, render r0.0536, same labels
-0.8500 frame: window manager measures no bar, request, render r0.0536, same labels
-0.8530 poll
-0.8667 frame: window manager measures no bar, request, render r0.0536, same labels
-0.8707 screen shows -2.40 at 0.8667
-0.8833 frame: window manager measures no bar, request
-  render r0.3368, slide 0.0000>1.0000 at 0.8432 [0.000+0.373 spring w24.75], same labels:
+2.7913 swipe to r0.15
+2.8000 frame: request, window manager measures no bar, render r0.0536, same labels
+2.8030 poll
+2.8040 fingers lift at r0.17
+2.8167 frame: request, window manager measures no bar, swipes settle, render r0.0536, same labels
+2.8190 window server 1508, Mission Control opening or closing
+2.8333 frame: request, latest waits 0, render r0.0536, same labels
+2.8500 frame: window manager measures no bar, request, render r0.0536, same labels
+2.8530 poll
+2.8667 frame: window manager measures no bar, request, render r0.0536, same labels
+2.8707 screen shows -2.40 at 2.8667
+2.8833 frame: window manager measures no bar, request
+  render r0.3368, slide 0.0000>1.0000 at 2.8432 [0.000+0.373 spring w24.75], same labels:
     drawn 101 586.50,2.47 102 674.50,2.47 103 764.00,2.47 104 854.00,2.47 105 944.00,2.47 106 1034.00,2.47
       107 1123.50,2.47 108 1213.00,2.47 109 1303.00,2.47 110 1396.00,2.47 111 1491.00,2.47 112 1586.00,2.47
       113 1682.00,2.47 114 1778.00,2.47 115 1874.00,2.47 116 1970.00,2.47
-0.8873 screen shows -8.20 at 0.8833
-0.9000 frame: window manager measures no bar, request
+2.8873 screen shows -8.20 at 2.8833
+2.9000 frame: window manager measures no bar, request
   render r0.4786, same slide, same labels:
     drawn 101 586.50,-3.36 102 674.50,-3.36 103 764.00,-3.36 104 854.00,-3.36 105 944.00,-3.36 106 1034.00,-3.36
       107 1123.50,-3.36 108 1213.00,-3.36 109 1303.00,-3.36 110 1396.00,-3.36 111 1491.00,-3.36 112 1586.00,-3.36
       113 1682.00,-3.36 114 1778.00,-3.36 115 1874.00,-3.36 116 1970.00,-3.36
-0.9030 poll
-0.9167 frame: window manager measures no bar, request
+2.9030 poll
+2.9167 frame: window manager measures no bar, request
   render r0.6003, same slide, same labels:
     drawn 101 586.50,-8.21 102 674.50,-8.21 103 764.00,-8.21 104 854.00,-8.21 105 944.00,-8.21 106 1034.00,-8.21
       107 1123.50,-8.21 108 1213.00,-8.21 109 1303.00,-8.21 110 1396.00,-8.21 111 1491.00,-8.21 112 1586.00,-8.21
       113 1682.00,-8.21 114 1778.00,-8.21 115 1874.00,-8.21 116 1970.00,-8.21
-0.9207 screen shows -15.00 at 0.9167
-0.9333 frame: window manager measures no bar, request
+2.9207 screen shows -15.00 at 2.9167
+2.9333 frame: window manager measures no bar, request
   render r0.6993, same slide, same labels:
     drawn 101 586.50,-12.09 102 674.50,-12.09 103 764.00,-12.09 104 854.00,-12.09 105 944.00,-12.09
       106 1034.00,-12.09 107 1123.50,-12.09 108 1213.00,-12.09 109 1303.00,-12.09 110 1396.00,-12.09
       111 1491.00,-12.09 112 1586.00,-12.09 113 1682.00,-12.09 114 1778.00,-12.09 115 1874.00,-12.09
       116 1970.00,-12.09
-0.9373 screen shows -27.10 at 0.9333
-0.9500 frame: window manager measures no bar, request
+2.9373 screen shows -27.10 at 2.9333
+2.9500 frame: window manager measures no bar, request
   render r0.7770, same slide, same labels:
     drawn 101 586.50,-15.09 102 674.50,-15.09 103 764.00,-15.09 104 854.00,-15.09 105 944.00,-15.09
       106 1034.00,-15.09 107 1123.50,-15.09 108 1213.00,-15.09 109 1303.00,-15.09 110 1396.00,-15.09
       111 1491.00,-15.09 112 1586.00,-15.09 113 1682.00,-15.09 114 1778.00,-15.09 115 1874.00,-15.09
       116 1970.00,-15.09
-0.9530 poll
-0.9540 screen shows -31.50 at 0.9500
-0.9667 frame: window manager measures no bar, request
+2.9530 poll
+2.9540 screen shows -31.50 at 2.9500
+2.9667 frame: window manager measures no bar, request
   render r0.8366, same slide, same labels:
     drawn 101 586.50,-17.37 102 674.50,-17.37 103 764.00,-17.37 104 854.00,-17.37 105 944.00,-17.37
       106 1034.00,-17.37 107 1123.50,-17.37 108 1213.00,-17.37 109 1303.00,-17.37 110 1396.00,-17.37
       111 1491.00,-17.37 112 1586.00,-17.37 113 1682.00,-17.37 114 1778.00,-17.37 115 1874.00,-17.37
       116 1970.00,-17.37
-0.9707 screen shows -35.00 at 0.9667
-0.9833 frame: window manager measures no bar, request
+2.9707 screen shows -35.00 at 2.9667
+2.9833 frame: window manager measures no bar, request
   render r0.8813, same slide, same labels:
     drawn 101 586.50,-19.06 102 674.50,-19.06 103 764.00,-19.06 104 854.00,-19.06 105 944.00,-19.06
       106 1034.00,-19.06 107 1123.50,-19.06 108 1213.00,-19.06 109 1303.00,-19.06 110 1396.00,-19.06
       111 1491.00,-19.06 112 1586.00,-19.06 113 1682.00,-19.06 114 1778.00,-19.06 115 1874.00,-19.06
       116 1970.00,-19.06
-0.9873 screen shows -37.50 at 0.9833
-1.0000 frame: window manager measures no bar, request
+2.9873 screen shows -37.50 at 2.9833
+3.0000 frame: window manager measures no bar, request
   render r0.9145, same slide, same labels:
     drawn 101 586.50,-20.32 102 674.50,-20.32 103 764.00,-20.32 104 854.00,-20.32 105 944.00,-20.32
       106 1034.00,-20.32 107 1123.50,-20.32 108 1213.00,-20.32 109 1303.00,-20.32 110 1396.00,-20.32
       111 1491.00,-20.32 112 1586.00,-20.32 113 1682.00,-20.32 114 1778.00,-20.32 115 1874.00,-20.32
       116 1970.00,-20.32
-1.0030 poll
-1.0040 screen shows nothing at 1.0000
-1.0167 frame: window manager measures no bar, request
+3.0030 poll
+3.0040 screen shows nothing at 3.0000
+3.0167 frame: window manager measures no bar, request
   render r0.9388, same slide, same labels:
     drawn 101 586.50,-21.23 102 674.50,-21.23 103 764.00,-21.23 104 854.00,-21.23 105 944.00,-21.23
       106 1034.00,-21.23 107 1123.50,-21.23 108 1213.00,-21.23 109 1303.00,-21.23 110 1396.00,-21.23
       111 1491.00,-21.23 112 1586.00,-21.23 113 1682.00,-21.23 114 1778.00,-21.23 115 1874.00,-21.23
       116 1970.00,-21.23
-1.0333 frame: window manager measures no bar, request
+3.0333 frame: window manager measures no bar, request
   render r0.9565, same slide, same labels:
     drawn 101 586.50,-21.89 102 674.50,-21.89 103 764.00,-21.89 104 854.00,-21.89 105 944.00,-21.89
       106 1034.00,-21.89 107 1123.50,-21.89 108 1213.00,-21.89 109 1303.00,-21.89 110 1396.00,-21.89
       111 1491.00,-21.89 112 1586.00,-21.89 113 1682.00,-21.89 114 1778.00,-21.89 115 1874.00,-21.89
       116 1970.00,-21.89
-1.0500 frame: window manager measures no bar, request
+3.0500 frame: window manager measures no bar, request
   render r0.9692, same slide, same labels:
     drawn 101 586.50,-22.36 102 674.50,-22.36 103 764.00,-22.36 104 854.00,-22.36 105 944.00,-22.36
       106 1034.00,-22.36 107 1123.50,-22.36 108 1213.00,-22.36 109 1303.00,-22.36 110 1396.00,-22.36
       111 1491.00,-22.36 112 1586.00,-22.36 113 1682.00,-22.36 114 1778.00,-22.36 115 1874.00,-22.36
       116 1970.00,-22.36
-1.0530 poll
-1.0667 frame: window manager measures no bar, request
+3.0530 poll
+3.0667 frame: window manager measures no bar, request
   render r0.9783, same slide, same labels:
     drawn 101 586.50,-22.70 102 674.50,-22.70 103 764.00,-22.70 104 854.00,-22.70 105 944.00,-22.70
       106 1034.00,-22.70 107 1123.50,-22.70 108 1213.00,-22.70 109 1303.00,-22.70 110 1396.00,-22.70
       111 1491.00,-22.70 112 1586.00,-22.70 113 1682.00,-22.70 114 1778.00,-22.70 115 1874.00,-22.70
       116 1970.00,-22.70
-1.0833 frame: window manager measures no bar, request
+3.0833 frame: window manager measures no bar, request
   render r0.9847, same slide, same labels:
     drawn 101 586.50,-22.94 102 674.50,-22.94 103 764.00,-22.94 104 854.00,-22.94 105 944.00,-22.94
       106 1034.00,-22.94 107 1123.50,-22.94 108 1213.00,-22.94 109 1303.00,-22.94 110 1396.00,-22.94
       111 1491.00,-22.94 112 1586.00,-22.94 113 1682.00,-22.94 114 1778.00,-22.94 115 1874.00,-22.94
       116 1970.00,-22.94
-1.1000 frame: window manager measures no bar, request
+3.1000 frame: window manager measures no bar, request
   render r0.9893, same slide, same labels:
     drawn 101 586.50,-23.11 102 674.50,-23.11 103 764.00,-23.11 104 854.00,-23.11 105 944.00,-23.11
       106 1034.00,-23.11 107 1123.50,-23.11 108 1213.00,-23.11 109 1303.00,-23.11 110 1396.00,-23.11
       111 1491.00,-23.11 112 1586.00,-23.11 113 1682.00,-23.11 114 1778.00,-23.11 115 1874.00,-23.11
       116 1970.00,-23.11
-1.1030 poll
-1.1167 frame: window manager measures no bar, request
+3.1030 poll
+3.1167 frame: window manager measures no bar, request
   render r0.9925, same slide, same labels:
     drawn 101 586.50,-23.23 102 674.50,-23.23 103 764.00,-23.23 104 854.00,-23.23 105 944.00,-23.23
       106 1034.00,-23.23 107 1123.50,-23.23 108 1213.00,-23.23 109 1303.00,-23.23 110 1396.00,-23.23
       111 1491.00,-23.23 112 1586.00,-23.23 113 1682.00,-23.23 114 1778.00,-23.23 115 1874.00,-23.23
       116 1970.00,-23.23
-1.1333 frame: window manager measures no bar, request
+3.1333 frame: window manager measures no bar, request
   render r0.9948, same slide, same labels:
     drawn 101 586.50,-23.31 102 674.50,-23.31 103 764.00,-23.31 104 854.00,-23.31 105 944.00,-23.31
       106 1034.00,-23.31 107 1123.50,-23.31 108 1213.00,-23.31 109 1303.00,-23.31 110 1396.00,-23.31
       111 1491.00,-23.31 112 1586.00,-23.31 113 1682.00,-23.31 114 1778.00,-23.31 115 1874.00,-23.31
       116 1970.00,-23.31
-1.1500 frame: window manager measures no bar, request
+3.1500 frame: window manager measures no bar, request
   render r0.9964, same slide, same labels:
     drawn 101 586.50,-23.37 102 674.50,-23.37 103 764.00,-23.37 104 854.00,-23.37 105 944.00,-23.37
       106 1034.00,-23.37 107 1123.50,-23.37 108 1213.00,-23.37 109 1303.00,-23.37 110 1396.00,-23.37
       111 1491.00,-23.37 112 1586.00,-23.37 113 1682.00,-23.37 114 1778.00,-23.37 115 1874.00,-23.37
       116 1970.00,-23.37
-1.1530 poll
-1.1667 frame: window manager measures no bar, request
+3.1530 poll
+3.1667 frame: window manager measures no bar, request
   render r0.9975, same slide, same labels:
     drawn 101 586.50,-23.41 102 674.50,-23.41 103 764.00,-23.41 104 854.00,-23.41 105 944.00,-23.41
       106 1034.00,-23.41 107 1123.50,-23.41 108 1213.00,-23.41 109 1303.00,-23.41 110 1396.00,-23.41
       111 1491.00,-23.41 112 1586.00,-23.41 113 1682.00,-23.41 114 1778.00,-23.41 115 1874.00,-23.41
       116 1970.00,-23.41
-1.1833 frame: window manager measures no bar, request, on every desktop, reader ends, hide, swipes settle
+3.1833 frame: window manager measures no bar, request, on every desktop, reader ends, hide, swipes settle
   watch stops
-1.2030 poll: swipes start
-1.2530 poll: swipes start
+3.2030 poll: swipes start
+3.2530 poll: swipes start

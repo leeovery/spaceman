@@ -49,17 +49,17 @@ extension MissionControlLabels {
         switch placement {
         case .slide(let timed):
             return .init(place: timed.retraction(at: frameTime), frameTime: frameTime, closing: timed.to > timed.from,
-                         fingersDown: false)
+                         released: timed.reference)
         case .at(let place):
             guard case .swiping = swipe.state, swipe.gesture == confirmedGesture else { return nil }
-            return .init(place: place, frameTime: frameTime, closing: swipe.gestureStart < 0.5, fingersDown: true)
+            return .init(place: place, frameTime: frameTime, closing: swipe.gestureStart < 0.5, released: nil)
         case .hidden, .gone:
             return nil
         }
     }
 
     /// `placement`, corrected by where the screen has shown the names row while the motion model places the labels
-    /// over a names row and the bar is watched.
+    /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing.
     func correctedByTheScreen(_ placement: Placement, reading: BarReading, frameTime: TimeInterval) -> Placement {
         guard barWatch.allowed else { return placement }
         let bar = reading.layouts.first
@@ -111,11 +111,10 @@ extension MissionControlLabels {
     }
 
     /// Takes in a frame of the names row as the screen showed it, while the bar is watched; the debug recording notes
-    /// each that changed, and how late it came.
+    /// it, and how late it came.
     func barSighted(_ sighting: BarSighting) {
         guard barWatch.correction != nil else { return }
         barWatch.correction?.note(sighting)
-        guard sighting.changed else { return }
         let offset = sighting.offset.map { String(format: "%.2f", $0) } ?? "unknown"
         let late = (sighting.delivered - sighting.shown) * 1000
         record(String(format: "screen %@, %.1fms after it showed", offset, late), at: sighting.shown)

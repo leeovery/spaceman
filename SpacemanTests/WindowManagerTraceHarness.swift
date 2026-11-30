@@ -79,6 +79,12 @@ final class WindowManagerTraceHarness: TraceRun {
         }
     }
 
+    /// The watcher's stream stopping with an error, `ms` in.
+    func streamFails(at ms: Double) {
+        wait(until: ms)
+        step("the watch's stream fails") { watcher?.fail() }
+    }
+
     override var blockedUntil: TimeInterval { windowManager.answeredAhead }
 
     /// The window server posting its one event for Mission Control opening and closing, `ms` in.
@@ -150,6 +156,11 @@ final class TracingBarWatcher: BarWatching {
     func stop() {
         isWatching = false
         log.call("watch stops")
+    }
+
+    /// The stream stopping with an error, as ScreenCaptureKit's may: no longer watching, until started again.
+    func fail() {
+        isWatching = false
     }
 
     /// Whether the stream sends a frame showing the names row `offset` points from rest, ready at `delivered`.

@@ -139,8 +139,8 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     }
 }
 
-/// Finds the names row in each new frame and hands on what it found; a frame that shows no change, only that the
-/// stream is live. Notes the stream's first frame and how it sends them, and keeps bands for the recording.
+/// Finds the names row in each new frame and hands on what it found. Notes the stream's first frame and how it sends
+/// them, and keeps bands for the recording.
 private final class Output: NSObject, SCStreamOutput {
     private let finder: NamesRowFinder
     private weak var watcher: BarWatcher?
@@ -150,7 +150,6 @@ private final class Output: NSObject, SCStreamOutput {
     private let keeper: MissionControlMotionRecorder?
     /// Used only on the stream's queue, as all below.
     private var firstFrameNoted = false
-    private var lastOffset: CGFloat?
     private var tally = FrameTally(name: "bar watch", interval: 1)
     private static let timebase: Double = {
         var info = mach_timebase_info_data_t()
@@ -180,12 +179,10 @@ private final class Output: NSObject, SCStreamOutput {
             note(tally.count(.complete(shown: shown, written: true), at: delivered))
             guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else { return }
             let finding = watcher.find(image, with: finder)
-            lastOffset = finding?.offset
             keeper?.keepBand(image, kind: Self.kind(of: finding), shownAt: shown)
             watcher.deliver(BarSighting(offset: finding?.offset, shown: shown, delivered: delivered))
         case .idle:
             note(tally.count(.idle, at: delivered))
-            watcher.deliver(BarSighting(offset: lastOffset, shown: shown, delivered: delivered, changed: false))
         default:
             note(tally.count(.other, at: delivered))
         }

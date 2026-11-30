@@ -245,6 +245,9 @@ final class TracingOverlay: LabelDrawing {
     private var lastLabels: [String]?
     private var lastSlide: TimedSlide?
     private var lastDrawn: [String]?
+    /// Each render's frame time and where it drew the labels, as the trace writes them, and each hide's, for runs to
+    /// be set against each other frame for frame.
+    private(set) var drawnByFrame: [String] = []
 
     init(format: TraceFormat, frameTime: @escaping () -> TimeInterval) {
         self.format = format
@@ -264,6 +267,7 @@ final class TracingOverlay: LabelDrawing {
         if !held.isEmpty { header += ", held " + held.map(TraceLog.rect).joined(separator: " ") }
         let lines = labels.flatMap(format.label)
         let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
+        drawnByFrame.append(([TraceLog.number(frameTime(), 4)] + drawn).joined(separator: " "))
         if labels.isEmpty {
             format.log.call(header + ", no labels")
         } else if lines == lastLabels {
@@ -289,6 +293,7 @@ final class TracingOverlay: LabelDrawing {
     func hide() {
         fake.hide()
         forget()
+        drawnByFrame.append(TraceLog.number(frameTime(), 4) + " hide")
         format.log.call("hide")
     }
 
@@ -520,6 +525,8 @@ class TraceRun {
     var environment: TrackerEnvironment!
     private(set) var labels: MissionControlLabels!
     private var overlay: TracingOverlay!
+    /// Each frame rendered, at its time, with where the labels were drawn.
+    var drawnByFrame: [String] { overlay.drawnByFrame }
     /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
     private var frames = 0
     private var nextPolls: [Int: TimeInterval] = [:]

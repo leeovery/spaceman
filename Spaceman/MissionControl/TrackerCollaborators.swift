@@ -127,13 +127,11 @@ protocol CaptionWatching: AnyObject {
 }
 
 /// What the screen showed of the names row in one frame: its offset from rest in points, negative above it, nil where
-/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime). A frame that showed
-/// nothing new, unchanged, only says the stream is live, the last sighting still on screen.
+/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime).
 struct BarSighting: Equatable {
     let offset: CGFloat?
     let shown: TimeInterval
     let delivered: TimeInterval
-    var changed = true
 }
 
 /// Watches where the host has really drawn its Spaces Bar's names row, frame by frame, off the main thread.
@@ -142,7 +140,7 @@ protocol BarWatching: AnyObject {
     var onSighting: ((BarSighting) -> Void)? { get set }
     /// Called on the main thread with what happened to the stream, for the debug recording.
     var onNote: ((String) -> Void)? { get set }
-    /// Whether it is streaming, or starting to.
+    /// Whether it is streaming, or starting to: started, not stopped, and no error since.
     var isWatching: Bool { get }
     /// Starts streaming the top of `screen`, in Accessibility's coordinates, from the display `displayID`, its names
     /// row's captions `captionXs` across from the screen's left edge. Main thread.

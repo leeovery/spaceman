@@ -30,22 +30,21 @@ final class ScreenCorrectionTests: XCTestCase {
         100 + Double(index) * frame
     }
 
-    /// Tick `index`, the model having the labels `model` points up, closing or not, the fingers down or not, after the
-    /// stream sent the frame the screen showed a frame before: the row `screen` points up, nil for a frame it couldn't
-    /// read; none where `screen` is nil, the screen unchanged, or an unchanged frame where `idle`.
+    /// Tick `index`, the model having the labels `model` points up, closing or not, the fingers down or released at
+    /// tick `releasedAt`, this one unless given, after the stream sent the frame the screen showed a frame before: the
+    /// row `screen` points up, nil for a frame it couldn't read; none where `screen` is nil, the screen unchanged.
     @discardableResult
     private func run(
         _ index: Int, model: CGFloat, screen: CGFloat?? = nil, closing: Bool = true, fingersDown: Bool = false,
-        idle: Bool = false
+        releasedAt: Int? = nil
     ) -> ScreenCorrection.Outcome {
         let shown = time(index) - frame
         if let screen {
             correction.note(BarSighting(offset: screen.map { -$0 }, shown: shown, delivered: shown + 0.004))
-        } else if idle {
-            correction.note(BarSighting(offset: nil, shown: shown, delivered: shown + 0.004, changed: false))
         }
+        let released = fingersDown ? nil : time(releasedAt ?? index)
         let modelled = ScreenCorrection.Model(
-            place: up(model), frameTime: time(index) + frame, closing: closing, fingersDown: fingersDown)
+            place: up(model), frameTime: time(index) + frame, closing: closing, released: released)
         outcome = correction.correct(modelled, now: time(index))
         drawn.append(placed(outcome, model: up(model), at: index) * travel)
         return outcome
@@ -186,8 +185,9 @@ final class ScreenCorrectionTests: XCTestCase {
         }
     }
 
-    /// A stiff open: the screen runs 6pt nearer rest than the model while both move. The labels go to the screen's
-    /// side of the model, eased: never further in a frame than the model's 3pt and 4pt more.
+    /// A stiff open: the screen runs 6pt nearer rest than the model while both move. From the second sighting so far
+    /// off, the labels go to the screen's side of the model, eased: never further in a frame than the model's 3pt and
+    /// 4pt more.
     func testADriftIsEasedTowardsTheScreen() {
         var models: [CGFloat] = []
         for index in 0..<8 {
@@ -196,17 +196,17 @@ final class ScreenCorrectionTests: XCTestCase {
             run(index, model: model, screen: CGFloat(40 - 3 * (index - 2)) - 6, closing: false)
         }
 
-        XCTAssertEqual(Array(drawn.prefix(2)), Array(models.prefix(2)), "nothing shown in the model's time")
-        XCTAssertEqual(drawn[2], models[2] - 4, accuracy: 1e-6, "4pt off the model at most")
-        for index in 3..<8 { XCTAssertEqual(drawn[index], models[index] - 6, accuracy: 1e-6) }
+        XCTAssertEqual(Array(drawn.prefix(3)), Array(models.prefix(3)), "one sighting off is no drift")
+        XCTAssertEqual(drawn[3], models[3] - 4, accuracy: 1e-6, "4pt off the model at most")
+        for index in 4..<8 { XCTAssertEqual(drawn[index], models[index] - 6, accuracy: 1e-6) }
     }
 
     /// Against the model's way the labels step back no more than 4pt a frame.
     func testADriftBackAgainstTheModelStepsNoMoreThanFourPoints() {
-        for index in 0..<4 { run(index, model: CGFloat(20 + index), screen: CGFloat(20 + index - 2) - 6) }
+        for index in 0..<5 { run(index, model: CGFloat(20 + index), screen: CGFloat(20 + index - 2) - 6) }
 
-        XCTAssertEqual(drawn[2], drawn[1] - 4, accuracy: 1e-6)
-        XCTAssertEqual(drawn[3], drawn[2], accuracy: 1e-6, "on the screen's side of the model")
+        XCTAssertEqual(drawn[3], drawn[2] - 4, accuracy: 1e-6)
+        XCTAssertEqual(drawn[4], drawn[3], accuracy: 1e-6, "on the screen's side of the model")
     }
 
     /// A stiff open coming to rest ahead of the model: the drift takes the labels no further than rest, and there they
@@ -225,6 +225,17 @@ final class ScreenCorrectionTests: XCTestCase {
         for place in drawn[atRest...] { XCTAssertEqual(place, 0, accuracy: 1e-6, "and stay there") }
     }
 
+    /// A row that stops short of the model for a refresh, as WindowManager holding it shows, then goes on with it: one
+    /// sighting off is no drift, and the model stands.
+    func testARowStoppingShortForARefreshIsNoDrift() {
+        let screens: [CGFloat] = [40, 36, 35.5, 28, 24, 20]
+        for index in 0..<8 {
+            let screen = screens.indices.contains(index - 2) ? screens[index - 2] : nil
+            let outcome = run(index, model: CGFloat(40 - 4 * index), screen: screen.map { $0 }, closing: false)
+            XCTAssertEqual(outcome, .model, "frame \(index)")
+        }
+    }
+
     /// A frame the finder couldn't read stands for nothing: the labels held go back towards the model, its 1pt a
     /// frame and 4pt more.
     func testAFrameThatCantBeReadEndsAHold() {
@@ -236,20 +247,42 @@ final class ScreenCorrectionTests: XCTestCase {
         XCTAssertFalse(correction.held)
     }
 
-    /// The row at rest stands while the stream is live: half a second after it last sent anything it stands no
-    /// longer and the hold ends; frames that show no change keep it live.
-    func testASightingStandsHalfASecondAfterTheStreamLastSentAFrame() {
+    /// A stream that stops sending after showing the row at rest: once the fingers are up, the hold lasts 150ms after
+    /// the lift, then the close from rest is replayed from then, not backdated, rather than the labels held to the end.
+    func testARowStillAtRestOnceTheHoldRunsOutHasTheCloseReplayedFromThen() throws {
         heldAtRest()
-        for index in 10..<29 { run(index, model: CGFloat(index)) }
-        XCTAssertTrue(correction.held, "under half a second")
-        run(29, model: 29)
-        run(30, model: 30)
-        XCTAssertFalse(correction.held, "past it")
+        var index = 10
+        while correction.replay == nil, index < 40 {
+            run(index, model: CGFloat(index), releasedAt: 10)
+            index += 1
+        }
 
-        correction = ScreenCorrection(travel: travel, close: WindowManagerMotion.closeFromRest)
-        heldAtRest()
-        for index in 10..<40 { run(index, model: CGFloat(index), idle: true) }
-        XCTAssertTrue(correction.held, "kept live by unchanged frames")
+        let close = try XCTUnwrap(correction.replay)
+        let replayed = time(index - 1)
+        XCTAssertEqual(close.reference, replayed)
+        XCTAssertGreaterThan(replayed - time(10), ScreenCorrection.holdFor)
+        XCTAssertLessThanOrEqual(replayed - time(10), ScreenCorrection.holdFor + frame)
+        for place in drawn.dropLast() { XCTAssertLessThanOrEqual(place, 3 + 1e-6, "held until then") }
+        XCTAssertEqual(close.from, 0)
+        XCTAssertEqual(close.timing, WindowManagerMotion.closeFromRest)
+    }
+
+    /// While the fingers are down the hold stands as long as the row shows at rest.
+    func testWithTheFingersDownAHoldAtRestStands() {
+        heldAtRest(through: 60)
+
+        XCTAssertTrue(correction.held)
+        XCTAssertNil(correction.replay)
+    }
+
+    /// The row at rest for 2s before an untracked close, the stream sending nothing meanwhile: the sighting still
+    /// stands, the labels are held, and replayed once the row shows the close begun.
+    func testARowAtRestForTwoSecondsStillHoldsAnUntrackedClose() {
+        run(0, model: 0, screen: 0, closing: false)
+        for index in 120...130 { run(index, model: CGFloat(index - 120), fingersDown: true) }
+        XCTAssertTrue(correction.held)
+
+        guard case .replay = run(131, model: 11, screen: 8.2) else { return XCTFail("no replay: \(outcome)") }
     }
 
     /// The close, released from rest so it reaches the sighting when it was shown.
