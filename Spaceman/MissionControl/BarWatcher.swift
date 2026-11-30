@@ -5,7 +5,8 @@
 //  Watches where macOS 27 has really drawn the Spaces Bar's names row, for the labels to correct their motion model
 //  by where it can't know what WindowManager will do. With Screen Recording, it streams the top of the screen holding
 //  the bar at a pixel a point, leaving out Spaceman's own windows, finds the names row in every frame off the main
-//  thread, and hands each sighting to the main thread stamped with the frame's display time.
+//  thread, and hands each sighting to the main thread stamped with the frame's display time. Recording, it notes how
+//  long the stream took to start and how it sends its frames, and keeps a few of the bands it read of each kind.
 //
 
 import AppKit
@@ -37,11 +38,14 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         isStarting = true
         generation += 1
         let attempt = generation
+        let started = ProcessInfo.processInfo.systemUptime
+        let keeper = MissionControlMotionRecorder.isEnabled ? MissionControlMotionRecorder.shared : nil
         Task { [weak self] in
             guard let self else { return }
             do {
-                let (stream, output, size) = try await self.makeStream(
-                    displayID: displayID, screen: screen, captionXs: captionXs)
+                let output = Output(
+                    finder: NamesRowFinder(captionXs: captionXs), watcher: self, startedAt: started, keeper: keeper)
+                let (stream, size) = try await self.makeStream(displayID: displayID, screen: screen, output: output)
                 try await stream.startCapture()
                 await MainActor.run {
                     guard attempt == self.generation else {
@@ -63,10 +67,11 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         }
     }
 
-    /// A stream of the top `band` of `screen`'s display, without Spaceman, and its frames' handler.
+    /// A stream of the top `band` of `screen`'s display, without Spaceman, its frames handled by `output`, and its
+    /// size.
     private func makeStream(
-        displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat]
-    ) async throws -> (SCStream, Output, String) {
+        displayID: CGDirectDisplayID, screen: CGRect, output: Output
+    ) async throws -> (SCStream, String) {
         // Every app, not only those with windows on screen, so Spaceman can be left out before its labels show.
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
@@ -83,15 +88,15 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.showsCursor = false
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
-        let output = Output(finder: NamesRowFinder(captionXs: captionXs), watcher: self)
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: queue)
-        return (stream, output, "\(config.width)x\(config.height)")
+        return (stream, "\(config.width)x\(config.height)")
     }
 
     func stop() {
         generation += 1
         isStarting = false
         stream?.stopCapture { _ in }
+        queue.async { [output] in output?.finish() }
         stream = nil
         output = nil
     }
@@ -106,16 +111,21 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     }
 
     /// What `image` shows, the band's grey learned from it where its captions showed. On `queue`.
-    fileprivate func find(_ image: LumaImage, with finder: NamesRowFinder) -> CGFloat? {
+    fileprivate func find(_ image: LumaImage, with finder: NamesRowFinder) -> NamesRowFinder.Finding? {
         let known = bandGreys.flatMap { $0.captionXs == finder.captionXs ? $0.greys : nil }
         let finding = finder.find(in: image, bandGreys: known)
         if let greys = finding?.bandGreys { bandGreys = (finder.captionXs, greys) }
-        return finding?.offset
+        return finding
     }
 
     /// Hands `sighting` to the main thread.
     fileprivate func deliver(_ sighting: BarSighting) {
         DispatchQueue.main.async { [weak self] in self?.onSighting?(sighting) }
+    }
+
+    /// Hands `text` to the main thread for the debug recording.
+    fileprivate func note(_ text: String) {
+        DispatchQueue.main.async { [weak self] in self?.onNote?(text) }
     }
 
     private enum WatchFailure: LocalizedError {
@@ -129,23 +139,30 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     }
 }
 
-/// Finds the names row in each new frame, and hands on what it found, again for a frame that shows no change.
+/// Finds the names row in each new frame and hands on what it found; a frame that shows no change, only that the
+/// stream is live. Notes the stream's first frame and how it sends them, and keeps bands for the recording.
 private final class Output: NSObject, SCStreamOutput {
     private let finder: NamesRowFinder
     private weak var watcher: BarWatcher?
-    /// Whether a frame has been read, and what it showed, for frames that show no change. Used only on the stream's
-    /// queue.
-    private var hasRead = false
+    /// When the stream was asked to start, for how long its first frame took.
+    private let startedAt: TimeInterval
+    /// Keeps a few of the bands read, of each kind, where recording.
+    private let keeper: MissionControlMotionRecorder?
+    /// Used only on the stream's queue, as all below.
+    private var firstFrameNoted = false
     private var lastOffset: CGFloat?
+    private var tally = FrameTally(name: "bar watch", interval: 1)
     private static let timebase: Double = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
         return Double(info.numer) / Double(info.denom) / 1e9
     }()
 
-    init(finder: NamesRowFinder, watcher: BarWatcher) {
+    init(finder: NamesRowFinder, watcher: BarWatcher, startedAt: TimeInterval, keeper: MissionControlMotionRecorder?) {
         self.finder = finder
         self.watcher = watcher
+        self.startedAt = startedAt
+        self.keeper = keeper
     }
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
@@ -157,20 +174,44 @@ private final class Output: NSObject, SCStreamOutput {
               let status = (info[.status] as? Int).flatMap(SCFrameStatus.init(rawValue:))
         else { return }
         let shown = (info[.displayTime] as? UInt64).map { Double($0) * Self.timebase } ?? delivered
-        let offset: CGFloat?
+        noteFirstFrame(at: delivered)
         switch status {
         case .complete:
+            note(tally.count(.complete(shown: shown, written: true), at: delivered))
             guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else { return }
-            offset = watcher.find(image, with: finder)
-            hasRead = true
-            lastOffset = offset
+            let finding = watcher.find(image, with: finder)
+            lastOffset = finding?.offset
+            keeper?.keepBand(image, kind: Self.kind(of: finding), shownAt: shown)
+            watcher.deliver(BarSighting(offset: finding?.offset, shown: shown, delivered: delivered))
         case .idle:
-            guard hasRead else { return }
-            offset = lastOffset
+            note(tally.count(.idle, at: delivered))
+            watcher.deliver(BarSighting(offset: lastOffset, shown: shown, delivered: delivered, changed: false))
         default:
-            return
+            note(tally.count(.other, at: delivered))
         }
-        watcher.deliver(BarSighting(offset: offset, shown: shown, delivered: delivered))
+    }
+
+    /// Notes what the stream sent since the last tally. On the stream's queue, once it is stopped.
+    func finish() {
+        note(tally.summary(at: ProcessInfo.processInfo.systemUptime))
+    }
+
+    private func noteFirstFrame(at time: TimeInterval) {
+        guard !firstFrameNoted else { return }
+        firstFrameNoted = true
+        note(String(format: "bar watch's first frame %.1fms after its start", (time - startedAt) * 1000))
+    }
+
+    private func note(_ line: String?) {
+        if let line { watcher?.note(line) }
+    }
+
+    /// What a frame showed, for the bands kept: the row at rest or moving by its captions, by the band alone, or
+    /// nothing found.
+    private static func kind(of finding: NamesRowFinder.Finding?) -> String {
+        guard let finding else { return "nothing" }
+        guard finding.bandGreys != nil else { return "band" }
+        return abs(finding.offset) < ScreenCorrection.restSlack ? "rest" : "moving"
     }
 
     /// The luma plane of a frame, a byte a pixel.

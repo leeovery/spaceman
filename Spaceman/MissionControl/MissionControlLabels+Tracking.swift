@@ -131,7 +131,6 @@ extension MissionControlLabels {
         else { return }
         isTracking = true
         trackingStarted = environment.now()
-        beginBarWatch()
         openAwaitsEvent = foundByThePoll && environment.source.events.barReportedWithin != nil
         if let span = environment.source.motion.open?.span {
             let opened = announced ?? trackingStarted
@@ -143,6 +142,7 @@ extension MissionControlLabels {
         beginLookSession(screens: screens)
         magnification.interrupt()
         rematchKeptLayouts()
+        beginBarWatch()
         sawBar = false
         latestReadingTime = 0
         previousReadingTime = 0

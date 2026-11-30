@@ -2,8 +2,8 @@
 //  MissionControlLabels+Watch.swift
 //  Spaceman
 //
-//  Watching where the host has really drawn its names row while the labels follow the motion model, and correcting
-//  the model by it, on a host that has a watcher: WindowManager on macOS 27.
+//  Watching where the host has really drawn its names row through each Mission Control session, and correcting the
+//  motion model by it, on a host that has a watcher: WindowManager on macOS 27.
 //
 
 import Foundation
@@ -12,25 +12,26 @@ import Foundation
 struct BarWatch {
     /// Whether the bar may be watched this session: the host watches it, and Screen Recording is granted.
     var allowed = false
-    /// The correction the watch brings, while the bar is watched.
+    /// The correction the watch brings, from when the stream is started.
     var correction: ScreenCorrection?
-    /// When the motion model last placed the labels.
-    var modelledAt = -TimeInterval.infinity
+    /// Whether the motion model placed the labels last frame.
+    var modelling = false
     /// What the screen last did to the labels, for the debug recording.
     var lastOutcome: String?
 }
 
 extension MissionControlLabels {
 
-    /// How long the bar is still watched after the motion model last placed the labels, for a motion that follows.
-    static let watchLinger: TimeInterval = 0.3
     /// How many of the names row's captions are looked for: spread across it, so the pill, the pointer or a full
     /// screen app's name each takes out one at most.
     static let watchedCaptions = 4
 
-    /// Readies this session's watch on the bar: allowed where the host watches it and Screen Recording is granted.
+    /// Readies this session's watch on the bar, allowed where the host watches it and Screen Recording is granted,
+    /// and starts it on the bar the session opens on, where that is known: one stream for the whole session, as a
+    /// stream started for each motion would miss its start.
     func beginBarWatch() {
         barWatch = BarWatch(allowed: environment.watchesTheBar && environment.screenRecordingGranted())
+        if barWatch.allowed, let bar = restingLayouts.first { startBarWatch(on: bar) }
     }
 
     /// Stops watching the bar, and forgets the session's watch.
@@ -42,36 +43,36 @@ extension MissionControlLabels {
         barWatch = BarWatch()
     }
 
-    /// The motion model's place for the labels in the frame reaching the screen at `frameTime`, and which way it moves
-    /// them, where `placement` is the model's: a replayed slide, or the fingers down on a swipe the host took.
-    private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> (place: CGFloat, closing: Bool)? {
+    /// The motion model's place for the labels in the frame reaching the screen at `frameTime`, where `placement` is
+    /// the model's: a replayed slide, or the fingers down on a swipe the host took.
+    private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> ScreenCorrection.Model? {
         switch placement {
         case .slide(let timed):
-            return (timed.retraction(at: frameTime), timed.to > timed.from)
+            return .init(place: timed.retraction(at: frameTime), frameTime: frameTime, closing: timed.to > timed.from,
+                         fingersDown: false)
         case .at(let place):
             guard case .swiping = swipe.state, swipe.gesture == confirmedGesture else { return nil }
-            return (place, swipe.gestureStart < 0.5)
+            return .init(place: place, frameTime: frameTime, closing: swipe.gestureStart < 0.5, fingersDown: true)
         case .hidden, .gone:
             return nil
         }
     }
 
-    /// `placement`, corrected by where the screen has shown the names row while the motion model places the labels;
-    /// the bar watched from when the model first does until `watchLinger` after it last did.
+    /// `placement`, corrected by where the screen has shown the names row while the motion model places the labels
+    /// over a names row and the bar is watched.
     func correctedByTheScreen(_ placement: Placement, reading: BarReading, frameTime: TimeInterval) -> Placement {
         guard barWatch.allowed else { return placement }
+        let bar = reading.layouts.first
+        if barWatch.correction == nil, let bar = bar ?? restingLayouts.first { startBarWatch(on: bar) }
         let model = modelled(placement, at: frameTime)
-        let now = environment.now()
-        if model != nil {
-            barWatch.modelledAt = now
-            if barWatch.correction == nil { startBarWatch(reading: reading) }
-        } else if barWatch.correction != nil, now - barWatch.modelledAt >= Self.watchLinger {
-            barWatcher?.stop()
-            barWatch.correction = nil
-            record("bar watch stops")
+        let overNames = bar.map { !environment.source.geometry.showsThumbnails($0) } ?? true
+        guard let model, overNames, barWatcher?.isWatching == true, var correction = barWatch.correction else {
+            barWatch.modelling = false
+            return placement
         }
-        guard let model, var correction = barWatch.correction else { return placement }
-        let outcome = correction.correct(model.place, at: frameTime, closing: model.closing)
+        if !barWatch.modelling { correction.resume() }
+        barWatch.modelling = true
+        let outcome = correction.correct(model, now: environment.now())
         barWatch.correction = correction
         recordScreen(outcome, at: frameTime)
         switch outcome {
@@ -81,10 +82,10 @@ extension MissionControlLabels {
         }
     }
 
-    /// Starts watching the names row the reader has, or the last session's, where it shows enough captions to find.
-    private func startBarWatch(reading: BarReading) {
+    /// Starts watching `bar`'s names row, where it is one and shows enough captions to find.
+    private func startBarWatch(on bar: BarLayout) {
         let geometry = environment.source.geometry
-        guard let bar = reading.layouts.first ?? restingLayouts.first, !geometry.showsThumbnails(bar) else { return }
+        guard !geometry.showsThumbnails(bar) else { return }
         let captionXs = Self.watchedCaptionXs(of: bar)
         guard captionXs.count >= 2, let watcher = barWatcher ?? makeBarWatcher() else { return }
         watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs)
@@ -110,10 +111,11 @@ extension MissionControlLabels {
     }
 
     /// Takes in a frame of the names row as the screen showed it, while the bar is watched; the debug recording notes
-    /// it, and how late it came.
+    /// each that changed, and how late it came.
     func barSighted(_ sighting: BarSighting) {
         guard barWatch.correction != nil else { return }
         barWatch.correction?.note(sighting)
+        guard sighting.changed else { return }
         let offset = sighting.offset.map { String(format: "%.2f", $0) } ?? "unknown"
         let late = (sighting.delivered - sighting.shown) * 1000
         record(String(format: "screen %@, %.1fms after it showed", offset, late), at: sighting.shown)
@@ -123,8 +125,8 @@ extension MissionControlLabels {
     private func recordScreen(_ outcome: ScreenCorrection.Outcome, at frameTime: TimeInterval) {
         let line: String
         switch outcome {
-        case .model: line = "screen agrees"
-        case .at: line = barWatch.correction?.held != nil ? "screen holds the labels" : "screen eases the labels"
+        case .model: line = "screen leaves the model"
+        case .at: line = barWatch.correction?.held == true ? "screen holds the labels" : "screen eases the labels"
         case .replay(let close): line = String(format: "screen shows a close from %.4f", close.reference)
         }
         guard line != barWatch.lastOutcome else { return }

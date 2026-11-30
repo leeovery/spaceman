@@ -26,10 +26,10 @@ final class WindowManagerTraceHarness: TraceRun {
 
     /// `desktops` desktops on the first of `screens` and `otherDesktops` on each other, numbered as `spaces` numbers
     /// them, the current ones selected; the labels turned on when the trace starts unless not `on`; the bar watched on
-    /// screen where `watched`, as live, Screen Recording granted unless not `screenRecording`.
+    /// screen where `watched` says how, as live, Screen Recording granted unless not `screenRecording`.
     init(
         defaults: UserDefaults, desktops: Int, screens: [ScreenInfo] = [FakeSystem.screen], otherDesktops: Int = 4,
-        on: Bool = true, watched: Bool = false, screenRecording: Bool = true
+        on: Bool = true, watched: TracingBarWatcher.Stream? = nil, screenRecording: Bool = true
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
         system.host = .windowManager
@@ -57,8 +57,8 @@ final class WindowManagerTraceHarness: TraceRun {
             log.call("asks for \(bundleID)")
             return runningApp(bundleID)
         }
-        if watched {
-            let watcher = TracingBarWatcher(log: log, main: system.main)
+        if let watched {
+            let watcher = TracingBarWatcher(log: log, main: system.main, stream: watched) { [system] in system.now }
             environment.source.screenWatch = ScreenWatch(
                 makeWatcher: { watcher }, closeFromRest: WindowManagerMotion.closeFromRest)
             self.watcher = watcher
@@ -68,13 +68,14 @@ final class WindowManagerTraceHarness: TraceRun {
     }
 
     /// The screen showing the names row `offset` points from rest, nil where it can't be read, in the frame shown at
-    /// `shownMs`, the watcher handing it on `ms` in.
+    /// `shownMs`, the watcher handing it on `ms` in where its stream sends it; traced only then.
     func screenShows(_ offset: CGFloat?, shownAt shownMs: Double, at ms: Double) {
         wait(until: ms)
+        guard let watcher, watcher.sends(offset, deliveredAt: system.now) else { return }
         let shown = start + shownMs / 1000
         let what = offset.map { TraceLog.number($0, 2) } ?? "nothing"
         step("screen shows \(what) at \(log.seconds(shown))") {
-            watcher?.show(offset, shownAt: shown, deliveredAt: system.now)
+            watcher.show(offset, shownAt: shown, deliveredAt: system.now)
         }
     }
 
@@ -105,19 +106,43 @@ final class WindowManagerTraceHarness: TraceRun {
 /// The watcher of WindowManager's names row on fakes: its starts and stops written to the trace, and what the script
 /// has the screen show handed to the tracker on the main queue while it watches, as the live one does.
 final class TracingBarWatcher: BarWatching {
+
+    /// How the stream sends its frames.
+    struct Stream {
+        /// How long after it is started its first frame comes.
+        var startDelay: TimeInterval = 0
+        /// Whether it sends only frames that show a change, as ScreenCaptureKit does: a row moved under a hundredth
+        /// of a point draws the same pixels.
+        var changesOnly = false
+
+        /// Every frame the script shows, from the start.
+        static let everyFrame = Stream()
+        /// As ScreenCaptureKit is taken to stream: changes only, the first 50ms after its start.
+        static let live = Stream(startDelay: 0.05, changesOnly: true)
+    }
+
     var onSighting: ((BarSighting) -> Void)?
     var onNote: ((String) -> Void)?
     private(set) var isWatching = false
     private let log: TraceLog
     private let main: FakeQueue
+    private let stream: Stream
+    private let now: () -> TimeInterval
+    private var startedAt = TimeInterval.infinity
+    /// The offset of the last frame sent, to the hundredth, and whether any was.
+    private var lastSent: CGFloat??
 
-    init(log: TraceLog, main: FakeQueue) {
+    init(log: TraceLog, main: FakeQueue, stream: Stream = .everyFrame, now: @escaping () -> TimeInterval = { 0 }) {
         self.log = log
         self.main = main
+        self.stream = stream
+        self.now = now
     }
 
     func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat]) {
         isWatching = true
+        startedAt = now()
+        lastSent = nil
         log.call("watch starts on display \(displayID), captions at "
                  + captionXs.map { TraceLog.number($0, 1) }.joined(separator: " "))
     }
@@ -127,12 +152,24 @@ final class TracingBarWatcher: BarWatching {
         log.call("watch stops")
     }
 
+    /// Whether the stream sends a frame showing the names row `offset` points from rest, ready at `delivered`.
+    func sends(_ offset: CGFloat?, deliveredAt delivered: TimeInterval) -> Bool {
+        guard isWatching, delivered >= startedAt + stream.startDelay else { return false }
+        return !stream.changesOnly || lastSent != .some(Self.drawn(offset))
+    }
+
     /// The screen showing the names row `offset` points from rest in the frame shown at `shown`, handed on at
-    /// `delivered`.
+    /// `delivered`, where the stream sends it.
     func show(_ offset: CGFloat?, shownAt shown: TimeInterval, deliveredAt delivered: TimeInterval) {
-        guard isWatching else { return }
+        guard sends(offset, deliveredAt: delivered) else { return }
+        lastSent = .some(Self.drawn(offset))
         let sighting = BarSighting(offset: offset, shown: shown, delivered: delivered)
         main.run { [weak self] in self?.onSighting?(sighting) }
+    }
+
+    /// `offset` to the hundredth of a point, as the screen draws it.
+    private static func drawn(_ offset: CGFloat?) -> CGFloat? {
+        offset.map { ($0 * 100).rounded() / 100 }
     }
 }
 
