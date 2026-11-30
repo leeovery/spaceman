@@ -660,7 +660,8 @@ Swipe 2's close never showed the row with the fingers down, and 11's open ran pa
     is a stalled main thread, which a finish redrawn only by the tick can't ride out; 6's and 2's, the window
     server's, around a close's lift.
 
-What would remove the fast swipes' error (Spaceman now does 1 and 2):
+What would remove the fast swipes' error (Spaceman does 2; 1 was built, then dropped once all three films showed no
+speed rule, below):
 
 1. **The open's finish ω set by how fast the fingers lift:** 24.25 up to about 2.1 |p|/s, 36.5 from about 3.2.
    This takes the fast opens from rms 5.5 to 1.0. The 2.1–3.2 band needs a film (below); until then the app takes
