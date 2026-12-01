@@ -80,6 +80,8 @@ final class MissionControlLabelOverlay: LabelDrawing {
     static let stripHeight: CGFloat = 400
 
     private var windows: [OverlayWindow] = []
+    var nudgesEveryFrame = false
+    var windowIDs: [CGWindowID] { windows.map { CGWindowID($0.windowNumber) } }
     /// Whether the label windows belong to every desktop: see `showOnEveryDesktop`.
     private var onEveryDesktop = true
     private var lastRaise: TimeInterval = 0
@@ -114,11 +116,12 @@ final class MissionControlLabelOverlay: LabelDrawing {
         for screen in screens {
             window(for: screen).show(
                 labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide,
-                redrawing: redrawing)
+                redrawing: redrawing, nudging: nudgesEveryFrame)
         }
         for window in windows
         where (window.isVisible || held.contains(window.axScreen)) && !screens.contains(window.axScreen) {
-            window.show([], style: style, retraction: retraction, slide: nil, redrawing: redrawing)
+            window.show(
+                [], style: style, retraction: retraction, slide: nil, redrawing: redrawing, nudging: nudgesEveryFrame)
         }
         CATransaction.commit()
         // Send the labels' new places to the screen now, not whenever the run loop next idles.
@@ -303,7 +306,9 @@ private final class OverlayWindow: NSWindow {
     /// The travel `runningSlide` moves the labels by.
     private var runningSlideTravel: CGFloat = 0
     private var runningShift: TimedShift?
-    /// Changed a little each frame while a slide runs, so the window server redraws the window.
+    /// Changed a little each frame while a slide runs, or every frame when asked, so the window server redraws the
+    /// window: while Spaceman streams the screen, the window server was filmed showing the labels' updates in only 15%
+    /// of frames, stuck at rest and when held as well as sliding.
     private let nudgeLayer = StillLayer()
     private var nudged = false
     private static let slideKey = "slide"
@@ -370,7 +375,7 @@ private final class OverlayWindow: NSWindow {
 
     func show(
         _ labels: [MissionControlLabel], style: LabelLayer.Style, retraction: CGFloat, slide: TimedSlide?,
-        redrawing: Bool = false
+        redrawing: Bool = false, nudging: Bool = false
     ) {
         while layers.count < labels.count {
             let layer = LabelLayer()
@@ -409,7 +414,9 @@ private final class OverlayWindow: NSWindow {
         if repaint { root.backgroundColor = backing }
         lift(travel: labels.first?.travel ?? 0, retraction: retraction, slide: slide)
         glide(labels.first?.shift)
-        if runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) { nudge() }
+        if nudging || runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) {
+            nudge()
+        }
     }
 
     /// For the debug recording: the labels shown, left to right, as each layer's key at its x as set

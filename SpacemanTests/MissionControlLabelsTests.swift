@@ -834,6 +834,29 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// Asked to, the windows are redrawn every frame though nothing in them moves: the corner layer changes shade each
+    /// frame. Not asked, with nothing running, it is left as it was.
+    func testTheWindowsAreNudgedEveryFrameOnlyWhenAsked() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        let corner = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.last)
+        func shade() -> CGFloat? { corner.backgroundColor?.alpha }
+        let still = shade()
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(shade(), still, "nothing running, not asked")
+
+        overlay.nudgesEveryFrame = true
+        var shades: [CGFloat?] = []
+        for _ in 0..<3 {
+            overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+            shades.append(shade())
+        }
+        XCTAssertNotEqual(shades[0], still)
+        XCTAssertNotEqual(shades[1], shades[0])
+        XCTAssertNotEqual(shades[2], shades[1])
+    }
+
     /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens on macOS 27
     /// shows late and fades in. Only closing them takes them out.
     func testHidingTheLabelsKeepsTheirWindowsInUntilClosed() {

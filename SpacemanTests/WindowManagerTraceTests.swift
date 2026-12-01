@@ -657,6 +657,49 @@ final class WindowManagerTraceTests: XCTestCase {
         XCTAssertEqual(why, ["bar watch can't start: 1 caption to find, of 2"])
     }
 
+    /// Whether each frame of `trace` drawn from `from` to `to` ms in had the labels' windows redrawn, whatever was
+    /// placed.
+    private func nudged(_ trace: WindowManagerTraceHarness, from: Double, to: Double) -> [Bool] {
+        zip(trace.placedByFrame, trace.nudgedByFrame).filter { frame, _ in
+            frame.time >= trace.start + from / 1000 && frame.time <= trace.start + to / 1000
+        }.map { $0.1 }
+    }
+
+    /// While the watch streams, every frame has the labels' windows redrawn, the labels at rest and held to the
+    /// fingers as well as sliding, as the window server, Spaceman streaming the screen, otherwise left them stuck;
+    /// with no watch, none is.
+    func testWhileTheWatchStreamsEveryFrameIsNudged() {
+        let watched = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
+        let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)
+        for trace in [watched, unwatched] { untrackedClose(trace, seen: untrackedCloseOnScreen) }
+
+        let atRest = nudged(watched, from: 1000, to: untrackedCloseStart - 10)
+        let fingersDown = nudged(watched, from: untrackedCloseStart + 10, to: untrackedCloseStart + 100)
+        XCTAssertGreaterThan(atRest.count, 90)
+        XCTAssertGreaterThan(fingersDown.count, 4)
+        XCTAssertTrue((atRest + fingersDown).allSatisfy { $0 })
+        XCTAssertFalse(unwatched.nudgedByFrame.contains(true))
+        XCTAssertEqual(watched.watcher?.options, BarStreamOptions(excludedWindows: [7001, 7002], frameRate: 60),
+                       "the labels' windows left out, 60 frames a second")
+    }
+
+    /// The watch's switches set off in the defaults, the frame rate 30: no frame is nudged, Spaceman is left out
+    /// whole, the stream runs at 30, and the recording notes them as the watch starts.
+    func testTheWatchsSwitchesAreReadFromTheDefaultsAsItStarts() {
+        defaults.set(false, forKey: BarWatchSwitches.nudgeAlwaysKey)
+        defaults.set(false, forKey: BarWatchSwitches.excludeWindowsKey)
+        defaults.set(30, forKey: BarWatchSwitches.frameRateKey)
+        let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
+        trace.system.isRecording = true
+        untrackedClose(trace, seen: untrackedCloseOnScreen)
+
+        XCTAssertFalse(trace.nudgedByFrame.contains(true))
+        XCTAssertEqual(trace.watcher?.options, BarStreamOptions(excludedWindows: nil, frameRate: 30))
+        XCTAssertTrue(trace.system.notes.contains {
+            $0.text == "bar watch switches: nudge always off, exclude windows off, 30 frames a second"
+        })
+    }
+
     /// A stream stopped by an error while the labels are held at rest: from then they are drawn as with no watcher.
     func testAStreamStoppedByAnErrorLeavesTheLabelsToTheModel() {
         let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)

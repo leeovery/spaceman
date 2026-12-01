@@ -23,6 +23,8 @@ struct BarWatch {
     var lastOutcome: String?
     /// Why the watch couldn't start, each reason noted once a session.
     var notStartedBecause: Set<String> = []
+    /// The switches the session's watch was started by, from when it is.
+    var switches: BarWatchSwitches?
 }
 
 extension MissionControlLabels {
@@ -67,6 +69,11 @@ extension MissionControlLabels {
         barWatcher?.retarget(captionXs: captionXs)
         barWatch.watched = (bar.displayID, captionXs)
         record("bar watch looks at captions " + captionXs.map { String(format: "%.0f", $0) }.joined(separator: " "))
+    }
+
+    /// Whether the labels' windows are to be redrawn every frame: while the watch streams, its switch on.
+    var watchNudgesEveryFrame: Bool {
+        barWatch.switches?.nudgeAlways == true && barWatcher?.isWatching == true
     }
 
     /// Stops watching the bar, and forgets the session's watch.
@@ -124,7 +131,11 @@ extension MissionControlLabels {
         let captionXs = Self.watchedCaptionXs(of: bar)
         guard captionXs.count >= 2 else { return noteNotStarted("\(captionXs.count) caption to find, of 2") }
         guard let watcher = barWatcher ?? makeBarWatcher() else { return noteNotStarted("no watcher") }
-        watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs)
+        let switches = BarWatchSwitches(in: environment.defaults)
+        barWatch.switches = switches
+        record("bar watch switches: " + switches.noted)
+        watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs,
+                      options: switches.options(labelWindows: overlay.windowIDs))
         barWatch.watched = (bar.displayID, captionXs)
         barWatch.correction = ScreenCorrection(
             travel: geometry.travel(ofBar: bar.frame), close: environment.source.screenWatch?.closeFromRest)

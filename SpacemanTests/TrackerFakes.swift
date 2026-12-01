@@ -371,6 +371,10 @@ final class FakeLabelDrawing: LabelDrawing {
     }
 
     private(set) var renders: [Render] = []
+    /// Whether each render had the windows redrawn every frame.
+    private(set) var nudgedRenders: [Bool] = []
+    var nudgesEveryFrame = false
+    var windowIDs: [CGWindowID] = [7001, 7002]
     private(set) var prepared: [[CGRect]] = []
     private(set) var hides = 0
     private(set) var closes = 0
@@ -383,6 +387,7 @@ final class FakeLabelDrawing: LabelDrawing {
         _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
     ) {
         renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
+        nudgedRenders.append(nudgesEveryFrame)
         if !labels.isEmpty || !held.isEmpty { isShowing = true }
     }
 
