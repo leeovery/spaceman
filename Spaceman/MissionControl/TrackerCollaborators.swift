@@ -132,11 +132,13 @@ protocol CaptionWatching: AnyObject {
 }
 
 /// What the screen showed of the names row in one frame: its offset from rest in points, negative above it, nil where
-/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime).
+/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime); and whether the
+/// frame was idle, the screen unchanged, the offset the last frame's.
 struct BarSighting: Equatable {
     let offset: CGFloat?
     let shown: TimeInterval
     let delivered: TimeInterval
+    var idle = false
 }
 
 /// Watches where the host has really drawn its Spaces Bar's names row, frame by frame, off the main thread.

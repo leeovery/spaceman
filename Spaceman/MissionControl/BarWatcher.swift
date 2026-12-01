@@ -202,6 +202,8 @@ private final class Output: NSObject, SCStreamOutput {
     private var finder: NamesRowFinder
     /// What the last frame found of the row, its offset or nil where it couldn't tell; nil before the first frame.
     private var lastOffset: CGFloat??
+    /// When the last frame was shown, an idle one as stamped.
+    private var lastShown = -TimeInterval.infinity
     private weak var watcher: BarWatcher?
     /// When the stream was asked to start, for how long its first frame took.
     private let startedAt: TimeInterval
@@ -235,15 +237,26 @@ private final class Output: NSObject, SCStreamOutput {
         switch status {
         case .complete:
             note(tally.count(.complete(shown: shown, written: true), at: delivered))
-            guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else { return }
+            lastShown = shown
+            guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else {
+                // The screen changed to something unread: no idle frame after it may stand for the row last found.
+                lastOffset = nil
+                return
+            }
             let finding = watcher.find(image, with: finder)
             keeper?.keepBand(image, kind: Self.kind(of: finding), shownAt: shown)
             lastOffset = .some(finding?.offset)
             watcher.deliver(BarSighting(offset: finding?.offset, shown: shown, delivered: delivered))
         case .idle:
             note(tally.count(.idle, at: delivered))
-            // Nothing changed on screen: the row is where the last frame had it, as of this frame.
-            if let lastOffset { watcher.deliver(BarSighting(offset: lastOffset, shown: shown, delivered: delivered)) }
+            guard let lastOffset else { return }
+            // Nothing changed on screen: the row is where the last frame had it, as of this frame. Unmeasured is
+            // whether ScreenCaptureKit stamps an idle frame with its own refresh's display time or the last complete
+            // frame's; where it isn't later than the last, the delivery stands for it, a few milliseconds off its
+            // refresh, so an unchanged row keeps the leash's sightings fresh either way.
+            let stamped = shown > lastShown ? shown : delivered
+            lastShown = max(lastShown, stamped)
+            watcher.deliver(BarSighting(offset: lastOffset, shown: stamped, delivered: delivered, idle: true))
         default:
             note(tally.count(.other, at: delivered))
         }

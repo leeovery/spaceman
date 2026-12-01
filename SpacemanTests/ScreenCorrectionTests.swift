@@ -34,12 +34,17 @@ final class ScreenCorrectionTests: XCTestCase {
     /// Tick `index`, the model having the labels `model` points up, closing unless not, after the stream sent the
     /// frame the screen showed a frame before: the row `screen` points up, nil for a frame it couldn't read; none
     /// where `screen` is nil.
+    /// The frame `idle` where the screen didn't change, its offset the last one's; shown `framesAgo` frames before the
+    /// tick, one unless given.
     @discardableResult
-    private func run(_ index: Int, model: CGFloat, screen: CGFloat?? = nil, closing: Bool = true)
-        -> ScreenCorrection.Outcome {
-        let shown = time(index) - frame
+    private func run(
+        _ index: Int, model: CGFloat, screen: CGFloat?? = nil, idle: Bool = false, framesAgo: Double = 1,
+        closing: Bool = true
+    ) -> ScreenCorrection.Outcome {
+        let shown = time(index) - frame * framesAgo
         if let screen {
-            correction.note(BarSighting(offset: screen.map { -$0 }, shown: shown, delivered: shown + 0.004))
+            correction.note(
+                BarSighting(offset: screen.map { -$0 }, shown: shown, delivered: shown + 0.004, idle: idle))
         }
         let modelled = ScreenCorrection.Model(place: up(model), frameTime: time(index) + frame, closing: closing)
         outcome = correction.correct(modelled, now: time(index))
@@ -137,6 +142,15 @@ final class ScreenCorrectionTests: XCTestCase {
         XCTAssertEqual(correction.correct(model(100.051), now: 100.051), .model)
     }
 
+    /// The screen unchanged, the stream sends idle frames: each keeps the row where it was fresh for the leash.
+    func testIdleFramesKeepTheLeashFresh() {
+        correction.note(BarSighting(offset: 0, shown: 100, delivered: 100.004))
+        correction.note(BarSighting(offset: 0, shown: 100.04, delivered: 100.044, idle: true))
+        let model = ScreenCorrection.Model(place: up(10), frameTime: 100.09, closing: true)
+
+        assertLeashed(correction.correct(model, now: 100.08), to: 2)
+    }
+
     /// The same frames opening, the model far from the row: no leash.
     func testAnOpenIsNoLeash() {
         XCTAssertEqual(run(0, model: 30, screen: 20, closing: false), .model)
@@ -184,6 +198,27 @@ final class ScreenCorrectionTests: XCTestCase {
         XCTAssertEqual(Array(drawn.prefix(4)), Array(models.prefix(4)), "one sighting off is no drift")
         XCTAssertEqual(drawn[4], models[4] - 4, accuracy: 1e-6, "4pt off the model at most")
         for index in 5..<9 { XCTAssertEqual(drawn[index], models[index] - 6, accuracy: 1e-6) }
+    }
+
+    /// The stiff open's drift, each frame having the screen's frame shown as it is made, WindowManager drawing a
+    /// refresh twice, which the stream sends idle: the labels go as with no frame sent then, as before idle frames were
+    /// handed on. Sent complete, the same frame would step them back towards the model.
+    func testAnIdleFrameDuringAnOpensDriftChangesNothing() {
+        let screens = (0..<9).map { CGFloat(40 - 3 * ($0 - 1)) - 6 }
+        let drift = { (repeated: (CGFloat) -> CGFloat??, idle: Bool) -> [CGFloat] in
+            self.correction = ScreenCorrection(travel: self.travel)
+            self.drawn = []
+            for index in 0..<9 {
+                let screen = index == 5 ? repeated(screens[4]) : .some(screens[index])
+                self.run(index, model: CGFloat(40 - 3 * index), screen: screen, idle: index == 5 && idle,
+                         framesAgo: 0, closing: false)
+            }
+            return self.drawn
+        }
+
+        let unsent = drift({ _ in nil }, false)
+        XCTAssertEqual(drift({ .some($0) }, true), unsent)
+        XCTAssertNotEqual(drift({ .some($0) }, false), unsent)
     }
 
     /// Against the model's way the labels step back no more than 4pt a frame, towards the screen 7pt past where the

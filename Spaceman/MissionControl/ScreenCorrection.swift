@@ -90,8 +90,11 @@ struct ScreenCorrection {
     /// How far the labels rise as the bar goes, in points: the names row's travel.
     let travel: CGFloat
 
-    /// The sightings, latest last: when shown, and the bar's retraction then, nil where the frame couldn't tell.
+    /// The sightings of complete frames, latest last: when shown, and the bar's retraction then, nil where the frame
+    /// couldn't tell. An idle frame repeats the last, so the open's rules, which judge the row's moves, leave it out.
     private var sightings: [(shown: TimeInterval, retraction: CGFloat?)] = []
+    /// The latest sighting, complete or idle, the leash's.
+    private var latest: (shown: TimeInterval, retraction: CGFloat?)?
     /// The latest retraction a sighting could tell, however old.
     private var lastRead: CGFloat?
     /// The model's place at each frame's time, latest last.
@@ -103,11 +106,13 @@ struct ScreenCorrection {
         self.travel = travel
     }
 
-    /// Takes in what the screen showed: sightings older than `kept` are dropped but the newest of them.
+    /// Takes in what the screen showed: complete frames' sightings older than `kept` are dropped but the newest.
     mutating func note(_ sighting: BarSighting) {
         let retraction = sighting.offset.map { -$0 / travel }
-        sightings.append((sighting.shown, retraction))
+        latest = (sighting.shown, retraction)
         if let retraction { lastRead = retraction }
+        guard !sighting.idle else { return }
+        sightings.append((sighting.shown, retraction))
         if let newestOld = sightings.lastIndex(where: { sighting.shown - $0.shown > Self.kept }) {
             sightings.removeFirst(newestOld)
         }
@@ -144,7 +149,7 @@ struct ScreenCorrection {
 
     /// Where the latest sighting lets the labels go, as retractions, `now`; nil where it lets them go anywhere.
     private func leash(now: TimeInterval) -> (low: CGFloat, high: CGFloat)? {
-        guard let latest = sightings.last, now - latest.shown <= Self.freshFor else { return nil }
+        guard let latest, now - latest.shown <= Self.freshFor else { return nil }
         if let read = latest.retraction {
             return (read - Self.leashBelow / travel, read + Self.leashAbove / travel)
         }

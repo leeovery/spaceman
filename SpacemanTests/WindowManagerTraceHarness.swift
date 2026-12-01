@@ -80,9 +80,8 @@ final class WindowManagerTraceHarness: TraceRun {
     /// only then.
     func screenShows(_ frame: TracingBarWatcher.Frame) {
         wait(until: (frame.delivered - start) * 1000)
-        guard let watcher, watcher.arrives(frame) else { return }
-        let what = watcher.read(frame.offset).map { TraceLog.number($0, 2) } ?? "nothing"
-        step("screen shows \(what) at \(log.seconds(frame.shown))") { watcher.handOn(frame) }
+        guard let watcher, let sighting = watcher.arrives(frame) else { return }
+        step(watcher.described(sighting)) { watcher.handOn(sighting) }
     }
 
     /// The first screen's desktops becoming `desktops`, `ms` in, as one added or removed while Mission Control is
@@ -135,11 +134,14 @@ final class TracingBarWatcher: BarWatching {
     struct Stream {
         /// How long after it is started its first frame comes.
         var startDelay: TimeInterval = 0
+        /// Whether a frame showing no change comes idle, its offset the last frame's: a row moved under a hundredth
+        /// of a point draws the same pixels.
+        var idleWhenUnchanged = false
 
-        /// From the start.
+        /// Every frame complete, from the start.
         static let atOnce = Stream()
-        /// As ScreenCaptureKit is taken to stream: the first frame 50ms after its start.
-        static let live = Stream(startDelay: 0.05)
+        /// As ScreenCaptureKit is taken to stream: the first frame 50ms after its start, unchanged ones idle.
+        static let live = Stream(startDelay: 0.05, idleWhenUnchanged: true)
     }
 
     /// A frame the script has the stream send: the names row's offset from rest it shows, nil where it can't be read,
@@ -166,8 +168,14 @@ final class TracingBarWatcher: BarWatching {
     private var onTheWay: [Frame] = []
     /// When the newest frame handed on was shown.
     private var newestHanded = -TimeInterval.infinity
+    /// The offset of the last frame handed on, to the hundredth, and whether any was.
+    private var lastSent: CGFloat??
     /// How long a display frame last waited for the screen.
     private var lastWait: TimeInterval?
+    /// How many times a display frame waited for the screen, and how many of those waits ran to their bound, none
+    /// arriving that was shown late enough.
+    private(set) var waits = 0
+    private(set) var waitsRunOut = 0
 
     init(log: TraceLog, main: FakeQueue, stream: Stream = .atOnce, now: @escaping () -> TimeInterval = { 0 }) {
         self.log = log
@@ -183,6 +191,7 @@ final class TracingBarWatcher: BarWatching {
         isWatching = true
         self.options = options
         startedAt = now()
+        lastSent = nil
         self.captionXs = captionXs
         log.call("watch starts on display \(displayID), captions at "
                  + captionXs.map { TraceLog.number($0, 1) }.joined(separator: " "))
@@ -214,17 +223,23 @@ final class TracingBarWatcher: BarWatching {
         onTheWay.sort { $0.delivered < $1.delivered }
     }
 
-    /// Whether `frame` arrives to be handed on: not taken in early, and sent by a stream running when it arrives.
-    func arrives(_ frame: Frame) -> Bool {
-        guard let index = onTheWay.firstIndex(of: frame) else { return false }
+    /// The sighting `frame` arrives as, where it arrives to be handed on: not taken in early, and sent by a stream
+    /// running when it arrives.
+    func arrives(_ frame: Frame) -> BarSighting? {
+        guard let index = onTheWay.firstIndex(of: frame) else { return nil }
         onTheWay.remove(at: index)
-        return streams(at: frame.delivered)
+        return streams(at: frame.delivered) ? sighting(of: frame) : nil
     }
 
-    /// Hands `frame` on to the tracker on the main queue, as it reads it.
-    func handOn(_ frame: Frame) {
-        let sighting = sighting(of: frame)
+    /// Hands `sighting` on to the tracker on the main queue.
+    func handOn(_ sighting: BarSighting) {
         main.run { [weak self] in self?.onSighting?(sighting) }
+    }
+
+    /// What the trace says the screen showed in `sighting`.
+    func described(_ sighting: BarSighting) -> String {
+        let what = sighting.offset.map { TraceLog.number($0, 2) } ?? "nothing"
+        return "screen \(sighting.idle ? "idle" : "shows") \(what) at \(log.seconds(sighting.shown))"
     }
 
     /// Where no frame shown at `expected` or later has been handed on and one arrives within `wait`, hands on at once
@@ -235,16 +250,21 @@ final class TracingBarWatcher: BarWatching {
             lastWait = wait
             log.call("watch waits up to \(TraceLog.number(wait * 1000, 0))ms for the screen")
         }
-        guard newestHanded < expected - 1e-9,
-              let due = onTheWay.first(where: { $0.shown >= expected - 1e-9 && $0.delivered <= now() + wait + 1e-9 })
-        else { return }
+        guard newestHanded < expected - 1e-9 else { return }
+        waits += 1
+        guard let due = onTheWay.first(where: {
+            $0.shown >= expected - 1e-9 && $0.delivered <= now() + wait + 1e-9
+        }) else {
+            waitsRunOut += 1
+            return
+        }
         let taken = onTheWay.prefix { $0.delivered <= due.delivered }
         onTheWay.removeFirst(taken.count)
         for frame in taken where streams(at: frame.delivered) {
-            let what = read(frame.offset).map { TraceLog.number($0, 2) } ?? "nothing"
-            log.call("watch takes in the screen showing \(what) at \(log.seconds(frame.shown)), "
+            let sighting = sighting(of: frame)
+            log.call("watch takes in the \(described(sighting)), "
                      + "\(TraceLog.number((frame.delivered - now()) * 1000, 1))ms into the wait")
-            onSighting?(sighting(of: frame))
+            onSighting?(sighting)
         }
     }
 
@@ -253,10 +273,15 @@ final class TracingBarWatcher: BarWatching {
         isWatching && delivered >= startedAt + stream.startDelay
     }
 
-    /// The sighting `frame` hands on, as it reads it.
+    /// The sighting `frame` hands on, as it reads it: idle where the stream sends unchanged frames so, its offset the
+    /// last frame's.
     private func sighting(of frame: Frame) -> BarSighting {
         newestHanded = max(newestHanded, frame.shown)
-        return BarSighting(offset: read(frame.offset), shown: frame.shown, delivered: frame.delivered)
+        let drawn = read(frame.offset).map { ($0 * 100).rounded() / 100 }
+        let idle = stream.idleWhenUnchanged && lastSent == .some(drawn)
+        let offset = idle ? drawn : read(frame.offset)
+        lastSent = .some(drawn)
+        return BarSighting(offset: offset, shown: frame.shown, delivered: frame.delivered, idle: idle)
     }
 }
 
