@@ -17,6 +17,8 @@ protocol MagnificationPolicy {
     var kept: [String: BarMagnification.Learned] { get }
     /// Whether `bar` shows thumbnails known to magnify: never a bar of names.
     func magnifies(_ bar: BarLayout) -> Bool
+    /// Whether `bar` shows thumbnails magnified as it is, known to magnify or not.
+    func showsMagnification(_ bar: BarLayout) -> Bool
     /// Whether `bar`'s thumbnails are read one by one as they resize. Any thread: the reader asks it on its queue.
     func follows(_ bar: BarLayout) -> Bool
     /// Notes the displays `screens` are on, by UUID.

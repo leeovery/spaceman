@@ -2475,6 +2475,27 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(start(at: grows - frameMs + 0.01, reported: false, known: false), .giveUp)
     }
 
+    /// A grow whose start is hidden is replayed only onto thumbnails the host has reported, its hide starting at that
+    /// report, and that don't magnify, the ride onto magnifying ones unfitted: onto an earlier expansion's places
+    /// alone, or onto a magnifying bar, it gives up, left hidden whole. It starts as the thumbnails grow.
+    func testAGrowHiddenAtItsStartIsReplayedOnlyOntoReportedThumbnailsThatDontMagnify() {
+        let frame = 1.0 / 60
+        var hidden = dockGrow
+        hidden.hidden = GrowHide(shown: 0.42, span: 0.67)
+        func start(at ms: Double, reported: Bool = true, known: Bool = true, magnifies: Bool = false)
+            -> MissionControlLabels.GrowStart {
+            MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,
+                                           reported: reported, known: known, magnifies: magnifies, motion: hidden)
+        }
+        let grows = DockMotion.expand.delay * 1000, frameMs = frame * 1000
+        XCTAssertEqual(start(at: grows - frameMs - 1), .wait)
+        XCTAssertEqual(start(at: grows - frameMs + 0.01), .start)
+        XCTAssertEqual(start(at: grows - frameMs + 0.01, known: false), .start)
+        XCTAssertEqual(start(at: grows - frameMs + 0.01, reported: false), .giveUp)
+        XCTAssertEqual(start(at: 0, magnifies: true), .giveUp)
+        XCTAssertEqual(start(at: 0, reported: false, magnifies: true), .giveUp)
+    }
+
     /// The grow is onto a magnifying bar if the thumbnails the Dock reports magnify, or failing a report, those an
     /// earlier expansion laid out, whatever the labels' style.
     func testTheGrowIsOntoAMagnifyingBarAsTheDockReportsItOrFailingThatAsLastLaidOut() {

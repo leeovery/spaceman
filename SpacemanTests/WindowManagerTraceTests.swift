@@ -991,27 +991,73 @@ final class WindowManagerTraceTests: XCTestCase {
 
     // MARK: The thumbnails
 
-    /// At 15 the pointer enters the names at x 1280, and WindowManager reports the thumbnails 41ms later, as in r1's
-    /// grow there: the labels stay on the names until that reading, are drawn empty for 670ms from it, then under
-    /// every thumbnail.
-    func testAGrowAtFifteenIsHiddenFromTheReadingThatShowsTheThumbnails() {
+    /// Each frame `trace` rendered, its time in ms from the trace's start as it reaches the screen, with where it drew
+    /// each label, by key; none for a frame that hid the windows.
+    private func drawnPlaces(_ trace: WindowManagerTraceHarness) -> [(ms: Double, places: [String: CGPoint])] {
+        trace.drawnByFrame.compactMap { frame in
+            let words = frame.split(separator: " ").map(String.init).filter { $0 != "drawn" }
+            guard let time = words.first.flatMap(Double.init), !words.contains("hide") else { return nil }
+            var places: [String: CGPoint] = [:]
+            for key in stride(from: 1, to: words.count - 1, by: 2) {
+                let xy = words[key + 1].split(separator: ",").compactMap { Double($0) }
+                places[words[key]] = CGPoint(x: xy[0], y: xy[1])
+            }
+            return ((time - trace.start) * 1000, places)
+        }
+    }
+
+    /// At 15 the pointer enters the names at x 1280, Mission Control at rest, and WindowManager reports the thumbnails
+    /// 41ms later, as in r1's grow there. The labels stay on the names until that reading and are drawn empty from it
+    /// until 420ms after the pointer entered. Then they show where section 2's fits have the captions then, timed from
+    /// the pointer: across, 105ms on, over 544ms, on (0.160, 1.089, 0.493, 0.980); down from 11pt above the names,
+    /// where the captions jump, 105ms on, over 628ms, on (0.143, 1.033, 0.301, 0.992); half a frame early, as every
+    /// replay's frames are. They ride the rest of the way under every thumbnail, never faded.
+    func testAGrowAtFifteenIsHiddenUntil420msAfterTheEntryThenRidesTheCaptionsToTheThumbnails() throws {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
-        trace.movePointer(to: intoTheNames(at: 1280), at: 500)
-        trace.windowManagerShows([.thumbnails(15)], at: 541)
-        trace.wait(until: 1300)
+        trace.movePointer(to: intoTheNames(at: 1280), at: 600)
+        trace.windowManagerShows([.thumbnails(15)], at: 641)
+        trace.wait(until: 1500)
+
+        let frames = drawnPlaces(trace)
+        let names = try XCTUnwrap(frames.last { $0.ms < 600 }?.places)
+        let grown = try XCTUnwrap(frames.last?.places)
+        XCTAssertEqual(names.count, 15)
+        XCTAssertEqual(Set(grown.keys), Set(names.keys))
+        let hidden = frames.filter { $0.ms > 660 && $0.places.isEmpty }
+        let shown = try XCTUnwrap(frames.first { $0.ms > 660 && !$0.places.isEmpty })
+        XCTAssertGreaterThan(hidden.count, 20)
+        XCTAssertTrue(hidden.allSatisfy { $0.ms < 1020 }, "drawn empty only until 420ms after the entry")
+        XCTAssertEqual(shown.ms, 1020, accuracy: 1000.0 / 60, "drawn again at 420ms after the entry")
+        XCTAssertGreaterThanOrEqual(shown.ms, 1020)
+
+        let across = MotionTiming(delay: 0.105, duration: 0.544, curve: CubicBezier(0.160, 1.089, 0.493, 0.980))
+        let down = MotionTiming(delay: 0.105, duration: 0.628, curve: CubicBezier(0.143, 1.033, 0.301, 0.992))
+        let ridden = (shown.ms + 1000.0 / 120 - 600) / 1000
+        let leftAcross = 1 - across.progress(at: ridden, from: 0), leftDown = 1 - down.progress(at: ridden, from: 0)
+        XCTAssertGreaterThan(leftDown, 0.01, "still riding")
+        for (key, end) in grown {
+            let start = try XCTUnwrap(names[key])
+            let place = try XCTUnwrap(shown.places[key])
+            XCTAssertEqual(place.x, end.x + (start.x - end.x) * leftAcross, accuracy: 0.01, key)
+            XCTAssertEqual(place.y, end.y + (start.y - 11 - end.y) * leftDown, accuracy: 0.01, key)
+        }
+        let riding = frames.filter { $0.ms >= shown.ms && $0.ms < 600 + 733 }
+        XCTAssertTrue(riding.allSatisfy { $0.places.count == 15 }, "every label rides, none cut")
+        XCTAssertTrue(frames.filter { $0.ms >= 600 + 733 + 1000.0 / 60 }.allSatisfy { $0.places == grown })
         assertTrace(trace)
     }
 
     /// Mission Control opened with the pointer already in the names' band, at the screen's top, as a hot corner or
-    /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, so the grow is
-    /// hidden from that reading, for 670ms, and the labels wait for the captions to ride down under the thumbnails
-    /// (invented: the open of a bar grown at once is unfilmed).
+    /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, the pointer's
+    /// entry unknown, so the grow is hidden whole from that reading, for 670ms, and the labels wait for the captions to
+    /// ride down under the thumbnails, riding nothing (invented: the open of a bar grown at once is unfilmed).
     func testABarFirstSeenGrownIsHiddenForTheGrow() {
         let trace = harness(desktops: 15)
         trace.movePointer(to: CGPoint(x: 1280, y: 0), at: 50)
         open(trace, onto: [.thumbnails(15)], at: 110)
         trace.wait(until: 900)
+        XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
         assertTrace(trace)
     }
 
@@ -1029,6 +1075,23 @@ final class WindowManagerTraceTests: XCTestCase {
         trace.movePointer(to: offTheBar, at: 1400)
         trace.wait(until: 1450)
         assertTrace(trace)
+    }
+
+    /// At 16, entered with Mission Control at rest and the bar not yet learned to magnify: WindowManager reports the
+    /// thumbnails magnified under the pointer, whose captions' ride is unfitted, so the grow is hidden whole, for 670ms
+    /// from the reading that shows them, as with no entry known; then only the hovered picture's label shows.
+    func testAGrowAtSixteenEnteredAtRestIsHiddenWhole() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 110)
+        trace.movePointer(to: intoTheNames(at: WindowManagerBar.hoverPointer.x), at: 600)
+        trace.windowManagerShows([.thumbnails(16, hovering: 9)], at: 627)
+        trace.wait(until: 1500)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > 650 }
+        let shown = frames.first { !$0.places.isEmpty }
+        XCTAssertGreaterThanOrEqual(shown?.ms ?? 0, 627 + 670 - 1000.0 / 60, "hidden for 670ms from the reading")
+        XCTAssertEqual(shown.map { Set($0.places.keys) }, ["110"])
+        XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
     }
 
     /// At 15, entered at x 600: the thumbnails grow off centre, 456 right of their rest, and once the pointer leaves

@@ -142,13 +142,14 @@ extension MissionControlLabels {
     }
 
     /// `label`'s move with the bar of names growing into thumbnails as `running` has it, `caption` its caption
-    /// there: from where it sat on the names to where it is placed, timed by `growTiming`.
+    /// there: from where it sat on the names, less the captions' jump up, to where it is placed, timed by
+    /// `growTiming`.
     private func growMove(
         of label: MissionControlLabel, for caption: Caption, from source: LookSource,
         in running: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion),
         magnifies: Bool
     ) -> TimedMove? {
-        let from: CGVector
+        var from: CGVector
         if case .riding(_, let leaving, _) = source, let look = label.look, let end = label.lookOrigin {
             let start = Self.rideStart(of: look, leaving: leaving, barTop: label.screen.minY)
             from = CGVector(dx: start.x - end.x, dy: start.y - end.y)
@@ -158,6 +159,7 @@ extension MissionControlLabels {
             }
             from = CGVector(dx: leaving.centre.x - caption.centre.x, dy: leaving.centre.y - caption.centre.y)
         }
+        from.dy -= running.motion.jump
         let ride = Self.growTiming(magnifies: magnifies, frameDuration: clock.frameDuration, motion: running.motion)
         return TimedMove(timing: ride.timing, reference: running.reference, from: from).earlier(by: ride.lead)
     }

@@ -62,8 +62,9 @@ struct BarMotion: Equatable {
     /// The thumbnails of a bar sliding sideways, timed from the reader reporting them at their new places. Followed,
     /// the labels go straight there.
     var shift: Disposition<MotionTiming>?
-    /// The bar of names growing into thumbnails, timed from the pointer entering it, or hidden from the reader
-    /// reporting the thumbnails. Followed, the labels stay on the names until the reader reports the thumbnails.
+    /// The bar of names growing into thumbnails, timed from the pointer entering it, its start hidden where it can't
+    /// be replayed, or hidden from the reader reporting the thumbnails. Followed, the labels stay on the names until
+    /// the reader reports the thumbnails.
     var grow: Disposition<GrowMotion>?
     /// A desktop added, the thumbnails gliding to make room, timed from the window server's "Mission Control began",
     /// or from the reader reporting them without it. Followed, the labels go straight to where the reader reports the
@@ -102,6 +103,20 @@ struct GrowMotion: Equatable {
     var pillGone: CGFloat
     /// How far, as a share of its travel, a label riding onto a magnifying bar reaches past its look either side.
     var rideSpread: CGFloat
+    /// How far up the host's captions jump in the grow's first frame, before they move: the move down is timed from
+    /// there, so a label's starts that far up too.
+    var jump: CGFloat = 0
+    /// Where the grow's start can't be replayed, how long it is hidden; nil where it is replayed from the start.
+    var hidden: GrowHide? = nil
+}
+
+/// A grow whose start can't be replayed, as the host starts it late or stalls it. The labels are hidden, as for a
+/// hidden motion, from the reading that reports the thumbnails until `shown` after the pointer entered the names,
+/// then drawn where the replay has them by then, riding the rest of the way. Where it isn't replayed, the pointer's
+/// entry unknown or the thumbnails magnifying, they are hidden for `span` from that reading.
+struct GrowHide: Equatable {
+    var shown: TimeInterval
+    var span: TimeInterval
 }
 
 /// How the host moves the bar under a trackpad swipe that opens or closes Mission Control, which isn't among its
