@@ -1095,9 +1095,9 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// At 15, entered at x 600: the thumbnails grow off centre, 456 right of their rest, and once the pointer leaves
-    /// the band WindowManager reports them centred 23ms later. The labels are drawn empty for 670ms from that reading,
-    /// then under the thumbnails where they settle.
-    func testAShiftAtFifteenIsHiddenFromTheReadingThatShowsTheThumbnailsCentred() {
+    /// the band WindowManager reports them centred 23ms later. The labels slide back from where they were with them,
+    /// as section 5 has it: 35ms after that reading, over 631ms, on (0.358, 0.967, 0.159, 0.994).
+    func testAShiftAtFifteenIsReplayedFromTheReadingThatShowsTheThumbnailsCentred() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
         trace.movePointer(to: intoTheNames(at: 600), at: 500)
@@ -1106,5 +1106,68 @@ final class WindowManagerTraceTests: XCTestCase {
         trace.windowManagerShows([.thumbnails(15)], at: 1323)
         trace.wait(until: 2100)
         assertTrace(trace)
+    }
+
+    /// When the pointer leaves the band, 1900ms in.
+    private let leftTheBand: Double = 1900
+
+    /// Two displays, WindowManager listing first the second's bar, a single desktop, then the main display's 15, as on
+    /// the owner's Mac in thumbs1. The pointer enters the main display's names at x `entry`, Mission Control at rest,
+    /// WindowManager reporting the thumbnails `dx` right of their rest `switchMs` later; it rests on the picture under
+    /// it, long enough for the bar to be learned not to magnify, then leaves the band, and WindowManager reports them
+    /// centred 23ms later, as in section 5.
+    private func leaveAfterAGrowOnTwoDisplays(
+        entry: CGFloat, dx: CGFloat, switchMs: Double
+    ) -> WindowManagerTraceHarness {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1)
+        let other = WindowManagerBar.names(1, on: FakeSystem.builtIn)
+        open(trace, onto: [other, .names(15)], at: 110)
+        trace.movePointer(to: intoTheNames(at: entry), at: 600)
+        trace.windowManagerShows([other, .thumbnails(15, dx: dx)], at: 600 + switchMs)
+        trace.movePointer(to: CGPoint(x: entry, y: 78), at: 1400)
+        trace.movePointer(to: CGPoint(x: entry, y: 300), at: leftTheBand)
+        trace.windowManagerShows([other, .thumbnails(15)], at: leftTheBand + 23)
+        trace.wait(until: leftTheBand + 800)
+        return trace
+    }
+
+    /// Entered at x 600 with the second display's bar listed first: the main display's thumbnails, learned not to
+    /// magnify and so not followed one by one, are seen to slide back in the first reading after WindowManager reports
+    /// them centred, the main bar told against the main bar, and the labels slide back with them on section 5's
+    /// replay from where they were, never jumping; the other display's label stays.
+    func testWithTwoDisplaysAnOffCentreSlideBackIsNoticedAndReplayed() throws {
+        let trace = leaveAfterAGrowOnTwoDisplays(entry: 600, dx: 456, switchMs: 28)
+
+        XCTAssertTrue(trace.log.text.contains("following no thumbnails"), "learned not to magnify")
+        XCTAssertTrue(trace.log.text.contains("window manager moves the layout -456.0"), "followed as it slid")
+        let frames = drawnPlaces(trace).filter { $0.ms > leftTheBand - 100 }
+        let before = try XCTUnwrap(frames.first?.places), after = try XCTUnwrap(frames.last?.places)
+        let mail = try XCTUnwrap(before["101"]), notes = try XCTUnwrap(before["201"])
+        XCTAssertEqual(try XCTUnwrap(after["101"]).x, mail.x - 456, accuracy: 0.01)
+        XCTAssertEqual(after["201"], notes)
+        let xs = frames.compactMap { $0.places["101"]?.x }
+        XCTAssertEqual(xs.count, frames.count, "drawn every frame")
+        let steps = zip(xs, xs.dropFirst()).map { $1 - $0 }
+        XCTAssertTrue(steps.allSatisfy { $0 <= 0.01 && $0 > -40 }, "slides back, never jumping: \(steps)")
+        let replayed = frames.filter { $0.ms < leftTheBand + 23 + 35 + 631 && $0.places["101"]?.x ?? 0 < mail.x }
+        XCTAssertGreaterThan(replayed.count, 30, "over the slide's 631ms")
+        assertTrace(trace)
+    }
+
+    /// Entered at x 1280, the thumbnails grow centred, and leaving the band changes nothing: WindowManager reports
+    /// them where they were, and every label stays put, on either display.
+    func testWithTwoDisplaysACentredLeaveChangesNothing() throws {
+        let trace = leaveAfterAGrowOnTwoDisplays(entry: 1280, dx: 0, switchMs: 41)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > leftTheBand - 100 }
+        let before = try XCTUnwrap(frames.first?.places)
+        XCTAssertEqual(before.count, 16)
+        XCTAssertTrue(frames.allSatisfy { $0.places == before })
+        let left = try XCTUnwrap(trace.log.text.range(of: "pointer to 1280,300"))
+        let after = trace.log.text[left.upperBound...]
+        XCTAssertFalse(after.contains("moves the layout"))
+        XCTAssertFalse(after.contains("shift "))
+        XCTAssertFalse(after.contains("held"))
     }
 }

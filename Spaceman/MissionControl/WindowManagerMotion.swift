@@ -10,8 +10,9 @@ import Foundation
 /// WindowManager's Spaces Bar on macOS 27, each motion answered from `tools/measure/notes/macos27-bar.md`. Its
 /// Accessibility leads the screen, jumping to each motion's end as it starts, so a motion left to the reader puts
 /// labels over nothing, save those whose end state is the bar gone. The open and the names row's close are replayed, a
-/// close turned back on the open's spring, the grow from its tail, its start hidden, and the swipe followed on its
-/// measured lag and finish; the rest are hidden, on spans from film, until each is filmed well enough to replay.
+/// close turned back on the open's spring, the grow from its tail, its start hidden, the thumbnails' slide back to the
+/// middle, and the swipe followed on its measured lag and finish; the rest are hidden, on spans from film, until each
+/// is filmed well enough to replay.
 enum WindowManagerMotion {
 
     /// Opening, from the window server's event: the bar drops from 44pt above the screen's top on a critically damped
@@ -51,10 +52,12 @@ enum WindowManagerMotion {
     /// at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms after, so about 670ms after
     /// the switch covers both.
     static let growSpan: TimeInterval = 0.67
-    /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, hidden from the reading
-    /// that shows them centred. Accessibility reports it 23ms after the pointer leaves, and the film settles about
-    /// 690ms after (58ms + 631ms): about 670ms after Accessibility. One slide filmed.
-    static let shiftSpan: TimeInterval = 0.67
+    /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, from the reading that
+    /// shows them centred (section 5). Accessibility reports it 23ms after the pointer leaves the band, and the first
+    /// picture moves 58ms after it, over 631ms, rms 0.44pt and worst 2.5 on 60 of 73 samples: 35ms after Accessibility.
+    /// Fitted on one slide; timed from the pointer leaving, it fits thumbs1's two big slides, of 258 and 417pt, within
+    /// 13.7pt, mostly under 7, against about 11.5pt of plate margin.
+    static let shift = MotionTiming(delay: 0.035, duration: 0.631, curve: CubicBezier(0.358, 0.967, 0.159, 0.994))
     /// A desktop added or removed, hidden from the reading that shows it: unfilmed on 27 (E), so a guess, the Dock's
     /// longest such glide, its add's second.
     static let desktopsSpan: TimeInterval = 1
@@ -63,7 +66,7 @@ enum WindowManagerMotion {
         open: .replay(open), close: .replay(close), closeExpanded: .follow(closeExpandedFollowed),
         clickClose: .follow(clickFollowed), choose: .follow(clickFollowed),
         reverse: .replay(open),
-        shift: .hide(for: shiftSpan, "Accessibility reports the thumbnails centred before they slide back"),
+        shift: .replay(shift),
         grow: .replay(grow),
         add: .hide(for: desktopsSpan, desktopsHidden), remove: .hide(for: desktopsSpan, desktopsHidden),
         makeRoom: .follow(dragFollowed), zoom: .follow(clickFollowed), dropSettle: .follow(dragFollowed))

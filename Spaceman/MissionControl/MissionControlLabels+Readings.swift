@@ -110,19 +110,27 @@ extension MissionControlLabels {
         }
     }
 
-    /// The Dock reports the hover-expanded thumbnails at their new places as they start sliding
-    /// sideways: slide the labels there on its timing, from where they are now, where the host's shift is replayed, or
-    /// hide them for it where it is hidden.
+    /// The host reports the expanded thumbnails of a bar at their new places as they start sliding sideways, each bar
+    /// told against the one on its display: with two displays the first bar listed may be the other display's.
     private func noticeShift(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
-        guard let before = old.first, let after = new.first,
-              let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
+        for after in new {
+            guard let before = old.first(where: { $0.screen == after.screen }) else { continue }
+            noticeShift(from: before, to: after, at: time)
+        }
+    }
+
+    /// One bar's thumbnails reported slid from `before` to `after`: slide the labels there on the host's timing, from
+    /// where they are now, where its shift is replayed, or hide them for it where it is hidden.
+    private func noticeShift(from before: BarLayout, to after: BarLayout, at time: TimeInterval) {
+        let running = shift.flatMap { $0.screen == after.screen ? $0.slide : nil }
+        guard let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
               abs(dx) > 0.5
         else {
-            if let before = old.first, let after = new.first, before.frame != after.frame { shift = nil }
+            if running != nil, before.frame != after.frame { shift = nil }
             return
         }
         // A slide still running leaves the labels short of the places it was taking them to.
-        let left = shift.map { $0.slide.offset(at: time) } ?? 0
+        let left = running.map { $0.offset(at: time) } ?? 0
         let answer = environment.source.motion.shift
         shift = answer?.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
