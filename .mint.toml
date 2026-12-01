@@ -14,7 +14,6 @@ version_pattern = 'MARKETING_VERSION = {version};'
 # Tracked churn that isn't what Spaceman does: agent guidance, release tooling and
 # the tests, which would crowd the behaviour out of the notes.
 diff_exclude = [
-    'AGENTS.md',
     'CLAUDE.md',
     '.press.toml',
     'SpacemanTests/**',
