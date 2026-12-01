@@ -36,6 +36,11 @@ pre_tag = [
     'xcodebuild test -project Spaceman.xcodeproj -scheme Spaceman -destination platform=macOS -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual',
     'press run prepare "$MINT_NEW_VERSION"',
 ]
-# Uploads the kept zip to the release and moves the cask on. A failure here only
-# warns; `press run publish <version>` run again by hand finishes it.
-post_release = ['press run publish "$MINT_NEW_VERSION"']
+# Uploads the kept zip to the release and moves the cask on, then installs the
+# release on this Mac from the moved cask. The hooks stop at the first failure, so
+# an upgrade never runs on a cask that didn't move. A failure here only warns;
+# `press run publish <version>` run again by hand finishes it.
+post_release = [
+    'press run publish "$MINT_NEW_VERSION"',
+    'brew update && brew upgrade leeovery/tools/spaceman',
+]
