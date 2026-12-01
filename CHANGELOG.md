@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.1] - 2026-12-01
+
+Mission Control labels now work on macOS 27, following the Spaces Bar as it opens, closes and moves.
+
+✨ Added
+- Mission Control name labels on macOS 27 — they follow WindowManager's Spaces Bar as it opens, closes, slides with trackpad swipes and grows into thumbnails.
+- Optional Screen Recording on macOS 27 — labels track the names row more closely, with a Preferences note explaining it and asking for a restart after allowing it.
+- Homebrew cask packaging for installing Spaceman.
+
+🔧 Changed
+- On macOS 27 the native label look stays unavailable, so labels use the spaces' colours there.
+
 ## [2.1.0] - 2026-11-28
 
 Mission Control labels now stay correct on Spaces Bars with many desktops, where macOS magnifies thumbnails under the pointer.
