@@ -90,13 +90,6 @@ final class MissionControlSwipeTracker: SwipeSource {
         start < 0.5 ? progress > 0 : progress < 0
     }
 
-    /// Whether a swipe that started at retraction `start` and first moved to `progress` is one up with Mission Control
-    /// open, which moves no bar: the Dock pushes the windows back, and WindowManager leaves its bar at rest, though its
-    /// Accessibility reports it closed until just after the lift.
-    static func leavesOpenBar(start: CGFloat, progress: CGFloat) -> Bool {
-        start < 0.5 && progress < 0
-    }
-
     /// Listens for swipes. Needs the Accessibility permission Spaceman already has; without it the
     /// tap cannot be created and the labels follow the host's reports alone.
     func start() {
@@ -228,15 +221,13 @@ final class MissionControlSwipeTracker: SwipeSource {
             direction = 0
             drivesBar = nil
             samples = []
+            // Begun with Mission Control open, the swipe leaves the bar until it is seen to close it.
+            if gestureStart < 0.5, !state.movesBar { state = .leavingBar(liftedAt: nil) }
         case Self.phaseChanged:
             let start = startRetraction ?? currentRetraction()
             startRetraction = start
             if drivesBar == nil, abs(progress) > Self.directionThreshold {
                 drivesBar = Self.drivesBar(start: start, progress: progress)
-                if Self.leavesOpenBar(start: start, progress: progress) {
-                    state = .leavingBar(liftedAt: nil)
-                    onSwipe?()
-                }
             }
             guard drivesBar == true else { return }
             move(to: Self.retraction(start: start, progress: progress), at: sent)

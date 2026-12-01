@@ -161,8 +161,12 @@ final class TracingBarWatcher: BarWatching {
         self.now = now
     }
 
-    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat]) {
+    /// How it was last started.
+    private(set) var options: BarStreamOptions?
+
+    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat], options: BarStreamOptions) {
         isWatching = true
+        self.options = options
         startedAt = now()
         lastSent = nil
         self.captionXs = captionXs

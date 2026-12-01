@@ -258,6 +258,11 @@ final class TracingOverlay: LabelDrawing {
 
     var isShowing: Bool { fake.isShowing }
     var debugState: String { fake.debugState }
+    var nudgesEveryFrame: Bool {
+        get { fake.nudgesEveryFrame }
+        set { fake.nudgesEveryFrame = newValue }
+    }
+    var windowIDs: [CGWindowID] { fake.windowIDs }
 
     func render(
         _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
@@ -530,6 +535,8 @@ class TraceRun {
     private var overlay: TracingOverlay!
     /// Each frame rendered, at its time, with where the labels were drawn.
     var drawnByFrame: [String] { overlay.drawnByFrame }
+    /// Whether each frame rendered had the labels' windows redrawn whatever was placed.
+    var nudgedByFrame: [Bool] { overlay.fake.nudgedRenders }
     /// Each frame rendered, at its time, with the bar's retraction the labels were drawn for.
     var placedByFrame: [(time: TimeInterval, retraction: CGFloat)] { overlay.placedByFrame }
     /// How many frames have come, and when each poll scheduled next runs, by its place among the polls.
@@ -665,10 +672,7 @@ class TraceRun {
         wait(until: ms)
         step("fingers down") {
             swipe.fake.reportedAt = system.now
-            swipe.fake.gesture += 1
-            swipe.fake.gestureStart = swipe.fake.currentRetraction()
-            swipe.fake.gestureBeganAt = system.now
-            swipe.fake.isGestureActive = true
+            swipe.fake.fingersDown(at: system.now)
         }
     }
 

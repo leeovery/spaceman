@@ -21,6 +21,10 @@ extension MissionControlLabels {
     /// be lost: the longest filmed swipe held the fingers down 2.4s.
     static let leavingBarLimit: TimeInterval = 2.5
 
+    /// How long after the lift of a swipe springing back the reader may still have no bar: WindowManager's has it back
+    /// about 40ms after (41ms in lee-clip-1400's log), so none by twice that and a frame means it closed.
+    static let springBackWait: TimeInterval = 0.1
+
     /// How long to wait for the host to report a bar once Mission Control has appeared.
     private static let appearGrace: TimeInterval = 0.3
 
@@ -97,9 +101,9 @@ extension MissionControlLabels {
             // The host never acted on this swipe: carry on as before it.
             swipe.settle()
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
-        case let .released(time, released, direction, _):
+        case let .released(time, released, direction, velocity):
             return releasedPlacement(
-                SwipeRelease(time: time, retraction: released, direction: direction),
+                SwipeRelease(time: time, retraction: released, direction: direction, velocity: velocity),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
         case .leavingBar(let lifted):
             return barLeftPlacement(liftedAt: lifted, reading: reading, reported: reported, now: now,
@@ -157,19 +161,27 @@ extension MissionControlLabels {
         let time: TimeInterval
         let retraction: CGFloat
         let direction: CGFloat
+        /// Bar heights a second, positive sliding off.
+        let velocity: Double
     }
 
     /// Once the fingers lift, the host finishes the swipe: replayed on its finish where it has one, as
-    /// WindowManager's Accessibility reports only its end; else followed, as the Dock reports the bar as it goes,
-    /// within about a frame of the bar on screen. A swipe with a finish let go about where it started, turned back
-    /// before the lift, which way its finish then goes unfilmed, is followed too, hidden until the host answers.
+    /// WindowManager's Accessibility reports only its end, or springs it back, let go too slowly; else followed, as
+    /// the Dock reports the bar as it goes, within about a frame of the bar on screen. A swipe with a finish let go
+    /// about where it started, turned back before the lift, which way its finish then goes unfilmed, is followed too,
+    /// hidden until the host answers.
     private func releasedPlacement(
         _ release: SwipeRelease, reading: BarReading, reported: CGFloat?, now: TimeInterval,
         frameTime: TimeInterval
     ) -> Placement {
         let way = environment.source.swipe.way(startingAt: swipe.gestureStart)
         if let finish = way.finish {
-            if abs(release.retraction - swipe.gestureStart) > Self.restSlack {
+            let reached = abs(release.retraction - swipe.gestureStart)
+            let speed = swipe.gestureStart < 0.5 ? release.velocity : -release.velocity
+            if let back = way.springBack, back.springsBack(reached: reached, speed: speed) {
+                return springSwipeBack(release, on: back.timing)
+            }
+            if reached > Self.restSlack {
                 return finishSwipe(release, on: finish, lag: way.lag)
             }
             if reading.time <= release.time { return .hidden }
@@ -205,10 +217,44 @@ extension MissionControlLabels {
         return .slide(finishing)
     }
 
+    /// Springs the swipe let go as `release` has it back to rest on `timing` from the lift, from where the labels are.
+    private func springSwipeBack(_ release: SwipeRelease, on timing: MotionTiming) -> Placement {
+        swipe.settle()
+        let back = TimedSlide(timing: timing, reference: release.time, from: retraction, to: 0)
+        slide = back
+        swipeSpringBack = back
+        record("swipe springs back", at: release.time)
+        return .slide(back)
+    }
+
+    /// Where the labels go while a swipe springs back, until the reader has the bar back after the lift, as
+    /// WindowManager's has it about 40ms after: on the spring back, a reading without the bar meanwhile starting no
+    /// close. A reading `springBackWait` after the lift still without the bar means the host closed after all: the
+    /// swipe's close, timed from the lift from where the labels were then, as its finish would have been, catching the
+    /// host's close up. Nil once the reader has the bar back, or with no spring back running.
+    private func springBackPlacement(reading: BarReading, reported: CGFloat?) -> Placement? {
+        guard let back = swipeSpringBack, slide == back else {
+            swipeSpringBack = nil
+            return nil
+        }
+        if reported != nil, reading.time > back.reference {
+            swipeSpringBack = nil
+            return nil
+        }
+        guard reading.time - back.reference >= Self.springBackWait else { return .slide(back) }
+        swipeSpringBack = nil
+        guard let close = environment.source.swipe.closing.finish else { return nil }
+        let closing = TimedSlide(timing: close, reference: back.reference, from: back.from, to: 1)
+        slide = closing
+        record("swipe closes after all", at: back.reference)
+        return .slide(closing)
+    }
+
     /// No fingers on the trackpad: replay a slide the host reports only the end of, or follow its reports.
     private func restingPlacement(
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
+        if let springingBack = springBackPlacement(reading: reading, reported: reported) { return springingBack }
         // Found open by the poll, its open's event may yet come to replay it from.
         if openAwaitsEvent, let within = environment.source.events.barReportedWithin, now - trackingStarted < within {
             return .hidden

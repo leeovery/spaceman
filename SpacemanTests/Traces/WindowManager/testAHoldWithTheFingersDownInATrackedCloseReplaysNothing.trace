@@ -186,7 +186,7 @@
 0.6667 frame: request remeasure, render r0.0000, same labels
 0.6833 frame: request remeasure, render r0.0000, same labels
 0.7000 fingers down
-0.7000 frame: request remeasure, render r0.0000, same labels
+0.7000 frame: request, render r0.0000, same labels
 0.7030 poll
 0.7080 swipe to r0.01
 0.7167 frame: request, render r0.0000, same labels

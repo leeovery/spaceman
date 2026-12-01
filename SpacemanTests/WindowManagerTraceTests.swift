@@ -282,6 +282,104 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// A close from the names row: the fingers down at `ms`, its way known `decided` later, from when they move the bar
+    /// at an even pace from 0.02 to `progress`, lifting `lift` after they went down at `speed` bar heights a second;
+    /// the trackpad reporting 60 times a second; and `meanwhile`, at its times.
+    private func slowClose(
+        _ trace: WindowManagerTraceHarness, at ms: Double, decided: Double, lift: Double, progress: CGFloat,
+        speed: Double, meanwhile: [(ms: Double, act: () -> Void)]
+    ) {
+        trace.fingersDown(at: ms)
+        var moments = meanwhile
+        for time in stride(from: ms + decided, to: ms + lift, by: 1000.0 / 60) {
+            let done = 0.02 + (progress - 0.02) * CGFloat((time - ms - decided) / (lift - decided))
+            moments.append((time, { trace.swipe(to: done, at: time) }))
+        }
+        moments.append((ms + lift, {
+            trace.lift(at: progress, direction: speed < 0 ? -1 : 1, velocity: speed, at: ms + lift)
+        }))
+        for moment in moments.sorted(by: { $0.ms < $1.ms }) { moment.act() }
+    }
+
+    /// lee-clip-1400's slow close: WindowManager has the bar gone 60ms after the fingers go down and announces it 62ms
+    /// after, but the fingers pass the swipe's threshold only 160ms in. Until then the labels stay at rest, closing
+    /// nothing; then they follow the fingers, and once they lift, 590ms in, 0.36 of the way at 0.8 bar heights a
+    /// second, finish off the screen.
+    func testASlowCloseLeavesTheLabelsAtRestUntilItsWayIsKnown() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 160, lift: 590, progress: 0.36, speed: 0.8, meanwhile: [
+            (760, { trace.windowManagerShowsNoBar(at: 760) }),
+            (762, { trace.windowServerAnnounces(at: 762) }),
+            (1305, { trace.windowServerAnnounces(at: 1305) }),
+        ])
+        trace.wait(until: 1900)
+        assertTrace(trace)
+    }
+
+    /// lee-clip-1400's close let go 0.02 of the way, still: WindowManager springs it back, having the bar gone 60ms
+    /// in, announcing the lift 15 and 23ms after it and having the bar back 41ms after. The labels spring back to rest
+    /// from the lift and close nothing.
+    func testACloseLetGoStillSpringsBackAndClosesNothing() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 160, lift: 590, progress: 0.02, speed: 0, meanwhile: [
+            (760, { trace.windowManagerShowsNoBar(at: 760) }),
+            (762, { trace.windowServerAnnounces(at: 762) }),
+            (1305, { trace.windowServerAnnounces(at: 1305) }),
+            (1313, { trace.windowServerAnnounces(at: 1313) }),
+            (1331, { trace.windowManagerShows([.names(16)], at: 1331) }),
+        ])
+        trace.wait(until: 1900)
+        assertTrace(trace)
+    }
+
+    /// lee-clip-1400's close let go 0.107 of the way at 0.35 bar heights a second: its way known 33ms in, WindowManager
+    /// announcing it 77ms in and having the bar gone 80ms in; announcing the lift, 1142ms in, 15 and 23ms after it,
+    /// and having the bar back 41ms after. The labels spring back to rest from where they are and close nothing.
+    func testACloseLetGoSlowlySpringsBackAndClosesNothing() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 1142, progress: 0.107, speed: 0.35, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1857, { trace.windowServerAnnounces(at: 1857) }),
+            (1865, { trace.windowServerAnnounces(at: 1865) }),
+            (1883, { trace.windowManagerShows([.names(16)], at: 1883) }),
+        ])
+        trace.wait(until: 2500)
+        assertTrace(trace)
+    }
+
+    /// lee-clip-1400's close let go 0.103 of the way at 0.01 bar heights a second that closed: taken to spring back,
+    /// but WindowManager announces the lift 13ms after it, as a close's, and has no bar 100ms after it. The labels spring
+    /// back until that reading, then close on the swipe's finish timed from the lift, from where they were then.
+    func testACloseTakenToSpringBackThatClosesFinishesFromTheLift() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 1142, progress: 0.103, speed: 0.01, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1855, { trace.windowServerAnnounces(at: 1855) }),
+        ])
+        trace.wait(until: 2400)
+        assertTrace(trace)
+    }
+
+    /// A close let go 0.21 of the way at 0.6 bar heights a second, faster than a spring back: it closes, the labels
+    /// finishing off the screen, as lee-clip-1400's let go at 0.57 did.
+    func testACloseLetGoAtSixTenthsOfABarASecondCloses() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 402, progress: 0.21, speed: 0.6, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1115, { trace.windowServerAnnounces(at: 1115) }),
+        ])
+        trace.wait(until: 1700)
+        assertTrace(trace)
+    }
+
     /// b2-watch2's swipe 2, up with Mission Control open, which moves no bar: the fingers move past the threshold 19ms
     /// in; WindowManager reports the bar closed 66ms in and announces it 76ms in; the fingers lift 201ms in, 0.33 of
     /// the way; WindowManager reports the names row back 35ms after the lift and announces it 40ms after. The labels
@@ -493,12 +591,12 @@ final class WindowManagerTraceTests: XCTestCase {
     /// after the lift, and the screen shows the names row as `screen` has it at each refresh from the open on;
     /// `meanwhile` happens too.
     private func untrackedClose(
-        _ trace: WindowManagerTraceHarness, seen screen: @escaping (Double) -> CGFloat?,
-        meanwhile: [(ms: Double, act: () -> Void)] = []
+        _ trace: WindowManagerTraceHarness, onto bars: [WindowManagerBar] = [.names(16)],
+        seen screen: @escaping (Double) -> CGFloat?, meanwhile: [(ms: Double, act: () -> Void)] = []
     ) {
         let start = untrackedCloseStart
         let seen = sightings(trace, from: 10, to: start + 400, screen) + meanwhile
-        run([(10, { self.open(trace, onto: [.names(16)], at: 10) })] + seen.filter { $0.ms < start })
+        run([(10, { self.open(trace, onto: bars, at: 10) })] + seen.filter { $0.ms < start })
         swipe(trace, opening: false, at: start, lift: 104, progress: 0.169, meanwhile: [
             (start + 35, { trace.windowServerAnnounces(at: start + 35) }),
             (start + 63, { trace.windowManagerShowsNoBar(at: start + 63) }),
@@ -627,6 +725,77 @@ final class WindowManagerTraceTests: XCTestCase {
 
         let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst().map { $0.prefix(1) }
         XCTAssertEqual(starts, ["2", "2", "1"], "on the kept bar's display, then on the bar's")
+    }
+
+    /// Two displays, WindowManager listing first the second's bar, a single desktop, then the main display's 15, as on
+    /// the owner's Mac: the watch starts on the 15, whose captions it can find, and swipe 7's untracked close on it is
+    /// held at rest and replayed.
+    func testWithTwoDisplaysTheWatchStartsOnTheBarWithTheMostCaptions() {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1,
+            watched: .live)
+        untrackedClose(trace, onto: [.names(1, on: FakeSystem.builtIn), .names(15)], seen: untrackedCloseOnScreen)
+
+        let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst()
+        XCTAssertEqual(starts.map { $0.prefix(1) }, ["1"], "one stream, on the main display's bar")
+        XCTAssertTrue(trace.log.text.contains("w24.75"), "the close from rest replayed")
+    }
+
+    /// A session whose only bar shows a single desktop: the watch can't start, and the recording says why, once.
+    func testAWatchThatCantStartNotesWhyOnce() {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1,
+            watched: .live)
+        trace.system.isRecording = true
+        open(trace, onto: [.names(1, on: FakeSystem.builtIn)], at: 10)
+        trace.wait(until: 600)
+
+        XCTAssertFalse(trace.log.text.contains("watch starts"))
+        let why = trace.system.notes.filter { $0.text.hasPrefix("bar watch can't start") }.map(\.text)
+        XCTAssertEqual(why, ["bar watch can't start: 1 caption to find, of 2"])
+    }
+
+    /// Whether each frame of `trace` drawn from `from` to `to` ms in had the labels' windows redrawn, whatever was
+    /// placed.
+    private func nudged(_ trace: WindowManagerTraceHarness, from: Double, to: Double) -> [Bool] {
+        zip(trace.placedByFrame, trace.nudgedByFrame).filter { frame, _ in
+            frame.time >= trace.start + from / 1000 && frame.time <= trace.start + to / 1000
+        }.map { $0.1 }
+    }
+
+    /// While the watch streams, every frame has the labels' windows redrawn, the labels at rest and held to the
+    /// fingers as well as sliding, as the window server, Spaceman streaming the screen, otherwise left them stuck;
+    /// with no watch, none is.
+    func testWhileTheWatchStreamsEveryFrameIsNudged() {
+        let watched = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
+        let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)
+        for trace in [watched, unwatched] { untrackedClose(trace, seen: untrackedCloseOnScreen) }
+
+        let atRest = nudged(watched, from: 1000, to: untrackedCloseStart - 10)
+        let fingersDown = nudged(watched, from: untrackedCloseStart + 10, to: untrackedCloseStart + 100)
+        XCTAssertGreaterThan(atRest.count, 90)
+        XCTAssertGreaterThan(fingersDown.count, 4)
+        XCTAssertTrue((atRest + fingersDown).allSatisfy { $0 })
+        XCTAssertFalse(unwatched.nudgedByFrame.contains(true))
+        XCTAssertEqual(watched.watcher?.options, BarStreamOptions(excludedWindows: [7001, 7002], frameRate: 60),
+                       "the labels' windows left out, 60 frames a second")
+    }
+
+    /// The watch's switches set off in the defaults, the frame rate 30: no frame is nudged, Spaceman is left out
+    /// whole, the stream runs at 30, and the recording notes them as the watch starts.
+    func testTheWatchsSwitchesAreReadFromTheDefaultsAsItStarts() {
+        defaults.set(false, forKey: BarWatchSwitches.nudgeAlwaysKey)
+        defaults.set(false, forKey: BarWatchSwitches.excludeWindowsKey)
+        defaults.set(30, forKey: BarWatchSwitches.frameRateKey)
+        let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
+        trace.system.isRecording = true
+        untrackedClose(trace, seen: untrackedCloseOnScreen)
+
+        XCTAssertFalse(trace.nudgedByFrame.contains(true))
+        XCTAssertEqual(trace.watcher?.options, BarStreamOptions(excludedWindows: nil, frameRate: 30))
+        XCTAssertTrue(trace.system.notes.contains {
+            $0.text == "bar watch switches: nudge always off, exclude windows off, 30 frames a second"
+        })
     }
 
     /// A stream stopped by an error while the labels are held at rest: from then they are drawn as with no watcher.

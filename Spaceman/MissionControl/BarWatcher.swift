@@ -33,7 +33,7 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
 
     var isWatching: Bool { stream != nil || isStarting }
 
-    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat]) {
+    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat], options: BarStreamOptions) {
         guard !isWatching else { return }
         isStarting = true
         generation += 1
@@ -45,7 +45,8 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         Task { [weak self] in
             guard let self else { return }
             do {
-                let (stream, size) = try await self.makeStream(displayID: displayID, screen: screen, output: output)
+                let (stream, size) = try await self.makeStream(
+                    displayID: displayID, screen: screen, options: options, output: output)
                 try await stream.startCapture()
                 await MainActor.run {
                     guard attempt == self.generation else {
@@ -54,7 +55,7 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
                     }
                     self.stream = stream
                     self.isStarting = false
-                    self.onNote?("bar watcher started, \(size)px")
+                    self.onNote?("bar watcher started, \(size)")
                 }
             } catch {
                 await MainActor.run {
@@ -73,29 +74,38 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         queue.async { output.finder = finder }
     }
 
-    /// A stream of the top `band` of `screen`'s display, without Spaceman, its frames handled by `output`, and its
-    /// size.
+    /// A stream of the top `band` of `screen`'s display, without Spaceman's labels, as `options` has it, its frames
+    /// handled by `output`, and what it is.
     private func makeStream(
-        displayID: CGDirectDisplayID, screen: CGRect, output: Output
+        displayID: CGDirectDisplayID, screen: CGRect, options: BarStreamOptions, output: Output
     ) async throws -> (SCStream, String) {
-        // Every app, not only those with windows on screen, so Spaceman can be left out before its labels show.
+        // Every app and window, not only those on screen, so Spaceman can be left out before its labels show.
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
             throw WatchFailure.noDisplay(displayID)
         }
-        let own = MissionControlMotionRecorder.spaceman(among: content.applications) { $0.processID }
-        let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+        let filter: SCContentFilter
+        let leftOut: String
+        if let windowIDs = options.excludedWindows {
+            let windows = content.windows.filter { windowIDs.contains($0.windowID) }
+            filter = SCContentFilter(display: display, excludingWindows: windows)
+            leftOut = "\(windows.count) of \(windowIDs.count) label windows left out"
+        } else {
+            let own = MissionControlMotionRecorder.spaceman(among: content.applications) { $0.processID }
+            filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+            leftOut = "Spaceman left out"
+        }
         let config = SCStreamConfiguration()
         config.sourceRect = CGRect(x: 0, y: 0, width: screen.width, height: Self.band)
         config.width = Int(screen.width)
         config.height = Int(Self.band)
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 120)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(options.frameRate))
         config.queueDepth = 4
         config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
         config.showsCursor = false
         let stream = SCStream(filter: filter, configuration: config, delegate: self)
         try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: queue)
-        return (stream, "\(config.width)x\(config.height)")
+        return (stream, "\(config.width)x\(config.height)px at \(options.frameRate) a second, \(leftOut)")
     }
 
     func stop() {

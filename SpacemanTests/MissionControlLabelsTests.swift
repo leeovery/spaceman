@@ -51,39 +51,46 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(MissionControlSwipeTracker.drivesBar(start: 1, progress: -0.05))
     }
 
-    /// Of the swipes that move no bar, only one up with Mission Control open leaves the open bar: down while it is
-    /// closed is App Exposé, with no bar to leave.
-    func testOnlyASwipeUpWithMissionControlOpenLeavesTheOpenBar() {
-        XCTAssertTrue(MissionControlSwipeTracker.leavesOpenBar(start: 0, progress: -0.05))
-        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 0, progress: 0.05))
-        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 1, progress: 0.05))
-        XCTAssertFalse(MissionControlSwipeTracker.leavesOpenBar(start: 1, progress: -0.05))
-    }
-
-    /// A swipe up with Mission Control open leaves the bar from its first move past the threshold, telling the labels
-    /// so, and its lift is noted at the event's time; its moves before and after are no swipe of the bar.
-    func testTheTrackerTellsASwipeUpWithMissionControlOpenFromItsFirstMoveToItsLift() {
+    /// A swipe begun with Mission Control open leaves the bar from the fingers down, whichever way it then goes, until
+    /// it is seen to close it; one up goes on leaving it to its lift, noted at the event's time, telling the labels.
+    func testTheTrackerTellsASwipeUpWithMissionControlOpenFromItsStartToItsLift() {
         let tracker = MissionControlSwipeTracker()
         tracker.currentRetraction = { 0 }
         var told = 0
         tracker.onSwipe = { told += 1 }
 
         tracker.follow(phase: MissionControlSwipeTracker.phaseBegan, progress: -0.004, at: 10)
-        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.008, at: 10.01)
-        XCTAssertEqual(tracker.state, .idle)
-        XCTAssertEqual(told, 0)
-        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.021, at: 10.02)
         XCTAssertEqual(tracker.state, .leavingBar(liftedAt: nil))
-        XCTAssertEqual(told, 1)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.008, at: 10.01)
         tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: -0.2, at: 10.15)
         XCTAssertEqual(tracker.state, .leavingBar(liftedAt: nil))
         XCTAssertTrue(tracker.isGestureActive)
+        XCTAssertEqual(told, 0)
 
         tracker.follow(phase: MissionControlSwipeTracker.phaseEnded, progress: -0.33, at: 10.2)
         XCTAssertEqual(tracker.state, .leavingBar(liftedAt: 10.2))
         XCTAssertFalse(tracker.isGestureActive)
-        XCTAssertEqual(told, 2)
+        XCTAssertEqual(told, 1)
         XCTAssertEqual(tracker.gestureBeganAt, 10)
+    }
+
+    /// A swipe down begun with Mission Control open leaves the bar until its first move past the threshold, which
+    /// closes it; one let go before that has left the bar, lifted at the event's time.
+    func testTheTrackerLeavesTheBarUntilASwipeDownIsSeenToCloseIt() {
+        let tracker = MissionControlSwipeTracker()
+        tracker.currentRetraction = { 0 }
+        tracker.follow(phase: MissionControlSwipeTracker.phaseBegan, progress: 0.002, at: 10)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: 0.008, at: 10.1)
+        XCTAssertEqual(tracker.state, .leavingBar(liftedAt: nil))
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: 0.021, at: 10.16)
+        guard case .swiping(let retraction) = tracker.state else { return XCTFail("\(tracker.state)") }
+        XCTAssertEqual(retraction, 0.021, accuracy: 1e-9)
+
+        tracker.settle()
+        tracker.follow(phase: MissionControlSwipeTracker.phaseBegan, progress: 0.002, at: 11)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseChanged, progress: 0.008, at: 11.1)
+        tracker.follow(phase: MissionControlSwipeTracker.phaseEnded, progress: 0.009, at: 11.2)
+        XCTAssertEqual(tracker.state, .leavingBar(liftedAt: 11.2))
     }
 
     /// A swipe up begun with Mission Control closed opens it: it moves the bar and never leaves it.
@@ -832,6 +839,29 @@ final class MissionControlLabelsTests: XCTestCase {
                 XCTAssertNil(layer.action(forKey: key), "\(type(of: layer)) takes an action for \(key)")
             }
         }
+    }
+
+    /// Asked to, the windows are redrawn every frame though nothing in them moves: the corner layer changes shade each
+    /// frame. Not asked, with nothing running, it is left as it was.
+    func testTheWindowsAreNudgedEveryFrameOnlyWhenAsked() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        let corner = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.last)
+        func shade() -> CGFloat? { corner.backgroundColor?.alpha }
+        let still = shade()
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(shade(), still, "nothing running, not asked")
+
+        overlay.nudgesEveryFrame = true
+        var shades: [CGFloat?] = []
+        for _ in 0..<3 {
+            overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+            shades.append(shade())
+        }
+        XCTAssertNotEqual(shades[0], still)
+        XCTAssertNotEqual(shades[1], shades[0])
+        XCTAssertNotEqual(shades[2], shades[1])
     }
 
     /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens on macOS 27

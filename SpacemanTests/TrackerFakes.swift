@@ -371,6 +371,10 @@ final class FakeLabelDrawing: LabelDrawing {
     }
 
     private(set) var renders: [Render] = []
+    /// Whether each render had the windows redrawn every frame.
+    private(set) var nudgedRenders: [Bool] = []
+    var nudgesEveryFrame = false
+    var windowIDs: [CGWindowID] = [7001, 7002]
     private(set) var prepared: [[CGRect]] = []
     private(set) var hides = 0
     private(set) var closes = 0
@@ -383,6 +387,7 @@ final class FakeLabelDrawing: LabelDrawing {
         _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
     ) {
         renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
+        nudgedRenders.append(nudgesEveryFrame)
         if !labels.isEmpty || !held.isEmpty { isShowing = true }
     }
 
@@ -438,6 +443,16 @@ final class FakeSwipeSource: SwipeSource {
     func settle() {
         state = .idle
         isGestureActive = false
+    }
+
+    /// The fingers down at `time`, as `MissionControlSwipeTracker` begins a swipe: begun with Mission Control open, it
+    /// leaves the bar until it is seen to move it.
+    func fingersDown(at time: TimeInterval) {
+        gesture += 1
+        gestureStart = currentRetraction()
+        gestureBeganAt = time
+        isGestureActive = true
+        if gestureStart < 0.5, !state.movesBar { state = .leavingBar(liftedAt: nil) }
     }
 
     /// The button going down at `point`, in Accessibility's coordinates.
