@@ -22,7 +22,8 @@ extension MissionControlLabels {
     /// How often to look for Mission Control when the window server announces it: a safety net.
     private static let eventBackedPollInterval: TimeInterval = 1
 
-    /// How long a display frame waits for the reader before drawing with an older reading.
+    /// How long a display frame waits, in all, for the reader's reading and the screen's newest sighting before
+    /// drawing with older ones.
     private static let readingWait: TimeInterval = 0.004
 
     /// Fraction of interval the poll may be late.
@@ -300,7 +301,8 @@ extension MissionControlLabels {
         recordSwipe()
 
         let placed = placement(reading: reading, reported: reported, now: now, frameTime: frameTime)
-        switch correctedByTheScreen(placed, reading: reading, frameTime: frameTime) {
+        let waitLeft = max(Self.readingWait - (environment.now() - now), 0)
+        switch correctedByTheScreen(placed, reading: reading, frameTime: frameTime, waitingUpTo: waitLeft) {
         case .hidden:
             if hides.isEmpty {
                 overlay.hide()

@@ -90,37 +90,41 @@ extension MissionControlLabels {
     private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> ScreenCorrection.Model? {
         switch placement {
         case .slide(let timed):
-            return .init(place: timed.retraction(at: frameTime), frameTime: frameTime, closing: timed.to > timed.from,
-                         released: timed.reference)
+            return .init(place: timed.retraction(at: frameTime), frameTime: frameTime, closing: timed.to > timed.from)
         case .at(let place):
             guard case .swiping = swipe.state, swipe.gesture == confirmedGesture else { return nil }
-            return .init(place: place, frameTime: frameTime, closing: swipe.gestureStart < 0.5, released: nil)
+            return .init(place: place, frameTime: frameTime, closing: swipe.gestureStart < 0.5)
         case .hidden, .gone:
             return nil
         }
     }
 
     /// `placement`, corrected by where the screen has shown the names row while the motion model places the labels
-    /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing.
-    func correctedByTheScreen(_ placement: Placement, reading: BarReading, frameTime: TimeInterval) -> Placement {
+    /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing. Closing,
+    /// the frame first waits up to `wait` for the screen's sighting of the frame before it, which the stream sends a
+    /// few milliseconds either side of its display time, as this frame is being made.
+    func correctedByTheScreen(
+        _ placement: Placement, reading: BarReading, frameTime: TimeInterval, waitingUpTo wait: TimeInterval
+    ) -> Placement {
         guard barWatch.allowed else { return placement }
         let bar = watchedBar(among: reading.layouts)
         if barWatch.correction == nil, let bar = bar ?? watchedBar(among: restingLayouts) { startBarWatch(on: bar) }
         let model = modelled(placement, at: frameTime)
         let overNames = bar.map { !environment.source.geometry.showsThumbnails($0) } ?? true
-        guard let model, overNames, barWatcher?.isWatching == true, var correction = barWatch.correction else {
+        guard let model, overNames, let watcher = barWatcher, watcher.isWatching, barWatch.correction != nil else {
             barWatch.modelling = false
             return placement
         }
-        if !barWatch.modelling { correction.resume() }
+        if model.closing {
+            watcher.handOnSightings(shownFrom: frameTime - clock.frameDuration * 1.5, waitingUpTo: wait)
+        }
+        if !barWatch.modelling { barWatch.correction?.resume() }
         barWatch.modelling = true
-        let outcome = correction.correct(model, now: environment.now())
-        barWatch.correction = correction
+        guard let outcome = barWatch.correction?.correct(model, now: environment.now()) else { return placement }
         recordScreen(outcome, at: frameTime)
         switch outcome {
         case .model: return placement
-        case .at(let place): return .at(place)
-        case .replay(let close): return .slide(close)
+        case .eased(let place), .leashed(let place): return .at(place)
         }
     }
 
@@ -137,8 +141,7 @@ extension MissionControlLabels {
         watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs,
                       options: switches.options(labelWindows: overlay.windowIDs))
         barWatch.watched = (bar.displayID, captionXs)
-        barWatch.correction = ScreenCorrection(
-            travel: geometry.travel(ofBar: bar.frame), close: environment.source.screenWatch?.closeFromRest)
+        barWatch.correction = ScreenCorrection(travel: geometry.travel(ofBar: bar.frame))
         record("bar watch starts")
     }
 
@@ -179,8 +182,8 @@ extension MissionControlLabels {
         let line: String
         switch outcome {
         case .model: line = "screen leaves the model"
-        case .at: line = barWatch.correction?.held == true ? "screen holds the labels" : "screen eases the labels"
-        case .replay(let close): line = String(format: "screen shows a close from %.4f", close.reference)
+        case .eased: line = "screen eases the labels"
+        case .leashed: line = "screen leashes the labels"
         }
         guard line != barWatch.lastOutcome else { return }
         barWatch.lastOutcome = line
