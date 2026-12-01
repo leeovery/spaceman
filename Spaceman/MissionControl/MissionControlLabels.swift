@@ -86,6 +86,8 @@ final class MissionControlLabels {
     var closeTurnedBackAt: TimeInterval?
     /// The swipe that left the bar during which the reader has had no bar, as WindowManager's has from 59-66ms in.
     var barGoneInGesture: Int?
+    /// A swipe springing back, let go too slowly to close, while the reader has yet to have the bar back.
+    var swipeSpringBack: TimedSlide?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
     /// Watches where the host has really drawn its names row, made the first time the bar is watched.

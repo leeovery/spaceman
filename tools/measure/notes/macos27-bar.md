@@ -39,7 +39,8 @@ The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "
   band's 40.5pt and 3.5pt more: the bar starts 44pt above rest, so nothing shows until |p| reaches about 0.12.
 - **After the fingers lift, the bar finishes on a spring.** Critically damped, ω ≈ 23/s, released at rest from
   wherever the bar is at the lift, with no delay. It settles about 290ms after the lift, whatever the distance left
-  or the finger's speed. All 7 swipes finished the way they were going; none snapped back.
+  or the finger's speed. All 7 swipes finished the way they were going; none snapped back. A close let go slower
+  than about 0.5 |p|/s springs back (section 7, lee-clip-1400's log).
 - **The keyboard open is the same spring** (section 8), from 44pt above rest, released about 10ms after 1508. The
   bar first shows 31–62ms after 1508, already at −35, and rests 298–329ms after it. The close from the names row
   fits the same spring as well as section 4's curve.
@@ -834,7 +835,55 @@ Each open's ω, released at the lift from the app's trail at lift − 44ms, fitt
    after. Holding the labels until AX `bar closed` + 15ms, then running the ordinary close from rest, would fit 3 of
    the 4 from rest. But it rests on "AX late means untracked", which one tracked close breaks and one untracked
    close misses. Not worth building on these films.
-5. **Snap-backs: nothing to build from yet.**
+5. **Snap-backs: nothing to build from yet.** The next part has the first.
+
+### Closes let go slowly, and slow starts (lee-clip-1400's `motion.log`)
+
+`runs/lee-clip-1400/motion.log` is Spaceman's own motion recording over the owner's screen recording of swipes at 16
+desktops, unfilmed by film27. Its `swipe released |p| at speed` lines give each close's place and speed at the lift,
+the speed as the app measures it (the last 50ms); what Mission Control did comes from the recording and the AX
+readings after.
+
+| close let go at \|p\| | at \|p\|/s | Mission Control |
+|---|---|---|
+| 0.360 | 2.35 | closed |
+| 0.116 | 0.81 | closed |
+| 0.128 | 1.08 | closed |
+| 0.118 | 1.33 | closed |
+| 0.210 | 0.57 | closed |
+| 0.103 | 0.01 | closed: unexplained, perhaps a second gesture |
+| 0.069 | 0.34 | stayed open, sprang back |
+| 0.116 | 0.00 | stayed open, sprang back |
+| 0.128 | 0.00 | stayed open, sprang back |
+| 0.097 | 0.00 | stayed open, sprang back |
+| 0.079 | 0.00 | stayed open, sprang back |
+| 0.096 | 0.00 | stayed open, sprang back |
+| 0.107 | 0.35 | stayed open, sprang back |
+| 0.109 | 0.35 | stayed open, sprang back |
+| 0.093 | 0.44 | stayed open, sprang back |
+| 0.146 | 0.00 | stayed open, sprang back |
+
+- **WindowManager decides a close by the lift's speed, not its place.** Every close let go at 0.44 |p|/s or slower
+  sprang back, from |p| 0.069 to 0.146; every one at 0.57 or faster closed, from 0.116, as all 15 filmed closes at
+  1.03–4.27 did. The one exception is the 0.103 at 0.01 that closed. The threshold is between 0.44 and 0.57: the app
+  takes 0.5.
+- **On a spring back AX has the bar back about 40ms after the lift** (the 0.107 one: the first reading with it was
+  asked 41ms after), as after a swipe up while open; 1508 came 15 and 23ms after the lift. The spring back itself
+  isn't filmed: the app takes it to be the open's finish, ω 24.25/s, from where the labels are.
+- **Unfilmed:** a close let go slowly past halfway (the app takes it to close however slowly); an open let go slowly
+  (the app takes it to finish, as all 16 filmed opens did, the slowest at 0.23 |p|/s); a swipe turned back fast.
+- **AX has the bar gone about 60ms after the fingers go down, whichever way the swipe then goes.** A slow close
+  passes the tracker's direction threshold (0.01) after that: in this log, fingers down about 264994.81, AX no bar
+  at .893 (the labels' close started then, backdated to .885), 1508 at .902, the swipe taken at 264995.043. So until
+  a swipe begun with Mission Control open is seen to close, AX's no bar and 1508 say nothing of it.
+
+**What this means for the app** (Spaceman now does all three):
+1. A swipe begun with Mission Control open leaves the labels at rest until it is seen to close; let go before that,
+   it is a swipe that left the bar.
+2. A close the host took, let go slower than 0.5 |p|/s short of halfway, springs back on the open's finish from
+   where the labels are, until AX has the bar back. No bar 0.4s after the lift, it closed after all: the labels
+   close from where they are.
+3. A close let go faster that AX has back after the lift turns back, as any close does.
 
 ## 8. The open without a swipe
 
@@ -883,8 +932,10 @@ Fits, the 23 opens pooled, on the band edge from 44pt above rest to rest. The st
   show the whole curve.
 - **The open from a hot corner.** The keyboard and `open -a` opens are measured (section 8); no film has a hot
   corner's.
-- **When a swipe snaps back.** All 15 closes and 16 opens in swipe1, b2-watch1 and b2-watch2 finished the way they
-  were going, the least close let go at |p| 0.077 and the least open at 0.228 (section 7). A `--watch` film would
+- **How a swipe snaps back.** All 15 closes and 16 opens in swipe1, b2-watch1 and b2-watch2 finished the way they
+  were going, the least close let go at |p| 0.077 and the least open at 0.228 (section 7). lee-clip-1400's log
+  shows closes let go slower than about 0.5 |p|/s spring back, but no film has one, a slow open or a slow close
+  past halfway. A `--watch` film would
   show where the threshold lies, whether speed moves it, whether the snap back is a spring, and what AX and 1508
   say. Each of these about 5 times, from rest:
   - closes nudged to |p| 0.01–0.07 and held still before the lift;

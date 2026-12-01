@@ -213,6 +213,18 @@ references (add files one PR at a time).
     judged against the model's place now held, then replayed; and the keyboard close and the flick with the screen 8ms
     and a whole refresh behind the model, and the keyboard close at 120Hz a refresh behind, which, with no frame
     allowed, held and replayed or eased.
+- B2d (done 2026-12-01) slow swipes, from lee-clip-1400's `motion.log` (`macos27-bar.md` section 7):
+  - a swipe begun with Mission Control open leaves the bar (`SwipeState.leavingBar`) from the fingers down until it is
+    seen to close it, so AX's no bar about 60ms in and its 1508 start no close while a slow close's way is unknown;
+    one let go before is a swipe that left the bar.
+  - a close the host took, let go slower than 0.5 |p|/s short of halfway (`SwipeSpringBack`), springs back on the
+    open's finish from where the labels are, a reading with no bar starting no close until AX has the bar back; with
+    no bar 0.4s after the lift, the labels close from where they are. A faster close AX has back after the lift turns
+    back, as before. The rule rests on 16 lifts in the log, 10 at 0-0.44/s sprung back and 5 of 6 at 0.57-2.35/s
+    closed; the spring back's curve, a slow close past halfway and a slow open are unfilmed.
+  - goldens: ten moved by one line each, the frame between fingers down and the first move no longer remeasuring
+    (four Dock, six WindowManager); four WindowManager goldens new (a slow close's start, a close let go still and
+    one at 0.35/s springing back, one at 0.6/s closing).
 - B2b the thumbnails' closes, measured in `macos27-bar.md` (at full length, labels mind the menu bar, R18). B3 grow +
   draw-in at 16 (cut). B4 grow at 15 (MotionPath: separate x/y curves, 11pt first-frame jump, crossfade union), and
   the slide-back's replay if B1b still hides it. B5 the hot corner's open (needs its film).

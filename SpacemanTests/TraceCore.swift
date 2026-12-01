@@ -672,10 +672,7 @@ class TraceRun {
         wait(until: ms)
         step("fingers down") {
             swipe.fake.reportedAt = system.now
-            swipe.fake.gesture += 1
-            swipe.fake.gestureStart = swipe.fake.currentRetraction()
-            swipe.fake.gestureBeganAt = system.now
-            swipe.fake.isGestureActive = true
+            swipe.fake.fingersDown(at: system.now)
         }
     }
 

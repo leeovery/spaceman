@@ -445,6 +445,16 @@ final class FakeSwipeSource: SwipeSource {
         isGestureActive = false
     }
 
+    /// The fingers down at `time`, as `MissionControlSwipeTracker` begins a swipe: begun with Mission Control open, it
+    /// leaves the bar until it is seen to move it.
+    func fingersDown(at time: TimeInterval) {
+        gesture += 1
+        gestureStart = currentRetraction()
+        gestureBeganAt = time
+        isGestureActive = true
+        if gestureStart < 0.5, !state.movesBar { state = .leavingBar(liftedAt: nil) }
+    }
+
     /// The button going down at `point`, in Accessibility's coordinates.
     func press(at point: CGPoint) {
         pressedAt = point

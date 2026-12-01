@@ -90,6 +90,27 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(swipe.way(startingAt: 0), swipe.closing)
     }
 
+    /// WindowManager springs a close let go slower than 0.5 bar heights a second back open, short of halfway, on the
+    /// open's finish (lee-clip-1400's motion.log); every open let go finishes, a slow one unfilmed.
+    func testWindowManagerSpringsBackACloseLetGoSlowerThanHalfABarASecond() {
+        let swipe = SpacesBarHost.windowManager.fakeSource().swipe
+        XCTAssertEqual(swipe.closing.springBack,
+                       SwipeSpringBack(speed: 0.5, reach: 0.5, timing: .spring(omega: 24.25, delay: 0.007)))
+        XCTAssertNil(swipe.opening.springBack)
+    }
+
+    /// A swipe springs back let go slower than its speed, turning back included, and short of its reach; at either
+    /// or past it, it finishes.
+    func testASwipeSpringsBackLetGoSlowerThanItsSpeedShortOfItsReach() {
+        let back = SwipeSpringBack(speed: 0.5, reach: 0.5, timing: .spring(omega: 24.25, delay: 0.007))
+        XCTAssertTrue(back.springsBack(reached: 0.107, speed: 0.35))
+        XCTAssertTrue(back.springsBack(reached: 0.02, speed: 0))
+        XCTAssertTrue(back.springsBack(reached: 0.3, speed: -1))
+        XCTAssertFalse(back.springsBack(reached: 0.116, speed: 0.5))
+        XCTAssertFalse(back.springsBack(reached: 0.21, speed: 0.57))
+        XCTAssertFalse(back.springsBack(reached: 0.5, speed: 0.2))
+    }
+
     // MARK: - A spring
 
     /// A critically damped spring released at rest goes 1 - (1 + ωt)e^-ωt of the way t seconds in, from no speed,
@@ -768,9 +789,11 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
 final class SwipeMotionTests: MotionOnFakesTestCase {
 
     /// A host whose bar trails the fingers by `lag` either way and finishes a swipe on `finish`, if any.
-    private func makeLabels(lag: TimeInterval, finish: MotionTiming? = nil) -> MissionControlLabels {
+    private func makeLabels(
+        lag: TimeInterval, finish: MotionTiming? = nil, springBack: SwipeSpringBack? = nil
+    ) -> MissionControlLabels {
         var environment = system.environment()
-        let way = SwipeMotion.Way(lag: lag, finish: finish)
+        let way = SwipeMotion.Way(lag: lag, finish: finish, springBack: springBack)
         environment.source.swipe = SwipeMotion(opening: way, closing: way)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
@@ -780,10 +803,7 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
 
     /// The fingers down, the swipe starting with the bar where the tracker has it.
     private func fingersDown() {
-        swipe.gesture += 1
-        swipe.gestureStart = swipe.currentRetraction()
-        swipe.gestureBeganAt = system.now
-        swipe.isGestureActive = true
+        swipe.fingersDown(at: system.now)
     }
 
     /// The trackpad reporting the fingers' place as `retraction`, at `time`.
@@ -1012,6 +1032,122 @@ extension SwipeMotionTests {
         XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
         XCTAssertNil(labels.slide)
         XCTAssertNil(overlay.renders.last?.slide)
+    }
+
+    // MARK: A close let go slowly
+
+    private var springBack: SwipeSpringBack {
+        SwipeSpringBack(speed: 0.5, reach: 0.5, timing: .spring(omega: 24.25, delay: 0.007))
+    }
+
+    /// A closing swipe the host has taken from `names`, the fingers at `reached` by 50ms in; when it began.
+    private func swipeClose(
+        _ labels: MissionControlLabels, onto names: BarLayout, to reached: CGFloat
+    ) -> TimeInterval {
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        swipe(to: reached / 2, at: start + 0.01)
+        frame(reaching: start + 0.03, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        swipe(to: reached, at: start + 0.05)
+        frame(reaching: start + 0.07, showing: [])
+        return start
+    }
+
+    /// Fingers down with Mission Control open, the swipe's way not yet known, the reader's bar going is no close: the
+    /// labels stay at rest until the swipe is seen to close, and then follow it.
+    func testFingersDownBeforeASwipesWayIsKnownTheReadersBarGoingStartsNoClose() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        frame(reaching: start + 0.08, showing: [])
+        frame(reaching: start + 0.14, showing: [])
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertFalse(noted("close"))
+
+        swipe(to: 0.02, at: start + 0.16)
+        swipe(to: 0.1, at: start + 0.2)
+        frame(reaching: start + 0.25, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertEqual(overlay.renders.last?.retraction ?? .nan, 0.08, accuracy: 1e-9)
+        XCTAssertFalse(noted("close"))
+    }
+
+    /// A close let go slower than the spring back's speed, short of its reach, springs back to rest from where the
+    /// labels are, on its timing from the lift; the reader's no bar until it has the bar back starts no close.
+    func testACloseLetGoSlowlySpringsBackToRestFromWhereTheLabelsAre() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
+        let names = try layout(.names(3))
+        let start = swipeClose(labels, onto: names, to: 0.107)
+        let shown = try XCTUnwrap(overlay.renders.last?.retraction)
+
+        lift(at: 0.107, at: start + 0.1, velocity: 0.35)
+        frame(reaching: start + 0.12, showing: [])
+        let back = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(back, TimedSlide(timing: springBack.timing, reference: start + 0.1, from: shown, to: 0))
+        XCTAssertEqual(swipe.state, .idle)
+        frame(reaching: start + 0.14, showing: [])
+        XCTAssertEqual(labels.slide, back)
+
+        frame(reaching: start + 0.16, showing: [names])
+        frame(reaching: back.timing.end(from: back.reference) + 0.01, showing: [names])
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertNil(labels.slide)
+        XCTAssertEqual(overlay.renders.last?.retraction, 0)
+        XCTAssertTrue(noted("swipe springs back"))
+        XCTAssertFalse(noted("close"))
+        XCTAssertFalse(noted("swipe finishes closing"))
+    }
+
+    /// A close let go slowly, taken to spring back, with no bar from the reader `releaseGrace` after the lift closed
+    /// after all: the labels close on the swipe's finish from where the spring back has them.
+    func testACloseTakenToSpringBackWithNoBarAfterTheLiftClosesAfterAll() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
+        let names = try layout(.names(3))
+        let start = swipeClose(labels, onto: names, to: 0.107)
+        lift(at: 0.107, at: start + 0.1, velocity: 0.35)
+
+        frame(reaching: start + 0.49, showing: [])
+        let back = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(back.to, 0)
+        frame(reaching: start + 0.53, showing: [])
+        let close = try XCTUnwrap(labels.slide)
+        XCTAssertEqual(close.to, 1)
+        XCTAssertEqual(close.timing, finish)
+        XCTAssertEqual(close.from, back.retraction(at: start + 0.53), accuracy: 1e-9)
+        XCTAssertTrue(noted("swipe closes after all"))
+    }
+
+    /// A close let go fast enough to close, the reader having the bar back after the lift, as WindowManager's has a
+    /// spring back 35-41ms on, turns back as any close the reader has coming back does.
+    func testACloseTakenToCloseWithTheBarBackAfterTheLiftTurnsBack() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
+        let names = try layout(.names(3))
+        let start = swipeClose(labels, onto: names, to: 0.21)
+        lift(at: 0.21, at: start + 0.1, velocity: 0.6)
+        frame(reaching: start + 0.12, showing: [])
+        XCTAssertEqual(labels.slide?.to, 1)
+
+        frame(reaching: start + 0.16, showing: [names])
+        XCTAssertTrue(labels.isTracking)
+        XCTAssertEqual(labels.slide?.to, 0)
+        XCTAssertTrue(noted("reverse"))
+    }
+
+    /// A close let go slowly past the spring back's reach closes.
+    func testACloseLetGoSlowlyPastItsReachCloses() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
+        let names = try layout(.names(3))
+        let start = swipeClose(labels, onto: names, to: 0.6)
+        lift(at: 0.6, at: start + 0.1, velocity: 0.2)
+        frame(reaching: start + 0.12, showing: [])
+        XCTAssertEqual(labels.slide?.to, 1)
+        XCTAssertTrue(noted("swipe finishes closing"))
     }
 
     // MARK: A swipe that leaves the bar

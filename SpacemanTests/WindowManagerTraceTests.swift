@@ -282,6 +282,89 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// A close from the names row: the fingers down at `ms`, its way known `decided` later, from when they move the bar
+    /// at an even pace from 0.02 to `progress`, lifting `lift` after they went down at `speed` bar heights a second;
+    /// the trackpad reporting 60 times a second; and `meanwhile`, at its times.
+    private func slowClose(
+        _ trace: WindowManagerTraceHarness, at ms: Double, decided: Double, lift: Double, progress: CGFloat,
+        speed: Double, meanwhile: [(ms: Double, act: () -> Void)]
+    ) {
+        trace.fingersDown(at: ms)
+        var moments = meanwhile
+        for time in stride(from: ms + decided, to: ms + lift, by: 1000.0 / 60) {
+            let done = 0.02 + (progress - 0.02) * CGFloat((time - ms - decided) / (lift - decided))
+            moments.append((time, { trace.swipe(to: done, at: time) }))
+        }
+        moments.append((ms + lift, {
+            trace.lift(at: progress, direction: speed < 0 ? -1 : 1, velocity: speed, at: ms + lift)
+        }))
+        for moment in moments.sorted(by: { $0.ms < $1.ms }) { moment.act() }
+    }
+
+    /// lee-clip-1400's slow close: WindowManager has the bar gone 60ms after the fingers go down and announces it 62ms
+    /// after, but the fingers pass the swipe's threshold only 160ms in. Until then the labels stay at rest, closing
+    /// nothing; then they follow the fingers, and once they lift, 590ms in, 0.36 of the way at 0.8 bar heights a
+    /// second, finish off the screen.
+    func testASlowCloseLeavesTheLabelsAtRestUntilItsWayIsKnown() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 160, lift: 590, progress: 0.36, speed: 0.8, meanwhile: [
+            (760, { trace.windowManagerShowsNoBar(at: 760) }),
+            (762, { trace.windowServerAnnounces(at: 762) }),
+            (1305, { trace.windowServerAnnounces(at: 1305) }),
+        ])
+        trace.wait(until: 1900)
+        assertTrace(trace)
+    }
+
+    /// lee-clip-1400's close let go 0.02 of the way, still: WindowManager springs it back, having the bar gone 60ms
+    /// in, announcing the lift 15 and 23ms after it and having the bar back 41ms after. The labels spring back to rest
+    /// from the lift and close nothing.
+    func testACloseLetGoStillSpringsBackAndClosesNothing() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 160, lift: 590, progress: 0.02, speed: 0, meanwhile: [
+            (760, { trace.windowManagerShowsNoBar(at: 760) }),
+            (762, { trace.windowServerAnnounces(at: 762) }),
+            (1305, { trace.windowServerAnnounces(at: 1305) }),
+            (1313, { trace.windowServerAnnounces(at: 1313) }),
+            (1331, { trace.windowManagerShows([.names(16)], at: 1331) }),
+        ])
+        trace.wait(until: 1900)
+        assertTrace(trace)
+    }
+
+    /// lee-clip-1400's close let go 0.107 of the way at 0.35 bar heights a second: its way known 33ms in, WindowManager
+    /// announcing it 77ms in and having the bar gone 80ms in; announcing the lift, 1142ms in, 15 and 23ms after it,
+    /// and having the bar back 41ms after. The labels spring back to rest from where they are and close nothing.
+    func testACloseLetGoSlowlySpringsBackAndClosesNothing() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 1142, progress: 0.107, speed: 0.35, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1857, { trace.windowServerAnnounces(at: 1857) }),
+            (1865, { trace.windowServerAnnounces(at: 1865) }),
+            (1883, { trace.windowManagerShows([.names(16)], at: 1883) }),
+        ])
+        trace.wait(until: 2500)
+        assertTrace(trace)
+    }
+
+    /// A close let go 0.21 of the way at 0.6 bar heights a second, faster than a spring back: it closes, the labels
+    /// finishing off the screen, as lee-clip-1400's let go at 0.57 did.
+    func testACloseLetGoAtSixTenthsOfABarASecondCloses() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 402, progress: 0.21, speed: 0.6, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1115, { trace.windowServerAnnounces(at: 1115) }),
+        ])
+        trace.wait(until: 1700)
+        assertTrace(trace)
+    }
+
     /// b2-watch2's swipe 2, up with Mission Control open, which moves no bar: the fingers move past the threshold 19ms
     /// in; WindowManager reports the bar closed 66ms in and announces it 76ms in; the fingers lift 201ms in, 0.33 of
     /// the way; WindowManager reports the names row back 35ms after the lift and announces it 40ms after. The labels

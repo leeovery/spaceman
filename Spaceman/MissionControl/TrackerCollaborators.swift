@@ -72,8 +72,9 @@ enum SwipeState: Equatable {
     /// `direction`: 1 sliding off the screen, -1 sliding on, 0 still; at `velocity` bar heights per
     /// second, positive sliding off.
     case released(time: TimeInterval, retraction: CGFloat, direction: CGFloat, velocity: Double)
-    /// A swipe up begun with Mission Control open, which moves no bar: fingers down while `liftedAt` is nil, else
-    /// lifted then (system uptime), as the trackpad sent it.
+    /// A swipe begun with Mission Control open that moves no bar: one up, which never does, or one not yet moved far
+    /// enough to tell its way, as WindowManager's Accessibility reports the bar closed about 60ms in whichever way it
+    /// goes. Fingers down while `liftedAt` is nil, else lifted then (system uptime), as the trackpad sent it.
     case leavingBar(liftedAt: TimeInterval?)
 
     /// Whether the fingers move the bar, or have just let go of a swipe that did.

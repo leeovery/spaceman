@@ -117,6 +117,9 @@ struct SwipeMotion: Equatable {
         /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows as it starts to
         /// where the swipe was taking it, however fast they lift; nil where the labels follow the reader instead.
         var finish: MotionTiming?
+        /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
+        /// every swipe let go finishes, as far as is known.
+        var springBack: SwipeSpringBack? = nil
     }
 
     /// Opening Mission Control, from closed.
@@ -127,5 +130,19 @@ struct SwipeMotion: Equatable {
     /// The way a swipe goes that started with the bar `start` of its travel off its screen: closing from open.
     func way(startingAt start: CGFloat) -> Way {
         start < 0.5 ? closing : opening
+    }
+}
+
+/// A swipe the host springs back to where it started once the fingers lift: let go slower than `speed` bar heights a
+/// second the way it goes, short of `reach` of the bar's travel; back to rest on `timing` from the lift.
+struct SwipeSpringBack: Equatable {
+    var speed: Double
+    var reach: CGFloat
+    var timing: MotionTiming
+
+    /// Whether a swipe let go `reached` of the travel from where it started, at `speed` bar heights a second the way it
+    /// goes (negative turning back), springs back.
+    func springsBack(reached: CGFloat, speed liftSpeed: Double) -> Bool {
+        liftSpeed < speed && reached < reach
     }
 }
