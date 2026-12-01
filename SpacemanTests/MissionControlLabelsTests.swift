@@ -864,6 +864,49 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertNotEqual(shades[2], shades[1])
     }
 
+    /// Moved up by a retraction, as the fingers hold or move the bar, the labels are lifted by exactly the retraction
+    /// of their travel, between pixels as macOS's names are, not snapped to the nearest one.
+    func testTheLabelsAreLiftedByTheExactFractionalRetraction() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        var label = boxLabel
+        label.travel = 10
+        overlay.render([label], retraction: 0, slide: nil, redrawing: false, held: [])
+        let rest = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame.minY
+        for retraction: CGFloat in [0.03, 0.47, 0.81] {
+            overlay.render([label], retraction: retraction, slide: nil, redrawing: false, held: [])
+            let lifted = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame.minY
+            XCTAssertEqual(rest - lifted, retraction * 10, accuracy: 1e-9, "retraction \(retraction)")
+        }
+    }
+
+    /// A slide leaves the labels at exactly its end's share of the travel, where its keyframes end, not snapped to a
+    /// pixel: they would jump by the difference as the slide is taken off.
+    func testASlideLeavesTheLabelsAtItsExactEnd() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        var label = boxLabel
+        label.travel = 10.3
+        let slide = TimedSlide(timing: DockMotion.close, reference: 50, from: 0, to: 0.5)
+        overlay.render([label], retraction: 0, slide: slide, redrawing: false, held: [])
+        let slider = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.first)
+        XCTAssertEqual(slider.position.y, 5.15, accuracy: 1e-9)
+    }
+
+    /// At rest, a label placed between pixels is drawn on whole ones, so its text stays crisp.
+    func testAtRestTheLabelsSitOnWholePixels() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        let label = MissionControlLabel(
+            name: "Mail", covers: "Desktop 1", maxWidth: 120, colorHex: "E5484D",
+            centre: CGPoint(x: offscreen.minX + 100.3, y: offscreen.minY + 20.3), screen: offscreen, look: nil)
+        overlay.render([label], retraction: 0, slide: nil, redrawing: false, held: [])
+        let frame = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame
+        // Whole device pixels at 1x or 2x: on half points at least.
+        XCTAssertEqual(frame.minX * 2, (frame.minX * 2).rounded(), accuracy: 1e-9)
+        XCTAssertEqual(frame.minY * 2, (frame.minY * 2).rounded(), accuracy: 1e-9)
+    }
+
     /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens on macOS 27
     /// shows late and fades in. Only closing them takes them out.
     func testHidingTheLabelsKeepsTheirWindowsInUntilClosed() {

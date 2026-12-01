@@ -489,9 +489,10 @@ private final class OverlayWindow: NSWindow {
 
     /// Moves the labels up `retraction` of the bar's `travel`, or animates them with `slide`.
     private func lift(travel: CGFloat, retraction: CGFloat, slide: TimedSlide?) {
-        let scale = backingScaleFactor
-        // Window-local y is up: a bar going off the top of the screen moves up.
-        let points = { (retraction: CGFloat) in (retraction * travel * scale).rounded() / scale }
+        // Window-local y is up: a bar going off the top of the screen moves up. Not rounded to whole pixels, as the
+        // labels' resting places are: macOS's names glide between pixels as they move, and rounded, the labels were
+        // filmed stepping up half a point at a time behind them. At rest the lift is 0, a whole pixel.
+        let points = { (retraction: CGFloat) in retraction * travel }
         guard let slide, travel > 0 else {
             stopSlide()
             let y = points(retraction)
