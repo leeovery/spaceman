@@ -25,15 +25,27 @@ extension MissionControlLabels {
         }
     }
 
+    /// How far from rest, in points, the screen may show a bar whose names the pointer enters for the grow to be
+    /// timed as from rest (section 2): an open's spring is that close from about 275ms of its 395ms.
+    static let growRestSlack: CGFloat = 0.5
+
+    /// Whether the screen shows `bar` at rest, for its grow to start or run: no slide replayed, or an open's within
+    /// `growRestSlack` of rest, in its settled tail. A grow entered earlier in the open is unfitted, Accessibility
+    /// switching 184-195ms after the pointer there (section 2), and is left hidden whole.
+    func restsForGrow(_ bar: BarLayout) -> Bool {
+        guard let slide else { return true }
+        let travel = environment.source.geometry.travel(ofBar: bar.frame)
+        return slide.to < slide.from && retraction * travel <= Self.growRestSlack
+    }
+
     /// The pointer entering a bar of names at rest: the host grows it into thumbnails a moment later, replayed from
     /// now where the host's grow is replayed. A hidden grow is hidden from the reading that shows it (`take`).
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
         let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
         pointer = (time, point)
-        guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
-              swipe.state == .idle,
-              let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
+        guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, swipe.state == .idle,
+              let bar = restingLayouts.first(where: { $0.frame.contains(point) }), restsForGrow(bar),
               !environment.source.geometry.showsThumbnails(bar),
               let motion = environment.source.motion.grow?.timing
         else { return }
@@ -43,7 +55,8 @@ extension MissionControlLabels {
 
     /// Replays the bar growing if the pointer is still in the bar, from as early as `growStart` allows: where the
     /// host reports the thumbnails going, or failing that where an earlier expansion showed them, the hovered
-    /// desktop's under the pointer, or all of them in the middle when the pointer is past the names.
+    /// desktop's under the pointer, or all of them in the middle when the pointer is past the names. A grow whose
+    /// start is hidden ends its hide as the replay draws the labels.
     func startGrowIfDue(_ pending: (time: TimeInterval, bar: BarLayout, motion: GrowMotion),
                         reading: BarReading, frameTime: TimeInterval) {
         let bar = pending.bar
@@ -51,13 +64,17 @@ extension MissionControlLabels {
             $0.screen == bar.screen && environment.source.geometry.showsThumbnails($0)
         }
         let known = Self.knownLayout(of: bar.buttons.count, on: bar, in: expandedLayoutsByCount)
+        // Thumbnails reported magnified count as magnifying before that is learned: replayed onto them, a grow hidden
+        // at its start would show every label over pictures without captions.
+        let magnifies = Self.growMagnifies(onto: reported, known: known, by: magnification)
+            || pending.motion.hidden != nil && reported.map(magnification.showsMagnification) == true
         let start = Self.growStart(at: frameTime, frameDuration: clock.frameDuration, entered: pending.time,
-                                   reported: reported != nil, known: known != nil,
-                                   magnifies: Self.growMagnifies(onto: reported, known: known, by: magnification),
+                                   reported: reported != nil, known: known != nil, magnifies: magnifies,
                                    motion: pending.motion)
         guard start != .wait else { return }
         pendingGrow = nil
-        guard start == .start, let point = pointer?.point, bar.frame.contains(point), slide == nil else { return }
+        guard start == .start, let point = pointer?.point, bar.frame.contains(point), restsForGrow(bar) else { return }
+        if let hidden = pending.motion.hidden { hides.cut(to: pending.time + hidden.shown, on: bar.screen) }
         var to: BarLayout
         if let reported {
             to = reported.atRest()
@@ -104,15 +121,19 @@ extension MissionControlLabels {
     /// started later has been filmed reaching the screen a frame late, the captions already moving. Without the
     /// report, a frame later on what is known; with neither, the report is awaited until the thumbnails start
     /// growing. Onto any other bar, whose labels stay on the names until the thumbnails grow, the frame before they
-    /// do: the ride's timing was fitted on magnifying bars only. The grow runs on `motion`.
+    /// do: the ride's timing was fitted on magnifying bars only. The grow runs on `motion`. One whose start is hidden
+    /// is replayed onto thumbnails the host has reported, and that don't magnify, alone: its hide starts at that
+    /// report, and its ride onto magnifying ones is unfitted. Any other is left hidden whole.
     static func growStart(
         at frameTime: TimeInterval, frameDuration: TimeInterval, entered: TimeInterval, reported: Bool, known: Bool,
         magnifies: Bool, motion: GrowMotion
     ) -> GrowStart {
+        let hidden = motion.hidden != nil
         guard magnifies else {
             guard frameTime + frameDuration >= entered + motion.thumbnails.delay else { return .wait }
-            return reported || known ? .start : .giveUp
+            return reported || known && !hidden ? .start : .giveUp
         }
+        if hidden { return .giveUp }
         let rides = entered + motion.captions.delay
         guard frameTime + 2 * frameDuration >= rides else { return .wait }
         if reported { return .start }

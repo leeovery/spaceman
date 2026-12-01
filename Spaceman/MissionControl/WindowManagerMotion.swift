@@ -10,8 +10,9 @@ import Foundation
 /// WindowManager's Spaces Bar on macOS 27, each motion answered from `tools/measure/notes/macos27-bar.md`. Its
 /// Accessibility leads the screen, jumping to each motion's end as it starts, so a motion left to the reader puts
 /// labels over nothing, save those whose end state is the bar gone. The open and the names row's close are replayed, a
-/// close turned back on the open's spring, and the swipe followed on its measured lag and finish; the rest are hidden,
-/// on spans from film, until each is filmed well enough to replay.
+/// close turned back on the open's spring, the grow from its tail, its start hidden, the thumbnails' slide back to the
+/// middle, and the swipe followed on its measured lag and finish; the rest are hidden, on spans from film, until each
+/// is filmed well enough to replay.
 enum WindowManagerMotion {
 
     /// Opening, from the window server's event: the bar drops from 44pt above the screen's top on a critically damped
@@ -25,15 +26,38 @@ enum WindowManagerMotion {
     /// (section 4). 1508 is that report on the window server's clock, within 2ms of it.
     static let close = MotionTiming(delay: 0.019, duration: 0.261, curve: CubicBezier(0.251, 0.010, 0.238, 1.025))
 
-    /// The names growing into thumbnails, hidden from the reading that shows the thumbnails, or that first shows a
-    /// bar already grown, the pointer in the names' band as Mission Control opened. Accessibility switches 27-41ms
-    /// after the pointer enters; at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms
-    /// after, so about 670ms after the switch covers both.
+    /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
+    /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'
+    /// jump. At 16 the names cut out and the hovered caption's ride is unfitted, so the grow is hidden whole, as where
+    /// the pointer's entry isn't known, and the parts of a ride onto a magnifying bar go unused.
+    static let grow = GrowMotion(
+        thumbnails: .perAxis(x: growAcross, y: growDown), captions: .perAxis(x: growAcross, y: growDown),
+        captionsGone: 0, pillGone: 0, rideSpread: 0, jump: growJump,
+        hidden: GrowHide(shown: growShown, span: growSpan))
+    /// The captions' left edge across, from rest: rms 0.60pt, worst 2.78, on 924 of 1189 samples.
+    static let growAcross = MotionTiming(
+        delay: 0.105, duration: 0.544, curve: CubicBezier(0.160, 1.089, 0.493, 0.980))
+    /// The top of the captions' ink down, from 4.5 to 116: rms 0.48pt, worst 1.84, on 986 of 1145 samples.
+    static let growDown = MotionTiming(
+        delay: 0.105, duration: 0.628, curve: CubicBezier(0.143, 1.033, 0.301, 0.992))
+    /// How far up the captions jump in the grow's first frame, 41-55ms after the pointer, from 15.5 to 4.5, before
+    /// they ride down from there.
+    static let growJump: CGFloat = 11
+    /// How long after the pointer enters the names the grow is hidden: in the owner's grows WindowManager starts the
+    /// ride late and stalls it for up to 80ms, so its first 400ms can't be replayed; from 420ms the fits cover 99.1% of
+    /// the captions' frames (437 of 441, thumbs1).
+    static let growShown: TimeInterval = 0.42
+    /// The grow hidden whole from the reading that shows the thumbnails, or that first shows a bar already grown, the
+    /// pointer in the names' band as Mission Control opened. Accessibility switches 27-41ms after the pointer enters;
+    /// at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms after, so about 670ms after
+    /// the switch covers both.
     static let growSpan: TimeInterval = 0.67
-    /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, hidden from the reading
-    /// that shows them centred. Accessibility reports it 23ms after the pointer leaves, and the film settles about
-    /// 690ms after (58ms + 631ms): about 670ms after Accessibility. One slide filmed.
-    static let shiftSpan: TimeInterval = 0.67
+    /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, from the reading that
+    /// shows them centred (section 5). Accessibility reports it 23ms after the pointer leaves the band, and the first
+    /// picture moves 58ms after it, over 631ms, rms 0.44pt and worst 2.5 on 60 of 73 samples: 35ms after Accessibility.
+    /// Fitted on one slide; timed from the pointer leaving, it fits thumbs1's two big slides, of 258 and 417pt, within
+    /// 13.7pt, mostly under 7, against about 11.5pt of plate margin.
+    static let shift = MotionTiming(delay: 0.035, duration: 0.631, curve: CubicBezier(0.358, 0.967, 0.159, 0.994))
     /// A desktop added or removed, hidden from the reading that shows it: unfilmed on 27 (E), so a guess, the Dock's
     /// longest such glide, its add's second.
     static let desktopsSpan: TimeInterval = 1
@@ -42,8 +66,8 @@ enum WindowManagerMotion {
         open: .replay(open), close: .replay(close), closeExpanded: .follow(closeExpandedFollowed),
         clickClose: .follow(clickFollowed), choose: .follow(clickFollowed),
         reverse: .replay(open),
-        shift: .hide(for: shiftSpan, "Accessibility reports the thumbnails centred before they slide back"),
-        grow: .hide(for: growSpan, "Accessibility reports the thumbnails in one step before the names move"),
+        shift: .replay(shift),
+        grow: .replay(grow),
         add: .hide(for: desktopsSpan, desktopsHidden), remove: .hide(for: desktopsSpan, desktopsHidden),
         makeRoom: .follow(dragFollowed), zoom: .follow(clickFollowed), dropSettle: .follow(dragFollowed))
 

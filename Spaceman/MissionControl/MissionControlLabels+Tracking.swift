@@ -266,10 +266,8 @@ extension MissionControlLabels {
             + (running.predicted == nil ? 0 : Self.growAnswerLimit) {
             reflow = nil
         }
-        if slide != nil {
-            grow = nil
-            pendingGrow = nil
-        }
+        if let running = grow, !restsForGrow(running.from) { grow = nil }
+        if let pending = pendingGrow, !restsForGrow(pending.bar) { pendingGrow = nil }
 
         let layouts = reading.layouts
         if let running = zoom {

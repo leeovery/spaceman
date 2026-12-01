@@ -47,18 +47,20 @@ final class BarMotionTests: XCTestCase {
 
     /// WindowManager replays its open and its names row's close as filmed: the open on a critically damped spring, ω
     /// 24/s, released 10ms after 1508; the close on the five closes' pooled curve; a close turned back on the open's
-    /// spring. Its grow, shift and desktops added and removed are hidden, on spans from film or, for the desktops, a
-    /// stated guess; the thumbnails' close and every click and drag are followed, with why.
-    func testWindowManagerReplaysItsOpenNamesCloseAndReverseHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
+    /// spring; the thumbnails' slide back to the middle at 15 as section 5 has it, 35ms after Accessibility reports
+    /// them centred, over 631ms. Its desktops added and removed are hidden, on a stated guess, and its grow's start;
+    /// the thumbnails' close and every click and drag are followed, with why.
+    func testWindowManagerReplaysItsOpenNamesCloseReverseAndShiftHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
         XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.010)))
         XCTAssertEqual(motion.close, .replay(timing(0.019, 0.261, 0.251, 0.010, 0.238, 1.025)))
         XCTAssertEqual(motion.reverse, motion.open)
+        XCTAssertEqual(motion.shift, .replay(timing(0.035, 0.631, 0.358, 0.967, 0.159, 0.994)))
         var spans: [BarMotion.Kind: TimeInterval] = [:]
         for kind in BarMotion.Kind.allCases {
             if case .hide(let span, _)? = answer(kind, in: motion) { spans[kind] = span }
         }
-        XCTAssertEqual(spans, [.grow: 0.67, .shift: 0.67, .add: 1, .remove: 1])
+        XCTAssertEqual(spans, [.add: 1, .remove: 1])
         let followed: [BarMotion.Kind] = [
             .closeExpanded, .clickClose, .choose, .makeRoom, .zoom, .dropSettle,
         ]
@@ -66,6 +68,22 @@ final class BarMotionTests: XCTestCase {
             guard case .follow(let why)? = answer(kind, in: motion) else { return XCTFail("\(kind) isn't followed") }
             XCTAssertFalse(why.isEmpty, "\(kind)")
         }
+    }
+
+    /// WindowManager's grow at 15 is replayed from the pointer reaching the names on the captions' fits (section 2):
+    /// across, 105ms on, over 544ms, on (0.160, 1.089, 0.493, 0.980); down from their 11pt jump up, 105ms on, over
+    /// 628ms, on (0.143, 1.033, 0.301, 0.992). Its start is hidden until 420ms after the pointer, from the reading that
+    /// reports the thumbnails; where it isn't replayed, for 670ms from that reading, as the whole grow was before.
+    func testWindowManagerReplaysTheGrowsTailOnTheCaptionsFitsItsStartHidden() throws {
+        let grow = try XCTUnwrap(SpacesBarHost.windowManager.fakeSource().motion.grow?.timing)
+        let ride = MoveTiming.perAxis(
+            x: timing(0.105, 0.544, 0.160, 1.089, 0.493, 0.980), y: timing(0.105, 0.628, 0.143, 1.033, 0.301, 0.992))
+        XCTAssertEqual(grow.thumbnails, ride)
+        XCTAssertEqual(grow.captions, ride)
+        XCTAssertEqual(grow.jump, 11)
+        XCTAssertEqual(grow.hidden, GrowHide(shown: 0.42, span: 0.67))
+        XCTAssertNil(BarSource.dock().motion.grow?.timing?.hidden, "the Dock's grow is replayed whole")
+        XCTAssertEqual(BarSource.dock().motion.grow?.timing?.jump, 0)
     }
 
     /// The Dock's bar follows the fingers as they go and finishes a swipe as it reports, which the labels follow:

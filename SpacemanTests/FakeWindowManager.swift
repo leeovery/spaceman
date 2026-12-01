@@ -189,9 +189,22 @@ final class FakeWindowManagerAccessibility: FakeHostAccessibility {
 
     private var elements: [Part: AXUIElement] = [:]
     private var parts: [pid_t: Part] = [:]
+    /// The processes of elements WindowManager has made afresh since, which answer nothing.
+    private var remade: Set<pid_t> = []
 
     init() {
         _ = element(.app)
+    }
+
+    /// WindowManager making `display`'s buttons afresh, as it may as the names grow into thumbnails (R70, unknown):
+    /// the elements read before answer nothing from then on.
+    func remakesButtons(on display: CGDirectDisplayID) {
+        for (part, element) in elements {
+            guard case .button(display, _) = part else { continue }
+            var pid: pid_t = 0
+            if AXUIElementGetPid(element, &pid) == .success { remade.insert(pid) }
+            elements[part] = nil
+        }
     }
 
     /// The place among the bars shown of the bar whose element is `bar`, if it is shown, asking nothing of the host.
@@ -265,15 +278,18 @@ final class FakeWindowManagerAccessibility: FakeHostAccessibility {
             return nil
         }
         guard calls.call(waitingUpTo: part == .app ? HostCalls.appTimeout : HostCalls.defaultTimeout),
-              isShown(part)
+              isShown(part), !remade.contains(pid(of: element))
         else { return nil }
         return part
     }
 
     private func part(of element: AXUIElement) -> Part? {
+        parts[pid(of: element)]
+    }
+
+    private func pid(of element: AXUIElement) -> pid_t {
         var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success else { return nil }
-        return parts[pid]
+        return AXUIElementGetPid(element, &pid) == .success ? pid : 0
     }
 
     private func isShown(_ part: Part) -> Bool {
@@ -311,7 +327,7 @@ final class FakeWindowManagerAccessibility: FakeHostAccessibility {
     /// The element of `part`, the same each time.
     private func element(_ part: Part) -> AXUIElement {
         if let made = elements[part] { return made }
-        let pid = part == .app ? Self.pid : pid_t(92_000 + elements.count)
+        let pid = part == .app ? Self.pid : pid_t(92_000 + parts.count)
         let made = AXUIElementCreateApplication(pid)
         elements[part] = made
         parts[pid] = part

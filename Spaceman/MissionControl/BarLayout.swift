@@ -119,6 +119,11 @@ struct BarLayout {
         barFrame.isWithin(0.5, of: frame)
     }
 
+    /// Whether the bar, now at `barFrame`, is another size than it was measured at, by more than half a point.
+    func isReshaped(now barFrame: CGRect) -> Bool {
+        abs(barFrame.width - frame.width) > 0.5 || abs(barFrame.height - frame.height) > 0.5
+    }
+
     /// Whether the bar, now at `barFrame` and at `previous` a reading before, has come to rest away from where
     /// it was measured, as when measured still landing: then it is measured again.
     func restsOffItsPlace(now barFrame: CGRect, before previous: CGRect?) -> Bool {

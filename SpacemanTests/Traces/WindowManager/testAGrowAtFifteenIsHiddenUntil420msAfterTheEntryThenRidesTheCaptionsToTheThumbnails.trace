@@ -139,24 +139,24 @@
     drawn 101 634.50,20.50 102 726.46,20.50 103 818.43,20.50 104 910.39,20.50 105 1002.36,20.50 106 1094.32,20.50
       107 1186.29,20.50 108 1278.25,20.50 109 1370.21,20.50 110 1462.18,20.50 111 1554.14,20.50 112 1646.11,20.50
       113 1738.07,20.50 114 1830.04,20.50 115 1922.00,20.50
-0.5000 pointer to 600,15
 0.5000 frame: request, render r0.0000, same labels, on this desktop only
 0.5030 poll
 0.5167 frame: request remeasure, latest waits 4ms, render r0.0000, same labels
-0.5280 window manager shows 15 thumbnails 456 off their rest in 0.00,0.00 2560.00x146.00
-0.5333 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.5500 frame: request remeasure, following the thumbnails of display 1's 15
-  render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
 0.5530 poll
-0.5667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.5833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.6000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 pointer to 1280,15
+0.6000 frame: request remeasure, render r0.0000, same labels
 0.6030 poll
-0.6167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.6333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.6500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.6167 frame: request remeasure, window manager measures, render r0.0000, same labels
+0.6333 frame: request remeasure, render r0.0000, same labels
+0.6410 window manager shows 15 thumbnails in 0.00,0.00 2560.00x146.00
+0.6500 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 0.6530 poll
-0.6667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.6667 frame: request remeasure, following the thumbnails of display 1's 15
+  render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 0.6833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 0.7000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 0.7030 poll
@@ -184,106 +184,133 @@
 0.9833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 1.0000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 1.0030 poll
-1.0167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.0333 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.0500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.0530 poll
-1.0667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.0833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1030 poll
-1.1167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1530 poll
-1.1667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1833 frame: request remeasure
+1.0167 frame: request remeasure
   render r0.0000:
-    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 599.25,119.47 max 158.00 bar 146.00 colour E5484D
-    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 761.25,119.47 max 157.50 bar 146.00 colour 3E63DD
-    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 922.75,119.47 max 157.50 bar 146.00 colour 30A46C
-    104 "Desktop 4" on 0,0 2560x1440 at 1084.75,119.47 max 157.50 bar 146.00 colour none
-    105 "Desktop 5" on 0,0 2560x1440 at 1246.25,119.47 max 157.50 bar 146.00 colour none
-    106 "Desktop 6" on 0,0 2560x1440 at 1408.25,119.47 max 157.50 bar 146.00 colour none
-    107 "Desktop 7" on 0,0 2560x1440 at 1569.75,119.47 max 157.50 bar 146.00 colour none
-    108 "Desktop 8" on 0,0 2560x1440 at 1731.75,119.47 max 158.00 bar 146.00 colour none
-    109 "Desktop 9" on 0,0 2560x1440 at 1893.75,119.47 max 157.50 bar 146.00 colour none
-    110 "Desktop 10" on 0,0 2560x1440 at 2055.25,119.47 max 157.50 bar 146.00 colour none
-    111 "Desktop 11" on 0,0 2560x1440 at 2217.25,119.47 max 157.50 bar 146.00 colour none
-    112 "Desktop 12" on 0,0 2560x1440 at 2378.75,119.47 max 157.50 bar 146.00 colour none
-    113 "Desktop 13" on 0,0 2560x1440 at 2540.75,119.47 max 157.50 bar 146.00 colour none
-    114 "Desktop 14" on 0,0 2560x1440 at 2702.25,119.47 max 157.50 bar 146.00 colour none
-    115 "Desktop 15" on 0,0 2560x1440 at 2864.25,119.47 max 158.00 bar 146.00 colour none
-    drawn 101 599.25,119.47 102 761.25,119.47 103 922.75,119.47 104 1084.75,119.47 105 1246.25,119.47
-      106 1408.25,119.47 107 1569.75,119.47 108 1731.75,119.47 109 1893.75,119.47 110 2055.25,119.47
-      111 2217.25,119.47 112 2378.75,119.47 113 2540.75,119.47 114 2702.25,119.47 115 2864.25,119.47
-1.2000 frame: request remeasure, render r0.0000, same labels
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 143.25,119.47 max 158.00 bar 146.00 colour E5484D
+      move 491.25,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 305.25,119.47 max 157.50 bar 146.00 colour 3E63DD
+      move 421.21,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 466.75,119.47 max 157.50 bar 146.00 colour 30A46C
+      move 351.68,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    104 "Desktop 4" on 0,0 2560x1440 at 628.75,119.47 max 157.50 bar 146.00 colour none
+      move 281.64,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    105 "Desktop 5" on 0,0 2560x1440 at 790.25,119.47 max 157.50 bar 146.00 colour none
+      move 212.11,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    106 "Desktop 6" on 0,0 2560x1440 at 952.25,119.47 max 157.50 bar 146.00 colour none
+      move 142.07,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    107 "Desktop 7" on 0,0 2560x1440 at 1113.75,119.47 max 157.50 bar 146.00 colour none
+      move 72.54,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    108 "Desktop 8" on 0,0 2560x1440 at 1275.75,119.47 max 158.00 bar 146.00 colour none
+      move 2.50,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    109 "Desktop 9" on 0,0 2560x1440 at 1437.75,119.47 max 157.50 bar 146.00 colour none
+      move -67.54,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    110 "Desktop 10" on 0,0 2560x1440 at 1599.25,119.47 max 157.50 bar 146.00 colour none
+      move -137.07,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    111 "Desktop 11" on 0,0 2560x1440 at 1761.25,119.47 max 157.50 bar 146.00 colour none
+      move -207.11,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    112 "Desktop 12" on 0,0 2560x1440 at 1922.75,119.47 max 157.50 bar 146.00 colour none
+      move -276.64,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    113 "Desktop 13" on 0,0 2560x1440 at 2084.75,119.47 max 157.50 bar 146.00 colour none
+      move -346.68,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    114 "Desktop 14" on 0,0 2560x1440 at 2246.25,119.47 max 157.50 bar 146.00 colour none
+      move -416.21,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    115 "Desktop 15" on 0,0 2560x1440 at 2408.25,119.47 max 158.00 bar 146.00 colour none
+      move -486.25,-109.97 at 0.5917 x[0.105+0.544 c0.160,1.089,0.493,0.980] y[0.105+0.628 c0.143,1.033,0.301,0.992]
+    drawn 101 150.67,117.41 102 311.61,117.41 103 472.06,117.41 104 633.01,117.41 105 793.46,117.41
+      106 954.40,117.41 107 1114.85,117.41 108 1275.79,117.41 109 1436.73,117.41 110 1597.18,117.41
+      111 1758.12,117.41 112 1918.57,117.41 113 2079.51,117.41 114 2239.96,117.41 115 2400.90,117.41
+1.0333 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 149.05,117.80 102 310.22,117.80 103 470.90,117.80 104 632.08,117.80 105 792.76,117.80
+      106 953.93,117.80 107 1114.61,117.80 108 1275.78,117.80 109 1436.95,117.80 110 1597.63,117.80
+      111 1758.80,117.80 112 1919.48,117.80 113 2080.66,117.80 114 2241.33,117.80 115 2402.51,117.80
+1.0500 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 147.82,118.13 102 309.17,118.13 103 470.02,118.13 104 631.37,118.13 105 792.22,118.13
+      106 953.57,118.13 107 1114.42,118.13 108 1275.77,118.13 109 1437.12,118.13 110 1597.97,118.13
+      111 1759.32,118.13 112 1920.18,118.13 113 2081.52,118.13 114 2242.38,118.13 115 2403.73,118.13
+1.0530 poll
+1.0667 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 146.90,118.39 102 308.38,118.39 103 469.36,118.39 104 630.84,118.39 105 791.83,118.39
+      106 953.31,118.39 107 1114.29,118.39 108 1275.77,118.39 109 1437.25,118.39 110 1598.23,118.39
+      111 1759.71,118.39 112 1920.69,118.39 113 2082.17,118.39 114 2243.16,118.39 115 2404.64,118.39
+1.0833 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 146.23,118.60 102 307.80,118.60 103 468.88,118.60 104 630.46,118.60 105 791.54,118.60
+      106 953.11,118.60 107 1114.19,118.60 108 1275.77,118.60 109 1437.34,118.60 110 1598.42,118.60
+      111 1759.99,118.60 112 1921.07,118.60 113 2082.65,118.60 114 2243.73,118.60 115 2405.30,118.60
+1.1000 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 145.74,118.77 102 307.39,118.77 103 468.53,118.77 104 630.18,118.77 105 791.33,118.77
+      106 952.97,118.77 107 1114.12,118.77 108 1275.76,118.77 109 1437.41,118.77 110 1598.55,118.77
+      111 1760.20,118.77 112 1921.35,118.77 113 2082.99,118.77 114 2244.14,118.77 115 2405.78,118.77
+1.1030 poll
+1.1167 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 145.38,118.91 102 307.08,118.91 103 468.28,118.91 104 629.97,118.91 105 791.17,118.91
+      106 952.87,118.91 107 1114.06,118.91 108 1275.76,118.91 109 1437.46,118.91 110 1598.65,118.91
+      111 1760.35,118.91 112 1921.55,118.91 113 2083.24,118.91 114 2244.44,118.91 115 2406.14,118.91
+1.1333 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 145.11,119.02 102 306.84,119.02 103 468.08,119.02 104 629.81,119.02 105 791.05,119.02
+      106 952.79,119.02 107 1114.02,119.02 108 1275.76,119.02 109 1437.49,119.02 110 1598.73,119.02
+      111 1760.47,119.02 112 1921.70,119.02 113 2083.44,119.02 114 2244.68,119.02 115 2406.41,119.02
+1.1500 frame: request remeasure, window manager measures
+  render r0.0000, same labels:
+    drawn 101 144.86,119.11 102 306.63,119.11 103 467.91,119.11 104 629.68,119.11 105 790.95,119.11
+      106 952.72,119.11 107 1113.99,119.11 108 1275.76,119.11 109 1437.53,119.11 110 1598.80,119.11
+      111 1760.57,119.11 112 1921.84,119.11 113 2083.61,119.11 114 2244.88,119.11 115 2406.65,119.11
+1.1530 poll
+1.1667 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 144.62,119.18 102 306.42,119.18 103 467.73,119.18 104 629.53,119.18 105 790.84,119.18
+      106 952.65,119.18 107 1113.95,119.18 108 1275.76,119.18 109 1437.56,119.18 110 1598.87,119.18
+      111 1760.67,119.18 112 1921.98,119.18 113 2083.78,119.18 114 2245.09,119.18 115 2406.90,119.18
+1.1833 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 144.33,119.23 102 306.18,119.23 103 467.52,119.23 104 629.37,119.23 105 790.72,119.23
+      106 952.56,119.23 107 1113.91,119.23 108 1275.76,119.23 109 1437.60,119.23 110 1598.95,119.23
+      111 1760.79,119.23 112 1922.14,119.23 113 2083.99,119.23 114 2245.33,119.23 115 2407.18,119.23
+1.2000 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.97,119.27 102 305.86,119.27 103 467.26,119.27 104 629.16,119.27 105 790.56,119.27
+      106 952.46,119.27 107 1113.86,119.27 108 1275.75,119.27 109 1437.65,119.27 110 1599.05,119.27
+      111 1760.95,119.27 112 1922.35,119.27 113 2084.24,119.27 114 2245.64,119.27 115 2407.54,119.27
 1.2030 poll
-1.2167 frame: request remeasure, render r0.0000, same labels
-1.2333 frame: request remeasure, render r0.0000, same labels
-1.2500 frame: request remeasure, render r0.0000, same labels
+1.2167 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.50,119.31 102 305.46,119.31 103 466.93,119.31 104 628.89,119.31 105 790.36,119.31
+      106 952.32,119.31 107 1113.79,119.31 108 1275.75,119.31 109 1437.72,119.31 110 1599.18,119.31
+      111 1761.15,119.31 112 1922.61,119.31 113 2084.58,119.31 114 2246.04,119.31 115 2408.01,119.31
+1.2333 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.25,119.34 102 305.25,119.34 103 466.75,119.34 104 628.75,119.34 105 790.25,119.34
+      106 952.25,119.34 107 1113.75,119.34 108 1275.75,119.34 109 1437.75,119.34 110 1599.25,119.34
+      111 1761.25,119.34 112 1922.75,119.34 113 2084.75,119.34 114 2246.25,119.34 115 2408.25,119.34
+1.2500 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.25,119.37 102 305.25,119.37 103 466.75,119.37 104 628.75,119.37 105 790.25,119.37
+      106 952.25,119.37 107 1113.75,119.37 108 1275.75,119.37 109 1437.75,119.37 110 1599.25,119.37
+      111 1761.25,119.37 112 1922.75,119.37 113 2084.75,119.37 114 2246.25,119.37 115 2408.25,119.37
 1.2530 poll
-1.2667 frame: request remeasure, render r0.0000, same labels
-1.2833 frame: request remeasure, render r0.0000, same labels
-1.3000 pointer to 600,300
-1.3000 frame: request remeasure, render r0.0000, same labels
+1.2667 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.25,119.39 102 305.25,119.39 103 466.75,119.39 104 628.75,119.39 105 790.25,119.39
+      106 952.25,119.39 107 1113.75,119.39 108 1275.75,119.39 109 1437.75,119.39 110 1599.25,119.39
+      111 1761.25,119.39 112 1922.75,119.39 113 2084.75,119.39 114 2246.25,119.39 115 2408.25,119.39
+1.2833 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.25,119.42 102 305.25,119.42 103 466.75,119.42 104 628.75,119.42 105 790.25,119.42
+      106 952.25,119.42 107 1113.75,119.42 108 1275.75,119.42 109 1437.75,119.42 110 1599.25,119.42
+      111 1761.25,119.42 112 1922.75,119.42 113 2084.75,119.42 114 2246.25,119.42 115 2408.25,119.42
+1.3000 frame: request remeasure
+  render r0.0000, same labels:
+    drawn 101 143.25,119.45 102 305.25,119.45 103 466.75,119.45 104 628.75,119.45 105 790.25,119.45
+      106 952.25,119.45 107 1113.75,119.45 108 1275.75,119.45 109 1437.75,119.45 110 1599.25,119.45
+      111 1761.25,119.45 112 1922.75,119.45 113 2084.75,119.45 114 2246.25,119.45 115 2408.25,119.45
 1.3030 poll
-1.3167 frame: request remeasure, render r0.0000, same labels
-1.3230 window manager shows 15 thumbnails in 0.00,0.00 2560.00x146.00
-1.3333 frame: request remeasure, window manager follows the thumbnails
-  render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.3500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.3530 poll
-1.3667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.3833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4030 poll
-1.4167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4530 poll
-1.4667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.4833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5030 poll
-1.5167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5333 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5530 poll
-1.5667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.5833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6030 poll
-1.6167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6530 poll
-1.6667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.6833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7030 poll
-1.7167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7530 poll
-1.7667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.7833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8030 poll
-1.8167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8530 poll
-1.8667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.8833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9030 poll
-1.9167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9530 poll
-1.9667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.9833 frame: request remeasure
+1.3167 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 143.25,119.47 max 158.00 bar 146.00 colour E5484D
     102 "Code" over "Desktop 2" on 0,0 2560x1440 at 305.25,119.47 max 157.50 bar 146.00 colour 3E63DD
@@ -303,11 +330,16 @@
     drawn 101 143.25,119.47 102 305.25,119.47 103 466.75,119.47 104 628.75,119.47 105 790.25,119.47
       106 952.25,119.47 107 1113.75,119.47 108 1275.75,119.47 109 1437.75,119.47 110 1599.25,119.47
       111 1761.25,119.47 112 1922.75,119.47 113 2084.75,119.47 114 2246.25,119.47 115 2408.25,119.47
-2.0000 frame: request remeasure, render r0.0000, same labels
-2.0030 poll
-2.0167 frame: request remeasure, render r0.0000, same labels
-2.0333 frame: request remeasure, window manager measures, render r0.0000, same labels
-2.0500 frame: request remeasure, render r0.0000, same labels
-2.0530 poll
-2.0667 frame: request remeasure, render r0.0000, same labels
-2.0833 frame: request remeasure, render r0.0000, same labels
+1.3333 frame: request remeasure, render r0.0000, same labels
+1.3500 frame: request remeasure, render r0.0000, same labels
+1.3530 poll
+1.3667 frame: request remeasure, render r0.0000, same labels
+1.3833 frame: request remeasure, render r0.0000, same labels
+1.4000 frame: request remeasure, render r0.0000, same labels
+1.4030 poll
+1.4167 frame: request remeasure, render r0.0000, same labels
+1.4333 frame: request remeasure, render r0.0000, same labels
+1.4500 frame: request remeasure, render r0.0000, same labels
+1.4530 poll
+1.4667 frame: request remeasure, render r0.0000, same labels
+1.4833 frame: request remeasure, render r0.0000, same labels

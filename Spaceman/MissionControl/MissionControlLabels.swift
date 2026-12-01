@@ -114,7 +114,7 @@ final class MissionControlLabels {
     /// The layouts last drawn, as the reader last reported them, to notice the hover-expanded thumbnails sliding
     /// sideways.
     var shownLayouts: [BarLayout] = []
-    /// The first bar's thumbnails sliding sideways, which the host reports only the end of.
+    /// A bar's thumbnails sliding sideways on its screen, which the host reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
     /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
     /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.

@@ -39,14 +39,14 @@ struct RowNormaliser {
 
 /// Reads the Spaces Bars through Accessibility, a read at a time, for a reader that keeps it on its queue: it measures
 /// every bar its host finds, with its thumbnails and captions, when there is none yet, one changed, or a measure is
-/// due, and in between follows them in a few calls: the first bar's frame, its thumbnails sliding together, and the
-/// thumbnails of bars that magnify as they resize. What it measured is the session's: a read of another session
+/// due, and in between follows them in a few calls: the first bar's frame, each bar's thumbnails sliding together, and
+/// the thumbnails of bars that magnify as they resize. What it measured is the session's: a read of another session
 /// starts afresh.
 struct BarFollower {
 
     /// What a read did beyond following the bars as measured.
     enum Change {
-        /// Moved the first bar's layout `dx` across, its thumbnails having slid together.
+        /// Moved a bar's layout `dx` across, its thumbnails having slid together.
         case shifted(dx: CGFloat)
         /// Moved the captions of thumbnails followed as they resized or slid.
         case followedThumbnails
@@ -105,30 +105,22 @@ struct BarFollower {
             followedBarFrames = [:]
         }
 
-        // Follow the bars measured already: the first bar's frame, and every thumbnail of a bar whose
-        // thumbnails resize under the pointer, or else the first bar's first thumbnail to notice a shift, told by its
-        // raw position against the raw one measured, never against a rect made from it.
+        // Follow the bars measured already: the first bar's frame, every thumbnail of each bar whose thumbnails resize
+        // under the pointer, and the first thumbnail of each bar not followed so, to notice it shift.
         if let layout = layouts.first, let bar = layout.bar, let barFrame = ax.frame(of: bar) {
-            let reshaped = abs(barFrame.width - layout.frame.width) > 0.5
-                || abs(barFrame.height - layout.frame.height) > 0.5
-            var shifted = false
-            if !follows(layout), let button = layout.firstButton,
-               let measuredX = layout.firstButtonX, let buttonX = ax.position(of: button)?.x {
-                shifted = abs(buttonX - measuredX) > 0.5
+            let reshaped = layout.isReshaped(now: barFrame)
+            let slid = slide(of: follows, firstBarFrame: barFrame)
+            if !reshaped, let slid, case .together(let dx) = slid.slide {
                 // The thumbnails sliding together, as the host moves them back to the middle: move the
                 // layout with them rather than measure it all again, which takes many calls to a host
                 // slow to answer as it starts the slide, as the Dock is.
-                let dx = buttonX - measuredX
-                if shifted, !reshaped, let last = layout.lastButton, let lastX = layout.lastButtonX,
-                   let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5 {
-                    layouts[0] = layout.offsetBy(dx: dx)
-                    layoutsVersion += 1
-                    lastMeasured = now
-                    return (reading(session, at: now, barFrame: barFrame), .shifted(dx: dx))
-                }
+                layouts[slid.index] = layouts[slid.index].offsetBy(dx: dx)
+                layoutsVersion += 1
+                lastMeasured = now
+                return (reading(session, at: now, barFrame: barFrame), .shifted(dx: dx))
             }
             let due = force || remeasure && now - lastMeasured >= measureInterval
-            if !reshaped, !shifted, !due, let moved = followThumbnails(follows, firstBarFrame: barFrame) {
+            if !reshaped, slid == nil, !due, let moved = followThumbnails(follows, firstBarFrame: barFrame) {
                 return (reading(session, at: now, barFrame: barFrame), moved ? .followedThumbnails : nil)
             }
         }
@@ -143,6 +135,44 @@ struct BarFollower {
     private func reading(_ session: Int, at now: TimeInterval, barFrame: CGRect?) -> BarReading {
         BarReading(session: session, time: now, layouts: layouts, layoutsVersion: layoutsVersion, barFrame: barFrame,
                    mismatch: mismatch, selected: selected())
+    }
+
+    /// How a bar's first thumbnail has moved since the bar was measured.
+    private enum Slide {
+        /// Slid `dx` across with its last, the bar the size it was measured at.
+        case together(dx: CGFloat)
+        /// Moved otherwise: the bar is measured again.
+        case apart
+    }
+
+    /// The first of the bars not followed one by one, as `follows` picks them, whose first thumbnail has moved since
+    /// it was measured, by its place among the bars, and how; nil where none has. The first bar's frame is
+    /// `firstBarFrame`; another's is read only once its first thumbnail has moved. Each bar is told by itself: with
+    /// two displays, the first bar listed may be the other display's.
+    private func slide(of follows: (BarLayout) -> Bool, firstBarFrame: CGRect) -> (index: Int, slide: Slide)? {
+        for index in layouts.indices where !follows(layouts[index]) {
+            if let slide = slide(ofBarAt: index, barFrame: index == 0 ? firstBarFrame : nil) { return (index, slide) }
+        }
+        return nil
+    }
+
+    /// How the first thumbnail of the bar at `index` has moved since it was measured, nil where it hasn't: told by its
+    /// raw position against the raw one measured, never against a rect made from it, and by its last thumbnail's, on
+    /// the bar at `barFrame`, or as read where nil. A desktop added or removed slides the others too, so the bar's
+    /// thumbnails are counted before it is taken for a slide. A first thumbnail that no longer answers, as where the
+    /// host makes its buttons afresh, has moved apart: the bar is measured again, once, for the new ones.
+    private func slide(ofBarAt index: Int, barFrame: CGRect?) -> Slide? {
+        let layout = layouts[index]
+        guard let button = layout.firstButton, let measuredX = layout.firstButtonX else { return nil }
+        guard let buttonX = ax.position(of: button)?.x else { return .apart }
+        guard abs(buttonX - measuredX) > 0.5 else { return nil }
+        let dx = buttonX - measuredX
+        guard let barFrame = barFrame ?? layout.bar.flatMap(ax.frame(of:)), !layout.isReshaped(now: barFrame),
+              let last = layout.lastButton, let lastX = layout.lastButtonX,
+              let lastNow = ax.position(of: last)?.x, abs((lastNow - lastX) - dx) <= 0.5,
+              layout.list.flatMap(ax.childCount(of:)) == layout.buttons.count
+        else { return .apart }
+        return .together(dx: dx)
     }
 
     /// Re-reads the thumbnails of each bar followed as they resize or slide under the pointer: a call for

@@ -991,27 +991,73 @@ final class WindowManagerTraceTests: XCTestCase {
 
     // MARK: The thumbnails
 
-    /// At 15 the pointer enters the names at x 1280, and WindowManager reports the thumbnails 41ms later, as in r1's
-    /// grow there: the labels stay on the names until that reading, are drawn empty for 670ms from it, then under
-    /// every thumbnail.
-    func testAGrowAtFifteenIsHiddenFromTheReadingThatShowsTheThumbnails() {
+    /// Each frame `trace` rendered, its time in ms from the trace's start as it reaches the screen, with where it drew
+    /// each label, by key; none for a frame that hid the windows.
+    private func drawnPlaces(_ trace: WindowManagerTraceHarness) -> [(ms: Double, places: [String: CGPoint])] {
+        trace.drawnByFrame.compactMap { frame in
+            let words = frame.split(separator: " ").map(String.init).filter { $0 != "drawn" }
+            guard let time = words.first.flatMap(Double.init), !words.contains("hide") else { return nil }
+            var places: [String: CGPoint] = [:]
+            for key in stride(from: 1, to: words.count - 1, by: 2) {
+                let xy = words[key + 1].split(separator: ",").compactMap { Double($0) }
+                places[words[key]] = CGPoint(x: xy[0], y: xy[1])
+            }
+            return ((time - trace.start) * 1000, places)
+        }
+    }
+
+    /// At 15 the pointer enters the names at x 1280, Mission Control at rest, and WindowManager reports the thumbnails
+    /// 41ms later, as in r1's grow there. The labels stay on the names until that reading and are drawn empty from it
+    /// until 420ms after the pointer entered. Then they show where section 2's fits have the captions then, timed from
+    /// the pointer: across, 105ms on, over 544ms, on (0.160, 1.089, 0.493, 0.980); down from 11pt above the names,
+    /// where the captions jump, 105ms on, over 628ms, on (0.143, 1.033, 0.301, 0.992); half a frame early, as every
+    /// replay's frames are. They ride the rest of the way under every thumbnail, never faded.
+    func testAGrowAtFifteenIsHiddenUntil420msAfterTheEntryThenRidesTheCaptionsToTheThumbnails() throws {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
-        trace.movePointer(to: intoTheNames(at: 1280), at: 500)
-        trace.windowManagerShows([.thumbnails(15)], at: 541)
-        trace.wait(until: 1300)
+        trace.movePointer(to: intoTheNames(at: 1280), at: 600)
+        trace.windowManagerShows([.thumbnails(15)], at: 641)
+        trace.wait(until: 1500)
+
+        let frames = drawnPlaces(trace)
+        let names = try XCTUnwrap(frames.last { $0.ms < 600 }?.places)
+        let grown = try XCTUnwrap(frames.last?.places)
+        XCTAssertEqual(names.count, 15)
+        XCTAssertEqual(Set(grown.keys), Set(names.keys))
+        let hidden = frames.filter { $0.ms > 660 && $0.places.isEmpty }
+        let shown = try XCTUnwrap(frames.first { $0.ms > 660 && !$0.places.isEmpty })
+        XCTAssertGreaterThan(hidden.count, 20)
+        XCTAssertTrue(hidden.allSatisfy { $0.ms < 1020 }, "drawn empty only until 420ms after the entry")
+        XCTAssertEqual(shown.ms, 1020, accuracy: 1000.0 / 60, "drawn again at 420ms after the entry")
+        XCTAssertGreaterThanOrEqual(shown.ms, 1020)
+
+        let across = MotionTiming(delay: 0.105, duration: 0.544, curve: CubicBezier(0.160, 1.089, 0.493, 0.980))
+        let down = MotionTiming(delay: 0.105, duration: 0.628, curve: CubicBezier(0.143, 1.033, 0.301, 0.992))
+        let ridden = (shown.ms + 1000.0 / 120 - 600) / 1000
+        let leftAcross = 1 - across.progress(at: ridden, from: 0), leftDown = 1 - down.progress(at: ridden, from: 0)
+        XCTAssertGreaterThan(leftDown, 0.01, "still riding")
+        for (key, end) in grown {
+            let start = try XCTUnwrap(names[key])
+            let place = try XCTUnwrap(shown.places[key])
+            XCTAssertEqual(place.x, end.x + (start.x - end.x) * leftAcross, accuracy: 0.01, key)
+            XCTAssertEqual(place.y, end.y + (start.y - 11 - end.y) * leftDown, accuracy: 0.01, key)
+        }
+        let riding = frames.filter { $0.ms >= shown.ms && $0.ms < 600 + 733 }
+        XCTAssertTrue(riding.allSatisfy { $0.places.count == 15 }, "every label rides, none cut")
+        XCTAssertTrue(frames.filter { $0.ms >= 600 + 733 + 1000.0 / 60 }.allSatisfy { $0.places == grown })
         assertTrace(trace)
     }
 
     /// Mission Control opened with the pointer already in the names' band, at the screen's top, as a hot corner or
-    /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, so the grow is
-    /// hidden from that reading, for 670ms, and the labels wait for the captions to ride down under the thumbnails
-    /// (invented: the open of a bar grown at once is unfilmed).
+    /// Ctrl+Up with the pointer on the menu bar opens it: the bar's first reading has it grown already, the pointer's
+    /// entry unknown, so the grow is hidden whole from that reading, for 670ms, and the labels wait for the captions to
+    /// ride down under the thumbnails, riding nothing (invented: the open of a bar grown at once is unfilmed).
     func testABarFirstSeenGrownIsHiddenForTheGrow() {
         let trace = harness(desktops: 15)
         trace.movePointer(to: CGPoint(x: 1280, y: 0), at: 50)
         open(trace, onto: [.thumbnails(15)], at: 110)
         trace.wait(until: 900)
+        XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
         assertTrace(trace)
     }
 
@@ -1031,10 +1077,27 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// At 16, entered with Mission Control at rest and the bar not yet learned to magnify: WindowManager reports the
+    /// thumbnails magnified under the pointer, whose captions' ride is unfitted, so the grow is hidden whole, for 670ms
+    /// from the reading that shows them, as with no entry known; then only the hovered picture's label shows.
+    func testAGrowAtSixteenEnteredAtRestIsHiddenWhole() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 110)
+        trace.movePointer(to: intoTheNames(at: WindowManagerBar.hoverPointer.x), at: 600)
+        trace.windowManagerShows([.thumbnails(16, hovering: 9)], at: 627)
+        trace.wait(until: 1500)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > 650 }
+        let shown = frames.first { !$0.places.isEmpty }
+        XCTAssertGreaterThanOrEqual(shown?.ms ?? 0, 627 + 670 - 1000.0 / 60, "hidden for 670ms from the reading")
+        XCTAssertEqual(shown.map { Set($0.places.keys) }, ["110"])
+        XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
+    }
+
     /// At 15, entered at x 600: the thumbnails grow off centre, 456 right of their rest, and once the pointer leaves
-    /// the band WindowManager reports them centred 23ms later. The labels are drawn empty for 670ms from that reading,
-    /// then under the thumbnails where they settle.
-    func testAShiftAtFifteenIsHiddenFromTheReadingThatShowsTheThumbnailsCentred() {
+    /// the band WindowManager reports them centred 23ms later. The labels slide back from where they were with them,
+    /// as section 5 has it: 35ms after that reading, over 631ms, on (0.358, 0.967, 0.159, 0.994).
+    func testAShiftAtFifteenIsReplayedFromTheReadingThatShowsTheThumbnailsCentred() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
         trace.movePointer(to: intoTheNames(at: 600), at: 500)
@@ -1043,5 +1106,178 @@ final class WindowManagerTraceTests: XCTestCase {
         trace.windowManagerShows([.thumbnails(15)], at: 1323)
         trace.wait(until: 2100)
         assertTrace(trace)
+    }
+
+    /// How far `key`'s label moved across from each frame drawing it to the next drawing it, in `frames`.
+    private func steps(of key: String, in frames: [(ms: Double, places: [String: CGPoint])]) -> [CGFloat] {
+        let xs = frames.compactMap { $0.places[key]?.x }
+        return zip(xs, xs.dropFirst()).map { $1 - $0 }
+    }
+
+    /// At 15, entered at x 600, Mission Control at rest: the strip grows off centre, 456 right of its rest, and the
+    /// pointer leaves the band `leaveMs` after it entered, before the grow is over, WindowManager reporting the strip
+    /// centred 23ms later.
+    private func leaveMidGrow(after leaveMs: Double) -> WindowManagerTraceHarness {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.movePointer(to: intoTheNames(at: 600), at: 600)
+        trace.windowManagerShows([.thumbnails(15, dx: 456)], at: 628)
+        trace.movePointer(to: CGPoint(x: 600, y: 300), at: 600 + leaveMs)
+        trace.windowManagerShows([.thumbnails(15)], at: 600 + leaveMs + 23)
+        trace.wait(until: 2000)
+        return trace
+    }
+
+    /// The pointer leaving 500ms into the grow, the labels riding it: the report of the strip centred starts the slide
+    /// back's replay over the grow, which keeps its course. The labels never jump to the centre: they ride on, carried
+    /// back with the strip, and end under the centred thumbnails.
+    func testLeavingAnOffCentreStripMidGrowSlidesTheRidingLabelsBack() throws {
+        let trace = leaveMidGrow(after: 500)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > 900 }
+        let moves = steps(of: "101", in: frames)
+        XCTAssertGreaterThan(moves.count, 50)
+        XCTAssertTrue(moves.allSatisfy { abs($0) <= 40 }, "never jumping: \(moves)")
+        XCTAssertEqual(try XCTUnwrap(frames.last?.places["101"]).x, 143.25, accuracy: 0.01)
+        XCTAssertTrue(trace.log.text.contains("shift 456.00"), "the slide back replayed")
+        assertTrace(trace)
+    }
+
+    /// The pointer leaving 300ms into the grow, before the labels show: from 420ms after the entry they show where the
+    /// grow and the slide back under way have them, and ride on to the centre, never jumping.
+    func testLeavingAnOffCentreStripBeforeTheGrowShowsDrawsTheLabelsSlidingBack() throws {
+        let trace = leaveMidGrow(after: 300)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > 700 }
+        let shown = try XCTUnwrap(frames.first { $0.places["101"] != nil })
+        XCTAssertGreaterThanOrEqual(shown.ms, 1020)
+        XCTAssertGreaterThan(try XCTUnwrap(shown.places["101"]).x, 143.25 + 100, "still sliding back")
+        let moves = steps(of: "101", in: frames)
+        XCTAssertTrue(moves.allSatisfy { abs($0) <= 40 }, "never jumping: \(moves)")
+        XCTAssertEqual(try XCTUnwrap(frames.last?.places["101"]).x, 143.25, accuracy: 0.01)
+    }
+
+    /// A second 2560-point display beside the main one, their tops level.
+    private let beside = ScreenInfo(
+        frame: CGRect(x: 2560, y: 0, width: 2560, height: 1440), displayID: 3, uuid: "FAKE-BESIDE", scale: 2)
+
+    /// Two displays side by side, 15 desktops on each: the pointer enters the main display's names and, its grow
+    /// running, slides along the top into the other's, which grows too, with no entry of its own known. The grow
+    /// running goes on; the other's is hidden whole, for 670ms from the reading that shows it, and its labels never
+    /// jump to its thumbnails while its captions ride.
+    func testAGrowOnTheOtherDisplayWhileOneRunsIsHiddenWhole() throws {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, beside], otherDesktops: 15)
+        let other = WindowManagerBar.names(15, on: beside)
+        open(trace, onto: [.names(15), other], at: 110)
+        trace.movePointer(to: intoTheNames(at: 1280), at: 600)
+        trace.windowManagerShows([.thumbnails(15), other], at: 641)
+        trace.movePointer(to: intoTheNames(at: 2560 + 1280), at: 800)
+        trace.windowManagerShows([.thumbnails(15), .thumbnails(15, on: beside)], at: 841)
+        trace.wait(until: 1700)
+
+        let frames = drawnPlaces(trace)
+        let others = { (frame: (ms: Double, places: [String: CGPoint])) in
+            frame.places.keys.filter { $0.hasPrefix("2") }
+        }
+        let onNames = try XCTUnwrap(frames.last { $0.ms < 841 }.map(others))
+        XCTAssertEqual(onNames.count, 15)
+        let hidden = frames.filter { $0.ms > 870 && $0.ms < 841 + 670 - 1000.0 / 60 }
+        XCTAssertGreaterThan(hidden.count, 30)
+        XCTAssertTrue(hidden.allSatisfy { others($0).isEmpty }, "the other display's labels hidden")
+        XCTAssertEqual(frames.last.map(others)?.count, 15, "drawn again once its grow is over")
+        let main = frames.filter { $0.ms > 1020 && $0.ms < 1300 }
+        XCTAssertTrue(main.allSatisfy { $0.places["101"] != nil }, "the main display's grow rides on")
+    }
+
+    /// An entry in the open spring's settled tail, the names within half a point of rest as the screen shows them, is
+    /// timed as from rest: the grow rides from 420ms after it.
+    func testAGrowEnteredAsTheOpenSettlesRides() throws {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.movePointer(to: intoTheNames(at: 1280), at: 450)
+        trace.windowManagerShows([.thumbnails(15)], at: 491)
+        trace.wait(until: 1300)
+
+        XCTAssertTrue(trace.log.text.contains(" move "), "the labels ride the grow")
+        let shown = try XCTUnwrap(drawnPlaces(trace).first { $0.ms > 520 && !$0.places.isEmpty })
+        XCTAssertEqual(shown.ms, 870, accuracy: 1000.0 / 60)
+    }
+
+    /// An entry mid-open, the names still dropping in: Accessibility switches 184-195ms after the pointer there, an
+    /// unfitted grow, so it is hidden whole, for 670ms from the reading that shows the thumbnails.
+    func testAGrowEnteredMidOpenIsHiddenWhole() throws {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.movePointer(to: intoTheNames(at: 1280), at: 250)
+        trace.windowManagerShows([.thumbnails(15)], at: 440)
+        trace.wait(until: 1300)
+
+        XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
+        let shown = try XCTUnwrap(drawnPlaces(trace).first { $0.ms > 470 && !$0.places.isEmpty })
+        XCTAssertGreaterThanOrEqual(shown.ms, 440 + 670 - 1000.0 / 60)
+    }
+
+    /// When the pointer leaves the band, 1900ms in.
+    private let leftTheBand: Double = 1900
+
+    /// Two displays, WindowManager listing first the second's bar, a single desktop, then the main display's 15, as on
+    /// the owner's Mac in thumbs1. The pointer enters the main display's names at x `entry`, Mission Control at rest,
+    /// WindowManager reporting the thumbnails `dx` right of their rest `switchMs` later; it rests on the picture under
+    /// it, long enough for the bar to be learned not to magnify, then leaves the band, and WindowManager reports them
+    /// centred 23ms later, as in section 5.
+    private func leaveAfterAGrowOnTwoDisplays(
+        entry: CGFloat, dx: CGFloat, switchMs: Double
+    ) -> WindowManagerTraceHarness {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1)
+        let other = WindowManagerBar.names(1, on: FakeSystem.builtIn)
+        open(trace, onto: [other, .names(15)], at: 110)
+        trace.movePointer(to: intoTheNames(at: entry), at: 600)
+        trace.windowManagerShows([other, .thumbnails(15, dx: dx)], at: 600 + switchMs)
+        trace.movePointer(to: CGPoint(x: entry, y: 78), at: 1400)
+        trace.movePointer(to: CGPoint(x: entry, y: 300), at: leftTheBand)
+        trace.windowManagerShows([other, .thumbnails(15)], at: leftTheBand + 23)
+        trace.wait(until: leftTheBand + 800)
+        return trace
+    }
+
+    /// Entered at x 600 with the second display's bar listed first: the main display's thumbnails, learned not to
+    /// magnify and so not followed one by one, are seen to slide back in the first reading after WindowManager reports
+    /// them centred, the main bar told against the main bar, and the labels slide back with them on section 5's
+    /// replay from where they were, never jumping; the other display's label stays.
+    func testWithTwoDisplaysAnOffCentreSlideBackIsNoticedAndReplayed() throws {
+        let trace = leaveAfterAGrowOnTwoDisplays(entry: 600, dx: 456, switchMs: 28)
+
+        XCTAssertTrue(trace.log.text.contains("following no thumbnails"), "learned not to magnify")
+        XCTAssertTrue(trace.log.text.contains("window manager moves the layout -456.0"), "followed as it slid")
+        let frames = drawnPlaces(trace).filter { $0.ms > leftTheBand - 100 }
+        let before = try XCTUnwrap(frames.first?.places), after = try XCTUnwrap(frames.last?.places)
+        let mail = try XCTUnwrap(before["101"]), notes = try XCTUnwrap(before["201"])
+        XCTAssertEqual(try XCTUnwrap(after["101"]).x, mail.x - 456, accuracy: 0.01)
+        XCTAssertEqual(after["201"], notes)
+        let xs = frames.compactMap { $0.places["101"]?.x }
+        XCTAssertEqual(xs.count, frames.count, "drawn every frame")
+        let steps = zip(xs, xs.dropFirst()).map { $1 - $0 }
+        XCTAssertTrue(steps.allSatisfy { $0 <= 0.01 && $0 > -40 }, "slides back, never jumping: \(steps)")
+        let replayed = frames.filter { $0.ms < leftTheBand + 23 + 35 + 631 && $0.places["101"]?.x ?? 0 < mail.x }
+        XCTAssertGreaterThan(replayed.count, 30, "over the slide's 631ms")
+        assertTrace(trace)
+    }
+
+    /// Entered at x 1280, the thumbnails grow centred, and leaving the band changes nothing: WindowManager reports
+    /// them where they were, and every label stays put, on either display.
+    func testWithTwoDisplaysACentredLeaveChangesNothing() throws {
+        let trace = leaveAfterAGrowOnTwoDisplays(entry: 1280, dx: 0, switchMs: 41)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > leftTheBand - 100 }
+        let before = try XCTUnwrap(frames.first?.places)
+        XCTAssertEqual(before.count, 16)
+        XCTAssertTrue(frames.allSatisfy { $0.places == before })
+        let left = try XCTUnwrap(trace.log.text.range(of: "pointer to 1280,300"))
+        let after = trace.log.text[left.upperBound...]
+        XCTAssertFalse(after.contains("moves the layout"))
+        XCTAssertFalse(after.contains("shift "))
+        XCTAssertFalse(after.contains("held"))
     }
 }

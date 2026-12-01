@@ -60,6 +60,16 @@ struct Hides {
         }
     }
 
+    /// Ends the hide of `screen`'s labels by `end`, where it would run on later, as a replay starts that draws them
+    /// from then on: every screen's hide is left as it is. Another motion's hide of the screen merged into it is cut
+    /// too: for the grow's replay, the only one that cuts, that would be a desktop added or removed, which needs
+    /// thumbnails where the grow starts from names, so is taken not to happen.
+    mutating func cut(to end: TimeInterval, on screen: CGRect) {
+        for index in all.indices where all[index].screen == screen {
+            all[index].until = min(all[index].until, end)
+        }
+    }
+
     /// Ends every hide that no longer blanks the frame reaching the screen at `time`, the latest reading having been
     /// taken at `read`.
     mutating func prune(at time: TimeInterval, read: TimeInterval) {

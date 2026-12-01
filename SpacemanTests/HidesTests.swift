@@ -105,6 +105,21 @@ final class HidesTests: XCTestCase {
         XCTAssertTrue(hides.isEmpty)
     }
 
+    /// A replay drawing a screen's labels from partway through its motion cuts that screen's own hide short, to when
+    /// it draws them, and lengthens none: every screen's hide and another screen's are left as they are.
+    func testAReplayCutsItsScreensOwnHideShortAlone() {
+        var hides = Hides()
+        hides.add(for: 1, from: 1, on: nil)
+        hides.add(for: 0.67, from: 1, on: primary)
+        hides.add(for: 0.67, from: 1, on: builtIn)
+
+        hides.cut(to: 1.42, on: primary)
+        XCTAssertEqual(hides.all.map(\.until), [2, 1.42, 1.67])
+        hides.cut(to: 1.9, on: primary)
+        XCTAssertEqual(hides.all.map(\.until), [2, 1.42, 1.67], "never lengthened")
+        XCTAssertEqual(hides.all.map(\.trigger), [1, 1, 1])
+    }
+
     /// The hides of every screen end, as a swipe taken moves the bar up and down; a screen's own stay.
     func testEndingEveryScreensHidesLeavesEachScreensOwn() {
         var hides = Hides()

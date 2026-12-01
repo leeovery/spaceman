@@ -288,7 +288,7 @@ final class MissionControlTraceTests: XCTestCase {
             ("add, from the click", testDesktopsAddedAndRemoved, { $0.add = $0.add?.map(later) }),
             ("remove, from the click", testDesktopsAddedAndRemoved, { $0.remove = $0.remove?.map(later) }),
             ("add, reported", testADesktopAddedWithNeitherAClickNorAnEvent, { $0.add = $0.add?.map(later) }),
-            ("remove, reported", testTheFirstDesktopRemovedUnseenWaitsForTheMeasure, {
+            ("remove, reported", testTheFirstDesktopRemovedUnseenIsMeasuredAtOnce, {
                 $0.remove = $0.remove?.map(later)
             }),
             ("zoom", testAClickZoomsIntoAnotherDesktop, { $0.zoom = $0.zoom?.map(later) }),
@@ -632,10 +632,10 @@ final class MissionControlTraceTests: XCTestCase {
     }
 
     /// The first desktop removed with neither a click nor the window server's event, as from another app, on a bar
-    /// known not to magnify: the reader looks for the first thumbnail it measured by its element, which has gone, so
-    /// it sees no shift, and the labels stay where the thumbnails were until the periodic measure, then move. That the
-    /// Dock gives each space's thumbnail an element of its own, gone with the space, is invented.
-    func testTheFirstDesktopRemovedUnseenWaitsForTheMeasure() throws {
+    /// known not to magnify: the reader looks for the first thumbnail it measured by its element, which has gone and
+    /// answers nothing, so it measures the bar again in the next read, and the labels move from where the thumbnails
+    /// were then. That the Dock gives each space's thumbnail an element of its own, gone with the space, is invented.
+    func testTheFirstDesktopRemovedUnseenIsMeasuredAtOnce() throws {
         let trace = harness(desktops: 15)
         try trace.readKept(magnifying: [(.thumbnails(15), .doesNotMagnify), (.thumbnails(14), .doesNotMagnify)], at: 0)
         openOnThumbnails(trace, desktops: 15, at: 0)
@@ -763,9 +763,10 @@ extension MissionControlTraceTests {
     /// row, taller than `expandedBarHeight` (60pt), counts as a bar of thumbnails already. In the first session the
     /// built-in's bar isn't yet known not to magnify, so the reader follows it, measures the grow at 0.6667 as the bar
     /// rests off its place, and the labels jump to the thumbnails then. In the second it is known not to magnify, so
-    /// the grow goes unseen until the periodic measure, due at 3.0, after the escape at 2.9: the labels never reach
-    /// the thumbnails. And a row taller than 60pt is never kept in `namesRows`, so the second session's open slides
-    /// the built-in's labels in at the last session's thumbnail places.
+    /// the reader watches its first thumbnail as any bar's it doesn't follow one by one, sees it move at 2.65 and
+    /// measures the grow, and the labels jump to the thumbnails then. And a row taller than 60pt is never kept in
+    /// `namesRows`, so the second session's open slides the built-in's labels in at the last session's thumbnail
+    /// places.
     func testTheBuiltInGrowsAndClosesWhileThePrimaryRests() {
         let trace = harness(desktops: 15, screens: bothScreens)
         let rest: [DockBar] = [.names(15), .names(4, on: builtIn)]
@@ -1770,10 +1771,10 @@ extension MissionControlTraceTests {
     /// The Dock listing the built-in's bar first, the primary's second: the grow learned on the primary's names row
     /// in one session is replayed there in the next, on the second bar, its labels alone moving.
     ///
-    /// Known macOS 26 behaviour, pinned as it is: the reader watches only the first bar, and the bars it follows,
-    /// so the second bar's grow goes unseen until the reader next measures everything: in the first session the
-    /// measure the followed first bar prompts at 0.9333, resting off its place as the escape moves it; in the second
-    /// the periodic one at 2.5, at the escape.
+    /// The reader watches the first thumbnail of each bar it doesn't follow one by one, the second as the first, so it
+    /// sees the second bar's grow in the next reading and measures it: in the first session, with no earlier
+    /// expansion to replay onto, the labels go to the thumbnails then, at 0.65; in the second, the replay running takes
+    /// the thumbnails' places from that measure, and ends once it has run.
     func testAReplayedGrowOnTheSecondBar() {
         let trace = harness(desktops: 15, screens: [primary, builtIn])
         open(trace, onto: [.names(4, on: builtIn), .names(15)], at: 0)
