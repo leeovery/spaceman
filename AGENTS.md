@@ -8,11 +8,11 @@ Spaceman is a macOS menu bar application that displays Spaces/Virtual Desktops. 
 
 ## Build Commands
 
-**Never build or install the app, and never release.** Running the tests (below) is fine. Test builds go through `scripts/build`, which builds Release, signs it with the Developer ID through `press sign --dev`, and replaces the running `/Applications/Spaceman.app`: that is the owner's call, so tell them to run it.
+**Never build or install the app.** Running the tests (below) is fine. Test builds go through `scripts/build`, which builds Release, signs it with the Developer ID through `press sign --dev`, and replaces the running `/Applications/Spaceman.app`: that is the owner's call, so tell them to run it.
 
 ## Releasing
 
-The owner releases with `./release`: mint tags the release, writes its notes and makes the GitHub release. Agents never run `./release` or `mint release`. Spaceman ships through press: its config is `.press.toml`, and an agent runs `press agent` before changing its release. Release builds come from `scripts/bundle`, an unsigned universal Release build that press signs. The version lives in the project's `MARKETING_VERSION`, which mint writes; `CURRENT_PROJECT_VERSION` follows it.
+Spaceman ships through press: its config is `.press.toml`, and an agent runs `press agent` before changing its release. Release builds come from `scripts/bundle`, an unsigned universal Release build that press signs. The version lives in the project's `MARKETING_VERSION`, which mint writes; `CURRENT_PROJECT_VERSION` follows it.
 
 ## Releasing with mint
 
