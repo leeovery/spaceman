@@ -30,6 +30,8 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     /// The band's grey by caption window as last learned, and the captions whose windows they are, carried from one
     /// stream to the next of the same captions. Used only on `queue`.
     private var bandGreys: (captionXs: [CGFloat], greys: [Double])?
+    /// The sightings on their way from `queue` to the main thread.
+    private let sightings = SightingQueue()
 
     var isWatching: Bool { stream != nil || isStarting }
 
@@ -39,7 +41,7 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         generation += 1
         let attempt = generation
         let keeper = MissionControlMotionRecorder.isEnabled ? MissionControlMotionRecorder.shared : nil
-        let output = Output(finder: NamesRowFinder(captionXs: captionXs), watcher: self,
+        let output = Output(finder: NamesRowFinder(captionXs: captionXs), frameRate: options.frameRate, watcher: self,
                             startedAt: ProcessInfo.processInfo.systemUptime, keeper: keeper)
         self.output = output
         Task { [weak self] in
@@ -71,7 +73,11 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     func retarget(captionXs: [CGFloat]) {
         guard let output else { return }
         let finder = NamesRowFinder(captionXs: captionXs)
-        queue.async { output.finder = finder }
+        queue.async { output.look(with: finder) }
+    }
+
+    func handOnSightings(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval) {
+        for sighting in sightings.take(shownFrom: expected, waitingUpTo: wait) { onSighting?(sighting) }
     }
 
     /// A stream of the top `band` of `screen`'s display, without Spaceman's labels, as `options` has it, its frames
@@ -134,9 +140,27 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         return finding
     }
 
-    /// Hands `sighting` to the main thread.
+    /// When an idle frame stamped `shown`, reaching Spaceman at `delivered`, stands for the row, the last frame shown
+    /// at `lastShown`, the stream sending up to `frameRate` a second; nil where it stands for nothing newer.
+    ///
+    /// Unmeasured is whether ScreenCaptureKit stamps an idle frame with its own refresh's display time or the last
+    /// complete frame's. Where its stamp isn't later than the last, it is taken at the latest of the stream's refreshes
+    /// from the last frame that its delivery is past. Never the delivery itself: frames arrive about 4ms either side of
+    /// their refresh, so a delivery's time can pass a newer refresh, end a frame's wait for that refresh's complete
+    /// frame, and leash the labels to an older row. One within a refresh of the last frame tells nothing new.
+    static func idleShown(
+        stamped shown: TimeInterval, delivered: TimeInterval, after lastShown: TimeInterval, frameRate: Int
+    ) -> TimeInterval? {
+        guard shown <= lastShown else { return shown }
+        let interval = 1 / Double(frameRate)
+        let refreshes = ((delivered - lastShown) / interval).rounded(.down)
+        return refreshes >= 1 ? lastShown + refreshes * interval : nil
+    }
+
+    /// Hands `sighting` to the main thread, where a frame waiting for it takes it at once.
     fileprivate func deliver(_ sighting: BarSighting) {
-        DispatchQueue.main.async { [weak self] in self?.onSighting?(sighting) }
+        sightings.add(sighting)
+        DispatchQueue.main.async { [weak self] in self?.handOnSightings(shownFrom: -.infinity, waitingUpTo: 0) }
     }
 
     /// Hands `text` to the main thread for the debug recording.
@@ -155,17 +179,55 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
     }
 }
 
-/// Finds the names row in each new frame and hands on what it found. Notes the stream's first frame and how it sends
-/// them, and keeps bands for the recording.
+/// Sightings on their way from the stream's queue to the main thread, which may wait a little for the one it needs.
+final class SightingQueue {
+
+    private let condition = NSCondition()
+    /// Guarded by `condition`, as below.
+    private var waiting: [BarSighting] = []
+    /// When the newest sighting added was shown.
+    private var newestShown = -TimeInterval.infinity
+
+    /// Adds `sighting`, the newest. Any thread.
+    func add(_ sighting: BarSighting) {
+        condition.lock()
+        waiting.append(sighting)
+        newestShown = max(newestShown, sighting.shown)
+        condition.broadcast()
+        condition.unlock()
+    }
+
+    /// The sightings added and not yet taken, oldest first, after waiting up to `wait` for one shown at `expected` or
+    /// later, where none has been added.
+    func take(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval) -> [BarSighting] {
+        condition.lock()
+        defer { condition.unlock() }
+        let deadline = Date(timeIntervalSinceNow: wait)
+        while newestShown < expected, condition.wait(until: deadline) {}
+        let taken = waiting
+        waiting = []
+        return taken
+    }
+}
+
+/// Finds the names row in each new frame and hands on what it found, and for a frame with nothing new what the last
+/// one found. Notes the stream's first frame and how it sends them, and keeps bands for the recording.
 private final class Output: NSObject, SCStreamOutput {
-    /// Used only on the stream's queue.
-    var finder: NamesRowFinder
+    /// How near rest a band must show the row to be kept as one at rest, in points.
+    private static let restSlack: CGFloat = 1
+    /// Used only on the stream's queue, as all below.
+    private var finder: NamesRowFinder
+    /// What the last frame found of the row, its offset or nil where it couldn't tell; nil before the first frame.
+    private var lastOffset: CGFloat??
+    /// When the last frame was shown, an idle one as stamped.
+    private var lastShown = -TimeInterval.infinity
+    /// The most frames the stream sends a second.
+    private let frameRate: Int
     private weak var watcher: BarWatcher?
     /// When the stream was asked to start, for how long its first frame took.
     private let startedAt: TimeInterval
     /// Keeps a few of the bands read, of each kind, where recording.
     private let keeper: MissionControlMotionRecorder?
-    /// Used only on the stream's queue, as all below.
     private var firstFrameNoted = false
     private var tally = FrameTally(name: "bar watch", interval: 1)
     private static let timebase: Double = {
@@ -174,8 +236,12 @@ private final class Output: NSObject, SCStreamOutput {
         return Double(info.numer) / Double(info.denom) / 1e9
     }()
 
-    init(finder: NamesRowFinder, watcher: BarWatcher, startedAt: TimeInterval, keeper: MissionControlMotionRecorder?) {
+    init(
+        finder: NamesRowFinder, frameRate: Int, watcher: BarWatcher, startedAt: TimeInterval,
+        keeper: MissionControlMotionRecorder?
+    ) {
         self.finder = finder
+        self.frameRate = frameRate
         self.watcher = watcher
         self.startedAt = startedAt
         self.keeper = keeper
@@ -194,15 +260,34 @@ private final class Output: NSObject, SCStreamOutput {
         switch status {
         case .complete:
             note(tally.count(.complete(shown: shown, written: true), at: delivered))
-            guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else { return }
+            lastShown = shown
+            guard let image = sampleBuffer.imageBuffer.flatMap(Self.luma) else {
+                // The screen changed to something unread: no idle frame after it may stand for the row last found.
+                lastOffset = nil
+                return
+            }
             let finding = watcher.find(image, with: finder)
             keeper?.keepBand(image, kind: Self.kind(of: finding), shownAt: shown)
+            lastOffset = .some(finding?.offset)
             watcher.deliver(BarSighting(offset: finding?.offset, shown: shown, delivered: delivered))
         case .idle:
             note(tally.count(.idle, at: delivered))
+            // Nothing changed on screen: the row is where the last frame had it, as of this frame.
+            guard let lastOffset,
+                  let stamped = BarWatcher.idleShown(
+                    stamped: shown, delivered: delivered, after: lastShown, frameRate: frameRate)
+            else { return }
+            lastShown = stamped
+            watcher.deliver(BarSighting(offset: lastOffset, shown: stamped, delivered: delivered, idle: true))
         default:
             note(tally.count(.other, at: delivered))
         }
+    }
+
+    /// Looks for the names row with `finder` from the next frame on, forgetting what the last one found.
+    func look(with finder: NamesRowFinder) {
+        self.finder = finder
+        lastOffset = nil
     }
 
     /// Notes what the stream sent since the last tally. On the stream's queue, once it is stopped.
@@ -225,7 +310,7 @@ private final class Output: NSObject, SCStreamOutput {
     private static func kind(of finding: NamesRowFinder.Finding?) -> String {
         guard let finding else { return "nothing" }
         guard finding.bandGreys != nil else { return "band" }
-        return abs(finding.offset) < ScreenCorrection.restSlack ? "rest" : "moving"
+        return abs(finding.offset) < restSlack ? "rest" : "moving"
     }
 
     /// The luma plane of a frame, a byte a pixel.

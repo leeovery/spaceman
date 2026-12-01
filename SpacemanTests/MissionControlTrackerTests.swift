@@ -429,8 +429,7 @@ final class MissionControlTrackerTests: XCTestCase {
     private func watchedLabels() -> MissionControlLabels {
         makeLabels(host: .windowManager) {
             $0.source.screenWatch = ScreenWatch(
-                makeWatcher: { TracingBarWatcher(log: TraceLog(origin: 0), main: FakeQueue()) },
-                closeFromRest: WindowManagerMotion.closeFromRest)
+                makeWatcher: { TracingBarWatcher(log: TraceLog(origin: 0), main: FakeQueue()) })
         }
     }
 

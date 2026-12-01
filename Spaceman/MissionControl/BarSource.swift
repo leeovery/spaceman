@@ -112,9 +112,7 @@ extension BarSource {
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
-            screenWatch: makeWatcher.map {
-                ScreenWatch(makeWatcher: $0, closeFromRest: WindowManagerMotion.closeFromRest)
-            },
+            screenWatch: makeWatcher.map(ScreenWatch.init),
             keptFolders: .windowManager)
     }
 }
@@ -123,9 +121,6 @@ extension BarSource {
 struct ScreenWatch {
     /// Makes the watcher.
     var makeWatcher: () -> BarWatching
-    /// The close the host plays from rest by itself, replayed once the screen shows a close the host left at rest
-    /// under the fingers begin.
-    var closeFromRest: MotionTiming
 }
 
 extension SpacesBarHost {

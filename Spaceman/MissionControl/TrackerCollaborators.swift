@@ -132,11 +132,13 @@ protocol CaptionWatching: AnyObject {
 }
 
 /// What the screen showed of the names row in one frame: its offset from rest in points, negative above it, nil where
-/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime).
+/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime); and whether the
+/// frame was idle, the screen unchanged, the offset the last frame's.
 struct BarSighting: Equatable {
     let offset: CGFloat?
     let shown: TimeInterval
     let delivered: TimeInterval
+    var idle = false
 }
 
 /// Watches where the host has really drawn its Spaces Bar's names row, frame by frame, off the main thread.
@@ -153,6 +155,9 @@ protocol BarWatching: AnyObject {
     /// Looks for the names row's captions at `captionXs` from the next frame on, the stream running on: the row's
     /// captions moved, as a desktop added or removed or an app entering or leaving full screen moves them. Main thread.
     func retarget(captionXs: [CGFloat])
+    /// Hands `onSighting` the sightings sent and not yet handed on, oldest first, having waited up to `wait` for one
+    /// shown at `expected` or later where none has come. Main thread.
+    func handOnSightings(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval)
     /// Main thread.
     func stop()
 }

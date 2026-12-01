@@ -60,8 +60,7 @@ final class WindowManagerTraceHarness: TraceRun {
         }
         if let watched {
             let watcher = TracingBarWatcher(log: log, main: system.main, stream: watched) { [system] in system.now }
-            environment.source.screenWatch = ScreenWatch(
-                makeWatcher: { watcher }, closeFromRest: WindowManagerMotion.closeFromRest)
+            environment.source.screenWatch = ScreenWatch(makeWatcher: { watcher })
             self.watcher = watcher
         }
         attach(reader: TracingReader(windowManager, log: log))
@@ -69,15 +68,20 @@ final class WindowManagerTraceHarness: TraceRun {
     }
 
     /// The screen showing the names row `offset` points from rest, nil where it can't be read, in the frame shown at
-    /// `shownMs`, the watcher handing it on `ms` in where its stream sends it; traced only then.
-    func screenShows(_ offset: CGFloat?, shownAt shownMs: Double, at ms: Double) {
-        wait(until: ms)
-        guard let watcher, watcher.sends(watcher.read(offset), deliveredAt: system.now) else { return }
-        let shown = start + shownMs / 1000
-        let what = watcher.read(offset).map { TraceLog.number($0, 2) } ?? "nothing"
-        step("screen shows \(what) at \(log.seconds(shown))") {
-            watcher.show(offset, shownAt: shown, deliveredAt: system.now)
-        }
+    /// `shownMs`, the watcher's stream sending it to reach Spaceman `ms` in: sent ahead of the script getting there,
+    /// so a display frame's wait for the screen may take it in up to then. Running the script, `screenShows` it.
+    func screenSends(_ offset: CGFloat?, shownAt shownMs: Double, at ms: Double) -> TracingBarWatcher.Frame {
+        let frame = TracingBarWatcher.Frame(offset: offset, shown: start + shownMs / 1000, delivered: start + ms / 1000)
+        watcher?.sends(frame)
+        return frame
+    }
+
+    /// `frame` reaching Spaceman, handed on where its stream sends it and no display frame's wait took it in; traced
+    /// only then.
+    func screenShows(_ frame: TracingBarWatcher.Frame) {
+        wait(until: (frame.delivered - start) * 1000)
+        guard let watcher, let sighting = watcher.arrives(frame) else { return }
+        step(watcher.described(sighting)) { watcher.handOn(sighting) }
     }
 
     /// The first screen's desktops becoming `desktops`, `ms` in, as one added or removed while Mission Control is
@@ -122,21 +126,30 @@ final class WindowManagerTraceHarness: TraceRun {
 }
 
 /// The watcher of WindowManager's names row on fakes: its starts and stops written to the trace, and what the script
-/// has the screen show handed to the tracker on the main queue while it watches, as the live one does.
+/// has the screen show handed to the tracker on the main queue while it watches, as the live one does, or taken in
+/// early by a display frame waiting for it.
 final class TracingBarWatcher: BarWatching {
 
-    /// How the stream sends its frames.
+    /// How the stream sends its frames: one each refresh the script shows, complete or idle, as ScreenCaptureKit's.
     struct Stream {
         /// How long after it is started its first frame comes.
         var startDelay: TimeInterval = 0
-        /// Whether it sends only frames that show a change, as ScreenCaptureKit does: a row moved under a hundredth
+        /// Whether a frame showing no change comes idle, its offset the last frame's: a row moved under a hundredth
         /// of a point draws the same pixels.
-        var changesOnly = false
+        var idleWhenUnchanged = false
 
-        /// Every frame the script shows, from the start.
-        static let everyFrame = Stream()
-        /// As ScreenCaptureKit is taken to stream: changes only, the first 50ms after its start.
-        static let live = Stream(startDelay: 0.05, changesOnly: true)
+        /// Every frame complete, from the start.
+        static let atOnce = Stream()
+        /// As ScreenCaptureKit is taken to stream: the first frame 50ms after its start, unchanged ones idle.
+        static let live = Stream(startDelay: 0.05, idleWhenUnchanged: true)
+    }
+
+    /// A frame the script has the stream send: the names row's offset from rest it shows, nil where it can't be read,
+    /// when it was shown, and when it reaches Spaceman.
+    struct Frame: Equatable {
+        let offset: CGFloat?
+        let shown: TimeInterval
+        let delivered: TimeInterval
     }
 
     var onSighting: ((BarSighting) -> Void)?
@@ -151,10 +164,20 @@ final class TracingBarWatcher: BarWatching {
     private let stream: Stream
     private let now: () -> TimeInterval
     private var startedAt = TimeInterval.infinity
-    /// The offset of the last frame sent, to the hundredth, and whether any was.
+    /// The frames sent and not yet handed on, by when they reach Spaceman.
+    private var onTheWay: [Frame] = []
+    /// When the newest frame handed on was shown.
+    private var newestHanded = -TimeInterval.infinity
+    /// The offset of the last frame handed on, to the hundredth, and whether any was.
     private var lastSent: CGFloat??
+    /// How long a display frame last waited for the screen.
+    private var lastWait: TimeInterval?
+    /// How many times a display frame waited for the screen, and how many of those waits ran to their bound, none
+    /// arriving that was shown late enough.
+    private(set) var waits = 0
+    private(set) var waitsRunOut = 0
 
-    init(log: TraceLog, main: FakeQueue, stream: Stream = .everyFrame, now: @escaping () -> TimeInterval = { 0 }) {
+    init(log: TraceLog, main: FakeQueue, stream: Stream = .atOnce, now: @escaping () -> TimeInterval = { 0 }) {
         self.log = log
         self.main = main
         self.stream = stream
@@ -194,25 +217,71 @@ final class TracingBarWatcher: BarWatching {
         isWatching = false
     }
 
-    /// Whether the stream sends a frame reading the names row `read` points from rest, ready at `delivered`.
-    func sends(_ read: CGFloat?, deliveredAt delivered: TimeInterval) -> Bool {
-        guard isWatching, delivered >= startedAt + stream.startDelay else { return false }
-        return !stream.changesOnly || lastSent != .some(Self.drawn(read))
+    /// The stream sending `frame`, on its way until it arrives or a display frame's wait takes it in.
+    func sends(_ frame: Frame) {
+        onTheWay.append(frame)
+        onTheWay.sort { $0.delivered < $1.delivered }
     }
 
-    /// The screen showing the names row `offset` points from rest in the frame shown at `shown`, handed on at
-    /// `delivered`, where the stream sends it, as it reads it.
-    func show(_ offset: CGFloat?, shownAt shown: TimeInterval, deliveredAt delivered: TimeInterval) {
-        let read = read(offset)
-        guard sends(read, deliveredAt: delivered) else { return }
-        lastSent = .some(Self.drawn(read))
-        let sighting = BarSighting(offset: read, shown: shown, delivered: delivered)
+    /// The sighting `frame` arrives as, where it arrives to be handed on: not taken in early, and sent by a stream
+    /// running when it arrives.
+    func arrives(_ frame: Frame) -> BarSighting? {
+        guard let index = onTheWay.firstIndex(of: frame) else { return nil }
+        onTheWay.remove(at: index)
+        return streams(at: frame.delivered) ? sighting(of: frame) : nil
+    }
+
+    /// Hands `sighting` on to the tracker on the main queue.
+    func handOn(_ sighting: BarSighting) {
         main.run { [weak self] in self?.onSighting?(sighting) }
     }
 
-    /// `offset` to the hundredth of a point, as the screen draws it.
-    private static func drawn(_ offset: CGFloat?) -> CGFloat? {
-        offset.map { ($0 * 100).rounded() / 100 }
+    /// What the trace says the screen showed in `sighting`.
+    func described(_ sighting: BarSighting) -> String {
+        let what = sighting.offset.map { TraceLog.number($0, 2) } ?? "nothing"
+        return "screen \(sighting.idle ? "idle" : "shows") \(what) at \(log.seconds(sighting.shown))"
+    }
+
+    /// Where no frame shown at `expected` or later has been handed on and one arrives within `wait`, hands on at once
+    /// every frame sent that arrives by then. Otherwise nothing: each frame is handed on as it arrives. Unlike a read
+    /// landed ahead, a frame taken in early hangs on nothing the script changes, so its wait holds off no step.
+    func handOnSightings(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval) {
+        if wait != lastWait {
+            lastWait = wait
+            log.call("watch waits up to \(TraceLog.number(wait * 1000, 0))ms for the screen")
+        }
+        guard newestHanded < expected - 1e-9 else { return }
+        waits += 1
+        guard let due = onTheWay.first(where: {
+            $0.shown >= expected - 1e-9 && $0.delivered <= now() + wait + 1e-9
+        }) else {
+            waitsRunOut += 1
+            return
+        }
+        let taken = onTheWay.prefix { $0.delivered <= due.delivered }
+        onTheWay.removeFirst(taken.count)
+        for frame in taken where streams(at: frame.delivered) {
+            let sighting = sighting(of: frame)
+            log.call("watch takes in the \(described(sighting)), "
+                     + "\(TraceLog.number((frame.delivered - now()) * 1000, 1))ms into the wait")
+            onSighting?(sighting)
+        }
+    }
+
+    /// Whether the stream sends a frame reaching Spaceman at `delivered`.
+    private func streams(at delivered: TimeInterval) -> Bool {
+        isWatching && delivered >= startedAt + stream.startDelay
+    }
+
+    /// The sighting `frame` hands on, as it reads it: idle where the stream sends unchanged frames so, its offset the
+    /// last frame's.
+    private func sighting(of frame: Frame) -> BarSighting {
+        newestHanded = max(newestHanded, frame.shown)
+        let drawn = read(frame.offset).map { ($0 * 100).rounded() / 100 }
+        let idle = stream.idleWhenUnchanged && lastSent == .some(drawn)
+        let offset = idle ? drawn : read(frame.offset)
+        lastSent = .some(drawn)
+        return BarSighting(offset: offset, shown: frame.shown, delivered: frame.delivered, idle: idle)
     }
 }
 
