@@ -21,6 +21,10 @@ extension MissionControlLabels {
     /// be lost: the longest filmed swipe held the fingers down 2.4s.
     static let leavingBarLimit: TimeInterval = 2.5
 
+    /// How long after the lift of a swipe springing back the reader may still have no bar: WindowManager's has it back
+    /// about 40ms after (41ms in lee-clip-1400's log), so none by twice that and a frame means it closed.
+    static let springBackWait: TimeInterval = 0.1
+
     /// How long to wait for the host to report a bar once Mission Control has appeared.
     private static let appearGrace: TimeInterval = 0.3
 
@@ -224,12 +228,11 @@ extension MissionControlLabels {
     }
 
     /// Where the labels go while a swipe springs back, until the reader has the bar back after the lift, as
-    /// WindowManager's has it 35-41ms after: on the spring back, a reading without the bar meanwhile starting no close.
-    /// With no bar `releaseGrace` after the lift the host closed after all: the swipe's close from where they are. Nil
-    /// once the reader has the bar back, or with no spring back running.
-    private func springBackPlacement(
-        reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
-    ) -> Placement? {
+    /// WindowManager's has it about 40ms after: on the spring back, a reading without the bar meanwhile starting no
+    /// close. A reading `springBackWait` after the lift still without the bar means the host closed after all: the
+    /// swipe's close, timed from the lift from where the labels were then, as its finish would have been, catching the
+    /// host's close up. Nil once the reader has the bar back, or with no spring back running.
+    private func springBackPlacement(reading: BarReading, reported: CGFloat?) -> Placement? {
         guard let back = swipeSpringBack, slide == back else {
             swipeSpringBack = nil
             return nil
@@ -238,13 +241,12 @@ extension MissionControlLabels {
             swipeSpringBack = nil
             return nil
         }
-        guard now - back.reference >= Self.releaseGrace else { return .slide(back) }
+        guard reading.time - back.reference >= Self.springBackWait else { return .slide(back) }
         swipeSpringBack = nil
         guard let close = environment.source.swipe.closing.finish else { return nil }
-        let closing = TimedSlide(timing: close, reference: now - close.delay, from: back.retraction(at: frameTime),
-                                 to: 1)
+        let closing = TimedSlide(timing: close, reference: back.reference, from: back.from, to: 1)
         slide = closing
-        record("swipe closes after all", at: now)
+        record("swipe closes after all", at: back.reference)
         return .slide(closing)
     }
 
@@ -252,10 +254,7 @@ extension MissionControlLabels {
     private func restingPlacement(
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
-        if let springingBack = springBackPlacement(
-            reading: reading, reported: reported, now: now, frameTime: frameTime) {
-            return springingBack
-        }
+        if let springingBack = springBackPlacement(reading: reading, reported: reported) { return springingBack }
         // Found open by the poll, its open's event may yet come to replay it from.
         if openAwaitsEvent, let within = environment.source.events.barReportedWithin, now - trackingStarted < within {
             return .hidden

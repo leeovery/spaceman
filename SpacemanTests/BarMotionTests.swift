@@ -1104,22 +1104,19 @@ extension SwipeMotionTests {
         XCTAssertFalse(noted("swipe finishes closing"))
     }
 
-    /// A close let go slowly, taken to spring back, with no bar from the reader `releaseGrace` after the lift closed
-    /// after all: the labels close on the swipe's finish from where the spring back has them.
+    /// A close let go slowly, taken to spring back, with a reading still without the bar `springBackWait` after the
+    /// lift closed after all: the labels close on the swipe's finish timed from the lift, from where they were then.
     func testACloseTakenToSpringBackWithNoBarAfterTheLiftClosesAfterAll() throws {
         let labels = makeLabels(lag: 0.06, finish: finish, springBack: springBack)
         let names = try layout(.names(3))
         let start = swipeClose(labels, onto: names, to: 0.107)
         lift(at: 0.107, at: start + 0.1, velocity: 0.35)
 
-        frame(reaching: start + 0.49, showing: [])
+        frame(reaching: start + 0.099 + MissionControlLabels.springBackWait + clock.frameDuration, showing: [])
         let back = try XCTUnwrap(labels.slide)
         XCTAssertEqual(back.to, 0)
-        frame(reaching: start + 0.53, showing: [])
-        let close = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(close.to, 1)
-        XCTAssertEqual(close.timing, finish)
-        XCTAssertEqual(close.from, back.retraction(at: start + 0.53), accuracy: 1e-9)
+        frame(reaching: start + 0.101 + MissionControlLabels.springBackWait + clock.frameDuration, showing: [])
+        XCTAssertEqual(labels.slide, TimedSlide(timing: finish, reference: start + 0.1, from: back.from, to: 1))
         XCTAssertTrue(noted("swipe closes after all"))
     }
 

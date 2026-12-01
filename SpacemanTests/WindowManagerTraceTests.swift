@@ -351,6 +351,21 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// lee-clip-1400's close let go 0.103 of the way at 0.01 bar heights a second that closed: taken to spring back,
+    /// but WindowManager announces the lift 13ms after it, as a close's, and has no bar 100ms after it. The labels spring
+    /// back until that reading, then close on the swipe's finish timed from the lift, from where they were then.
+    func testACloseTakenToSpringBackThatClosesFinishesFromTheLift() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        slowClose(trace, at: 700, decided: 33, lift: 1142, progress: 0.103, speed: 0.01, meanwhile: [
+            (777, { trace.windowServerAnnounces(at: 777) }),
+            (780, { trace.windowManagerShowsNoBar(at: 780) }),
+            (1855, { trace.windowServerAnnounces(at: 1855) }),
+        ])
+        trace.wait(until: 2400)
+        assertTrace(trace)
+    }
+
     /// A close let go 0.21 of the way at 0.6 bar heights a second, faster than a spring back: it closes, the labels
     /// finishing off the screen, as lee-clip-1400's let go at 0.57 did.
     func testACloseLetGoAtSixTenthsOfABarASecondCloses() {
