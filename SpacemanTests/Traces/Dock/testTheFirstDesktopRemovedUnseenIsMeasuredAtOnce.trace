@@ -122,117 +122,90 @@
 1.1800 space 101 removed
 1.1833 frame: request remeasure, render r0.0000, same labels
 1.2000 dock shows 14 thumbnails
-1.2000 frame: request remeasure, render r0.0000, same labels
-1.2167 frame: request remeasure, render r0.0000, same labels
-1.2333 frame: request remeasure, render r0.0000, same labels
-1.2500 frame: request remeasure, render r0.0000, same labels
-1.2667 frame: request remeasure, render r0.0000, same labels
-1.2833 frame: request remeasure, render r0.0000, same labels
-1.3000 frame: request remeasure, render r0.0000, same labels
-1.3167 frame: request remeasure, render r0.0000, same labels
-1.3333 frame: request remeasure, render r0.0000, same labels
-1.3500 frame: request remeasure, render r0.0000, same labels
-1.3667 frame: request remeasure, render r0.0000, same labels
-1.3833 frame: request remeasure, render r0.0000, same labels
-1.4000 frame: request remeasure, render r0.0000, same labels
-1.4167 frame: request remeasure, render r0.0000, same labels
-1.4333 frame: request remeasure, render r0.0000, same labels
-1.4500 frame: request remeasure, render r0.0000, same labels
-1.4667 frame: request remeasure, render r0.0000, same labels
-1.4833 frame: request remeasure, render r0.0000, same labels
-1.5000 frame: request remeasure, render r0.0000, same labels
-1.5167 frame: request remeasure, render r0.0000, same labels
-1.5333 frame: request remeasure, render r0.0000, same labels
-1.5500 frame: request remeasure, render r0.0000, same labels
-1.5667 frame: request remeasure, render r0.0000, same labels
-1.5833 frame: request remeasure, render r0.0000, same labels
-1.6000 frame: request remeasure, render r0.0000, same labels
-1.6167 frame: request remeasure, render r0.0000, same labels
-1.6333 frame: request remeasure, render r0.0000, same labels
-1.6500 frame: request remeasure, dock measures
+1.2000 frame: request remeasure, dock measures
   render r0.0000:
     102 "Code" over "Desktop 1" on 0,0 2560x1440 at 149.00,131.78 max 170.00 bar 146.00 colour 3E63DD
-      move 159.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 159.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     103 "Music" over "Desktop 2" on 0,0 2560x1440 at 323.00,131.78 max 170.00 bar 146.00 colour 30A46C
-      move 147.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 147.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     104 "Desktop 3" on 0,0 2560x1440 at 497.00,131.78 max 170.00 bar 146.00 colour none
-      move 135.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 135.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     105 "Desktop 4" on 0,0 2560x1440 at 671.00,131.78 max 170.00 bar 146.00 colour none
-      move 123.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 123.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     106 "Desktop 5" on 0,0 2560x1440 at 845.00,131.78 max 170.00 bar 146.00 colour none
-      move 111.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 111.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     107 "Desktop 6" on 0,0 2560x1440 at 1019.00,131.78 max 170.00 bar 146.00 colour none
-      move 99.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 99.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     108 "Desktop 7" on 0,0 2560x1440 at 1193.00,131.78 max 170.00 bar 146.00 colour none
-      move 87.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 87.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     109 "Desktop 8" on 0,0 2560x1440 at 1367.00,131.78 max 170.00 bar 146.00 colour none
-      move 75.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 75.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     110 "Desktop 9" on 0,0 2560x1440 at 1541.00,131.78 max 170.00 bar 146.00 colour none
-      move 63.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 63.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     111 "Desktop 10" on 0,0 2560x1440 at 1715.00,131.78 max 170.00 bar 146.00 colour none
-      move 51.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 51.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     112 "Desktop 11" on 0,0 2560x1440 at 1889.00,131.78 max 170.00 bar 146.00 colour none
-      move 39.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 39.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     113 "Desktop 12" on 0,0 2560x1440 at 2063.00,131.78 max 170.00 bar 146.00 colour none
-      move 27.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 27.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     114 "Desktop 13" on 0,0 2560x1440 at 2237.00,131.78 max 170.00 bar 146.00 colour none
-      move 15.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 15.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     115 "Desktop 14" on 0,0 2560x1440 at 2411.00,131.78 max 170.00 bar 146.00 colour none
-      move 3.00,0.00 at 1.5408 [0.093+0.200 c0.100,0.500,0.300,0.900]
+      move 3.00,0.00 at 1.0908 [0.093+0.200 c0.100,0.500,0.300,0.900]
     drawn 102 230.20,131.78 103 398.07,131.78 104 565.94,131.78 105 733.82,131.78 106 901.69,131.78
       107 1069.56,131.78 108 1237.43,131.78 109 1405.30,131.78 110 1573.17,131.78 111 1741.05,131.78
       112 1908.92,131.78 113 2076.79,131.78 114 2244.66,131.78 115 2412.53,131.78
-1.6667 frame: request remeasure
+1.2167 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 210.01,131.78 103 379.40,131.78 104 548.80,131.78 105 718.20,131.78 106 887.59,131.78
       107 1056.99,131.78 108 1226.38,131.78 109 1395.78,131.78 110 1565.17,131.78 111 1734.57,131.78
       112 1903.96,131.78 113 2073.36,131.78 114 2242.76,131.78 115 2412.15,131.78
-1.6833 frame: request remeasure
+1.2333 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 195.21,131.78 103 365.73,131.78 104 536.24,131.78 105 706.75,131.78 106 877.26,131.78
       107 1047.77,131.78 108 1218.29,131.78 109 1388.80,131.78 110 1559.31,131.78 111 1729.82,131.78
       112 1900.34,131.78 113 2070.85,131.78 114 2241.36,131.78 115 2411.87,131.78
-1.7000 frame: request remeasure
+1.2500 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 183.90,131.78 103 355.26,131.78 104 526.63,131.78 105 697.99,131.78 106 869.36,131.78
       107 1040.73,131.78 108 1212.09,131.78 109 1383.46,131.78 110 1554.83,131.78 111 1726.19,131.78
       112 1897.56,131.78 113 2068.93,131.78 114 2240.29,131.78 115 2411.66,131.78
-1.7167 frame: request remeasure
+1.2667 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 175.02,131.78 103 347.05,131.78 104 519.09,131.78 105 691.13,131.78 106 863.16,131.78
       107 1035.20,131.78 108 1207.24,131.78 109 1379.27,131.78 110 1551.31,131.78 111 1723.34,131.78
       112 1895.38,131.78 113 2067.42,131.78 114 2239.45,131.78 115 2411.49,131.78
-1.7333 frame: request remeasure
+1.2833 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 167.95,131.78 103 340.52,131.78 104 513.09,131.78 105 685.66,131.78 106 858.23,131.78
       107 1030.80,131.78 108 1203.37,131.78 109 1375.94,131.78 110 1548.51,131.78 111 1721.08,131.78
       112 1893.65,131.78 113 2066.22,131.78 114 2238.79,131.78 115 2411.36,131.78
-1.7500 frame: request remeasure
+1.3000 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 162.28,131.78 103 335.28,131.78 104 508.28,131.78 105 681.28,131.78 106 854.27,131.78
       107 1027.27,131.78 108 1200.27,131.78 109 1373.27,131.78 110 1546.26,131.78 111 1719.26,131.78
       112 1892.26,131.78 113 2065.26,131.78 114 2238.25,131.78 115 2411.25,131.78
-1.7667 frame: request remeasure
+1.3167 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 157.74,131.78 103 331.08,131.78 104 504.42,131.78 105 677.76,131.78 106 851.10,131.78
       107 1024.44,131.78 108 1197.78,131.78 109 1371.12,131.78 110 1544.46,131.78 111 1717.80,131.78
       112 1891.14,131.78 113 2064.48,131.78 114 2237.82,131.78 115 2411.16,131.78
-1.7833 frame: request remeasure
+1.3333 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 154.12,131.78 103 327.73,131.78 104 501.35,131.78 105 674.96,131.78 106 848.57,131.78
       107 1022.19,131.78 108 1195.80,131.78 109 1369.41,131.78 110 1543.03,131.78 111 1716.64,131.78
       112 1890.26,131.78 113 2063.87,131.78 114 2237.48,131.78 115 2411.10,131.78
-1.8000 frame: request remeasure
+1.3500 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 151.26,131.78 103 325.09,131.78 104 498.92,131.78 105 672.75,131.78 106 846.58,131.78
       107 1020.41,131.78 108 1194.24,131.78 109 1368.07,131.78 110 1541.90,131.78 111 1715.73,131.78
       112 1889.55,131.78 113 2063.38,131.78 114 2237.21,131.78 115 2411.04,131.78
-1.8167 frame: request remeasure
+1.3667 frame: request remeasure
   render r0.0000, same labels:
     drawn 102 149.06,131.78 103 323.05,131.78 104 497.05,131.78 105 671.04,131.78 106 845.04,131.78
       107 1019.04,131.78 108 1193.03,131.78 109 1367.03,131.78 110 1541.02,131.78 111 1715.02,131.78
       112 1889.01,131.78 113 2063.01,131.78 114 2237.01,131.78 115 2411.00,131.78
-1.8333 frame: request remeasure
+1.3833 frame: request remeasure
   render r0.0000:
     102 "Code" over "Desktop 1" on 0,0 2560x1440 at 149.00,131.78 max 170.00 bar 146.00 colour 3E63DD
     103 "Music" over "Desktop 2" on 0,0 2560x1440 at 323.00,131.78 max 170.00 bar 146.00 colour 30A46C
@@ -251,6 +224,33 @@
     drawn 102 149.00,131.78 103 323.00,131.78 104 497.00,131.78 105 671.00,131.78 106 845.00,131.78
       107 1019.00,131.78 108 1193.00,131.78 109 1367.00,131.78 110 1541.00,131.78 111 1715.00,131.78
       112 1889.00,131.78 113 2063.00,131.78 114 2237.00,131.78 115 2411.00,131.78
+1.4000 frame: request remeasure, render r0.0000, same labels
+1.4167 frame: request remeasure, render r0.0000, same labels
+1.4333 frame: request remeasure, render r0.0000, same labels
+1.4500 frame: request remeasure, render r0.0000, same labels
+1.4667 frame: request remeasure, render r0.0000, same labels
+1.4833 frame: request remeasure, render r0.0000, same labels
+1.5000 frame: request remeasure, render r0.0000, same labels
+1.5167 frame: request remeasure, render r0.0000, same labels
+1.5333 frame: request remeasure, render r0.0000, same labels
+1.5500 frame: request remeasure, render r0.0000, same labels
+1.5667 frame: request remeasure, render r0.0000, same labels
+1.5833 frame: request remeasure, render r0.0000, same labels
+1.6000 frame: request remeasure, render r0.0000, same labels
+1.6167 frame: request remeasure, render r0.0000, same labels
+1.6333 frame: request remeasure, render r0.0000, same labels
+1.6500 frame: request remeasure, render r0.0000, same labels
+1.6667 frame: request remeasure, render r0.0000, same labels
+1.6833 frame: request remeasure, render r0.0000, same labels
+1.7000 frame: request remeasure, dock measures, render r0.0000, same labels
+1.7167 frame: request remeasure, render r0.0000, same labels
+1.7333 frame: request remeasure, render r0.0000, same labels
+1.7500 frame: request remeasure, render r0.0000, same labels
+1.7667 frame: request remeasure, render r0.0000, same labels
+1.7833 frame: request remeasure, render r0.0000, same labels
+1.8000 frame: request remeasure, render r0.0000, same labels
+1.8167 frame: request remeasure, render r0.0000, same labels
+1.8333 frame: request remeasure, render r0.0000, same labels
 1.8500 frame: request remeasure, render r0.0000, same labels
 1.8667 frame: request remeasure, render r0.0000, same labels
 1.8833 frame: request remeasure, render r0.0000, same labels

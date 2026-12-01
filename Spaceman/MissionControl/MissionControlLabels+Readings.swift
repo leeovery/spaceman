@@ -34,20 +34,19 @@ extension MissionControlLabels {
                         namesRows[layout.displayID] = layout.atRest()
                     }
                 }
-                if let running = grow, let reported = reading.layouts.first(where: {
-                    $0.screen == running.screen && environment.source.geometry.showsThumbnails($0)
-                }) {
-                    // The host reports the thumbnails it is growing: take their places from it.
-                    var to = reported.atRest()
-                    to.captions = running.to.captions.count == to.captions.count ? to.captions : running.to.captions
-                    grow?.to = to
-                } else {
-                    // The reader noticed the change as it began this reading.
-                    let changedAt = latestReadingTime > 0 ? (latestReadingTime + reading.time) / 2 : reading.time
-                    noticeHiddenGrow(from: shownLayouts, to: reading.layouts, at: changedAt)
-                    if !noticeDesktopsChange(from: shownLayouts, to: reading.layouts, at: changedAt) {
-                        noticeShift(from: shownLayouts, to: reading.layouts, at: changedAt)
+                // The reader noticed the change as it began this reading.
+                let changedAt = latestReadingTime > 0 ? (latestReadingTime + reading.time) / 2 : reading.time
+                let growing = grow.flatMap { running in
+                    reading.layouts.first {
+                        $0.screen == running.screen && environment.source.geometry.showsThumbnails($0)
                     }
+                }
+                if let growing { followGrow(onto: growing, at: changedAt) }
+                // Every other bar, another display's grow among them.
+                let others = reading.layouts.filter { $0.screen != growing?.screen }
+                noticeHiddenGrow(from: shownLayouts, to: others, at: changedAt)
+                if !noticeDesktopsChange(from: shownLayouts, to: others, at: changedAt) {
+                    noticeShift(from: shownLayouts, to: others, at: changedAt)
                 }
                 noteThumbnailsResizing(from: shownLayouts, to: reading.layouts)
                 noteBarsMoving(from: shownLayouts, to: reading.layouts)
@@ -120,14 +119,16 @@ extension MissionControlLabels {
     }
 
     /// One bar's thumbnails reported slid from `before` to `after`: slide the labels there on the host's timing, from
-    /// where they are now, where its shift is replayed, or hide them for it where it is hidden.
-    private func noticeShift(from before: BarLayout, to after: BarLayout, at time: TimeInterval) {
+    /// where they are now, where its shift is replayed, or hide them for it where it is hidden. How far they slid, if
+    /// they did.
+    @discardableResult
+    private func noticeShift(from before: BarLayout, to after: BarLayout, at time: TimeInterval) -> CGFloat? {
         let running = shift.flatMap { $0.screen == after.screen ? $0.slide : nil }
         guard let dx = Self.sidewaysShift(from: before, to: after, byThumbnails: magnification.follows(after)),
               abs(dx) > 0.5
         else {
             if running != nil, before.frame != after.frame { shift = nil }
-            return
+            return nil
         }
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = running.map { $0.offset(at: time) } ?? 0
@@ -137,6 +138,25 @@ extension MissionControlLabels {
         }
         hides.add(for: answer?.span, from: time, on: after.screen)
         record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
+        return dx
+    }
+
+    /// The host reporting the thumbnails of the bar a replayed grow takes there, `reported`: the first report, as the
+    /// names switch to thumbnails, gives the grow its places. A later one with the strip slid sideways, as the pointer
+    /// leaving an off-centre strip mid-grow has WindowManager report it centred, starts the shift's replay over the
+    /// grow: the grow keeps its course, carried along by the slide, rather than turned to the strip's new places.
+    private func followGrow(onto reported: BarLayout, at time: TimeInterval) {
+        guard var running = grow else { return }
+        if let before = shownLayouts.first(where: { $0.screen == reported.screen }),
+           environment.source.geometry.showsThumbnails(before),
+           let dx = noticeShift(from: before, to: reported, at: time) {
+            running.from = running.from.offsetBy(dx: dx)
+            running.to = running.to.offsetBy(dx: dx)
+        }
+        var to = reported.atRest()
+        to.captions = running.to.captions.count == to.captions.count ? to.captions : running.to.captions
+        running.to = to
+        grow = running
     }
 
     /// The host reports a bar of names grown into thumbnails, or a bar first seen already grown, as when the pointer

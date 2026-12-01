@@ -25,15 +25,27 @@ extension MissionControlLabels {
         }
     }
 
+    /// How far from rest, in points, the screen may show a bar whose names the pointer enters for the grow to be
+    /// timed as from rest (section 2): an open's spring is that close from about 275ms of its 395ms.
+    static let growRestSlack: CGFloat = 0.5
+
+    /// Whether the screen shows `bar` at rest, for its grow to start or run: no slide replayed, or an open's within
+    /// `growRestSlack` of rest, in its settled tail. A grow entered earlier in the open is unfitted, Accessibility
+    /// switching 184-195ms after the pointer there (section 2), and is left hidden whole.
+    func restsForGrow(_ bar: BarLayout) -> Bool {
+        guard let slide else { return true }
+        let travel = environment.source.geometry.travel(ofBar: bar.frame)
+        return slide.to < slide.from && retraction * travel <= Self.growRestSlack
+    }
+
     /// The pointer entering a bar of names at rest: the host grows it into thumbnails a moment later, replayed from
     /// now where the host's grow is replayed. A hidden grow is hidden from the reading that shows it (`take`).
     private func pointerMoved(to point: CGPoint, at time: TimeInterval) {
         guard isTracking else { return }
         let wasIn = pointer.map { last in restingLayouts.contains { $0.frame.contains(last.point) } } ?? true
         pointer = (time, point)
-        guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, slide == nil,
-              swipe.state == .idle,
-              let bar = restingLayouts.first(where: { $0.frame.contains(point) }),
+        guard !wasIn, grow == nil, pendingGrow == nil, retraction <= Self.restSlack, swipe.state == .idle,
+              let bar = restingLayouts.first(where: { $0.frame.contains(point) }), restsForGrow(bar),
               !environment.source.geometry.showsThumbnails(bar),
               let motion = environment.source.motion.grow?.timing
         else { return }
@@ -61,7 +73,7 @@ extension MissionControlLabels {
                                    motion: pending.motion)
         guard start != .wait else { return }
         pendingGrow = nil
-        guard start == .start, let point = pointer?.point, bar.frame.contains(point), slide == nil else { return }
+        guard start == .start, let point = pointer?.point, bar.frame.contains(point), restsForGrow(bar) else { return }
         if let hidden = pending.motion.hidden { hides.cut(to: pending.time + hidden.shown, on: bar.screen) }
         var to: BarLayout
         if let reported {

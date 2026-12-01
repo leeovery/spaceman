@@ -315,6 +315,36 @@ final class SpacesBarReaderTests: XCTestCase {
         XCTAssertEqual(slid.last?.buttons.first?.frame.midX ?? 0, 143.2, accuracy: 0.1)
     }
 
+    /// With two displays, the second's bar listed first, and WindowManager making the main display's buttons afresh as
+    /// its names grow into thumbnails (R70, unknown): the first name no longer answering, the main bar is measured
+    /// again in the next read, its thumbnails found, rather than taken as unmoved until the periodic measure.
+    func testABarWhoseFirstButtonNoLongerAnswersIsMeasuredAgain() throws {
+        let windowManager = FakeWindowManagerAccessibility()
+        let other = WindowManagerBar.names(1, on: FakeSystem.builtIn)
+        windowManager.shown.bars = [other, .names(15)]
+        let system = FakeSystem(defaults: defaults, screens: [FakeSystem.screen, FakeSystem.builtIn])
+        let environment = windowManagersEnvironment(windowManager, spaces: 15, of: system)
+        let reader = FakeWindowManagerReader(environment: environment, accessibility: windowManager)
+        var notes: [String] = []
+        reader.onRead = { notes.append($0) }
+        let subject = ReadingQueue.Subject(
+            pid: FakeWindowManagerAccessibility.pid, screens: [FakeSystem.screen, FakeSystem.builtIn],
+            labelsUnnamed: true)
+
+        reader.begin(subject)
+        reader.request(remeasure: false) { _ in false }
+        XCTAssertEqual(reader.latest(waitingUpTo: 0.01).layouts.last?.frame.height, 40)
+
+        reader.show { $0.bars = [other, .thumbnails(15)] }
+        windowManager.remakesButtons(on: FakeSystem.screen.displayID)
+        reader.request(remeasure: false) { _ in false }
+        let grown = reader.latest(waitingUpTo: 0.01).layouts
+
+        XCTAssertEqual(notes.filter { $0.contains("measures") }.count, 2, "measured again at once")
+        XCTAssertEqual(grown.last?.frame.height, 146)
+        XCTAssertEqual(grown.last?.buttons.count, 15)
+    }
+
     /// 16's magnified row, as the probe read it, is read where Accessibility centres it, unmoved, a caption under each
     /// thumbnail, and is a bar of thumbnails the reader follows one by one until it is known not to magnify.
     func testSixteensMagnifiedRowIsReadAsAccessibilityCentresIt() throws {

@@ -146,9 +146,8 @@
 0.5030 poll
 0.5167 frame: request remeasure, latest waits 4ms, render r0.0000, same labels
 0.5270 window manager shows 16 thumbnails hovering Desktop 10 in 0.00,0.00 2560.00x146.00
-0.5333 frame: request remeasure, window manager measures, keep FAKE-SCREEN|2560|16 magnifies
-  render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-0.5500 frame: request remeasure, following the thumbnails of display 1's 16
+0.5333 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
+0.5500 frame: request remeasure, following the thumbnails of display 1's 16, keep FAKE-SCREEN|2560|16 magnifies
   render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 0.5530 poll
 0.5667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels

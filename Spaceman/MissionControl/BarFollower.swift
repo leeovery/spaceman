@@ -159,12 +159,13 @@ struct BarFollower {
     /// How the first thumbnail of the bar at `index` has moved since it was measured, nil where it hasn't: told by its
     /// raw position against the raw one measured, never against a rect made from it, and by its last thumbnail's, on
     /// the bar at `barFrame`, or as read where nil. A desktop added or removed slides the others too, so the bar's
-    /// thumbnails are counted before it is taken for a slide.
+    /// thumbnails are counted before it is taken for a slide. A first thumbnail that no longer answers, as where the
+    /// host makes its buttons afresh, has moved apart: the bar is measured again, once, for the new ones.
     private func slide(ofBarAt index: Int, barFrame: CGRect?) -> Slide? {
         let layout = layouts[index]
-        guard let button = layout.firstButton, let measuredX = layout.firstButtonX,
-              let buttonX = ax.position(of: button)?.x, abs(buttonX - measuredX) > 0.5
-        else { return nil }
+        guard let button = layout.firstButton, let measuredX = layout.firstButtonX else { return nil }
+        guard let buttonX = ax.position(of: button)?.x else { return .apart }
+        guard abs(buttonX - measuredX) > 0.5 else { return nil }
         let dx = buttonX - measuredX
         guard let barFrame = barFrame ?? layout.bar.flatMap(ax.frame(of:)), !layout.isReshaped(now: barFrame),
               let last = layout.lastButton, let lastX = layout.lastButtonX,

@@ -288,7 +288,7 @@ final class MissionControlTraceTests: XCTestCase {
             ("add, from the click", testDesktopsAddedAndRemoved, { $0.add = $0.add?.map(later) }),
             ("remove, from the click", testDesktopsAddedAndRemoved, { $0.remove = $0.remove?.map(later) }),
             ("add, reported", testADesktopAddedWithNeitherAClickNorAnEvent, { $0.add = $0.add?.map(later) }),
-            ("remove, reported", testTheFirstDesktopRemovedUnseenWaitsForTheMeasure, {
+            ("remove, reported", testTheFirstDesktopRemovedUnseenIsMeasuredAtOnce, {
                 $0.remove = $0.remove?.map(later)
             }),
             ("zoom", testAClickZoomsIntoAnotherDesktop, { $0.zoom = $0.zoom?.map(later) }),
@@ -632,10 +632,10 @@ final class MissionControlTraceTests: XCTestCase {
     }
 
     /// The first desktop removed with neither a click nor the window server's event, as from another app, on a bar
-    /// known not to magnify: the reader looks for the first thumbnail it measured by its element, which has gone, so
-    /// it sees no shift, and the labels stay where the thumbnails were until the periodic measure, then move. That the
-    /// Dock gives each space's thumbnail an element of its own, gone with the space, is invented.
-    func testTheFirstDesktopRemovedUnseenWaitsForTheMeasure() throws {
+    /// known not to magnify: the reader looks for the first thumbnail it measured by its element, which has gone and
+    /// answers nothing, so it measures the bar again in the next read, and the labels move from where the thumbnails
+    /// were then. That the Dock gives each space's thumbnail an element of its own, gone with the space, is invented.
+    func testTheFirstDesktopRemovedUnseenIsMeasuredAtOnce() throws {
         let trace = harness(desktops: 15)
         try trace.readKept(magnifying: [(.thumbnails(15), .doesNotMagnify), (.thumbnails(14), .doesNotMagnify)], at: 0)
         openOnThumbnails(trace, desktops: 15, at: 0)
