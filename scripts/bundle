@@ -2,7 +2,7 @@
 # Builds Spaceman.app, unsigned, for both Apple silicon and Intel, into the
 # folder given, at the version given, building in the scratch folder given.
 # press signs what it makes, as .press.toml says: scripts/build runs it, then
-# press sign --dev, and a release's press prepare runs it in a worktree of its
+# press sign --dev, and a release's press run prepare runs it in a worktree of its
 # own, then signs, notarises and staples it.
 set -euo pipefail
 

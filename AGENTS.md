@@ -12,7 +12,7 @@ Spaceman is a macOS menu bar application that displays Spaces/Virtual Desktops. 
 
 ## Releasing
 
-The owner releases with `./release`: mint tags the release, writes its notes and makes the GitHub release, and its hooks run press (`.mint.toml`, `.press.toml`). Agents never run `./release`, `mint release`, `press prepare` or `press upload`. Release builds come from `scripts/bundle`, an unsigned universal Release build that press signs. The version lives in the project's `MARKETING_VERSION`, which mint writes; `CURRENT_PROJECT_VERSION` follows it.
+The owner releases with `./release`: mint tags the release, writes its notes and makes the GitHub release. Agents never run `./release` or `mint release`. Spaceman ships through press: its config is `.press.toml`, and an agent runs `press agent` before changing its release. Release builds come from `scripts/bundle`, an unsigned universal Release build that press signs. The version lives in the project's `MARKETING_VERSION`, which mint writes; `CURRENT_PROJECT_VERSION` follows it.
 
 ## macOS Integration
 
