@@ -672,7 +672,7 @@ final class FakeText {
 /// with the debug recording on.
 class MotionOnFakesTestCase: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
     var system: FakeSystem!
     let overlay = FakeLabelDrawing()
@@ -682,15 +682,15 @@ class MotionOnFakesTestCase: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        suiteName = "\(type(of: self)).\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "\(type(of: self))")
+        defaults = throwaway.defaults
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         system = FakeSystem(defaults: defaults)
         system.isRecording = true
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 

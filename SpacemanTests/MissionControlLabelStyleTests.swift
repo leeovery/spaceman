@@ -12,18 +12,17 @@ import XCTest
 
 final class MissionControlLabelStyleTests: XCTestCase {
 
-    /// A fixed name: the preferences daemon leaves an empty plist behind for every domain a test writes.
-    private let suite = "MissionControlLabelStyleTests"
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
+        throwaway = ThrowawayDefaults(prefix: "MissionControlLabelStyleTests")
+        defaults = throwaway.defaults
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suite)
+        throwaway.discard()
         defaults = nil
         super.tearDown()
     }

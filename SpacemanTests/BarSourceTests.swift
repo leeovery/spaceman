@@ -10,17 +10,17 @@ import XCTest
 /// Each host's facts, in the one value the tracker's environment carries them in, and the folders it keeps in.
 final class BarSourceTests: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "BarSourceTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "BarSourceTests")
+        defaults = throwaway.defaults
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 

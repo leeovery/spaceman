@@ -16,17 +16,17 @@ final class BarGeometryTests: XCTestCase {
     private let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
     private let builtIn = CGRect(x: 2560, y: 904, width: 1728, height: 1117)
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "BarGeometryTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "BarGeometryTests")
+        defaults = throwaway.defaults
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 

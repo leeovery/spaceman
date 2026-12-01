@@ -405,8 +405,9 @@ final class BarMotionTests: XCTestCase {
     func testTheEnvironmentCarriesItsHostsMotionLiveAndOnFakes() {
         XCTAssertEqual(TrackerEnvironment.live(on: .dock).source.motion, DockMotion.motion)
         XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.motion, WindowManagerMotion.motion)
-        let defaults = UserDefaults(suiteName: "BarMotionTests.\(UUID().uuidString)")!
-        let system = FakeSystem(defaults: defaults)
+        let throwaway = ThrowawayDefaults(prefix: "BarMotionTests")
+        addTeardownBlock { throwaway.discard() }
+        let system = FakeSystem(defaults: throwaway.defaults)
         XCTAssertEqual(system.environment().source.motion, DockMotion.motion)
         system.host = .windowManager
         XCTAssertEqual(system.environment().source.motion, WindowManagerMotion.motion)

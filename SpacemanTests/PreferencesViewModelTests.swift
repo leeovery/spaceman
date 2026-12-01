@@ -11,13 +11,12 @@ final class PreferencesViewModelTests: XCTestCase {
     private var vm: PreferencesViewModel!
     private var nameStore: SpaceNameStore!
     private var savedActiveIDs: Set<String>!
+    private var throwaway: ThrowawayDefaults!
 
     override func setUp() {
         super.setUp()
-        let suiteName = "PreferencesViewModelTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        defaults.removePersistentDomain(forName: suiteName)
-        nameStore = SpaceNameStore(defaults: defaults)
+        throwaway = ThrowawayDefaults(prefix: "PreferencesViewModelTests")
+        nameStore = SpaceNameStore(defaults: throwaway.defaults)
         vm = PreferencesViewModel(nameStore: nameStore)
 
         // Save and restore AppDelegate.activeSpaceIDs
@@ -25,6 +24,7 @@ final class PreferencesViewModelTests: XCTestCase {
     }
 
     override func tearDown() {
+        throwaway.discard()
         AppDelegate.activeSpaceIDs = savedActiveIDs
         vm = nil
         nameStore = nil

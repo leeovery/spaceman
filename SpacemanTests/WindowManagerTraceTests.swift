@@ -19,13 +19,13 @@ import XCTest
 /// they ask of the overlay, the reader and the world, must not change unless meant to.
 final class WindowManagerTraceTests: XCTestCase {
 
-    private var suiteName: String!
+    private var throwaway: ThrowawayDefaults!
     private var defaults: UserDefaults!
 
     override func setUp() {
         super.setUp()
-        suiteName = "WindowManagerTraceTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        throwaway = ThrowawayDefaults(prefix: "WindowManagerTraceTests")
+        defaults = throwaway.defaults
         // Each key the tracker reads, set here, so no value in the app's or the global domain reaches it.
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         defaults.set(50, forKey: "missionControlPollMs")
@@ -34,7 +34,7 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
+        throwaway.discard()
         super.tearDown()
     }
 
