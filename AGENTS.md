@@ -14,6 +14,15 @@ Spaceman is a macOS menu bar application that displays Spaces/Virtual Desktops. 
 
 The owner releases with `./release`: mint tags the release, writes its notes and makes the GitHub release. Agents never run `./release` or `mint release`. Spaceman ships through press: its config is `.press.toml`, and an agent runs `press agent` before changing its release. Release builds come from `scripts/bundle`, an unsigned universal Release build that press signs. The version lives in the project's `MARKETING_VERSION`, which mint writes; `CURRENT_PROJECT_VERSION` follows it.
 
+## Releasing with mint
+
+This repo releases with mint: `./release` runs `mint release` with the
+flags you pass. Run `mint agent release` before releasing or suggesting a
+release, and `mint agent` for mint's other guides.
+
+The person releases this repo. When changes worth releasing have landed, say so and hand over
+the release command. Release only when the person asks you to.
+
 ## macOS Integration
 
 The app uses **private** Core Graphics APIs (`CGSCopyManagedDisplaySpaces`, `_CGSDefaultConnection`). These have no public documentation. SourceKit diagnostics for these APIs and cross-module types are false positives — they compile fine via xcodebuild. Don't try to "fix" them.
