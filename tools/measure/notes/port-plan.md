@@ -531,14 +531,16 @@ Left by B2c.
   are shown (R54's short-circuit is gone on 27), and both the launch and the first tracking ask, macOS prompting
   once. A grant counts only after a relaunch, as the native look's; the watch starts on the next launch.
 - R83. The watch reads the names row only: it starts only on a names row, and corrects nothing while the bar shows
-  thumbnails. It starts on the bar kept from the last session, before the reader answers; each new measurement of a
-  names row moves it onto that row's captions, the stream running on (`BarWatching.retarget`), so desktops added or
-  removed, or an app entering or leaving full screen, before or during the session, read again from the next frame.
-  A measurement on another display than the stream's starts it again there, as for a kept bar on a display since
-  gone, where the watch couldn't start. The band's grey is learned per set of captions, from a frame where they
-  showed; a desktop switched to another wallpaper reads no band edge until the captions show again. The finder's
-  levels are the films', run through ffmpeg; the stream's 420v luma after ScreenCaptureKit's scaler may differ, so the
-  next filmed run's kept bands become its fixtures.
+  thumbnails. With two displays it follows the bar with the most captions, the main display's on a tie: WindowManager
+  may list first a display showing a single desktop, whose one caption can't be watched, and the bars move together.
+  Where it can't start it notes why, once a session for each reason. It starts on the bar kept from the last session,
+  before the reader answers; each new measurement of a names row moves it onto that row's captions, the stream running
+  on (`BarWatching.retarget`), so desktops added or removed, or an app entering or leaving full screen, before or during
+  the session, read again from the next frame. A measurement on another display than the stream's starts it again there,
+  as for a kept bar on a display since gone, where the watch couldn't start. The band's grey is learned per set of
+  captions, from a frame where they showed; a desktop switched to another wallpaper reads no band edge until the
+  captions show again. The finder's levels are the films', run through ffmpeg; the stream's 420v luma after
+  ScreenCaptureKit's scaler may differ, so the next filmed run's kept bands become its fixtures.
 - R84. A hold costs where it lands: set against the model a frame before 25ms back for a row at rest, it comes once
   the model was 3pt off then, so the labels have gone on with the model about 3.5 frames more: 10pt up at 2.5pt a
   frame, and 18.9pt in swipe 7's golden (13pt before the frame was allowed), whose lift's finish jumps the model
