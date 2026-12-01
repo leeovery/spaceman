@@ -352,8 +352,8 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// lee-clip-1400's close let go 0.103 of the way at 0.01 bar heights a second that closed: taken to spring back,
-    /// but WindowManager announces the lift 13ms after it, as a close's, and has no bar 100ms after it. The labels spring
-    /// back until that reading, then close on the swipe's finish timed from the lift, from where they were then.
+    /// but WindowManager announces the lift 13ms after it, as a close's, and has no bar 100ms after it. The labels
+    /// spring back until that reading, then close on the swipe's finish timed from the lift, from where they were then.
     func testACloseTakenToSpringBackThatClosesFinishesFromTheLift() {
         let trace = harness(desktops: 16)
         open(trace, onto: [.names(16)], at: 10)
