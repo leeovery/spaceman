@@ -21,6 +21,8 @@ struct BarWatch {
     var modelling = false
     /// What the screen last did to the labels, for the debug recording.
     var lastOutcome: String?
+    /// Why the watch couldn't start, each reason noted once a session.
+    var notStartedBecause: Set<String> = []
 }
 
 extension MissionControlLabels {
@@ -33,8 +35,20 @@ extension MissionControlLabels {
     /// and starts it on the bar the session opens on, where that is known: one stream for the whole session, as a
     /// stream started for each motion would miss its start.
     func beginBarWatch() {
-        barWatch = BarWatch(allowed: environment.watchesTheBar && environment.screenRecordingGranted())
-        if barWatch.allowed, let bar = restingLayouts.first { startBarWatch(on: bar) }
+        let granted = environment.watchesTheBar && environment.screenRecordingGranted()
+        barWatch = BarWatch(allowed: granted)
+        if environment.watchesTheBar && !granted { record("bar watch off: no Screen Recording") }
+        if barWatch.allowed, let bar = watchedBar(among: restingLayouts) { startBarWatch(on: bar) }
+    }
+
+    /// The bar the watch follows among `layouts`: the one with the most captions, the main display's where tied. With
+    /// two displays WindowManager may list first one showing a desktop or two; every bar moves together, so one
+    /// stream on the fullest corrects all the labels. Showing thumbnails, it is watched by no one.
+    func watchedBar(among layouts: [BarLayout]) -> BarLayout? {
+        let main = environment.screens().first?.displayID
+        return layouts.max { lhs, rhs in
+            (lhs.captions.count, lhs.displayID == main ? 1 : 0) < (rhs.captions.count, rhs.displayID == main ? 1 : 0)
+        }
     }
 
     /// Keeps the watch on `bar`, as a new measurement has it: started where it wasn't, as on a kept bar whose display
@@ -83,8 +97,8 @@ extension MissionControlLabels {
     /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing.
     func correctedByTheScreen(_ placement: Placement, reading: BarReading, frameTime: TimeInterval) -> Placement {
         guard barWatch.allowed else { return placement }
-        let bar = reading.layouts.first
-        if barWatch.correction == nil, let bar = bar ?? restingLayouts.first { startBarWatch(on: bar) }
+        let bar = watchedBar(among: reading.layouts)
+        if barWatch.correction == nil, let bar = bar ?? watchedBar(among: restingLayouts) { startBarWatch(on: bar) }
         let model = modelled(placement, at: frameTime)
         let overNames = bar.map { !environment.source.geometry.showsThumbnails($0) } ?? true
         guard let model, overNames, barWatcher?.isWatching == true, var correction = barWatch.correction else {
@@ -103,17 +117,24 @@ extension MissionControlLabels {
         }
     }
 
-    /// Starts watching `bar`'s names row, where it is one and shows enough captions to find.
+    /// Starts watching `bar`'s names row, where it is one and shows enough captions to find; notes why not otherwise.
     private func startBarWatch(on bar: BarLayout) {
         let geometry = environment.source.geometry
-        guard !geometry.showsThumbnails(bar) else { return }
+        guard !geometry.showsThumbnails(bar) else { return noteNotStarted("the bar shows thumbnails") }
         let captionXs = Self.watchedCaptionXs(of: bar)
-        guard captionXs.count >= 2, let watcher = barWatcher ?? makeBarWatcher() else { return }
+        guard captionXs.count >= 2 else { return noteNotStarted("\(captionXs.count) caption to find, of 2") }
+        guard let watcher = barWatcher ?? makeBarWatcher() else { return noteNotStarted("no watcher") }
         watcher.start(displayID: bar.displayID, screen: bar.screen, captionXs: captionXs)
         barWatch.watched = (bar.displayID, captionXs)
         barWatch.correction = ScreenCorrection(
             travel: geometry.travel(ofBar: bar.frame), close: environment.source.screenWatch?.closeFromRest)
         record("bar watch starts")
+    }
+
+    /// Notes in the debug recording why the watch couldn't start, once a session for each reason.
+    private func noteNotStarted(_ reason: String) {
+        guard barWatch.notStartedBecause.insert(reason).inserted else { return }
+        record("bar watch can't start: " + reason)
     }
 
     private func makeBarWatcher() -> BarWatching? {

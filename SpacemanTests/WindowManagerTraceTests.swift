@@ -493,12 +493,12 @@ final class WindowManagerTraceTests: XCTestCase {
     /// after the lift, and the screen shows the names row as `screen` has it at each refresh from the open on;
     /// `meanwhile` happens too.
     private func untrackedClose(
-        _ trace: WindowManagerTraceHarness, seen screen: @escaping (Double) -> CGFloat?,
-        meanwhile: [(ms: Double, act: () -> Void)] = []
+        _ trace: WindowManagerTraceHarness, onto bars: [WindowManagerBar] = [.names(16)],
+        seen screen: @escaping (Double) -> CGFloat?, meanwhile: [(ms: Double, act: () -> Void)] = []
     ) {
         let start = untrackedCloseStart
         let seen = sightings(trace, from: 10, to: start + 400, screen) + meanwhile
-        run([(10, { self.open(trace, onto: [.names(16)], at: 10) })] + seen.filter { $0.ms < start })
+        run([(10, { self.open(trace, onto: bars, at: 10) })] + seen.filter { $0.ms < start })
         swipe(trace, opening: false, at: start, lift: 104, progress: 0.169, meanwhile: [
             (start + 35, { trace.windowServerAnnounces(at: start + 35) }),
             (start + 63, { trace.windowManagerShowsNoBar(at: start + 63) }),
@@ -627,6 +627,34 @@ final class WindowManagerTraceTests: XCTestCase {
 
         let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst().map { $0.prefix(1) }
         XCTAssertEqual(starts, ["2", "2", "1"], "on the kept bar's display, then on the bar's")
+    }
+
+    /// Two displays, WindowManager listing first the second's bar, a single desktop, then the main display's 15, as on
+    /// the owner's Mac: the watch starts on the 15, whose captions it can find, and swipe 7's untracked close on it is
+    /// held at rest and replayed.
+    func testWithTwoDisplaysTheWatchStartsOnTheBarWithTheMostCaptions() {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1,
+            watched: .live)
+        untrackedClose(trace, onto: [.names(1, on: FakeSystem.builtIn), .names(15)], seen: untrackedCloseOnScreen)
+
+        let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst()
+        XCTAssertEqual(starts.map { $0.prefix(1) }, ["1"], "one stream, on the main display's bar")
+        XCTAssertTrue(trace.log.text.contains("w24.75"), "the close from rest replayed")
+    }
+
+    /// A session whose only bar shows a single desktop: the watch can't start, and the recording says why, once.
+    func testAWatchThatCantStartNotesWhyOnce() {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1,
+            watched: .live)
+        trace.system.isRecording = true
+        open(trace, onto: [.names(1, on: FakeSystem.builtIn)], at: 10)
+        trace.wait(until: 600)
+
+        XCTAssertFalse(trace.log.text.contains("watch starts"))
+        let why = trace.system.notes.filter { $0.text.hasPrefix("bar watch can't start") }.map(\.text)
+        XCTAssertEqual(why, ["bar watch can't start: 1 caption to find, of 2"])
     }
 
     /// A stream stopped by an error while the labels are held at rest: from then they are drawn as with no watcher.
