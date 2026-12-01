@@ -41,7 +41,7 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         generation += 1
         let attempt = generation
         let keeper = MissionControlMotionRecorder.isEnabled ? MissionControlMotionRecorder.shared : nil
-        let output = Output(finder: NamesRowFinder(captionXs: captionXs), watcher: self,
+        let output = Output(finder: NamesRowFinder(captionXs: captionXs), frameRate: options.frameRate, watcher: self,
                             startedAt: ProcessInfo.processInfo.systemUptime, keeper: keeper)
         self.output = output
         Task { [weak self] in
@@ -140,6 +140,23 @@ final class BarWatcher: NSObject, SCStreamDelegate, BarWatching {
         return finding
     }
 
+    /// When an idle frame stamped `shown`, reaching Spaceman at `delivered`, stands for the row, the last frame shown
+    /// at `lastShown`, the stream sending up to `frameRate` a second; nil where it stands for nothing newer.
+    ///
+    /// Unmeasured is whether ScreenCaptureKit stamps an idle frame with its own refresh's display time or the last
+    /// complete frame's. Where its stamp isn't later than the last, it is taken at the latest of the stream's refreshes
+    /// from the last frame that its delivery is past. Never the delivery itself: frames arrive about 4ms either side of
+    /// their refresh, so a delivery's time can pass a newer refresh, end a frame's wait for that refresh's complete
+    /// frame, and leash the labels to an older row. One within a refresh of the last frame tells nothing new.
+    static func idleShown(
+        stamped shown: TimeInterval, delivered: TimeInterval, after lastShown: TimeInterval, frameRate: Int
+    ) -> TimeInterval? {
+        guard shown <= lastShown else { return shown }
+        let interval = 1 / Double(frameRate)
+        let refreshes = ((delivered - lastShown) / interval).rounded(.down)
+        return refreshes >= 1 ? lastShown + refreshes * interval : nil
+    }
+
     /// Hands `sighting` to the main thread, where a frame waiting for it takes it at once.
     fileprivate func deliver(_ sighting: BarSighting) {
         sightings.add(sighting)
@@ -204,6 +221,8 @@ private final class Output: NSObject, SCStreamOutput {
     private var lastOffset: CGFloat??
     /// When the last frame was shown, an idle one as stamped.
     private var lastShown = -TimeInterval.infinity
+    /// The most frames the stream sends a second.
+    private let frameRate: Int
     private weak var watcher: BarWatcher?
     /// When the stream was asked to start, for how long its first frame took.
     private let startedAt: TimeInterval
@@ -217,8 +236,12 @@ private final class Output: NSObject, SCStreamOutput {
         return Double(info.numer) / Double(info.denom) / 1e9
     }()
 
-    init(finder: NamesRowFinder, watcher: BarWatcher, startedAt: TimeInterval, keeper: MissionControlMotionRecorder?) {
+    init(
+        finder: NamesRowFinder, frameRate: Int, watcher: BarWatcher, startedAt: TimeInterval,
+        keeper: MissionControlMotionRecorder?
+    ) {
         self.finder = finder
+        self.frameRate = frameRate
         self.watcher = watcher
         self.startedAt = startedAt
         self.keeper = keeper
@@ -249,13 +272,12 @@ private final class Output: NSObject, SCStreamOutput {
             watcher.deliver(BarSighting(offset: finding?.offset, shown: shown, delivered: delivered))
         case .idle:
             note(tally.count(.idle, at: delivered))
-            guard let lastOffset else { return }
-            // Nothing changed on screen: the row is where the last frame had it, as of this frame. Unmeasured is
-            // whether ScreenCaptureKit stamps an idle frame with its own refresh's display time or the last complete
-            // frame's; where it isn't later than the last, the delivery stands for it, a few milliseconds off its
-            // refresh, so an unchanged row keeps the leash's sightings fresh either way.
-            let stamped = shown > lastShown ? shown : delivered
-            lastShown = max(lastShown, stamped)
+            // Nothing changed on screen: the row is where the last frame had it, as of this frame.
+            guard let lastOffset,
+                  let stamped = BarWatcher.idleShown(
+                    stamped: shown, delivered: delivered, after: lastShown, frameRate: frameRate)
+            else { return }
+            lastShown = stamped
             watcher.deliver(BarSighting(offset: lastOffset, shown: stamped, delivered: delivered, idle: true))
         default:
             note(tally.count(.other, at: delivered))
