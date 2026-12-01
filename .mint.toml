@@ -21,6 +21,7 @@ diff_exclude = [
     'scripts/**',
     'tools/**',
     "Spaceman.xcodeproj/project.pbxproj",
+    ".gitignore",
 ]
 
 [release.hooks]
