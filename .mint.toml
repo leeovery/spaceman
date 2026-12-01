@@ -26,14 +26,15 @@ diff_exclude = [
 [release.hooks]
 # No CI runs the tests or builds a release, so both happen here, before the
 # irreversible tag and push. press check fails in seconds where the signing
-# keychain won't open or the notary login has lapsed. press prepare builds HEAD
-# in a worktree of its own, signs it with the Developer ID, notarises and staples
-# it, and keeps its zip, so a failure stops the release with nothing public yet.
-preflight = ['press check']
+# keychain won't open, the notary login has lapsed or .press.toml won't do for
+# this version. press run prepare builds HEAD in a worktree of its own, signs it
+# with the Developer ID, notarises and staples it, and keeps its zip, so a
+# failure stops the release with nothing public yet.
+preflight = ['press check "$MINT_NEW_VERSION"']
 pre_tag = [
     'xcodebuild test -project Spaceman.xcodeproj -scheme Spaceman -destination platform=macOS -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= CODE_SIGN_STYLE=Manual',
-    'press prepare',
+    'press run prepare "$MINT_NEW_VERSION"',
 ]
 # Uploads the kept zip to the release and moves the cask on. A failure here only
-# warns; `press upload <version>` run again by hand finishes it.
-post_release = ['press upload']
+# warns; `press run publish <version>` run again by hand finishes it.
+post_release = ['press run publish "$MINT_NEW_VERSION"']
