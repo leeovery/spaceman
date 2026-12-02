@@ -13,17 +13,16 @@ set to share one set of spaces across every display.
 **Name.** The words you give a space in Preferences → Spaces. Spaceman shows the name in the menu bar and in Mission
 Control.
 
-**Colour.** The colour you give a space in Preferences → Spaces. Spaceman shows it in the menu bar, and fills the
-label in Mission Control with it.
+**Colour.** The colour you give a space in Preferences → Spaces. Spaceman shows it in the menu bar. In the Space colors
+label style, it fills the label in Mission Control too.
 
 **Mission Control.** The macOS view of every space and window, opened from the keyboard or with a swipe up on the
 trackpad.
 
 **Spaces Bar.** The strip along the top of each display in Mission Control, with a caption for each space on that
-display. On macOS 27
-WindowManager draws it; on macOS 26 the Dock does.
+display. On macOS 27 WindowManager draws it; on macOS 26 the Dock does.
 
-**Names row.** How the Spaces Bar first shows on macOS 27: the spaces as a row of captions, with no pictures. When your
+**Names row.** How the Spaces Bar first shows: the spaces as a row of captions, with no pictures. When your
 pointer moves onto the row, the row grows into thumbnails.
 
 **Thumbnail.** A small picture of a space on the Spaces Bar, with its caption beneath it.
@@ -31,7 +30,8 @@ pointer moves onto the row, the row grows into thumbnails.
 **Label.** What Spaceman draws over a caption on the Spaces Bar, showing the name of the space in place of
 "Desktop N".
 
-**Label style.** How the labels look. Space colors draws each label as a box in the colour of its space. Native look
+**Label style.** How the labels look. Space colors draws each label as a box in the colour of its space, or black for a space
+without one. Native look
 draws the labels to match the captions macOS draws, and works only on macOS 26.
 
 **Switching mode.** How Spaceman moves you to another space: smooth, fast or instant. You pick it in Preferences →
