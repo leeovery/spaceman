@@ -726,6 +726,20 @@ final class SwitchStrategyTests: XCTestCase {
                 enabledSwitchMap: ["s1": 1]))
         XCTAssertEqual(strategy, .unreachable)
     }
+
+    // MARK: - Vertical switching's grid
+
+    /// Unset until the slider in Preferences moves, the grid's column count is Preferences' default of 3, so switching
+    /// up and down works on a fresh install; once saved, it is the saved count, and reading it writes nothing.
+    func testTheGridsColumnsAreThreeUntilPreferencesSavesThem() {
+        let throwaway = ThrowawayDefaults(prefix: "SwitchStrategyTests")
+        defer { throwaway.discard() }
+
+        XCTAssertEqual(StatusBar.gridColumns(in: throwaway.defaults), 3)
+        XCTAssertNil(throwaway.defaults.object(forKey: "gridColumns"), "nothing written")
+        throwaway.defaults.set(5, forKey: "gridColumns")
+        XCTAssertEqual(StatusBar.gridColumns(in: throwaway.defaults), 5)
+    }
 }
 
 // MARK: - AppleScript target resolution

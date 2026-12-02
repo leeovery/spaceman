@@ -1019,7 +1019,7 @@ class StatusBar: NSObject, NSMenuDelegate {
     /// - Returns: false when there is no space in that direction or it cannot be reached
     @discardableResult
     func switchVertical(direction: Int, mode: SwitchingMode? = nil) -> Bool {
-        let gridColumns = UserDefaults.standard.integer(forKey: "gridColumns")
+        let gridColumns = Self.gridColumns(in: .standard)
         guard gridColumns > 0 else { return false }
 
         // Find current space on the focused display
@@ -1048,6 +1048,11 @@ class StatusBar: NSObject, NSMenuDelegate {
             switchMapEntry: switchMap[targetSpace.spaceID],
             spaceNumber: targetSpace.spaceNumber)
         return handleSwitchTag(tag, mode: mode)
+    }
+
+    /// The grid's column count in `defaults`: 3 until Preferences saves one, as its `@AppStorage` has it.
+    static func gridColumns(in defaults: UserDefaults) -> Int {
+        defaults.object(forKey: "gridColumns") as? Int ?? 3
     }
 
     /// Switch to a space by its ID. Called by AppDelegate for "switch back" functionality
