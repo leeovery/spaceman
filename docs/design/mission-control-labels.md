@@ -37,7 +37,7 @@ Risks:
 
 ### 3. Vision OCR + Screen Capture
 
-**Too invasive — ruled out.**
+**Ruled out as the way to find the captions.**
 
 This approach captures the screen where Mission Control draws, uses Apple's Vision framework to locate "Desktop N" text via OCR, then draws overlay windows at those positions.
 
@@ -48,7 +48,14 @@ Requirements:
 - Screen Recording permission (in addition to Accessibility)
 - Polls up to 60× per second against pixel fingerprint
 
-**Conclusion:** Screen Recording permission is a significant privacy ask. The approach is also fragile — depends on OCR accuracy and pixel matching.
+**Conclusion:** Making Screen Recording a requirement is a significant privacy ask, and OCR is fragile: it depends on text recognition and pixel matching.
+
+Spaceman still finds the captions through Accessibility, but on macOS 27 it asks for Screen Recording as an option. Accessibility reports where the bar ends up, never where it is mid-motion, so the labels move by a model measured from film. With Screen Recording granted:
+
+- `BarWatcher.swift` streams the top 50 points of the screen while Mission Control is open;
+- `NamesRowFinder.swift` finds the names row in each frame, from the captions' ink, with no OCR;
+- `ScreenCorrection.swift` keeps the labels to it.
+ Declined, the labels follow the model alone. macOS reports the grant only to a relaunched app.
 
 ### 4. Menu Bar Only (No Mission Control)
 
@@ -66,7 +73,7 @@ Their own description: "The small desktop labels don't appear in the Mission Con
 
 This is what many successful Mission Control labeling apps use:
 
-1. Poll for Mission Control being open (no notifications exist)
+1. Notice Mission Control opening, by polling or from the window server's events
 2. Read thumbnail positions via the Accessibility tree
 3. Draw click-through windows with custom labels over the captions
 
@@ -81,15 +88,20 @@ Requirements:
 - Works with SIP enabled
 - No screen capture needed
 
-## Why Polling?
+## Noticing Mission Control
 
-No notification fires when Mission Control opens or closes. Tested and confirmed silent on macOS 27:
+The public notifications stay silent when Mission Control opens or closes. Tested on macOS 27:
 
 - AXObserver notifications (AXCreated, AXUIElementDestroyed, AXFocusedUIElementChanged)
 - Dock Expose notifications (AXExposeShowAllWindows, AXExposeShowDesktop, AXExposeExit)
 - Distributed/Darwin notifications (com.apple.expose.awake, etc.)
 
-Default poll interval: 250ms (4× per second). Cost: ~0.1% CPU while enabled.
+The window server does announce it, through a private notification registered with SkyLight's `SLSRegisterNotifyProc` (`WindowServerEvents.swift`). SIP can stay on.
+
+- **macOS 27:** event 1508 comes on every open and every close. It has been filmed for `open -a`, Ctrl+Up and a trackpad swipe.
+- **macOS 26:** 1327 marks the start and 1328 the end.
+
+Polling is the safety net. While the labels are on and Mission Control is closed, Spaceman looks for the bar every 50ms (`missionControlPollMs` in the defaults, at least 16). On macOS 26, where the events announce every way of opening, the poll drops to once a second. On macOS 27 a hot corner's open hasn't been filmed, so the poll stays at 50ms. Once Mission Control is open, the labels follow the display's refresh instead.
 
 ## How It Works
 
@@ -99,10 +111,12 @@ Default poll interval: 250ms (4× per second). Cost: ~0.1% CPU while enabled.
 
 ```
 AXApplication "WindowManager"
-  AXGroup id=mc.display              (one per display)
+  # one per display
+  AXGroup id=mc.display
     AXGroup "Spaces Bar" id=mc.spaces
       AXList id=mc.spaces.list
-        AXButton "Desktop 1"         (one per space)
+        # one per space
+        AXButton "Desktop 1"
 ```
 
 **macOS 26 and earlier:** The Spaces Bar was in `com.apple.dock` under a "Mission Control" AXGroup.
@@ -110,43 +124,38 @@ AXApplication "WindowManager"
 ### Overlay Windows
 
 ```swift
-level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
+let saver = CGWindowLevelForKey(.screenSaverWindow)
+level = NSWindow.Level(rawValue: Int(saver) + 1)
 ignoresMouseEvents = true
-collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+collectionBehavior = [
+    .canJoinAllSpaces, .stationary,
+    .ignoresCycle, .fullScreenAuxiliary,
+]
 ```
 
 ### Coordinate Conversion
 
-AX coordinates have origin at top-left of primary display. AppKit has origin at bottom-left:
+AX coordinates have origin at top-left of primary display. AppKit has origin at bottom-left, so a y flips against the primary display's top (`BarLayout.axFrame(of:)`):
 
 ```swift
-func appKitPoint(fromAX point: CGPoint) -> CGPoint {
-    let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
-    return CGPoint(x: point.x, y: primaryTop - point.y)
-}
+let primary = NSScreen.screens.first
+let primaryTop = primary?.frame.maxY ?? 0
+let axY = primaryTop - appKitY
 ```
 
 ### macOS 27 Quirk
 
-The AX "position" of each Spaces Bar button is the thumbnail's CENTER, not top-left. The caption sits ~53pt below this center.
-
-### Multi-Display with Shared Spaces
-
-When "Displays have separate Spaces" is off, WindowManager exposes only one Spaces Bar but draws copies on all displays. The overlay mirrors labels to other screens by calculating the offset from the primary bar's center.
+The AX "position" of each Spaces Bar button is the thumbnail's CENTER, not top-left. The caption sits ~53pt below this center (`WindowManagerGeometry.captionDrop`).
 
 ## Conclusion
 
-If we want to show custom space names in Mission Control without:
-- Disabling SIP
-- Requesting Screen Recording permission
+To show custom space names in Mission Control without disabling SIP, there is one approach: **read the Accessibility tree, and draw overlay windows.**
 
-Then there is one approach: **Poll the Accessibility tree. Draw overlay windows.**
-
-This requires only Accessibility permission — the same permission Spaceman already needs for space switching.
+Accessibility is the one permission the labels need, the same one Spaceman already needs for space switching. On macOS 27, Screen Recording is an option that keeps the moving labels on the bar, never a requirement.
 
 ## Implementation
 
-Spaceman's implementation: `Spaceman/MissionControl/`, starting at `MissionControlLabels.swift`
+Spaceman's implementation: `Spaceman/MissionControl/`, starting at `MissionControlLabels.swift`. How the labels move on macOS 27, and what was measured to model it, is in `CLAUDE.md` and `tools/measure/notes/macos27-bar.md`.
 
 Adapted from ActiveSpace, which credits MacSpaceLabeler.
 
