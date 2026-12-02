@@ -1,82 +1,94 @@
+<div align="center">
+
 # Spaceman
 
-A macOS menu bar app that shows your Spaces, lets you name them, and puts those names on the Spaces Bar in
-Mission Control in place of "Desktop 1", "Desktop 2" and so on.
+**Names for your Mac's spaces, in the menu bar and in Mission Control.**
 
-This is a personal fork of [ruittenb/Spaceman](https://github.com/ruittenb/Spaceman), reshaped for one Mac. It
-needs macOS 26 or later.
+Lost track of what's on Desktop 3? Spaceman puts your own names on the Spaces Bar in Mission Control, and the labels move with the bar as it opens, closes and grows into thumbnails.
 
-## What it does
+The same names sit in your menu bar, one box for each space in the colour you gave it, with the one you're on marked. Click a space to switch to it, or use a shortcut to go back to the last. The names stay with their spaces through reboots, reordering in Mission Control, and displays coming and going.
 
-- **Menu bar icon.** One box per space, showing its number or name, with the current space marked.
-- **Names and colours.** Name and colour each space in Preferences → Spaces, or rename the current one with a
-  shortcut. The names survive reboots, reordering in Mission Control, and displays coming and going.
-- **Mission Control labels.** Each thumbnail on the Spaces Bar shows its space's name. On macOS 26 the labels
-  can be drawn to match the native caption, and follow the bar as it opens, closes, expands on hover and
-  reorders under a drag. On macOS 27 they show in space colours and don't yet follow the bar's motion. How
-  the labels work, and the approaches ruled out, is in [docs/design/mission-control-labels.md](docs/design/mission-control-labels.md).
-- **Switching.** Click a space in the menu or menu bar, or use the shortcuts, to switch smoothly, fast or
-  instantly.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Swift](https://img.shields.io/badge/Swift-5-F05138.svg)](https://www.swift.org)
+[![Platform: macOS 27](https://img.shields.io/badge/platform-macOS%2027-lightgrey.svg)](docs/README.md)
 
-## Installing
+[Docs](docs/README.md) · [Mission Control labels](docs/mission-control-labels.md) · [Switching](docs/switching.md) · [Scripting](docs/scripting.md) · [Permissions](docs/permissions.md)
 
-```sh
+</div>
+
+---
+
+## Why Spaceman?
+
+macOS calls every space "Desktop 1", "Desktop 2" and so on, and shows none of them in the menu bar.
+
+- **Your names in Mission Control.** Each caption on the Spaces Bar shows the name you gave the space, in the
+  colour you picked. A swipe on the trackpad moves the labels with your fingers. [Mission Control labels](docs/mission-control-labels.md)
+- **See where you are at a glance.** The menu bar holds a box for each space, with the space you're on marked out.
+  Each box shows a number, a name or both. [Menu bar](docs/menu-bar.md)
+- **Names that stay put.** After a restart, macOS can give your spaces new identities, and Spaceman gives each name
+  back to the space in the same place. [Names and colours](docs/names-and-colours.md)
+- **Switch in one click.** Click a box in the menu bar to go to that space, or press Control-Command-Delete to go
+  back to the one before. [Switching](docs/switching.md)
+- **Script your spaces.** One `osascript` line takes you to the space named Mail, or prints the name of the space
+  you're on. [Scripting](docs/scripting.md)
+- **Built for several displays.** Each display gets a group in the menu bar and labels on its own Spaces Bar. You
+  can also number the spaces on each display from 1. [Several displays](docs/displays.md)
+
+Also: a HUD that shows a display's spaces as you switch · ⌃⌥⌘N to rename the space you're on · launch at login.
+
+## Install
+
+Spaceman is built for macOS 27, and also runs on macOS 26.
+
+```bash
 brew install --cask leeovery/tools/spaceman
 ```
 
-## Setup
+To remove it, run `brew uninstall --cask spaceman`. Add `--zap` to remove your names and settings too.
 
-Spaceman needs these, all in System Settings → Privacy & Security:
+## Quick start
 
-1. **Accessibility** (Device Control and Data Access on macOS 27): for switching spaces and reading the Spaces
-   Bar.
-2. **Screen & System Audio Recording** (macOS 26 only, with the Native look label style): for drawing the
-   labels to match the native captions.
-3. **Automation:** for switching spaces through System Events.
+1. Open Spaceman, and allow Accessibility when macOS asks. On macOS 27, System Settings lists it as Device Control
+   and Data Access.
+2. Right-click the Spaceman icon in the menu bar, choose Preferences…, and name a few spaces in Spaces.
+3. In Preferences → Switching, turn on "Show space names in Mission Control".
+4. Open Mission Control.
 
-Switching to a space by number also needs its shortcut turned on in System Settings → Keyboard → Keyboard
-Shortcuts → Mission Control: "Switch to Desktop N" for each space, and "Move left/right a space".
+Your names now cover the captions on the Spaces Bar. To switch by clicking, turn on the Mission Control shortcuts
+first: [Switching](docs/switching.md) shows how.
 
-## Scripting
+## Questions you may have
 
-Spaceman answers AppleScript, so other tools can read and switch spaces:
+- **Do I have to turn off SIP?** No. The labels are windows Spaceman draws over Mission Control, and Spaceman
+  changes nothing in macOS. [Mission Control labels](docs/mission-control-labels.md)
+- **Which permissions does it need, and why?** Accessibility, to switch spaces and read the Spaces Bar. macOS 27
+  lists it as Device Control and Data Access. Automation of System Events presses the switching shortcuts, and
+  Screen Recording is optional. [Permissions](docs/permissions.md)
+- **Does it work on macOS 26?** Yes. There the labels sit over the Dock's Spaces Bar, and can match the captions
+  macOS draws. [Mission Control labels](docs/mission-control-labels.md)
+- **Why does switching by number do nothing?** Spaceman presses the macOS shortcut "Switch to Desktop N", and macOS
+  ships most of those turned off. Turn them on in System Settings. [Troubleshooting](docs/troubleshooting.md)
+- **Why isn't it in the App Store?** Spaceman reads your spaces through private macOS calls, so it can't run in the
+  App Store's sandbox. [Contributing](CONTRIBUTING.md)
 
-```sh
-osascript -e 'tell application "Spaceman" to get current space name'
-osascript -e 'tell application "Spaceman" to get space names'
-osascript -e 'tell application "Spaceman" to switch to space "Mail"'
-osascript -e 'tell application "Spaceman" to switch to space 3 using instant'
-osascript -e 'tell application "Spaceman" to switch back'
-```
+## Where next
 
-The full dictionary is in `Spaceman/Scriptable.sdef`: `refresh`, `open preferences`, `switch to space` (by
-number or name, optionally `on display` and `using`), `switch left/right/up/down/back`, and the properties
-`current space number`, `current space name`, `current display number`, `display count` and `space names`.
+- [The docs](docs/README.md): a page for each question, grouped by what you came to do.
+- [Names and colours](docs/names-and-colours.md): naming spaces, and how the names last.
+- [Troubleshooting](docs/troubleshooting.md): what to do when labels, switching or names don't work.
 
-## Building
-
-`scripts/build` builds Spaceman, signs it with the Developer ID that releases use, so macOS keeps its
-permissions from build to build, and replaces the running copy in `/Applications`. Run the tests with:
-
-```sh
-xcodebuild test -project Spaceman.xcodeproj -scheme Spaceman -destination platform=macOS
-```
-
-The app uses private CoreGraphics and SkyLight calls, so it can't be sandboxed or shipped through the App
-Store.
-
-## Releasing
-
-`./release` cuts a release with [mint](https://github.com/leeovery/mint): it runs the tests, writes the
-notes, tags and pushes, and makes the GitHub release. Its hooks run press, which builds the app, signs it with
-the Developer ID, notarises it, uploads the zip to the release and moves the Homebrew cask on. The first
-release sets its version: `./release --set-version 2.0.0`.
+To build Spaceman or run its tests, see [Contributing](CONTRIBUTING.md).
 
 ## Credits
 
-Spaceman was written by [Sasindu Jayasinghe](https://github.com/Jaysce/Spaceman) and
-[René Uittenbogaard](https://github.com/ruittenb/Spaceman), with contributions from many others, and is based
-on [WhichSpace](https://github.com/gechr/WhichSpace). Its instant switching uses code from
-[iss](https://github.com/joshuarli/iss) and [FasterSwiper](https://github.com/mgbowen/FasterSwiper). It uses
+Spaceman builds on the work of [Sasindu Jayasinghe](https://github.com/Jaysce/Spaceman) and
+[René Uittenbogaard](https://github.com/ruittenb/Spaceman), and on [WhichSpace](https://github.com/gechr/WhichSpace).
+Instant switching uses code from [iss](https://github.com/joshuarli/iss) and
+[FasterSwiper](https://github.com/mgbowen/FasterSwiper). Spaceman also uses
 [LaunchAtLogin](https://github.com/sindresorhus/LaunchAtLogin) and
-[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts). MIT licensed; see [LICENSE](LICENSE).
+[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
