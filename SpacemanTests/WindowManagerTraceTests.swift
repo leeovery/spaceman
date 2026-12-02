@@ -528,9 +528,9 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// `scenario` watched as `runWatched` has it, closing from `closing` ms in: until then the labels are drawn as with
     /// no watcher, and from then each frame has them where the model alone had them, but no more than 2pt above nor
-    /// 4pt below where the sighting the frame has showed the row; where it showed none, the row over 40pt up, the
-    /// model's. The leash keeps them so in at least one frame. Frames wait for the screen, and with a stream on time
-    /// none waits out its bound.
+    /// 4pt below where the sighting the frame has showed the row, half a point above where it and the sighting before
+    /// showed the row still at rest; where it showed none, the row over 40pt up, the model's. The leash keeps them so
+    /// in at least one frame. Frames wait for the screen, and with a stream on time none waits out its bound.
     private func assertLeashedToTheScreen(
         closingFrom closing: Double, from: Double, to: Double, hz: Double = 60,
         altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
@@ -544,8 +544,10 @@ final class WindowManagerTraceTests: XCTestCase {
             for (drawn, modelled) in frames {
                 let ms = (drawn.time - run.trace.start) * 1000, model = modelled.retraction * 44
                 XCTAssertEqual(drawn.time, modelled.time, accuracy: 1e-9, file: file, line: line)
-                let seen = ms < closing ? nil : run.screen(run.sightingShown(ms)).map { -$0 }
-                let expected = seen.map { min(max(model, $0 - 4), $0 + 2) } ?? model
+                let shown = run.sightingShown(ms)
+                let seen = ms < closing ? nil : run.screen(shown).map { -$0 }
+                let above = seen.map { Self.leashAbove(row: $0, before: run.screen(shown - 1000.0 / 60).map { -$0 }) }
+                let expected = seen.map { min(max(model, $0 - 4), $0 + (above ?? 2)) } ?? model
                 if abs(expected - model) > 1e-6 { leashed += 1 }
                 XCTAssertEqual(drawn.retraction * 44, expected, accuracy: 0.01, "at \(ms)ms", file: file, line: line)
             }
@@ -555,6 +557,13 @@ final class WindowManagerTraceTests: XCTestCase {
                 XCTAssertEqual(run.trace.watcher?.waitsRunOut, 0, "no wait for nothing", file: file, line: line)
             }
         }
+    }
+
+    /// How far above the row a close's labels may go, in points, the screen showing it `row` points up and `before`
+    /// the sighting before: half a point where the two show it still at rest, within 0.3pt and under 1pt up.
+    private static func leashAbove(row: CGFloat, before: CGFloat?) -> CGFloat {
+        guard let before, abs(row - before) <= 0.3, abs(row) < 1 else { return 2 }
+        return 0.5
     }
 
     /// The keyboard open from 1508 at 110ms.
@@ -747,22 +756,22 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// The stream runs from the open, 50ms late to start, sending every refresh, the row at rest from the open's end.
-    /// The labels follow the fingers no more than 2pt above the row at rest, where the model alone takes them higher,
-    /// go up with it once the screen shows it moving, within reach of it, and, once it has gone past where the finder
-    /// reads it, no lower than 22pt; they go as the model's close ends.
-    func testAnUntrackedCloseKeepsTheLabelsWithinTwoPointsAboveTheRow() {
+    /// The labels follow the fingers no more than half a point above the row still at rest, where the model alone takes
+    /// them higher, go up with it once the screen shows it moving, within reach of it, and, once it has gone past where
+    /// the finder reads it, no lower than 22pt; they go as the model's close ends.
+    func testAnUntrackedCloseKeepsTheLabelsWithinHalfAPointAboveTheRowAtRest() {
         let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
         let unwatched = WindowManagerTraceHarness(defaults: defaults, desktops: 16)
         for run in [trace, unwatched] { untrackedClose(run, seen: untrackedCloseOnScreen) }
 
-        XCTAssertLessThanOrEqual(highestAtRest(trace), 2 + 1e-6)
+        XCTAssertLessThanOrEqual(highestAtRest(trace), 0.5 + 1e-6)
         XCTAssertGreaterThan(highestAtRest(unwatched), 2, "the model alone")
         assertTrace(trace)
     }
 
     /// swipe1's swipe 4, a close WindowManager took, with the row left at rest for its first 250ms, then following the
-    /// fingers 60ms behind as the model does: the labels stay within 2pt above the row at rest, then go with the
-    /// model, within reach of the row, once it moves.
+    /// fingers 60ms behind as the model does: the labels stay within half a point above the row at rest, then go with
+    /// the model, within reach of the row, once it moves.
     func testATrackedCloseLeftAtRestAtFirstKeepsTheLabelsWithinReachOfTheRow() {
         let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: .live)
         let screen = { (shown: Double) -> CGFloat? in
@@ -778,7 +787,7 @@ final class WindowManagerTraceTests: XCTestCase {
         ] + seen.filter { $0.ms >= 700 })
         trace.wait(until: 1800)
 
-        XCTAssertLessThanOrEqual(highest(trace, from: 700, to: 950), 2 + 1e-6)
+        XCTAssertLessThanOrEqual(highest(trace, from: 700, to: 950), 0.5 + 1e-6)
         assertTrace(trace)
     }
 
@@ -811,7 +820,7 @@ final class WindowManagerTraceTests: XCTestCase {
     /// A desktop added while Mission Control was closed: the next session opens on the bar kept from the last, a
     /// desktop fewer, its captions half a pitch from where the centred row now has them, so the watch started on them
     /// reads nothing. Once the reader measures the bar the watch looks where the captions are, the stream running on,
-    /// and swipe 7's untracked close keeps the labels within 2pt above the row at rest.
+    /// and swipe 7's untracked close keeps the labels within half a point above the row at rest.
     func testAWatchStartedOnAKeptBarOfADesktopFewerLooksWhereTheCaptionsNowAre() {
         let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 15, watched: .live)
         trace.watcher?.captionsOnScreen = watchedCaptions(desktops: 16)
@@ -840,7 +849,7 @@ final class WindowManagerTraceTests: XCTestCase {
         XCTAssertLessThan(retargeted, text.endIndex, "retargeted")
         XCTAssertEqual(text.components(separatedBy: "watch starts").count - 1, 2, "a stream a session, not restarted")
         XCTAssertNotNil(text.range(of: "screen shows 0.00", range: retargeted..<text.endIndex), "read after it")
-        XCTAssertLessThanOrEqual(highestAtRest(trace), 2 + 1e-6, "leashed to the row at rest")
+        XCTAssertLessThanOrEqual(highestAtRest(trace), 0.5 + 1e-6, "leashed to the row at rest")
         assertTrace(trace)
     }
 
@@ -862,7 +871,7 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// Two displays, WindowManager listing first the second's bar, a single desktop, then the main display's 15, as on
     /// the owner's Mac: the watch starts on the 15, whose captions it can find, and swipe 7's untracked close on it
-    /// keeps the labels within 2pt above the row at rest.
+    /// keeps the labels within half a point above the row at rest.
     func testWithTwoDisplaysTheWatchStartsOnTheBarWithTheMostCaptions() {
         let trace = WindowManagerTraceHarness(
             defaults: defaults, desktops: 15, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1,
@@ -871,7 +880,7 @@ final class WindowManagerTraceTests: XCTestCase {
 
         let starts = trace.log.text.components(separatedBy: "watch starts on display ").dropFirst()
         XCTAssertEqual(starts.map { $0.prefix(1) }, ["1"], "one stream, on the main display's bar")
-        XCTAssertLessThanOrEqual(highestAtRest(trace), 2 + 1e-6, "leashed to the row at rest")
+        XCTAssertLessThanOrEqual(highestAtRest(trace), 0.5 + 1e-6, "leashed to the row at rest")
     }
 
     /// A session whose only bar shows a single desktop: the watch can't start, and the recording says why, once.

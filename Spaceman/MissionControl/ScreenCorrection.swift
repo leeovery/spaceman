@@ -15,6 +15,9 @@ import Foundation
 /// latest sighting, where they would uncover the names, nor more than `leashBelow` below it. Set against 48 filmed
 /// closes, that left the labels over 5pt off the row in 6% of frames where the model alone left them so in 16%: 8%
 /// of untracked swipe closes, where WindowManager leaves the row at rest while the fingers move, against 42%.
+/// - **Still at rest:** the latest sighting within `stillSlack` of the one before and `restSlack` of rest, the labels
+///   go no more than `stillAbove` above it, so a row left at rest while the fingers move uncovers no captions. Only at
+///   rest: WindowManager holding the row mid-close, a keyboard close's labels so held came out further off.
 /// - **Unreadable:** a frame the finder can't read, the row last read over `pastReachFrom` up, has the row gone past
 ///   the captions' reach, `NamesRowFinder.captionsReadTo`, in a refresh: the labels go no lower than `pastReachFloor`,
 ///   that reach less `leashBelow`, and as high as the model takes them. Read nearer rest, the frame is the captions
@@ -45,6 +48,12 @@ struct ScreenCorrection {
     static let leashAbove: CGFloat = 2
     /// How far below the latest sighting the labels may go, closing, in points.
     static let leashBelow: CGFloat = 4
+    /// How far above a row still at rest the labels may go, closing, in points.
+    static let stillAbove: CGFloat = 0.5
+    /// How far apart two sightings may be for the row to be still, in points.
+    static let stillSlack: CGFloat = 0.3
+    /// How near rest a sighting must show the row for it to be at rest, in points.
+    static let restSlack: CGFloat = 1
     /// The most the names row moves in a refresh as it closes, in points: every close peaks about 400pt/s, 6.7pt a
     /// refresh at 60Hz, rounded up for a refresh drawn a little late.
     static let closingStep: CGFloat = 8
@@ -97,6 +106,9 @@ struct ScreenCorrection {
     private var latest: (shown: TimeInterval, retraction: CGFloat?)?
     /// The latest retraction a sighting could tell, however old.
     private var lastRead: CGFloat?
+    /// The latest retraction a sighting before `latest` could tell, however old. An idle frame repeats the last
+    /// complete one, so it is the one before whatever its kind.
+    private var readBefore: CGFloat?
     /// The model's place at each frame's time, latest last.
     private var models: [(time: TimeInterval, retraction: CGFloat)] = []
     /// The last frame's model place, and where the labels went.
@@ -109,6 +121,7 @@ struct ScreenCorrection {
     /// Takes in what the screen showed: complete frames' sightings older than `kept` are dropped but the newest.
     mutating func note(_ sighting: BarSighting) {
         let retraction = sighting.offset.map { -$0 / travel }
+        readBefore = lastRead
         latest = (sighting.shown, retraction)
         if let retraction { lastRead = retraction }
         guard !sighting.idle else { return }
@@ -151,10 +164,17 @@ struct ScreenCorrection {
     private func leash(now: TimeInterval) -> (low: CGFloat, high: CGFloat)? {
         guard let latest, now - latest.shown <= Self.freshFor else { return nil }
         if let read = latest.retraction {
-            return (read - Self.leashBelow / travel, read + Self.leashAbove / travel)
+            let above = isStillAtRest ? Self.stillAbove : Self.leashAbove
+            return (read - Self.leashBelow / travel, read + above / travel)
         }
         guard let lastRead, lastRead * travel > Self.pastReachFrom else { return nil }
         return (Self.pastReachFloor / travel, .infinity)
+    }
+
+    /// Whether the latest sighting shows the row still at rest.
+    private var isStillAtRest: Bool {
+        guard let read = latest?.retraction, let readBefore else { return false }
+        return abs(read - readBefore) * travel <= Self.stillSlack && abs(read) * travel < Self.restSlack
     }
 
     // MARK: Opening

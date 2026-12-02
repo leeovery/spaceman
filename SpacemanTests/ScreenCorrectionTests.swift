@@ -3,9 +3,9 @@
 //  SpacemanTests
 //
 //  The rules that set what the screen shows of the names row against the motion model: closing, the model is kept
-//  within reach of the latest sighting, the row gone past the captions' reach holds the labels up, and a stalled
-//  stream leaves the model alone; opening, a drift is eased away, and a screen that agrees, shows the row still
-//  mid-way or says nothing leaves the model alone.
+//  within reach of the latest sighting, closer above a row still at rest, the row gone past the captions' reach holds
+//  the labels up, and a stalled stream leaves the model alone; opening, a drift is eased away, and a screen that
+//  agrees, shows the row still mid-way or says nothing leaves the model alone.
 //
 
 import XCTest
@@ -62,12 +62,13 @@ final class ScreenCorrectionTests: XCTestCase {
 
     /// That `outcome` leashes the labels `points` up.
     private func assertLeashed(
-        _ outcome: ScreenCorrection.Outcome, to points: CGFloat, file: StaticString = #filePath, line: UInt = #line
+        _ outcome: ScreenCorrection.Outcome, to points: CGFloat, _ message: String = "",
+        file: StaticString = #filePath, line: UInt = #line
     ) {
         guard case .leashed(let place) = outcome else {
-            return XCTFail("not leashed: \(outcome)", file: file, line: line)
+            return XCTFail("not leashed: \(outcome) \(message)", file: file, line: line)
         }
-        XCTAssertEqual(place * travel, points, accuracy: 1e-6, file: file, line: line)
+        XCTAssertEqual(place * travel, points, accuracy: 1e-6, message, file: file, line: line)
     }
 
     func testWithNothingSeenTheModelStands() {
@@ -84,27 +85,55 @@ final class ScreenCorrectionTests: XCTestCase {
         assertLeashed(run(1, model: 10, screen: 20), to: 16)
     }
 
-    /// A close WindowManager tracks, the row a frame behind the model, never 2pt above nor 4pt below it: the model
-    /// stands every frame.
+    /// A close WindowManager tracks, the row a frame behind the model and moving from the first sighting, never 2pt
+    /// above nor 4pt below it: the model stands every frame.
     func testATrackedCloseWithinReachOfTheRowLeavesTheModel() {
         for index in 0..<20 {
-            let model = CGFloat(2 * index)
-            XCTAssertEqual(run(index, model: model, screen: max(model - 1.9, 0)), .model, "frame \(index)")
+            let model = CGFloat(2 * index + 2)
+            XCTAssertEqual(run(index, model: model, screen: model - 1.9), .model, "frame \(index)")
         }
         XCTAssertEqual(run(20, model: 40, screen: 44), .model, "4pt below")
     }
 
     /// An untracked close: the model leads 3pt a frame while the screen shows the row still at rest, every refresh,
-    /// then closing a refresh behind its own close. The labels stay within 2pt above the row throughout, and follow
-    /// it up once it moves.
-    func testAnUntrackedClosesLabelsStayWithinTwoPointsAboveTheRow() {
+    /// then closing a refresh behind its own close. The labels stay within 2pt above the row throughout, half a point
+    /// once the screen shows it still at rest, and follow it up once it moves.
+    func testAnUntrackedClosesLabelsStayWithinHalfAPointAboveTheRowAtRest() {
         let screens: [CGFloat] = Array(repeating: 0, count: 15) + [3, 9, 17, 25]
         for (index, screen) in screens.enumerated() {
             run(index, model: min(CGFloat(3 * index), 44), screen: screen)
             XCTAssertLessThanOrEqual(drawn[index], screen + ScreenCorrection.leashAbove + 1e-6, "frame \(index)")
         }
-        XCTAssertEqual(drawn.prefix(15).max() ?? 0, 2, accuracy: 1e-6, "never more than 2pt up at rest")
+        XCTAssertEqual(drawn.prefix(15).max() ?? 0, 0.5, accuracy: 1e-6, "never more than 0.5pt up at rest")
         XCTAssertEqual(drawn.last ?? 0, 27, accuracy: 1e-6, "up with the row")
+    }
+
+    /// The row shown at rest twice running, within 0.3pt and under 1pt from rest: still at rest, the labels go no more
+    /// than 0.5pt above it. The first sighting, or one moved more than 0.3pt, or held still 1pt up or more, is no
+    /// rest: 2pt.
+    func testARowStillAtRestHoldsAClosesLabelsWithinHalfAPointAboveIt() {
+        assertLeashed(run(0, model: 10, screen: 0), to: 2, "the first sighting")
+        assertLeashed(run(1, model: 10, screen: 0.2), to: 0.7)
+        assertLeashed(run(2, model: 10, screen: 0.9), to: 2.9, "moved 0.7pt")
+        assertLeashed(run(3, model: 10, screen: 0.9), to: 1.4)
+        assertLeashed(run(4, model: 10, screen: 1), to: 3, "1pt up")
+        assertLeashed(run(5, model: 10, screen: 1), to: 3, "held 1pt up")
+    }
+
+    /// WindowManager holding the row mid-close, the screen showing it still 20pt up: the labels go 2pt above it, not
+    /// half a point.
+    func testARowHeldStillMidCloseKeepsTheTwoPointLeash() {
+        run(0, model: 30, screen: 20)
+        assertLeashed(run(1, model: 30, screen: 20), to: 22)
+        assertLeashed(run(2, model: 30, screen: 20, idle: true), to: 22, "idle")
+    }
+
+    /// The row still at rest, then a frame the finder can't read, then at rest again: the frame before that can be
+    /// read stands for the one before, and the row is still.
+    func testAFrameThatCantBeReadBetweenTwoAtRestLeavesTheRowStill() {
+        run(0, model: 10, screen: 0)
+        XCTAssertEqual(run(1, model: 10, screen: .some(nil)), .model)
+        assertLeashed(run(2, model: 10, screen: 0), to: 0.5)
     }
 
     /// The row last read 20pt up, then a frame the finder can't read: it has gone past where the captions read, so
@@ -144,11 +173,11 @@ final class ScreenCorrectionTests: XCTestCase {
 
     /// The screen unchanged, the stream sends idle frames: each keeps the row where it was fresh for the leash.
     func testIdleFramesKeepTheLeashFresh() {
-        correction.note(BarSighting(offset: 0, shown: 100, delivered: 100.004))
-        correction.note(BarSighting(offset: 0, shown: 100.04, delivered: 100.044, idle: true))
-        let model = ScreenCorrection.Model(place: up(10), frameTime: 100.09, closing: true)
+        correction.note(BarSighting(offset: -20, shown: 100, delivered: 100.004))
+        correction.note(BarSighting(offset: -20, shown: 100.04, delivered: 100.044, idle: true))
+        let model = ScreenCorrection.Model(place: up(30), frameTime: 100.09, closing: true)
 
-        assertLeashed(correction.correct(model, now: 100.08), to: 2)
+        assertLeashed(correction.correct(model, now: 100.08), to: 22)
     }
 
     /// The same frames opening, the model far from the row: no leash.

@@ -500,29 +500,25 @@
 2.7630 window manager shows no bar
 2.7667 frame: request, window manager measures no bar
   watch takes in the screen idle 0.00 at 2.7667, 4.0ms into the wait
-  render r0.0265, same labels:
-    drawn 101 586.50,19.33 102 674.50,19.33 103 764.00,19.33 104 854.00,19.33 105 944.00,19.33 106 1034.00,19.33
-      107 1123.50,19.33 108 1213.00,19.33 109 1303.00,19.33 110 1396.00,19.33 111 1491.00,19.33 112 1586.00,19.33
-      113 1682.00,19.33 114 1778.00,19.33 115 1874.00,19.33 116 1970.00,19.33
+  render r0.0114, same labels:
+    drawn 101 586.50,20.00 102 674.50,20.00 103 764.00,20.00 104 854.00,20.00 105 944.00,20.00 106 1034.00,20.00
+      107 1123.50,20.00 108 1213.00,20.00 109 1303.00,20.00 110 1396.00,20.00 111 1491.00,20.00 112 1586.00,20.00
+      113 1682.00,20.00 114 1778.00,20.00 115 1874.00,20.00 116 1970.00,20.00
 2.7747 swipe to r0.12
 2.7833 frame: request, window manager measures no bar
-  watch takes in the screen idle 0.00 at 2.7833, 4.0ms into the wait
-  render r0.0455, same labels:
-    drawn 101 586.50,18.50 102 674.50,18.50 103 764.00,18.50 104 854.00,18.50 105 944.00,18.50 106 1034.00,18.50
-      107 1123.50,18.50 108 1213.00,18.50 109 1303.00,18.50 110 1396.00,18.50 111 1491.00,18.50 112 1586.00,18.50
-      113 1682.00,18.50 114 1778.00,18.50 115 1874.00,18.50 116 1970.00,18.50
+  watch takes in the screen idle 0.00 at 2.7833, 4.0ms into the wait, render r0.0114, same labels
 2.7913 swipe to r0.15
 2.8000 frame: request, window manager measures no bar
-  watch takes in the screen idle 0.00 at 2.8000, 4.0ms into the wait, render r0.0455, same labels
+  watch takes in the screen idle 0.00 at 2.8000, 4.0ms into the wait, render r0.0114, same labels
 2.8030 poll
 2.8040 fingers lift at r0.17
 2.8167 frame: request, window manager measures no bar, swipes settle
-  watch takes in the screen idle 0.00 at 2.8167, 4.0ms into the wait, render r0.0455, same labels
+  watch takes in the screen idle 0.00 at 2.8167, 4.0ms into the wait, render r0.0114, same labels
 2.8190 window server 1508, Mission Control opening or closing
 2.8333 frame: request, latest waits 0, watch takes in the screen idle 0.00 at 2.8333, 4.0ms into the wait
-  render r0.0455, same labels
+  render r0.0114, same labels
 2.8500 frame: window manager measures no bar, request
-  watch takes in the screen idle 0.00 at 2.8500, 4.0ms into the wait, render r0.0455, same labels
+  watch takes in the screen idle 0.00 at 2.8500, 4.0ms into the wait, render r0.0114, same labels
 2.8530 poll
 2.8667 frame: window manager measures no bar, request
   watch takes in the screen shows -2.40 at 2.8667, 4.0ms into the wait
