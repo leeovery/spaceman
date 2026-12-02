@@ -1,0 +1,65 @@
+# Mission Control labels: your names, not "Desktop 3"
+
+Spaceman puts the names you give your spaces on the Spaces Bar in Mission Control, over the "Desktop 1", "Desktop 2"
+captions macOS draws. You'd want it when you keep more than a few spaces and lose track of which is which. The labels
+move with the bar as it opens, closes and grows, so they stay on the captions they cover.
+
+## Try it
+
+1. In Preferences → Spaces, give a few spaces names, such as Mail, Code and Music.
+2. In Preferences → Switching, under Mission Control, turn on "Show space names in Mission Control".
+3. If Spaceman asks for Screen Recording, allow it and restart Spaceman, or decline. On macOS 27 the labels work
+   either way.
+4. Open Mission Control, from the keyboard or with a swipe up on the trackpad.
+
+Each space you named shows its name on the Spaces Bar. Spaceman reads the bar through Accessibility, which it asks for
+when it first starts.
+
+## What happens
+
+- **Your names cover the captions.** On macOS 27 each label is a box in the colour you gave the space, or black for a
+  space without one.
+- **Spaces you haven't named get a label too,** with the caption macOS gave them, so every caption on the bar looks
+  alike.
+- **The labels drop in with the bar** as Mission Control opens, and rise with the names row as it closes.
+- **A swipe on the trackpad moves them with your fingers,** and they finish open or closed with the bar.
+- **When your pointer moves onto the names row,** the labels ride down with the captions as the row grows into
+  thumbnails. If the thumbnails slide back to the middle as the pointer leaves, the labels slide with them.
+- **Every display gets labels** on its own Spaces Bar.
+
+## Good to know
+
+- **No need to turn off SIP.** The labels are windows Spaceman draws over Mission Control, placed by what Accessibility
+  reports of the bar. Spaceman changes nothing in macOS.
+- **Screen Recording is optional on macOS 27.** With it, Spaceman watches the top 50 points of the screen while
+  Mission Control is open. The labels then keep to where the screen shows the bar. Without it, the labels follow
+  motion measured from film of the bar. macOS tells Spaceman about the permission only after a restart.
+- **The labels can be a few points off for a moment** while the bar moves. They settle onto the captions when the bar
+  stops.
+- **On macOS 26 the labels sit over the Dock's Spaces Bar.** There you can pick the Native look label style, which
+  draws each name to match the captions macOS draws, and needs Screen Recording. On macOS 27 Spaceman uses Space
+  colors, whichever style you pick.
+
+## Reference
+
+How the labels answer each motion of the bar on macOS 27:
+
+| Motion | The labels |
+|---|---|
+| Mission Control opens | Drop in with the bar |
+| The names row closes | Rise with the bar |
+| A swipe on the trackpad | Move with your fingers |
+| The names row grows | Hide for about half a second, then ride down |
+| Thumbnails slide back | Slide with them |
+| The thumbnails close, or you click one | Go just before the bar moves |
+| A space added or removed | Hide for about a second |
+| A thumbnail dragged | Jump to the new places |
+
+If the labels don't show, check that Spaceman is allowed Accessibility: [Permissions](permissions.md) shows where.
+[Troubleshooting](troubleshooting.md) covers the rest.
+
+## Related
+
+- [Names and colours](names-and-colours.md): naming spaces, and how the names last through reboots and display changes.
+- [Permissions](permissions.md): what each permission does, and where to allow it.
+- [Glossary](glossary.md): the terms these pages use.

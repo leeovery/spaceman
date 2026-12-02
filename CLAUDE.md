@@ -58,6 +58,57 @@ release, and `mint agent` for mint's other guides.
 The person releases this repo. When changes worth releasing have landed, say so and hand over
 the release command. Release only when the person asks you to.
 
+## Writing the docs
+
+The README and `docs/` are written for Mac users who work across several spaces, often on more than one display.
+They read on a phone, in the GitHub app, as often as at a desk. The tagline is settled, word for word: "Names for your
+Mac's spaces, in the menu bar and in Mission Control." Every page follows these rules, and a reviewer checks them:
+
+1. **One idea a sentence.** Fewer than 5% of a page's sentences run over 25 words.
+2. **One topic a paragraph,** its point first, 3 to 5 sentences. No paragraph runs over 100 words.
+3. **Example first, rule after.** Show the steps and what you'll see, then explain.
+4. **No fact-chains.** Three or more items make a list. Conditions make an if-then table.
+5. **Name the thing.** At most one "its" a sentence, and only for the subject. Repeat the noun rather than leave a
+   pronoun to work out.
+6. **No possessive chains.** One possessive a noun phrase, and under 1.5 per 100 words on a page. A single possessive
+   that reads naturally ("the bar's motion") beats "the motion of the bar"; a verb ("the bar moves") beats both. Never
+   drop the verb from a second clause. The limit is a ceiling, not a target.
+7. **Plain words in their usual sense:** "if", not "where"; "only", not "alone"; "because" and "for example", not
+   "as".
+8. **One term, one meaning.** Each term is defined once, in `docs/glossary.md`, and never used for anything else.
+9. **Headings that inform,** the first two words carrying it. H3 at most.
+10. **The main path on the page.** Edge cases go one level down, in Reference or Troubleshooting, behind a clear link.
+11. **Link to whole pages.** Never link to a heading in another file: the GitHub phone app opens such a link at the top
+    of the page.
+12. **Benefits first, and specific:** a number or something you'll see, never praise.
+13. **"You" and the active voice.** Give a condition before the instruction it governs.
+
+On a phone's width:
+
+- **Code lines run 52 columns at most,** and a comment goes on a line of its own, above its command.
+- **Tables run 4 columns at most,** with short cells.
+- **No forced line breaks,** such as `<br>`.
+
+A feature page runs 300 to 700 words, with headings no deeper than H2, in this order:
+
+- **Title:** the benefit in your words, its first two words carrying it.
+- **Opening:** 40 to 60 words on what it does for you and when you'd want it.
+- **The moment:** one still or clip of the real app, with a one-line caption, once one exists in `art/`.
+- **Try it:** two to four steps, before any rule. Spaceman is an app, so these are clicks and settings, with an
+  `osascript` line only on the scripting page.
+- **What happens:** 3 to 6 one-sentence bullets on what you'll notice.
+- **Good to know:** 2 to 4 bullets of limits, costs and objections.
+- **Reference:** a table of 8 rows at most, or links to the permissions and troubleshooting pages.
+- **Related:** 2 or 3 links to other pages.
+
+On every page:
+
+- **Check every claim against the code,** and let the code win. Name a setting as Preferences shows it.
+- **Nothing personal:** no account, email, machine name or token, and no other project of the person's. Use generic
+  space names such as Mail, Code and Music.
+- **Measure** every page with the readme-and-docs skill's script, and fix what it flags in the prose, never by bending
+  prose to pass: `python3 -I ~/.claude/skills/readme-and-docs/scripts/measure.py --root .`
+
 ## Mission Control labels on macOS 27
 
 On macOS 27 WindowManager draws the Spaces Bar. Its accessibility tree reports where the bar ends up, never where it is
