@@ -942,6 +942,46 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertLessThanOrEqual(shade(), 2 / 255 + 1e-6)
     }
 
+    /// The label window's opacity as the window server has it now, the run loop not turned since the overlay set it.
+    private func serverAlpha(of overlay: MissionControlLabelOverlay) throws -> Double {
+        let id = try XCTUnwrap(overlay.windowIDs.first)
+        return try XCTUnwrap(WindowServerState.of(id), "window \(id) not listed").alpha
+    }
+
+    /// Hidden, the windows are made clear at the window server at once, not only emptied, and kept in: on macOS 27 the
+    /// window server was seen to show emptied labels on the desktop for up to 0.4s as Mission Control closed. A hide
+    /// says whether it took labels off.
+    func testHidingMakesTheWindowsClearAtTheWindowServerAtOnce() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try serverAlpha(of: overlay), 1)
+
+        XCTAssertTrue(overlay.hide())
+        XCTAssertEqual(try serverAlpha(of: overlay), 0)
+        XCTAssertTrue(overlay.isShowing)
+        XCTAssertFalse(overlay.hide(), "nothing left to take off")
+        XCTAssertEqual(try serverAlpha(of: overlay), 0)
+    }
+
+    /// A window with no label to show is clear at the window server: made for a screen, prepared, held empty by a
+    /// hidden motion, or left with none; given labels, it is opaque again.
+    func testAWindowIsClearWhileItHasNoLabelAndOpaqueWithLabels() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        overlay.prepare(screens: [offscreen])
+        XCTAssertEqual(try serverAlpha(of: overlay), 0, "prepared")
+
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try serverAlpha(of: overlay), 1, "labelled")
+        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [offscreen])
+        XCTAssertEqual(try serverAlpha(of: overlay), 0, "held")
+        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try serverAlpha(of: overlay), 1, "labelled again")
+        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try serverAlpha(of: overlay), 0, "left with none")
+    }
+
     /// Prepared again, as each session starts, a window already in is left where it is: ordered again, macOS 27 may
     /// fade it in afresh.
     func testPreparingAgainLeavesAWindowAlreadyInWhereItIs() {

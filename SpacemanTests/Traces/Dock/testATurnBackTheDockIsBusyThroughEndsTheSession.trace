@@ -222,7 +222,7 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 1.8550 dock has the bars at r0.00
-1.8667 frame: dock answers in 255ms, request, on every desktop, reader ends, hide, swipes settle
+1.8667 frame: dock answers in 255ms, request, reader ends, hide, on every desktop, swipes settle
 2.0030 poll: swipes start, prepare 0.00,0.00 2560.00x1440.00, reader begins labelling unnamed spaces
   an earlier session's read, answered at 1.8677, discarded, request, latest waits 4ms, dock measures
   dock answers in 1ms

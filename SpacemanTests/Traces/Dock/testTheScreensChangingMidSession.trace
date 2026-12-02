@@ -60,7 +60,7 @@
 0.5500 frame: request remeasure, render r0.0000, same labels
 0.5667 frame: request remeasure, render r0.0000, same labels
 0.5833 frame: request remeasure, render r0.0000, same labels
-0.6000 screens changed: on every desktop, reader ends, hide, swipes settle, close, prepare 0.00,0.00 2560.00x1440.00
+0.6000 screens changed: reader ends, hide, on every desktop, swipes settle, close, prepare 0.00,0.00 2560.00x1440.00
   swipes stop, swipes start
 0.9000 window server 1328, Mission Control ended
 0.9000 dock shows no Mission Control

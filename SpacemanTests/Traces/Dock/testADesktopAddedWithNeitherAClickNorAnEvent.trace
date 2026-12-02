@@ -554,6 +554,6 @@
     drawn 101 146.00,-17.03 102 308.00,-17.03 103 470.00,-17.03 104 632.00,-17.03 105 794.00,-17.03
       106 956.00,-17.03 107 1118.00,-17.03 108 1280.00,-17.03 109 1442.00,-17.03 110 1604.00,-17.03
       111 1766.00,-17.03 112 1928.00,-17.03 113 2090.00,-17.03 114 2252.00,-17.03 115 2414.00,-17.03
-2.6833 frame: request, on every desktop, reader ends, hide, swipes settle
+2.6833 frame: request, reader ends, hide, on every desktop, swipes settle
 2.7000 dock shows no Mission Control: an earlier session's read, answered at 2.6843, discarded
 2.7300 window server 1328, Mission Control ended

@@ -965,6 +965,76 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.appsAsked, ["com.apple.dock", "com.apple.dock"])
     }
 
+    // MARK: - Labels taken off at the close's end
+
+    /// A session whose labels were drawn at rest, kept to the desktop Mission Control opened on, its frame clock then
+    /// stopped by Mission Control closing.
+    private func closedSession() throws -> MissionControlLabels {
+        let labels = makeLabels()
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.4, showing: try namesRow(3))
+        XCTAssertEqual(overlay.everyDesktop, [false], "kept to this desktop")
+        labels.endTracking()
+        return labels
+    }
+
+    /// As Mission Control closes, the labels are taken off the screen before their windows rejoin every desktop: a
+    /// window rejoining while it still shows labels may show them on the desktop.
+    func testAClosesEndTakesTheLabelsOffBeforeTheyRejoinEveryDesktop() throws {
+        _ = try closedSession()
+        XCTAssertEqual(overlay.calls.suffix(2), [.hide, .everyDesktop(true)])
+    }
+
+    /// While recording, a hide that took labels off has every label window read from the window server 1, 2, 4, 8, 16
+    /// and 30 frames after it, each noted, and then no more.
+    func testAHideThatTookLabelsOffIsProbedAtTheWindowServerUntilItsLastSample() throws {
+        system.isRecording = true
+        system.windowStates = [7001: WindowServerState(isOnScreen: true, alpha: 0)]
+        let labels = try closedSession()
+        let hidden = system.now
+        let frame = clock.frameDuration
+
+        XCTAssertEqual(system.runOnceTimers(until: hidden + 1), 6)
+        XCTAssertTrue(system.onceTimers.isEmpty, "no sample after the last")
+        let probes = system.notes.filter { $0.text.hasPrefix("hide probe") }
+        XCTAssertEqual(probes.map(\.time), [1, 2, 4, 8, 16, 30].map { hidden + Double($0) * frame })
+        XCTAssertEqual(probes.first?.text, "hide probe +17ms: window 7001 onscreen a0.00; window 7002 not listed")
+        XCTAssertEqual(probes.last?.text, "hide probe +500ms: window 7001 onscreen a0.00; window 7002 not listed")
+        withExtendedLifetime(labels) {}
+    }
+
+    /// The probe reads nothing with the recording off, nor after a hide that took no label off.
+    func testAHideIsProbedOnlyWhileRecordingAndOnlyWhereItTookLabelsOff() throws {
+        _ = try closedSession()
+        XCTAssertTrue(system.onceTimers.isEmpty, "recording off")
+
+        system.isRecording = true
+        let hides = overlay.hides
+        let unanswered = makeLabels()
+        unanswered.missionControlBegan(at: system.now)
+        system.now += clock.frameDuration
+        clock.frame(target: system.now + clock.frameDuration)
+        unanswered.endTracking()
+        XCTAssertGreaterThan(overlay.hides, hides + 1, "hidden while unanswered, and at the end")
+        XCTAssertTrue(system.onceTimers.isEmpty, "no label taken off")
+    }
+
+    /// A later hide's probe takes over from one still running: only its samples are taken.
+    func testALaterHidesProbeTakesOverFromOneStillRunning() throws {
+        system.isRecording = true
+        let labels = try closedSession()
+        system.runOnceTimers(until: system.now + 0.1)
+        labels.missionControlBegan(at: system.now)
+        frames(for: 0.4, showing: try namesRow(3))
+        labels.endTracking()
+        let second = system.now
+        system.runOnceTimers(until: second + 1)
+
+        let probes = system.notes.filter { $0.text.hasPrefix("hide probe") }.map(\.time)
+        XCTAssertEqual(probes.filter { $0 > second }.count, 6)
+        XCTAssertEqual(probes.filter { $0 <= second }.count, 3, "the first probe's samples within 0.1s, then none")
+    }
+
     func testResettingRunningLabelsEndsTrackingClosesTheWindowsAndListensForSwipesAfresh() {
         system.grantedStyle = .nativeLook
         system.backgrounds = [CaptionLooks.screenKey(FakeSystem.screen.frame): "hills"]

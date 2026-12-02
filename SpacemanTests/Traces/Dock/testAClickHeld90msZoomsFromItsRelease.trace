@@ -234,7 +234,7 @@
     drawn 101 146.00,128.97 115 2414.00,128.97
 1.4000 frame: request remeasure, render r0.0000, no labels
 1.4167 frame: request remeasure, render r0.0000, no labels
-1.4333 frame: request remeasure, on every desktop, reader ends, hide, swipes settle
+1.4333 frame: request remeasure, reader ends, hide, on every desktop, swipes settle
 1.5000 active space now 106
 1.5500 window server 1328, Mission Control ended
 1.5500 dock shows no Mission Control

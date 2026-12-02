@@ -60,7 +60,7 @@
 0.5500 frame: request remeasure, render r0.0000, same labels
 0.5667 frame: request remeasure, render r0.0000, same labels
 0.5833 frame: request remeasure, render r0.0000, same labels
-0.6000 labels off: poll stops, swipes stop, recorder stops, on every desktop, reader ends, hide, swipes settle
+0.6000 labels off: poll stops, swipes stop, recorder stops, reader ends, hide, on every desktop, swipes settle
   close
 0.7000 dock has the bars at r1.00
 1.0000 dock shows no Mission Control

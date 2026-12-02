@@ -56,7 +56,9 @@ protocol LabelDrawing: AnyObject {
     func render(
         _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect])
     func prepare(screens: [CGRect])
-    func hide()
+    /// Takes every label off the screens, the windows kept in: whether any was showing.
+    @discardableResult
+    func hide() -> Bool
     func close()
     func showOnEveryDesktop(_ every: Bool)
     func layerState(for screen: CGRect) -> String

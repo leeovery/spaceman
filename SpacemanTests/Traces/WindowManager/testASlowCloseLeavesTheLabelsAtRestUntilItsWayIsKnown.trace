@@ -472,7 +472,7 @@
       111 1491.00,-23.47 112 1586.00,-23.47 113 1682.00,-23.47 114 1778.00,-23.47 115 1874.00,-23.47
       116 1970.00,-23.47
 1.6530 poll
-1.6667 frame: window manager measures no bar, request, on every desktop, reader ends, hide, swipes settle
+1.6667 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
 1.7030 poll: swipes start
 1.7530 poll: swipes start
 1.8030 poll: swipes start

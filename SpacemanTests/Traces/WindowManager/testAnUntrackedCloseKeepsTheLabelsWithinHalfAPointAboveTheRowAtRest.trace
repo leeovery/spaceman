@@ -629,7 +629,7 @@
       106 1034.00,-23.46 107 1123.50,-23.46 108 1213.00,-23.46 109 1303.00,-23.46 110 1396.00,-23.46
       111 1491.00,-23.46 112 1586.00,-23.46 113 1682.00,-23.46 114 1778.00,-23.46 115 1874.00,-23.46
       116 1970.00,-23.46
-3.1833 frame: window manager measures no bar, request, on every desktop, reader ends, hide, swipes settle
+3.1833 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
   watch stops
 3.2030 poll: swipes start
 3.2530 poll: swipes start

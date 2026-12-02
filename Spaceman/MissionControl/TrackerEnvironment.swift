@@ -66,6 +66,8 @@ struct TrackerEnvironment {
     var noteDrawn: ([DrawnLabel], TimeInterval) -> Void
     /// The windows on screen, as the window server lists them, or nil when it won't. Any thread.
     var windowsOnScreen: @Sendable () -> [ListedWindow]?
+    /// A window, by window ID, as the window server has it now, or nil when it lists none.
+    var windowServerState: (CGWindowID) -> WindowServerState?
     /// Whether the native look's captures are being debugged.
     var isDebuggingLooks: () -> Bool
     /// Runs work on the main thread, after what is running there now.
@@ -74,6 +76,8 @@ struct TrackerEnvironment {
     var offMain: (@escaping @Sendable () -> Void) -> Void
     /// Calls the poll on the main thread every interval given, until the stop it hands back is called.
     var schedulePoll: (TimeInterval, @escaping () -> Void) -> () -> Void
+    /// Runs work once on the main thread, the interval given from now.
+    var runOnce: (TimeInterval, @escaping () -> Void) -> Void
     /// Hands the window server's events of the types given, those announcing Mission Control, to the handler from now
     /// on; whether the window server took them.
     var observeWindowServer: ([Int32], @escaping WindowServerEvents.Handler) -> Bool
@@ -164,10 +168,12 @@ extension TrackerEnvironment {
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
             noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },
             windowsOnScreen: { ListedWindow.onScreen() },
+            windowServerState: WindowServerState.of,
             isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
             onMain: { DispatchQueue.main.async(execute: $0) },
             offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
             schedulePoll: MissionControlLabels.schedulePoll,
+            runOnce: MissionControlLabels.runOnce,
             observeWindowServer: { WindowServerEvents.observe($0, handler: $1) },
             lacksScreenRecording: { MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults) },
             screenRecordingGranted: { CGPreflightScreenCaptureAccess() },
