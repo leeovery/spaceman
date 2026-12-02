@@ -23,6 +23,10 @@ label style, it fills the label in Mission Control too.
 **Mission Control.** The macOS view of every space and window, opened from the keyboard or with a swipe up on the
 trackpad.
 
+**Mission Control shortcuts.** The keyboard shortcuts macOS lists in System Settings → Keyboard → Keyboard
+Shortcuts → Mission Control, such as "Switch to Desktop 1" and "Move left a space". Spaceman presses them to switch
+spaces.
+
 **Spaces Bar.** The strip along the top of each display in Mission Control, with a caption for each space on that
 display. On macOS 27 WindowManager draws it; on macOS 26 the Dock does.
 
