@@ -489,16 +489,21 @@ final class WindowManagerTraceTests: XCTestCase {
         let onTime: Bool
     }
 
-    /// Runs `scenario` with no watcher, then twice watched, the screen showing the names row where that run's model
-    /// had it, as `alter` changes it, from `from` to `to`, at the stream's 60 frames a second: once by a stream
-    /// sending every frame 4ms after it showed, which a frame's wait takes in, so each frame has the screen's latest
-    /// as the frame before is made; once by one sending every frame a stream's frame late, less a millisecond, and
-    /// 50ms late to start, which no wait takes in. The display refreshes `hz` times a second. Each watched run is
+    /// The streams a run is watched through, unless given: one sending every frame 4ms after it showed, which a
+    /// frame's wait takes in, so each frame has the screen's latest as the frame before is made; one sending every
+    /// frame a stream's frame late, less a millisecond, and 50ms late to start, which no wait takes in.
+    private static let watchedStreams: [(stream: TracingBarWatcher.Stream, late: Double)] = [
+        (.atOnce, 4), (.live, 1000.0 / 60 - 1),
+    ]
+
+    /// Runs `scenario` with no watcher, then watched through each of `streams`, sending each frame `late` ms after it
+    /// showed, the screen showing the names row where that run's model had it, as `alter` changes it, from `from` to
+    /// `to`, at the stream's 60 frames a second. The display refreshes `hz` times a second. Each watched run is
     /// checked by `check`.
     private func runWatched(
         from: Double, to: Double, hz: Double,
         altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat?,
-        file: StaticString, line: UInt,
+        streams: [(stream: TracingBarWatcher.Stream, late: Double)] = watchedStreams, file: StaticString, line: UInt,
         _ scenario: (WindowManagerTraceHarness, [(ms: Double, act: () -> Void)]) -> Void,
         check: (WatchedRun) -> Void
     ) {
@@ -507,7 +512,7 @@ final class WindowManagerTraceTests: XCTestCase {
         XCTAssertTrue(unwatched.drawnByFrame.contains { $0.contains("586.50") }, file: file, line: line)
         let screen = alter(modelOnScreen(unwatched))
         let streamHz = 60.0, streamFrame = 1000 / streamHz
-        for (stream, late) in [(TracingBarWatcher.Stream.atOnce, 4.0), (.live, streamFrame - 1)] {
+        for (stream, late) in streams {
             let trace = WindowManagerTraceHarness(defaults: defaults, desktops: 16, watched: stream, frameRate: hz)
             scenario(trace, sightings(trace, from: from, to: to, late: late, hz: streamHz, screen))
             XCTAssertTrue(trace.log.text.contains("screen shows -"), "the row seen moving", file: file, line: line)
@@ -538,18 +543,18 @@ final class WindowManagerTraceTests: XCTestCase {
     /// where the sighting the frame has and the one before showed it still at rest. Closing, the row is where that
     /// sighting showed it; opening, that carried on by the model's move from when it showed to the frame, never past
     /// rest. Where it showed none, the row over 40pt up, the model's. The leash keeps them so in at least one frame.
-    /// Frames reaching the screen from `checked` ms in go unchecked. Frames wait for the screen, and with a stream on
-    /// time none waits out its bound.
+    /// Frames wait for the screen, and with a stream on time none waits out its bound.
     private func assertLeashedToTheScreen(
-        closingFrom closing: Double = .infinity, checkedUntil checked: Double = .infinity, from: Double, to: Double,
-        hz: Double = 60, altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
+        closingFrom closing: Double = .infinity, from: Double, to: Double, hz: Double = 60,
+        altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
+        streams: [(stream: TracingBarWatcher.Stream, late: Double)] = watchedStreams,
         file: StaticString = #filePath, line: UInt = #line,
         _ scenario: (WindowManagerTraceHarness, [(ms: Double, act: () -> Void)]) -> Void
     ) {
-        runWatched(from: from, to: to, hz: hz, altered: alter, file: file, line: line, scenario) { run in
-            let frames = zip(run.trace.placedByFrame, run.unwatched.placedByFrame).filter { drawn, _ in
-                drawn.time < run.trace.start + checked / 1000
-            }
+        runWatched(
+            from: from, to: to, hz: hz, altered: alter, streams: streams, file: file, line: line, scenario
+        ) { run in
+            let frames = zip(run.trace.placedByFrame, run.unwatched.placedByFrame)
             XCTAssertEqual(run.trace.placedByFrame.count, run.unwatched.placedByFrame.count, file: file, line: line)
             var leashed = 0
             for (drawn, modelled) in frames {
@@ -621,19 +626,21 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// A fast swipe open, 0.9 of the way in 120ms, about 5.5pt a refresh, the row a refresh behind the fingers as the
-    /// model has them: with the fingers down, the labels go with the model, no more than 4pt below the row carried on
-    /// by the fingers' move since it showed, nor 2pt above it. Frames from the lift on, whose sightings the finish's
-    /// slide carries from its own start, go unchecked.
+    /// model has them: the labels go with the model, no more than 4pt below the row carried on by the model's move
+    /// since it showed, nor 2pt above it, with the fingers down and through the lift onto the finish, whose model
+    /// before its start is the fingers'. So too with every sighting reaching Spaceman 30ms after it showed, 2 to 3
+    /// refreshes old as a frame takes it across the lift.
     func testASwipeOpenBehindTheFingersKeepsTheLabelsWithinReachOfTheRowCarriedOn() {
-        let refresh = 1000.0 / 60, lifted = 100 + 120 + refresh
-        let behind = trailing(by: refresh)
-        assertLeashedToTheScreen(checkedUntil: lifted, from: 100, to: 700, altered: behind) { trace, seen in
-            swipe(trace, opening: true, at: 100, lift: 120, progress: 0.9, meanwhile: [
+        let fastOpen = { (trace: WindowManagerTraceHarness, seen: [(ms: Double, act: () -> Void)]) in
+            self.swipe(trace, opening: true, at: 100, lift: 120, progress: 0.9, meanwhile: [
                 (127, { trace.windowManagerShows([.names(16)], at: 127) }),
                 (133, { trace.windowServerAnnounces(at: 133) }),
             ] + seen)
             trace.wait(until: 900)
         }
+        let behind = trailing(by: 1000.0 / 60)
+        assertLeashedToTheScreen(from: 100, to: 700, altered: behind, fastOpen)
+        assertLeashedToTheScreen(from: 100, to: 700, altered: behind, streams: [(.atOnce, 30)], fastOpen)
     }
 
     /// Ctrl+Up from the names row.

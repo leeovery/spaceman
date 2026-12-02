@@ -84,13 +84,13 @@ extension MissionControlLabels {
     }
 
     /// The motion model's place for the labels in the frame reaching the screen at `frameTime`, where `placement` is
-    /// the model's: a replayed slide, or the fingers down on a swipe the host took, each of which says where it had
-    /// them at any time, or on a close it may yet take.
+    /// the model's: a replayed slide, with what led into it, or the fingers down on a swipe the host took, each of
+    /// which says where it had them at any time, or on a close it may yet take.
     private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> ScreenCorrection.Model? {
         switch placement {
         case .slide(let timed):
-            return .init(
-                place: timed.retraction(at: frameTime), closing: timed.to > timed.from, placeAt: timed.retraction(at:))
+            return .init(place: timed.retraction(at: frameTime), closing: timed.to > timed.from,
+                         placeAt: SlideLeadIn.modelled(timed, after: slideLeadIn))
         case .at(let place):
             guard case .swiping(let latest) = swipe.state else { return nil }
             let closing = swipe.gestureStart < 0.5

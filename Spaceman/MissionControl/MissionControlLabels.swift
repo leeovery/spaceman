@@ -88,6 +88,8 @@ final class MissionControlLabels {
     var barGoneInGesture: Int?
     /// A swipe springing back, let go too slowly to close, while the reader has yet to have the bar back.
     var swipeSpringBack: TimedSlide?
+    /// What the motion model had the labels follow before the slide that carries it on took over.
+    var slideLeadIn: SlideLeadIn?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
     /// Watches where the host has really drawn its names row, made the first time the bar is watched.

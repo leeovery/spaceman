@@ -214,9 +214,9 @@ final class ScreenCorrectionTests: XCTestCase {
 
     // MARK: Opening
 
-    /// An open whose model can't say where it had the labels before, as the fingers' can't: leashed to the latest
-    /// sighting as a close is, no more than 2pt above it nor 4pt below.
-    func testAnOpenOnTheFingersIsLeashedToTheLatestSighting() {
+    /// An open whose model can't say where it had the labels when the sighting showed: leashed to the latest sighting
+    /// as it stands, as a close is, no more than 2pt above it nor 4pt below.
+    func testAnOpenWhoseModelCantSayWhereItWasIsLeashedToTheLatestSighting() {
         assertLeashed(run(0, model: 30, screen: 20, closing: false), to: 22)
         assertLeashed(run(1, model: 10, screen: 20, closing: false), to: 16)
     }
@@ -272,6 +272,21 @@ final class ScreenCorrectionTests: XCTestCase {
     func testAnOpensLabelsGoNoMoreThanHalfAPointAboveARowStillAtRest() {
         run(0, model: 3, screen: 0, closing: false)
         assertLeashed(run(1, model: 3, screen: 0, closing: false), to: 0.5)
+    }
+
+    /// A slide that carries on what the model had the labels follow before, as a swipe's finish carries on its
+    /// fingers: before the lead-in's end the model's place is the lead-in's, as the frames then drew it, not the
+    /// slide's start; from then, the slide's. Another slide takes nothing from it.
+    func testASlidesModelBeforeItTookOverIsWhatLedIntoIt() {
+        let timing = MotionTiming.spring(omega: 24.25, delay: 0.007)
+        let finish = TimedSlide(timing: timing, reference: 100, from: 0.5, to: 0)
+        let leadIn = SlideLeadIn(slide: finish, until: 100.02) { 0.9 - CGFloat($0 - 99.9) }
+        let modelled = SlideLeadIn.modelled(finish, after: leadIn)
+
+        XCTAssertEqual(modelled(99.99), 0.81, accuracy: 1e-9, "the fingers")
+        XCTAssertEqual(modelled(100.03), finish.retraction(at: 100.03), accuracy: 1e-9, "the slide")
+        let other = TimedSlide(timing: timing, reference: 101, from: 0.5, to: 0)
+        XCTAssertEqual(SlideLeadIn.modelled(other, after: leadIn)(99.99), 0.5, accuracy: 1e-9, "another slide")
     }
 
     /// The row shown at rest while the slide, slower, has come down from 3pt to 1pt since: carried on by that move the
