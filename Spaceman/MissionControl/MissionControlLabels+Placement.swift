@@ -79,7 +79,7 @@ extension MissionControlLabels {
     /// Where the host shows the bar of the swipe under way in the frame reaching the screen at `frameTime`: where the
     /// fingers had it its lag before then, the frame's time standing for Spaceman's own drawing reaching the screen;
     /// or, once that is past their latest report, as with no lag, where they have it now, at `latest`.
-    private func swipeShown(at frameTime: TimeInterval, latest: CGFloat) -> CGFloat {
+    func swipeShown(at frameTime: TimeInterval, latest: CGFloat) -> CGFloat {
         let lag = environment.source.swipe.way(startingAt: swipe.gestureStart).lag
         return swipeTrail.retraction(at: frameTime - lag, of: swipe.gesture) ?? latest
     }
@@ -179,10 +179,10 @@ extension MissionControlLabels {
             let reached = abs(release.retraction - swipe.gestureStart)
             let speed = swipe.gestureStart < 0.5 ? release.velocity : -release.velocity
             if let back = way.springBack, back.springsBack(reached: reached, speed: speed) {
-                return springSwipeBack(release, on: back.timing)
+                return springSwipeBack(release, on: back.timing, lag: way.lag, frameTime: frameTime)
             }
             if reached > Self.restSlack {
-                return finishSwipe(release, on: finish, lag: way.lag)
+                return finishSwipe(release, on: finish, lag: way.lag, frameTime: frameTime)
             }
             if reading.time <= release.time { return .hidden }
             swipe.settle()
@@ -205,23 +205,30 @@ extension MissionControlLabels {
 
     /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift: from where its bar
     /// shows as the finish starts, `lag` behind the fingers, the way the swipe was going, to rest opening, off the
-    /// screen closing.
-    private func finishSwipe(_ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval) -> Placement {
+    /// screen closing. The frames before, to `frameTime`'s, had the labels follow the fingers.
+    private func finishSwipe(
+        _ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval, frameTime: TimeInterval
+    ) -> Placement {
         let closing = swipe.gestureStart < 0.5
         let shown = swipeTrail.retraction(at: release.time + finish.delay - lag, of: swipe.gesture)
             ?? release.retraction
         swipe.settle()
         let finishing = TimedSlide(timing: finish, reference: release.time, from: shown, to: closing ? 1 : 0)
         slide = finishing
+        slideLeadIn = fingersLeadIn(to: finishing, lag: lag, until: frameTime)
         record(closing ? "swipe finishes closing" : "swipe finishes opening", at: release.time)
         return .slide(finishing)
     }
 
-    /// Springs the swipe let go as `release` has it back to rest on `timing` from the lift, from where the labels are.
-    private func springSwipeBack(_ release: SwipeRelease, on timing: MotionTiming) -> Placement {
+    /// Springs the swipe let go as `release` has it back to rest on `timing` from the lift, from where the labels are,
+    /// the frames before, to `frameTime`'s, having had them follow the fingers, the bar shown `lag` behind them.
+    private func springSwipeBack(
+        _ release: SwipeRelease, on timing: MotionTiming, lag: TimeInterval, frameTime: TimeInterval
+    ) -> Placement {
         swipe.settle()
         let back = TimedSlide(timing: timing, reference: release.time, from: retraction, to: 0)
         slide = back
+        slideLeadIn = fingersLeadIn(to: back, lag: lag, until: frameTime)
         swipeSpringBack = back
         record("swipe springs back", at: release.time)
         return .slide(back)
@@ -363,9 +370,20 @@ extension MissionControlLabels {
         slide = answer?.timing.map {
             TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
         }
+        slideLeadIn = slide.map { SlideLeadIn(slide: $0, until: time, place: timed.retraction(at:)) }
         if slide == nil { closeTurnedBackAt = time }
         hides.add(for: answer?.span, from: time, on: nil)
         record(Self.noted("reverse", answer), at: time)
+    }
+
+    /// The fingers of the swipe just let go, the bar shown `lag` behind them, leading into `timed` until `frameTime`,
+    /// the first frame it places, as the frames before drew them from the trail as it was at the lift; past the
+    /// trail's latest report, where `timed` starts from.
+    private func fingersLeadIn(to timed: TimedSlide, lag: TimeInterval, until frameTime: TimeInterval) -> SlideLeadIn {
+        let trail = swipeTrail, gesture = swipe.gesture
+        return SlideLeadIn(slide: timed, until: frameTime) {
+            trail.retraction(at: $0 - lag, of: gesture) ?? timed.from
+        }
     }
 
     /// After the fingers lift, the Dock's reports (`reportedRetraction`) can trail the bar on screen; holding the
@@ -374,5 +392,20 @@ extension MissionControlLabels {
         if direction > 0 { return max(reportedRetraction, released) }
         if direction < 0 { return min(reportedRetraction, released) }
         return reportedRetraction
+    }
+}
+
+/// What the motion model had the labels follow before `slide` took over, at `until`: the fingers of the swipe it
+/// finishes or springs back, or the close it turns back.
+struct SlideLeadIn {
+    let slide: TimedSlide
+    let until: TimeInterval
+    let place: (TimeInterval) -> CGFloat
+
+    /// Where the model had the labels at any time, `timed` running: this before it took over, where `timed` is the
+    /// slide this leads into, and the slide's own place otherwise.
+    static func modelled(_ timed: TimedSlide, after leadIn: SlideLeadIn?) -> (TimeInterval) -> CGFloat {
+        guard let leadIn, leadIn.slide == timed else { return timed.retraction(at:) }
+        return { $0 < leadIn.until ? leadIn.place($0) : timed.retraction(at: $0) }
     }
 }
