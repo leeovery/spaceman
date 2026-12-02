@@ -19,7 +19,7 @@ The menu bar shows your names, each drawn in the colour you picked. Spaceman sav
 - **The space you're on is filled with its colour,** with the default styles. The other spaces show a border in their
   colour.
 - **Rename Current Space… names the space you're on** without opening Preferences. Choose it from the Spaceman menu,
-  or press ⌃⌥⌘N.
+  or press Control-Option-Command-N.
 - **The rename window opens below the menu bar icon,** with a name field and a colour well. Return saves the name, and
   Escape closes the window.
 - **A new colour shows at once,** in the menu bar and in the rename window alike.

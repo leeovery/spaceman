@@ -28,14 +28,15 @@ macOS calls every space "Desktop 1", "Desktop 2" and so on, and shows none of th
   Each box shows a number, a name or both. [Menu bar](docs/menu-bar.md)
 - **Names that stay put.** After a restart, macOS can give your spaces new identities, and Spaceman gives each name
   back to the space in the same place. [Names and colours](docs/names-and-colours.md)
-- **Switch in one click.** Click a box in the menu bar to go to that space, or press Control-Command-Delete to go
-  back to the one before. [Switching](docs/switching.md)
-- **Script your spaces.** One `osascript` line takes you to the space named Mail, or prints the name of the space
+- **Switch in one click.** Once the Mission Control shortcuts are on, click a box in the menu bar to go to that
+  space. Control-Command-Delete takes you back to the one before. [Switching](docs/switching.md)
+- **Script your spaces.** One `osascript` command takes you to the space named Mail, or prints the name of the space
   you're on. [Scripting](docs/scripting.md)
 - **Built for several displays.** Each display gets a group in the menu bar and labels on its own Spaces Bar. You
   can also number the spaces on each display from 1. [Several displays](docs/displays.md)
 
-Also: a HUD that shows a display's spaces as you switch · ⌃⌥⌘N to rename the space you're on · launch at login.
+Also: [a HUD as you switch](docs/switching.md) · [Control-Option-Command-N renames the space you're on](docs/names-and-colours.md) ·
+[launch at login](docs/menu-bar.md)
 
 ## Install
 
@@ -52,7 +53,8 @@ To remove it, run `brew uninstall --cask spaceman`. Add `--zap` to remove your n
 1. Open Spaceman, and allow Accessibility when macOS asks. On macOS 27, System Settings lists it as Device Control
    and Data Access.
 2. Right-click the Spaceman icon in the menu bar, choose Preferences…, and name a few spaces in Spaces.
-3. In Preferences → Switching, turn on "Show space names in Mission Control".
+3. In Preferences → Switching, turn on "Show space names in Mission Control". If macOS asks for Screen Recording,
+   allow it or decline: the labels work either way.
 4. Open Mission Control.
 
 Your names now cover the captions on the Spaces Bar. To switch by clicking, turn on the Mission Control shortcuts
@@ -69,8 +71,8 @@ first: [Switching](docs/switching.md) shows how.
   macOS draws. [Mission Control labels](docs/mission-control-labels.md)
 - **Why does switching by number do nothing?** Spaceman presses the macOS shortcut "Switch to Desktop N", and macOS
   ships most of those turned off. Turn them on in System Settings. [Troubleshooting](docs/troubleshooting.md)
-- **Why isn't it in the App Store?** Spaceman reads your spaces through private macOS calls, so it can't run in the
-  App Store's sandbox. [Contributing](CONTRIBUTING.md)
+- **Why isn't it in the App Store?** Spaceman reads your spaces through private Core Graphics calls, and switches
+  through System Events. The App Store's sandbox allows neither.
 
 ## Where next
 
