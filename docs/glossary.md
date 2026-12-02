@@ -16,6 +16,10 @@ Control.
 **Colour.** The colour you give a space in Preferences → Spaces. Spaceman shows it in the menu bar. In the Space colors
 label style, it fills the label in Mission Control too.
 
+**Main display.** The display that holds the menu bar. You choose it in System Settings → Displays.
+
+**Mirroring.** Showing the same picture on two displays. macOS then gives them one set of spaces.
+
 **Mission Control.** The macOS view of every space and window, opened from the keyboard or with a swipe up on the
 trackpad.
 
@@ -36,3 +40,7 @@ draws the labels to match the captions macOS draws, and works only on macOS 26.
 
 **Switching mode.** How Spaceman moves you to another space: smooth, fast or instant. You pick it in Preferences →
 Switching.
+
+**Spaceman icon.** What Spaceman draws in the menu bar: a box for each space, with the current space marked out.
+
+**Spaceman menu.** The menu a right-click on the Spaceman icon opens: your spaces, then quick settings and commands.
