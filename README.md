@@ -1,5 +1,10 @@
 <div align="center">
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="art/logo-dark.webp">
+  <img src="art/logo-light.webp" alt="Spaceman" width="128">
+</picture>
+
 # Spaceman
 
 **Names for your Mac's spaces, in the menu bar and in Mission Control.**
