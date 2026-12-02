@@ -16,11 +16,12 @@ import Foundation
 /// labels over 5pt off the row in 6% of frames where the model alone left them so in 16%: 8% of untracked swipe
 /// closes, where WindowManager leaves the row at rest while the fingers move, against 42%.
 /// - **The row:** closing, where the latest sighting showed it. Opening, that sighting carried on by the model's own
-///   move from when it showed to the frame, where the model can say where it was then, as a replayed slide can: a
-///   sighting a frame or two old then leashes the labels to where the row has likely gone. Set against a day's swipe
-///   opens, that left the labels over 5pt off the row in 3.5% of frames, and over 2pt above it in 44, where the rules
-///   it replaced left them so in 4.5% and 60. Uncarried, an open's sightings, always behind a row coming in, held the
-///   labels over 2pt above it in 130.
+///   move from when it showed to the frame, where the model can say where it was then, as a replayed slide and the
+///   fingers on a swipe the host took can, and never past rest, where the row stops: a sighting a frame or two old
+///   then leashes the labels to where the row has likely gone. Set against a day's swipe opens, that left the labels
+///   over 5pt off the row in 3.5% of frames, and over 2pt above it in 44, where the rules it replaced left them so in
+///   4.5% and 60. Uncarried, an open's sightings, always behind a row coming in, held the labels over 2pt above it in
+///   130.
 /// - **Still at rest:** the latest sighting within `stillSlack` of the one before and `restSlack` of rest, the labels
 ///   go no more than `stillAbove` above it, so a row left at rest while the fingers move uncovers no captions. Only at
 ///   rest: WindowManager holding the row mid-close, a keyboard close's labels so held came out further off.
@@ -68,7 +69,7 @@ struct ScreenCorrection {
         let place: CGFloat
         /// Whether it takes the bar off the screen.
         let closing: Bool
-        /// Its retraction at an earlier time, where it can say, as a replayed slide can.
+        /// Its retraction at an earlier time, where it can say, as a replayed slide and the fingers can.
         var placeAt: ((TimeInterval) -> CGFloat)?
     }
 
@@ -121,10 +122,11 @@ struct ScreenCorrection {
         return (row - Self.leashBelow / travel, row + above / travel)
     }
 
-    /// The row shown at `read` at `shown`, carried on by `model`'s own move since, where it can say where it was then.
+    /// The row shown at `read` at `shown`, carried on by `model`'s own move since, where it can say where it was then,
+    /// no further than rest.
     private func carried(_ read: CGFloat, shownAt shown: TimeInterval, by model: Model) -> CGFloat {
         guard let then = model.placeAt?(shown) else { return read }
-        return read + model.place - then
+        return max(read + model.place - then, 0)
     }
 
     /// Whether the latest sighting shows the row still at rest.

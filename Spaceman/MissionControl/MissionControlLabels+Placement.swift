@@ -79,7 +79,7 @@ extension MissionControlLabels {
     /// Where the host shows the bar of the swipe under way in the frame reaching the screen at `frameTime`: where the
     /// fingers had it its lag before then, the frame's time standing for Spaceman's own drawing reaching the screen;
     /// or, once that is past their latest report, as with no lag, where they have it now, at `latest`.
-    private func swipeShown(at frameTime: TimeInterval, latest: CGFloat) -> CGFloat {
+    func swipeShown(at frameTime: TimeInterval, latest: CGFloat) -> CGFloat {
         let lag = environment.source.swipe.way(startingAt: swipe.gestureStart).lag
         return swipeTrail.retraction(at: frameTime - lag, of: swipe.gesture) ?? latest
     }

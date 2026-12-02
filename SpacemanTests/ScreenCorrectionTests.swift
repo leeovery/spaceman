@@ -273,4 +273,13 @@ final class ScreenCorrectionTests: XCTestCase {
         run(0, model: 3, screen: 0, closing: false)
         assertLeashed(run(1, model: 3, screen: 0, closing: false), to: 0.5)
     }
+
+    /// The row shown at rest while the slide, slower, has come down from 3pt to 1pt since: carried on by that move the
+    /// row would sit 2pt below rest, where it can't, so it is carried no further than rest. The model stands within 2pt
+    /// above it; then, the row still at rest, the labels go half a point above rest, not below it.
+    func testAnOpensRowIsCarriedNoFurtherThanRest() {
+        let slide = { (time: TimeInterval) -> CGFloat in time > self.time(1) ? 1 : 3 }
+        XCTAssertEqual(run(0, model: 1, screen: 0, closing: false, slide: slide), .model)
+        assertLeashed(run(1, model: 1, screen: 0, closing: false, slide: slide), to: 0.5)
+    }
 }

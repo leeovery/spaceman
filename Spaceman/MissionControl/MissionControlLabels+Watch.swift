@@ -84,21 +84,23 @@ extension MissionControlLabels {
     }
 
     /// The motion model's place for the labels in the frame reaching the screen at `frameTime`, where `placement` is
-    /// the model's: a replayed slide, which says where it had them at any time, or the fingers down on a swipe the host
-    /// took, or on a close it may yet take.
+    /// the model's: a replayed slide, or the fingers down on a swipe the host took, each of which says where it had
+    /// them at any time, or on a close it may yet take.
     private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> ScreenCorrection.Model? {
         switch placement {
         case .slide(let timed):
             return .init(
                 place: timed.retraction(at: frameTime), closing: timed.to > timed.from, placeAt: timed.retraction(at:))
         case .at(let place):
-            guard case .swiping = swipe.state else { return nil }
+            guard case .swiping(let latest) = swipe.state else { return nil }
             let closing = swipe.gestureStart < 0.5
+            let taken = swipe.gesture == confirmedGesture
             // A swipe begun with Mission Control open that WindowManager isn't yet seen to take, 17-27ms and a reading
             // into a close, leaves the labels where they are: the row may already follow the fingers, and the leash
             // takes the labels along. Should the host never take it, the row stays at rest, and so do they.
-            guard swipe.gesture == confirmedGesture || closing else { return nil }
-            return .init(place: place, closing: closing)
+            guard taken || closing else { return nil }
+            let fingers: ((TimeInterval) -> CGFloat)? = taken ? { self.swipeShown(at: $0, latest: latest) } : nil
+            return .init(place: place, closing: closing, placeAt: fingers)
         case .hidden, .gone:
             return nil
         }

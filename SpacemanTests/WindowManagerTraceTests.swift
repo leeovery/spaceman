@@ -536,17 +536,20 @@ final class WindowManagerTraceTests: XCTestCase {
     /// `scenario` watched as `runWatched` has it, opening until `closing` ms in and closing from then: each frame has
     /// the labels where the model alone had them, but no more than 2pt above nor 4pt below the row, half a point above
     /// where the sighting the frame has and the one before showed it still at rest. Closing, the row is where that
-    /// sighting showed it; opening, that carried on by the model's move from when it showed to the frame. Where it
-    /// showed none, the row over 40pt up, the model's. The leash keeps them so in at least one frame. Frames wait for
-    /// the screen, and with a stream on time none waits out its bound.
+    /// sighting showed it; opening, that carried on by the model's move from when it showed to the frame, never past
+    /// rest. Where it showed none, the row over 40pt up, the model's. The leash keeps them so in at least one frame.
+    /// Frames reaching the screen from `checked` ms in go unchecked. Frames wait for the screen, and with a stream on
+    /// time none waits out its bound.
     private func assertLeashedToTheScreen(
-        closingFrom closing: Double = .infinity, from: Double, to: Double, hz: Double = 60,
-        altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
+        closingFrom closing: Double = .infinity, checkedUntil checked: Double = .infinity, from: Double, to: Double,
+        hz: Double = 60, altered alter: @escaping (@escaping (Double) -> CGFloat?) -> (Double) -> CGFloat? = { $0 },
         file: StaticString = #filePath, line: UInt = #line,
         _ scenario: (WindowManagerTraceHarness, [(ms: Double, act: () -> Void)]) -> Void
     ) {
         runWatched(from: from, to: to, hz: hz, altered: alter, file: file, line: line, scenario) { run in
-            let frames = zip(run.trace.placedByFrame, run.unwatched.placedByFrame)
+            let frames = zip(run.trace.placedByFrame, run.unwatched.placedByFrame).filter { drawn, _ in
+                drawn.time < run.trace.start + checked / 1000
+            }
             XCTAssertEqual(run.trace.placedByFrame.count, run.unwatched.placedByFrame.count, file: file, line: line)
             var leashed = 0
             for (drawn, modelled) in frames {
@@ -557,7 +560,7 @@ final class WindowManagerTraceTests: XCTestCase {
                 let carry = ms < closing ? modelThen.map { model - $0 } ?? 0 : 0
                 let expected = run.screen(shown).map { offset in
                     let above = Self.leashAbove(row: -offset, before: run.screen(shown - 1000.0 / 60).map { -$0 })
-                    let row = -offset + carry
+                    let row = ms < closing ? max(-offset + carry, 0) : -offset
                     return min(max(model, row - 4), row + above)
                 } ?? model
                 if abs(expected - model) > 1e-6 { leashed += 1 }
@@ -610,6 +613,22 @@ final class WindowManagerTraceTests: XCTestCase {
         let twice = refreshes(from: 205, to: 1000)[0]
         assertDrawnAsTheModelAlone(from: 100, to: 700, altered: { self.repeating(twice, of: $0) }) { trace, seen in
             swipe(trace, opening: true, at: 100, lift: 85, progress: 0.321, meanwhile: [
+                (127, { trace.windowManagerShows([.names(16)], at: 127) }),
+                (133, { trace.windowServerAnnounces(at: 133) }),
+            ] + seen)
+            trace.wait(until: 900)
+        }
+    }
+
+    /// A fast swipe open, 0.9 of the way in 120ms, about 5.5pt a refresh, the row a refresh behind the fingers as the
+    /// model has them: with the fingers down, the labels go with the model, no more than 4pt below the row carried on
+    /// by the fingers' move since it showed, nor 2pt above it. Frames from the lift on, whose sightings the finish's
+    /// slide carries from its own start, go unchecked.
+    func testASwipeOpenBehindTheFingersKeepsTheLabelsWithinReachOfTheRowCarriedOn() {
+        let refresh = 1000.0 / 60, lifted = 100 + 120 + refresh
+        let behind = trailing(by: refresh)
+        assertLeashedToTheScreen(checkedUntil: lifted, from: 100, to: 700, altered: behind) { trace, seen in
+            swipe(trace, opening: true, at: 100, lift: 120, progress: 0.9, meanwhile: [
                 (127, { trace.windowManagerShows([.names(16)], at: 127) }),
                 (133, { trace.windowServerAnnounces(at: 133) }),
             ] + seen)
