@@ -16,7 +16,8 @@ what you came to do. The [README](../README.md) covers installing Spaceman.
 - [Menu bar](menu-bar.md): what the menu bar icon shows, and how to change the way it looks.
 - [Switching](switching.md): how to move to another space from the menu bar or the keyboard, and which switching mode
   to pick.
-- [Displays](displays.md): how Spaceman orders and numbers the spaces of more than one display.
+- [Displays](displays.md): how Spaceman shows and orders the spaces of several displays, and keeps their names when
+  displays come and go.
 - [Scripting](scripting.md): how to read and switch spaces from AppleScript, or from the terminal with
   `osascript`.
 

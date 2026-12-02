@@ -1,6 +1,6 @@
 # Several displays: every space named on every screen
 
-Spaceman shows the spaces of every display in the menu bar, one group for each display, and labels each Spaces Bar in
+Spaceman shows every display's spaces in the menu bar, one group for each display, and labels each Spaces Bar in
 Mission Control. You'd want it with a laptop and an external display, or a desk of several. Your names stay with the
 right spaces when you unplug a display, close the lid or turn on mirroring.
 
@@ -18,8 +18,8 @@ The spaces on each display now count from 1. When the display returns, its space
 - **The displays show in the order they sit on your desk,** in the icon and in the Spaceman menu. Side by side, they
   run left to right. Stacked, the bottom display comes first.
 - **Space numbers run on from one display to the next** unless you restart the numbering by display.
-- **Preferences → Spaces shows the display of each space,** such as "Display 2  Space 3".
-- **Every display gets labels** on its own Spaces Bar in Mission Control.
+- **Preferences → Spaces shows which display holds each space,** such as "Display 2  Space 3".
+- **With "Displays have separate Spaces" on, every display gets labels** on its own Spaces Bar in Mission Control.
 - **Closing the lid gathers the laptop spaces onto the external display.** Their names go with them, and go back with
   them when you open the lid.
 - **Turning mirroring on or off keeps your names,** even though macOS moves the spaces between displays.
@@ -31,7 +31,7 @@ The spaces on each display now count from 1. When the display returns, its space
 - **A display may come back under a new identity.** Spaceman then gives the names back by place: the first name to the
   first space on that display, and so on.
 - **Show main display only saves room** in the menu bar. The icon and the menu then show only the spaces on the main
-  display, the one with the menu bar.
+  display, the one macOS treats as main.
 - **If macOS shares one set of spaces across every display,** Spaceman shows one group. To give each display spaces of
   its own, turn on "Displays have separate Spaces" in System Settings → Desktop & Dock.
 

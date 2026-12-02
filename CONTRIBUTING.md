@@ -1,8 +1,8 @@
 # Contributing to Spaceman
 
-Spaceman is Swift and SwiftUI, built from the Xcode project `Spaceman.xcodeproj`, with no Swift packages. macOS 27 is
-the system that matters. The code still carries the path for macOS 26, where the labels sit over the Dock. Keep that
-path compiling, and its tests passing.
+Spaceman is Swift and SwiftUI, built from `Spaceman.xcodeproj`. Xcode fetches its two Swift packages, KeyboardShortcuts
+and LaunchAtLogin-Modern, on the first build. macOS 27 is the system that matters. The code still carries the path for
+macOS 26, where the labels sit over the Dock. Keep that path compiling, and its tests passing.
 
 ## Building and testing
 
@@ -19,7 +19,7 @@ To run one test class while you work, add `-only-testing:SpacemanTests/<Class>`.
 a pull request.
 
 The tests run in a Debug build, with the bundle ID `com.leeovery.Spaceman.debug`. The installed app has the bundle ID
-`com.leeovery.Spaceman`. Keep the two apart. A test build with the ID of the app is signed differently, and macOS then
+`com.leeovery.Spaceman`. Keep the two apart. A test build with the app's ID is signed differently, and macOS then
 turns off Accessibility for the installed app each time the tests run.
 
 ## Code style

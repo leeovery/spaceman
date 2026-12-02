@@ -2,7 +2,8 @@
 
 Spaceman is the person's own macOS menu bar app. It shows the Mac's spaces in the menu bar, names them, switches
 between them, and on macOS 27 lays its own labels over Mission Control's Spaces Bar in place of "Desktop N". It is
-Swift and SwiftUI, built from the Xcode project (no Swift packages), and ships as the Homebrew cask
+Swift and SwiftUI, built from `Spaceman.xcodeproj`, whose two Swift packages, KeyboardShortcuts and
+LaunchAtLogin-Modern, Xcode fetches on the first build. It ships as the Homebrew cask
 `leeovery/tools/spaceman` with the bundle ID `com.leeovery.Spaceman`.
 
 macOS 27 is the system that matters. The code still carries macOS 26's path, labels over the Dock's Spaces Bar: keep

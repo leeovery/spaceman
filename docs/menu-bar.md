@@ -46,10 +46,10 @@ What the Spaceman menu holds below your spaces:
 | Icon Text | Sets the text and the font |
 | Icon Style | Sets the shape and fill of the boxes |
 | Row Layout | Sets one row or two |
-| Buttons Shown | Sets the spaces shown, and adds a Mission Control button or arrows |
+| Buttons Shown | Sets the spaces shown, Main Display Only, Fullscreen Spaces, and the buttons |
 | Rename Current Space… | Names the space you're on |
-| Refresh | Reads the spaces again |
-| Preferences… | Opens Preferences |
+| Refresh, Preferences… | Reads the spaces again; opens Preferences |
+| Quit Spaceman | Quits Spaceman |
 
 ## Related
 

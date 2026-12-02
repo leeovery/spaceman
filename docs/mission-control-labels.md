@@ -6,8 +6,8 @@ move with the bar as it opens, closes and grows, so they stay on the captions th
 
 ## Try it
 
-Spaceman reads the Spaces Bar through Accessibility, and asks for it when it first starts. If you haven't allowed it
-yet, allow it first.
+Spaceman reads the Spaces Bar through Accessibility, and asks for it each time it starts until you allow it. On macOS
+27, System Settings lists it as Device Control and Data Access.
 
 1. In Preferences → Spaces, give a few spaces names, such as Mail, Code and Music.
 2. In Preferences → Switching, under Mission Control, turn on "Show space names in Mission Control".
@@ -58,7 +58,8 @@ How the labels answer each motion of the bar on macOS 27:
 | A space added or removed | Hide for about a second |
 | A thumbnail dragged | Jump to the new places |
 
-If the labels don't show, check that Spaceman is allowed Accessibility: [Permissions](permissions.md) shows where.
+If the labels don't show, check that Spaceman is allowed in System Settings → Privacy & Security → Device Control and
+Data Access, which macOS 26 calls Accessibility. [Permissions](permissions.md) has the details.
 [Troubleshooting](troubleshooting.md) covers the rest.
 
 ## Related

@@ -40,6 +40,7 @@ end tell
 ## What happens
 
 - **A name matches in any case:** "mail" finds Mail. If two spaces share a name, the first one wins.
+- **An unnamed space reads as `---`** in `current space name` and `space names`.
 - **A switch uses your switching mode** from Preferences → Switching, unless you add `using smooth`, `using fast` or
   `using instant`.
 - **A switch to the space you're on** does nothing, and raises no error.
@@ -52,7 +53,8 @@ end tell
 - **Script switches need the same shortcuts as clicks.** [Switching](switching.md) shows how to turn them on.
 - **The app running the script needs Automation of Spaceman.** macOS asks the first time a script runs. If you
   declined, allow it in System Settings → Privacy & Security → Automation.
-- **Space numbers count across every display,** in order. "Restart space numbering by display" in Preferences →
+- **Space numbers count across every display,** in order, and count full-screen spaces too. The numbers in the menu
+  bar skip full-screen spaces, so the two can differ. "Restart space numbering by display" in Preferences →
   Displays changes only the numbers Spaceman shows. Add `on display 2` to count from the first space on display 2.
 
 ## Reference

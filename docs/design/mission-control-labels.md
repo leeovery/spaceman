@@ -55,7 +55,8 @@ Spaceman still finds the captions through Accessibility, but on macOS 27 it asks
 - `BarWatcher.swift` streams the top 50 points of the screen while Mission Control is open;
 - `NamesRowFinder.swift` finds the names row in each frame, from the captions' ink, with no OCR;
 - `ScreenCorrection.swift` keeps the labels to it.
- Declined, the labels follow the model alone. macOS reports the grant only to a relaunched app.
+
+If Screen Recording is declined, the labels follow the model only. macOS reports the grant only to a relaunched app.
 
 ### 4. Menu Bar Only (No Mission Control)
 
@@ -151,7 +152,7 @@ The AX "position" of each Spaces Bar button is the thumbnail's CENTER, not top-l
 
 To show custom space names in Mission Control without disabling SIP, there is one approach: **read the Accessibility tree, and draw overlay windows.**
 
-Accessibility is the one permission the labels need, the same one Spaceman already needs for space switching. On macOS 27, Screen Recording is an option that keeps the moving labels on the bar, never a requirement.
+Accessibility is the one permission the labels need, the same one Spaceman already needs for space switching. On macOS 27, Screen Recording is an option that keeps the moving labels on the bar, never a requirement. On macOS 26, the native look also needs Screen Recording.
 
 ## Implementation
 

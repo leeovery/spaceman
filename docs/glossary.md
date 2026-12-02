@@ -16,7 +16,8 @@ Control.
 **Colour.** The colour you give a space in Preferences → Spaces. Spaceman shows it in the menu bar. In the Space colors
 label style, it fills the label in Mission Control too.
 
-**Main display.** The display that holds the menu bar. You choose it in System Settings → Displays.
+**Main display.** The display macOS treats as main, which you set in System Settings → Displays. Other displays
+can show a menu bar too.
 
 **Mirroring.** Showing the same picture on two displays. macOS then gives them one set of spaces.
 
@@ -24,8 +25,17 @@ label style, it fills the label in Mission Control too.
 trackpad.
 
 **Mission Control shortcuts.** The keyboard shortcuts macOS lists in System Settings → Keyboard → Keyboard
-Shortcuts → Mission Control, such as "Switch to Desktop 1" and "Move left a space". Spaceman presses them to switch
+Shortcuts → Mission Control, such as "Switch to Desktop 1" and "Move left a Space". Spaceman presses them to switch
 spaces.
+
+**Accessibility.** The permission Spaceman needs to switch spaces and read the Spaces Bar. On macOS 27, System
+Settings lists it as Device Control and Data Access.
+
+**Automation.** The permission for one app to control another. Spaceman needs it for System Events, which presses the
+Mission Control shortcuts. On macOS 27 it's under System Settings → Privacy & Security → Automation.
+
+**Screen Recording.** The permission to read what's on the screen. On macOS 27 it's optional, and System Settings lists
+it under Privacy & Security → Screen & System Audio Recording.
 
 **Spaces Bar.** The strip along the top of each display in Mission Control, with a caption for each space on that
 display. On macOS 27 WindowManager draws it; on macOS 26 the Dock does.

@@ -26,17 +26,17 @@ A right-click opens the menu, which shows each space with its shortcut beside th
   your last space only while it runs.
 - **Control-Command-Up and Control-Command-Down** move up or down a row. "Nr. of columns in grid", in Preferences →
   General, sets how many spaces a row holds.
-- **"Show HUD when switching spaces"** in Preferences → Switching shows the spaces of a display briefly when you
+- **"Show HUD when switching spaces"** in Preferences → Switching shows a display's spaces briefly when you
   switch. It's off by default.
 
 ## Good to know
 
-- **Switching by number needs the shortcuts.** If "Switch to Desktop 3" is off, a click on space 3 only shows the
-  balloon. Turn the shortcut on with the steps above, then click again.
+- **Switching by number needs the shortcuts.** With smooth transitions, if "Switch to Desktop 3" is off, a click on
+  space 3 only shows the balloon. Turn the shortcut on with the steps above, then click again.
 - **Fast and instant play a trackpad swipe** in place of the shortcuts. A swipe only moves the display you're working
   on, so a switch to another display still uses the shortcuts.
-- **Without a direct shortcut, Spaceman steps there.** From the menu or a script, it presses "Move left a space" or
-  "Move right a space" until it arrives. Both are on by default.
+- **Without a direct shortcut, Spaceman steps there.** From the menu or a script, it presses "Move left a Space" or
+  "Move right a Space" until it arrives.
 - **macOS has shortcuts for 16 spaces at most.** Spaceman reaches a later space by stepping.
 
 ## Reference
@@ -49,7 +49,14 @@ You pick the switching mode in Preferences → Switching:
 | Fast | Use fast animations (same display only) | No shortcuts on this display |
 | Instant | Use instant switching (same display only) | No shortcuts on this display |
 
-Every mode needs Accessibility. A switch by shortcut also needs Automation of System Events.
+If you switch mostly on one display and would rather not set up shortcuts, pick fast or instant. Keep smooth if you
+want the slide macOS plays, on every display alike.
+
+Control-Command-Delete, Up and Down are Spaceman's own shortcuts. Change them in Preferences → Switching: "Shortcut to
+switch to previous space", "…space above" and "…space below".
+
+Every mode needs Accessibility, listed as Device Control and Data Access on macOS 27. A switch by shortcut also needs
+Automation of System Events.
 [Permissions](permissions.md) shows where to allow both. If a switch still does nothing,
 [Troubleshooting](troubleshooting.md) covers the rest.
 
