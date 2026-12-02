@@ -26,6 +26,10 @@
 //  of theirs takes an implicit action either, so nothing in them fades, slides or crossfades unless Spaceman
 //  animates it.
 //
+//  A window with no label to show is also made clear at the window server, not only emptied: on macOS 27, labels
+//  Spaceman had emptied as Mission Control closed were seen on the desktop for up to 0.4s after. A window's opacity is
+//  the window server's own, not its layers', so it hides whatever frame of them the screen still holds.
+//
 
 import AppKit
 
@@ -99,6 +103,8 @@ final class MissionControlLabelOverlay: LabelDrawing {
     /// With `redrawing`, every window is redrawn whole this frame, whatever changed: while a thumbnail is
     /// dragged, macOS has been seen to keep showing a label that was hidden. The windows of the `held` screens, which a
     /// hidden motion keeps empty, are kept in and on top as a labelled screen's are, so their labels come back on time.
+    /// A window left with no label is made clear before it is emptied; one given labels is made opaque only once they
+    /// are sent.
     func render(
         _ labels: [MissionControlLabel], retraction: CGFloat = 0, slide: TimedSlide? = nil, redrawing: Bool = false,
         held: [CGRect] = []
@@ -110,6 +116,10 @@ final class MissionControlLabelOverlay: LabelDrawing {
         }
         let held = held.filter { !screens.contains($0) }
         for screen in held { _ = window(for: screen) }
+        let emptied = windows.filter {
+            ($0.isVisible || held.contains($0.axScreen)) && !screens.contains($0.axScreen)
+        }
+        conceal(emptied)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -118,14 +128,16 @@ final class MissionControlLabelOverlay: LabelDrawing {
                 labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide,
                 redrawing: redrawing, nudging: nudgesEveryFrame)
         }
-        for window in windows
-        where (window.isVisible || held.contains(window.axScreen)) && !screens.contains(window.axScreen) {
+        for window in emptied {
             window.show(
                 [], style: style, retraction: retraction, slide: nil, redrawing: redrawing, nudging: nudgesEveryFrame)
         }
         CATransaction.commit()
         // Send the labels' new places to the screen now, not whenever the run loop next idles.
         CATransaction.flush()
+        // Opaque only once its labels are sent: a window shown again soon after it was cleared would otherwise show,
+        // for as long as the window server lags, the labels it last drew.
+        for window in windows where screens.contains(window.axScreen) { window.reveal() }
 
         let now = ProcessInfo.processInfo.systemUptime
         let raise = now - lastRaise >= Self.raiseInterval
@@ -133,35 +145,49 @@ final class MissionControlLabelOverlay: LabelDrawing {
         for window in windows where screens.contains(window.axScreen) || held.contains(window.axScreen) {
             if raise || !window.isVisible { orderFront(window) }
         }
+        CATransaction.flush()
     }
 
     /// Puts an empty window on each of `screens` ahead of the labels: a window ordered in reaches the screen
     /// about three frames after (filmed on macOS 26.7), one made afresh about six, while the labels it then shows
     /// would be on time; on macOS 27 one ordered in as Mission Control opens fades in once it has settled (see the
-    /// header). Each stays in until `close`, empty while its screen has no labels. One already in is left where it
-    /// is: ordered again, macOS 27 may fade it in afresh.
+    /// header). Each stays in until `close`, empty and clear while its screen has no labels. One already in is left
+    /// where it is: ordered again, macOS 27 may fade it in afresh.
     func prepare(screens: [CGRect]) {
+        let prepared = screens.map(window(for:))
+        conceal(prepared)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        for screen in screens { window(for: screen).show([], style: .current, retraction: 0, slide: nil) }
+        for window in prepared { window.show([], style: .current, retraction: 0, slide: nil) }
         CATransaction.commit()
         CATransaction.flush()
-        for screen in screens {
-            let window = window(for: screen)
-            if !window.isVisible { orderFront(window) }
-        }
+        for window in prepared where !window.isVisible { orderFront(window) }
+        CATransaction.flush()
     }
 
-    /// Whether any label window is on screen.
+    /// Whether any label window is ordered in, showing labels or clear.
     var isShowing: Bool { windows.contains { $0.isVisible } }
 
-    /// Takes every label off the screens in one frame, the windows kept in, empty and clear until labels show again:
-    /// ordered out, a window ordered back in would fade in late (see the header).
-    func hide() {
+    /// Takes every label off the screens in one frame, the windows kept in, made clear at the window server and
+    /// emptied until labels show again: ordered out, a window ordered back in would fade in late (see the header).
+    /// Whether any window was showing a label.
+    @discardableResult
+    func hide() -> Bool {
+        let showed = windows.contains { $0.showsLabels }
+        conceal(windows)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         for window in windows { window.empty() }
         CATransaction.commit()
+        CATransaction.flush()
+        return showed
+    }
+
+    /// Makes `windows` clear at the window server, on their own, ahead of what else changes in them. AppKit hands a
+    /// window's opacity and order to the window server with the next Core Animation transaction, so they are sent now.
+    private func conceal(_ windows: [OverlayWindow]) {
+        guard windows.contains(where: { !$0.isClear }) else { return }
+        for window in windows { window.conceal() }
         CATransaction.flush()
     }
 
@@ -193,11 +219,11 @@ final class MissionControlLabelOverlay: LabelDrawing {
         windows.filter(\.isVisible).flatMap { $0.drawnLabels(at: time) }
     }
 
-    /// For the debug trace: each window's screen, and whether it is hidden, or shown and visible to
+    /// For the debug trace: each window's screen, and whether it is hidden, clear, or shown and visible to
     /// macOS or covered.
     var debugState: String {
         windows.map { window in
-            let state = !window.isVisible ? "hidden"
+            let state = !window.isVisible ? "hidden" : window.isClear ? "clear"
                 : window.occlusionState.contains(.visible) ? "shown" : "occluded"
             return "\(Int(window.axScreen.minX)):\(state)"
         }.joined(separator: " ")
@@ -287,6 +313,22 @@ extension MissionControlLabelOverlay {
     }
 }
 
+/// A window as the window server has it, which needs no Screen Recording permission: whether it is drawn on screen,
+/// and how opaque.
+struct WindowServerState: Equatable {
+    let isOnScreen: Bool
+    let alpha: Double
+
+    /// The window `id` as the window server has it now; nil when it lists no such window.
+    static func of(_ id: CGWindowID) -> WindowServerState? {
+        guard let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]],
+              let entry = info.first(where: { ($0[kCGWindowNumber as String] as? CGWindowID) == id })
+        else { return nil }
+        return WindowServerState(isOnScreen: entry[kCGWindowIsOnscreen as String] as? Bool ?? false,
+                                 alpha: entry[kCGWindowAlpha as String] as? Double ?? 1)
+    }
+}
+
 /// A transparent strip along the top of one screen, tall enough for hover-expanded thumbnails.
 private final class OverlayWindow: NSWindow {
 
@@ -301,6 +343,9 @@ private final class OverlayWindow: NSWindow {
     private var redrawn = false
     /// Whether the root has its shade: not once the window has been emptied, until a label shows again.
     private var backed = true
+    /// Whether the window server draws the window fully transparent, whatever its layers hold, as it does while the
+    /// window has no label: from when it is made, as it has none yet.
+    private(set) var isClear = true
     /// The slides the slider is animating, if any.
     private var runningSlide: TimedSlide?
     /// The travel `runningSlide` moves the labels by.
@@ -328,6 +373,7 @@ private final class OverlayWindow: NSWindow {
         super.init(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
         level = NSWindow.Level(rawValue: MissionControlLabelOverlay.defaultLevel)
         isOpaque = false
+        alphaValue = 0
         backgroundColor = .clear
         hasShadow = false
         ignoresMouseEvents = true
@@ -351,6 +397,25 @@ private final class OverlayWindow: NSWindow {
     }
 
     var rootLayer: CALayer { root }
+
+    /// Whether any label shows in the window.
+    var showsLabels: Bool {
+        !isClear && layers.contains { !$0.isHidden }
+    }
+
+    /// Has the window server draw the window fully transparent, so no frame of labels it still holds can show.
+    func conceal() {
+        guard !isClear else { return }
+        alphaValue = 0
+        isClear = true
+    }
+
+    /// Has the window server draw the window as its layers have it again.
+    func reveal() {
+        guard isClear else { return }
+        alphaValue = 1
+        isClear = false
+    }
 
     /// The root's all-but-transparent shade, which changes to have the window redrawn whole, or clear while the window
     /// has been emptied and no label has shown since.

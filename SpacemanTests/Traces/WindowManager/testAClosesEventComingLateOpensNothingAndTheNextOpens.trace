@@ -230,7 +230,7 @@
       111 1554.14,-23.50 112 1646.11,-23.50 113 1738.07,-23.50 114 1830.04,-23.50 115 1922.00,-23.50
 0.8500 frame: window manager measures no bar, request, render r1.0004, same slide, same labels
 0.8530 poll
-0.8667 frame: window manager measures no bar, request, on every desktop, reader ends, hide, swipes settle
+0.8667 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
 0.9030 poll: swipes start
 0.9530 poll: swipes start
 1.0030 poll: swipes start

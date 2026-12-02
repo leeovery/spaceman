@@ -140,7 +140,7 @@
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
 0.8800 window server 1328, Mission Control ended
-0.8833 frame: dock measures no bar, request, on every desktop, reader ends, hide, swipes settle
+0.8833 frame: dock measures no bar, request, reader ends, hide, on every desktop, swipes settle
 0.8900 dock busy until 1.1700: an earlier session's read, answered at 0.8843, discarded
 0.8900 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, request
@@ -470,7 +470,7 @@
     drawn 101 636.00,-20.03 102 728.00,-20.03 103 820.00,-20.03 104 912.00,-20.03 105 1004.00,-20.03
       106 1096.00,-20.03 107 1188.00,-20.03 108 1280.00,-20.03 109 1372.00,-20.03 110 1464.00,-20.03
       111 1556.00,-20.03 112 1648.00,-20.03 113 1740.00,-20.03 114 1832.00,-20.03 115 1924.00,-20.03
-2.4833 frame: dock measures no bar, request, on every desktop, reader ends, hide, swipes settle
+2.4833 frame: dock measures no bar, request, reader ends, hide, on every desktop, swipes settle
 2.5000 window server 1328, Mission Control ended
 3.0000 window server 1327, Mission Control began: prepare 0.00,0.00 2560.00x1440.00
   reader begins labelling unnamed spaces, an earlier session's read, answered at 2.4843, discarded, request

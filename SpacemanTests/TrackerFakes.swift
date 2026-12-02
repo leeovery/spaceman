@@ -91,6 +91,8 @@ final class FakeSystem {
     var storedNames: [String: SpaceNameInfo] = [:]
     var backgrounds: [String: String] = [:]
     var windows: [ListedWindow]? = []
+    /// The windows the window server has, by window ID, as it answers for each one.
+    var windowStates: [CGWindowID: WindowServerState] = [:]
     var isRecording = false
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
@@ -123,6 +125,8 @@ final class FakeSystem {
     private(set) var backgroundReads = 0
     /// Each poll scheduled, run only when the test runs it.
     private(set) var polls: [Poll] = []
+    /// Work to run once, scheduled `at` a moment of the fake's time, run only when the test runs it.
+    private(set) var onceTimers: [(at: TimeInterval, work: () -> Void)] = []
     private(set) var windowServerHandler: WindowServerEvents.Handler?
     /// The event types the handler was handed for.
     private(set) var windowServerTypes: [Int32] = []
@@ -134,6 +138,22 @@ final class FakeSystem {
     init(defaults: UserDefaults, screens: [ScreenInfo] = [screen]) {
         self.defaults = defaults
         self.screens = screens
+    }
+
+    /// Runs the work scheduled once that is due by `end`, in the order due, the time moved on to each, and any it
+    /// schedules that is due by then too; how many ran.
+    @discardableResult
+    func runOnceTimers(until end: TimeInterval) -> Int {
+        var ran = 0
+        while let next = onceTimers.indices.filter({ onceTimers[$0].at <= end })
+            .min(by: { onceTimers[$0].at < onceTimers[$1].at }) {
+            let timer = onceTimers.remove(at: next)
+            now = max(now, timer.at)
+            timer.work()
+            ran += 1
+        }
+        now = max(now, end)
+        return ran
     }
 
     /// The window server posting a Mission Control event, to whoever listens.
@@ -186,6 +206,7 @@ final class FakeSystem {
             note: { [unowned self] in self.notes.append(Note(text: $0, time: $1)) },
             noteDrawn: { [unowned self] in self.drawn.append(($0, $1)) },
             windowsOnScreen: { [unowned self] in self.windows },
+            windowServerState: { [unowned self] in self.windowStates[$0] },
             isDebuggingLooks: { [unowned self] in self.isDebuggingLooks },
             onMain: { [unowned self] in self.main.run($0) },
             offMain: { [unowned self] in self.background.run($0) },
@@ -194,6 +215,7 @@ final class FakeSystem {
                 self.polls.append(Poll(interval: interval, since: self.now, poll: poll))
                 return { [unowned self] in self.polls[index].stopped = true }
             },
+            runOnce: { [unowned self] delay, work in self.onceTimers.append((self.now + delay, work)) },
             observeWindowServer: { [unowned self] types, handler in
                 self.windowServerTypes = types
                 self.windowServerHandler = handler
@@ -359,8 +381,15 @@ final class TickingClock {
 }
 
 /// Draws nothing: records what it was asked to draw, and shows from `prepare` or `render` with labels until `close`,
-/// a `hide` leaving it showing, empty, as the overlay's windows stay in.
+/// a `hide` leaving it showing, empty, as the overlay's windows stay in. A `hide` took labels off where the last render
+/// before it drew some.
 final class FakeLabelDrawing: LabelDrawing {
+    /// A call that changes where the labels show, in the order made.
+    enum Call: Equatable {
+        case hide
+        case everyDesktop(Bool)
+    }
+
     struct Render {
         let labels: [MissionControlLabel]
         let retraction: CGFloat
@@ -379,7 +408,9 @@ final class FakeLabelDrawing: LabelDrawing {
     private(set) var hides = 0
     private(set) var closes = 0
     private(set) var everyDesktop: [Bool] = []
+    private(set) var calls: [Call] = []
     private(set) var isShowing = false
+    private var showsLabels = false
 
     var debugState: String { "" }
 
@@ -389,6 +420,7 @@ final class FakeLabelDrawing: LabelDrawing {
         renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
         nudgedRenders.append(nudgesEveryFrame)
         if !labels.isEmpty || !held.isEmpty { isShowing = true }
+        showsLabels = !labels.isEmpty
     }
 
     func prepare(screens: [CGRect]) {
@@ -396,17 +428,22 @@ final class FakeLabelDrawing: LabelDrawing {
         if !screens.isEmpty { isShowing = true }
     }
 
-    func hide() {
+    func hide() -> Bool {
         hides += 1
+        calls.append(.hide)
+        defer { showsLabels = false }
+        return showsLabels
     }
 
     func close() {
         closes += 1
         isShowing = false
+        showsLabels = false
     }
 
     func showOnEveryDesktop(_ every: Bool) {
         everyDesktop.append(every)
+        calls.append(.everyDesktop(every))
     }
 
     func layerState(for screen: CGRect) -> String { "" }

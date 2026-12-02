@@ -298,11 +298,12 @@ final class TracingOverlay: LabelDrawing {
         format.log.call("prepare " + screens.map(TraceLog.rect).joined(separator: " "))
     }
 
-    func hide() {
-        fake.hide()
+    func hide() -> Bool {
+        let tookLabelsOff = fake.hide()
         forget()
         drawnByFrame.append(TraceLog.number(frameTime(), 4) + " hide")
         format.log.call("hide")
+        return tookLabelsOff
     }
 
     func close() {

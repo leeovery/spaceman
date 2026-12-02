@@ -32,6 +32,46 @@ extension MissionControlLabels {
         answer?.span == nil ? noted(text, replayed: answer?.timing != nil) : text + " (hidden)"
     }
 
+    /// The display frames after a hide that took labels off at which the label windows are read from the window
+    /// server for the debug recording.
+    static let hideProbeFrames = [1, 2, 4, 8, 16, 30]
+
+    /// Takes every label off the screens. While the debug recording is on, a hide that took labels off has the label
+    /// windows read from the window server at each of `hideProbeFrames` after it, to tell when it took them off: as
+    /// Mission Control closed on macOS 27, labels emptied from their windows were seen on the desktop for up to 0.4s.
+    func hideLabels() {
+        let tookLabelsOff = overlay.hide()
+        guard tookLabelsOff, environment.isRecording() else { return }
+        hideProbes &+= 1
+        probeHide(hideProbes, from: environment.now(), frames: Self.hideProbeFrames[...],
+                  frameDuration: clock.frameDuration)
+    }
+
+    /// Reads the label windows `frames` display frames of `frameDuration` after the hide at `start`, one frame count
+    /// at a time, each on a timer of its own, as the frame clock has stopped: until the last, or a later hide's probe
+    /// starts.
+    private func probeHide(
+        _ probe: Int, from start: TimeInterval, frames: ArraySlice<Int>, frameDuration: TimeInterval
+    ) {
+        guard let frame = frames.first else { return }
+        environment.runOnce(start + Double(frame) * frameDuration - environment.now()) { [weak self] in
+            guard let self, probe == self.hideProbes else { return }
+            self.record(self.hideProbeLine(since: start))
+            self.probeHide(probe, from: start, frames: frames.dropFirst(), frameDuration: frameDuration)
+        }
+    }
+
+    /// "hide probe +33ms: window 1508 onscreen a0.00; window 1509 offscreen a0.00": each label window as the window
+    /// server has it, that long after the hide at `start`.
+    private func hideProbeLine(since start: TimeInterval) -> String {
+        let windows = overlay.windowIDs.map { id in
+            guard let state = environment.windowServerState(id) else { return "window \(id) not listed" }
+            return String(format: "window %u %@ a%.2f", id, state.isOnScreen ? "onscreen" : "offscreen", state.alpha)
+        }
+        return String(format: "hide probe +%.0fms: ", (environment.now() - start) * 1000)
+            + windows.joined(separator: "; ")
+    }
+
     /// Notes in the debug motion recording, when it is on, where each label is placed for the frame
     /// reaching the screen at `frameTime`; none, once they are hidden.
     func recordDrawn(at frameTime: TimeInterval) {

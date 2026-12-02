@@ -131,7 +131,7 @@
 1.5333 frame: request, render r0.9804, same slide, no labels
 1.5500 frame: request, render r0.9981, same slide, no labels
 1.5667 frame: request, render r1.0015, same slide, no labels
-1.5833 frame: request, on every desktop, reader ends, hide, swipes settle
+1.5833 frame: request, reader ends, hide, on every desktop, swipes settle
 1.6000 dock shows no Mission Control: an earlier session's read, answered at 1.5843, discarded
 1.6300 window server 1328, Mission Control ended
 2.0000 dock busy until 2.2800
@@ -464,7 +464,7 @@
 3.1667 frame: request
   render r1.0015, same slide, same labels:
     drawn 109 1356.00,-8.88
-3.1833 frame: request, on every desktop, reader ends, hide, swipes settle
+3.1833 frame: request, reader ends, hide, on every desktop, swipes settle
 3.2000 dock shows no Mission Control: an earlier session's read, answered at 3.1843, discarded
 3.2300 window server 1328, Mission Control ended
 3.3000 pointer to 1280,720
@@ -765,6 +765,6 @@
 4.7667 frame: request
   render r1.0015, same slide, same labels:
     drawn 109 1356.00,-8.88
-4.7833 frame: request, on every desktop, reader ends, hide, swipes settle
+4.7833 frame: request, reader ends, hide, on every desktop, swipes settle
 4.8000 dock shows no Mission Control: an earlier session's read, answered at 4.7843, discarded
 4.8300 window server 1328, Mission Control ended

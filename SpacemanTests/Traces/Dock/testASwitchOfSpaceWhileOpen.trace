@@ -134,6 +134,6 @@
 1.1667 frame: request
   render r1.0070, same slide, same labels:
     drawn 101 594.00,-32.53 102 696.00,-32.53 103 786.00,-32.53
-1.1833 frame: request, on every desktop, reader ends, hide, swipes settle, reads backgrounds
+1.1833 frame: request, reader ends, hide, on every desktop, swipes settle, reads backgrounds
 1.2000 dock shows no Mission Control: an earlier session's read, answered at 1.1843, discarded
 1.2300 window server 1328, Mission Control ended

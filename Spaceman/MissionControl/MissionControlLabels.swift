@@ -143,6 +143,8 @@ final class MissionControlLabels {
     var droppedSpace: (spaceID: String, time: TimeInterval)?
     /// For the debug recording: what was last noted of a drag's label.
     var lastDragTrace: String?
+    /// For the debug recording: how many hides have been probed, the latest probe's samples the only ones still taken.
+    var hideProbes = 0
     /// Whether the labels have been kept to the desktop Mission Control opened on. macOS draws the
     /// windows of every desktop into the zoom to a desktop chosen by its thumbnail, at the click: a tap
     /// gives no warning, so they are kept to this one from when the bar is in.

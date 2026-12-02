@@ -145,5 +145,5 @@
 1.1667 frame: request, render r0.2115, same labels
 1.1833 frame: request, render r0.2115, same labels
 1.2000 frame: request, render r0.2115, same labels
-1.2167 frame: request, dock measures no bar, dock answers in 503ms, on every desktop, reader ends, hide
+1.2167 frame: request, dock measures no bar, dock answers in 503ms, reader ends, hide, on every desktop
   swipes settle

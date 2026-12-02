@@ -73,6 +73,12 @@ extension MissionControlLabels {
         return { timer.invalidate() }
     }
 
+    /// Calls `work` once on the main run loop, `delay` from now.
+    static func runOnce(after delay: TimeInterval, _ work: @escaping () -> Void) {
+        let timer = Timer(timeInterval: max(delay, 0), repeats: false) { _ in work() }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
     /// Drops cached AX elements, measurements and label windows, so the next poll starts as fresh
     /// as an app restart.
     func reset(reason: String) {
@@ -104,7 +110,7 @@ extension MissionControlLabels {
         guard environment.isTrusted() else {
             logOutcome("Not trusted for Accessibility")
             endTracking()
-            overlay.hide()
+            hideLabels()
             return
         }
         guard !isTracking else { return }
@@ -204,14 +210,16 @@ extension MissionControlLabels {
         zoom = nil
         zoomCover = nil
         droppedSpace = nil
-        if keptToThisDesktop { overlay.showOnEveryDesktop(true) }
-        keptToThisDesktop = false
         pointer = nil
         shownLayouts = []
         sawBar = false
         clock.stop()
         reader?.end()
-        overlay.hide()
+        hideLabels()
+        // Back on every desktop only once taken off the screen: rejoining as Mission Control closes, a window still
+        // showing labels may show them on the desktop.
+        if keptToThisDesktop { overlay.showOnEveryDesktop(true) }
+        keptToThisDesktop = false
         recordDrawn(at: environment.now())
         retraction = 1
         swipe.settle()
@@ -303,7 +311,7 @@ extension MissionControlLabels {
         switch correctedByTheScreen(placed, reading: reading, frameTime: frameTime, waitingUpTo: waitLeft) {
         case .hidden:
             if hides.isEmpty {
-                overlay.hide()
+                hideLabels()
             } else {
                 let bars = layouts.isEmpty ? restingLayouts : layouts
                 overlay.render([], retraction: retraction, slide: nil, redrawing: false,
