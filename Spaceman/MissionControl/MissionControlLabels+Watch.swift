@@ -17,8 +17,6 @@ struct BarWatch {
     var correction: ScreenCorrection?
     /// The display the stream was started on, and the captions it looks for.
     var watched: (displayID: CGDirectDisplayID, captionXs: [CGFloat])?
-    /// Whether the motion model placed the labels last frame.
-    var modelling = false
     /// What the screen last did to the labels, for the debug recording.
     var lastOutcome: String?
     /// Why the watch couldn't start, each reason noted once a session.
@@ -86,11 +84,13 @@ extension MissionControlLabels {
     }
 
     /// The motion model's place for the labels in the frame reaching the screen at `frameTime`, where `placement` is
-    /// the model's: a replayed slide, or the fingers down on a swipe the host took, or on a close it may yet take.
+    /// the model's: a replayed slide, which says where it had them at any time, or the fingers down on a swipe the host
+    /// took, or on a close it may yet take.
     private func modelled(_ placement: Placement, at frameTime: TimeInterval) -> ScreenCorrection.Model? {
         switch placement {
         case .slide(let timed):
-            return .init(place: timed.retraction(at: frameTime), frameTime: frameTime, closing: timed.to > timed.from)
+            return .init(
+                place: timed.retraction(at: frameTime), closing: timed.to > timed.from, placeAt: timed.retraction(at:))
         case .at(let place):
             guard case .swiping = swipe.state else { return nil }
             let closing = swipe.gestureStart < 0.5
@@ -98,16 +98,17 @@ extension MissionControlLabels {
             // into a close, leaves the labels where they are: the row may already follow the fingers, and the leash
             // takes the labels along. Should the host never take it, the row stays at rest, and so do they.
             guard swipe.gesture == confirmedGesture || closing else { return nil }
-            return .init(place: place, frameTime: frameTime, closing: closing)
+            return .init(place: place, closing: closing)
         case .hidden, .gone:
             return nil
         }
     }
 
     /// `placement`, corrected by where the screen has shown the names row while the motion model places the labels
-    /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing. Closing,
-    /// the frame first waits up to `wait` for the screen's sighting of the frame before it, which the stream sends a
-    /// few milliseconds either side of its display time, as this frame is being made.
+    /// over a names row and the bar is watched: a stream stopped, by an error among others, corrects nothing. Once the
+    /// stream has sent a sighting, the frame first waits up to `wait` for the screen's sighting of the frame before it,
+    /// which the stream sends a few milliseconds either side of its display time, as this frame is being made. Before,
+    /// as through an open's first frames while the stream started with it gets going, no frame waits for nothing.
     func correctedByTheScreen(
         _ placement: Placement, reading: BarReading, frameTime: TimeInterval, waitingUpTo wait: TimeInterval
     ) -> Placement {
@@ -117,19 +118,16 @@ extension MissionControlLabels {
         let model = modelled(placement, at: frameTime)
         let overNames = bar.map { !environment.source.geometry.showsThumbnails($0) } ?? true
         guard let model, overNames, let watcher = barWatcher, watcher.isWatching, barWatch.correction != nil else {
-            barWatch.modelling = false
             return placement
         }
-        if model.closing {
+        if barWatch.correction?.hasSighted == true {
             watcher.handOnSightings(shownFrom: newestSightingShown(before: frameTime), waitingUpTo: wait)
         }
-        if !barWatch.modelling { barWatch.correction?.resume() }
-        barWatch.modelling = true
         guard let outcome = barWatch.correction?.correct(model, now: environment.now()) else { return placement }
         recordScreen(outcome, at: frameTime)
         switch outcome {
         case .model: return placement
-        case .eased(let place), .leashed(let place): return .at(place)
+        case .leashed(let place): return .at(place)
         }
     }
 
@@ -196,7 +194,6 @@ extension MissionControlLabels {
         let line: String
         switch outcome {
         case .model: line = "screen leaves the model"
-        case .eased: line = "screen eases the labels"
         case .leashed: line = "screen leashes the labels"
         }
         guard line != barWatch.lastOutcome else { return }
