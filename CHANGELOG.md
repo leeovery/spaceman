@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-02
+
+Mission Control labels now follow the Spaces Bar more closely on macOS 27, including when you hover over it.
+
+✨ Added
+- Labels now ride along as the bar's names grow into thumbnails when the pointer enters, with the first moments hidden where they can't be matched.
+- Labels follow thumbnails sliding back to the middle after the pointer leaves an off-centre bar, instead of vanishing for the slide.
+
+🔧 Changed
+- Labels are kept close to where the screen actually shows the bar's names row, so they sit over the right place more often during opens, closes and swipes.
+- Labels no longer step back against the fingers when a swipe is let go: they carry on smoothly into the finish or spring-back.
+- Labels are made fully clear when hidden, so none linger on the desktop after Mission Control closes.
+- The app icon is updated.
+
+🐛 Fixed
+- Labels now stay in step on setups with two displays, where a bar's thumbnails sliding or growing on one display was tracked against the wrong bar.
+- Labels no longer go out of place when the host rebuilds the thumbnails, or when a desktop is added or removed.
+- Vertical space switching now uses 3 grid columns until Preferences saves a value, instead of failing when none was set.
+
 ## [2.1.1] - 2026-12-01
 
 Mission Control labels now work on macOS 27, following the Spaces Bar as it opens, closes and moves.
