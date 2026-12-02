@@ -53,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
+        // As the unit tests' host, nothing starts: no menu bar item, shortcuts, observers, permission prompts or
+        // screen recording, and no taking focus. A test run leaves the person's Mac as it was.
+        guard !Self.isTestHost else { return }
         AppDelegate.shared = self
 
         iconCreator = IconCreator()
@@ -64,12 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         spaceObserver.delegate = self
         spaceObserver.updateSpaceInformation()
 
-        // Not as the unit tests' host: it would record the screen, which a test build, signed apart from
-        // the installed app, has to ask permission for each run.
-        if !Self.isTestHost {
-            askForMissingPermissions()
-            missionControlLabels = MissionControlLabels()
-        }
+        askForMissingPermissions()
+        missionControlLabels = MissionControlLabels()
 
         NSApp.activate(ignoringOtherApps: true)
         registerKeyboardShortcuts()
