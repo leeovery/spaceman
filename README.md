@@ -14,7 +14,7 @@ needs macOS 26 or later.
 - **Mission Control labels.** Each thumbnail on the Spaces Bar shows its space's name. On macOS 26 the labels
   can be drawn to match the native caption, and follow the bar as it opens, closes, expands on hover and
   reorders under a drag. On macOS 27 they show in space colours and don't yet follow the bar's motion. How
-  the labels work, and the approaches ruled out, is in [README-Mission-Control-Labels.md](README-Mission-Control-Labels.md).
+  the labels work, and the approaches ruled out, is in [docs/design/mission-control-labels.md](docs/design/mission-control-labels.md).
 - **Switching.** Click a space in the menu or menu bar, or use the shortcuts, to switch smoothly, fast or
   instantly.
 
