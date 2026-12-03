@@ -78,10 +78,9 @@ enum WindowManagerMotion {
 
     /// The trackpad's swipes (section 7). Fingers down, the names row's offset from rest is the progress times its
     /// 44pt travel, shown 44ms after the event opening and 60ms after it closing (the captions' fits). Once they lift,
-    /// it finishes the way it was going on a critically damped spring from where it shows then, released at the lift,
-    /// whatever the distance left or the fingers' speed: opening, ω 24.25/s, rms 2.71pt over the three films' 17
-    /// opens, whose fast ones run stiff or not by no measure of their speed; closing, ω 24/s, fitted on the 9 closes
-    /// WindowManager tracked (rms 1.77pt). Those times count from when film27's tap got each event; Spaceman times the
+    /// it finishes the way it was going on a critically damped spring from where it shows then: opening, ω 24.25/s
+    /// from the lift, rms 2.71pt over the three films' 17 opens, whose fast ones run stiff or not by no measure of
+    /// their speed; closing, `closeFinish`. Those times count from when film27's tap got each event; Spaceman times the
     /// fingers by the event's own timestamp, 6-8ms sooner, so `eventLead` more on the lags and on the release.
     /// A close let go slower than 0.5 bar heights a second springs back open: in lee-clip-1400's motion.log the 10
     /// closes let go at 0-0.44/s stayed open and 5 of 6 at 0.57-2.35/s closed, as all 15 filmed at 1.03-4.27/s did.
@@ -90,10 +89,21 @@ enum WindowManagerMotion {
     static let swipe = SwipeMotion(
         opening: SwipeMotion.Way(lag: 0.044 + eventLead, finish: openFinish),
         closing: SwipeMotion.Way(
-            lag: 0.060 + eventLead, finish: .spring(omega: 24, delay: eventLead),
-            springBack: SwipeSpringBack(speed: 0.5, reach: 0.5, timing: openFinish)))
+            lag: 0.060 + eventLead, finish: closeFinish,
+            springBack: SwipeSpringBack(speed: 0.5, reach: 0.5, timing: openFinish.spring)))
     /// An opening swipe's finish, and a closing one's spring back.
-    static let openFinish = MotionTiming.spring(omega: 24.25, delay: eventLead)
+    static let openFinish = SwipeFinish(omega: 24.25, delay: eventLead)
+    /// A closing swipe's finish, fitted to the owner's 41 tracked swipe closes on the screen watch (2026-12-03's two
+    /// logs) and the six watch films' 22 together (section 7). WindowManager holds the row for 1-3 refreshes from about
+    /// 10ms after the lift, then jumps ahead of a spring released at the lift, by up to 19pt after a flick. No hold can
+    /// be replayed, as its length and start vary by a refresh either way, so the spring is released 8ms later than
+    /// filmed, at ω 26/s, quicker once under way; 3/s stiffer for each bar height a second the fingers lift faster than
+    /// 3, up to ω 40/s at 7.67/s, just past the fastest flick logged; and from no less than 0.4 of the fingers' way, as
+    /// WindowManager shows 0.36-0.5 of it at the lift of a flick that the lag leaves the trail short of. Against ω 24
+    /// from the lift, the finishes' rms falls from 4.56 to 4.10pt on the logs' 201 frames and from 2.84 to 2.69 on the
+    /// films' 161, and their worst trail from 19.1 to 14.5 and 4.8 to 3.9.
+    static let closeFinish = SwipeFinish(
+        omega: 26, delay: eventLead + 0.008, stiffening: 3, stiffensPast: 3, stiffest: 40, leastStart: 0.4)
     /// How much sooner a trackpad event's own timestamp is than film27's tap getting it: the labels fit their model
     /// 6-8ms early on b2-watch1's swipes.
     static let eventLead: TimeInterval = 0.007

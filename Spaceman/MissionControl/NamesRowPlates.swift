@@ -25,10 +25,13 @@ enum NamesRowPlates {
     static let captureDepth: CGFloat = 44
     /// A plate's top, which leaves the pill, 8 down, 2 to spare.
     static let plateTop: CGFloat = 6
-    /// A plate's bottom: 38, not the 34 the pill needs. Through stage 0's 1351 frames of opens and closes it halved
-    /// the frames showing native ink past a label, 79 to 39, for 41 frames with a strip of band, about 3pt, past the
-    /// band's edge, 16 levels darker than the desktop under it.
-    static let plateBottom: CGFloat = 38
+    /// A plate's bottom, 2 below the 34 the pill needs at rest: room for the model to trail the row by 4.5 before the
+    /// plate shows past the band's edge, a square of band over the desktop, and to lead it by 7.5 before the native ink
+    /// shows below it. Replayed on the model alone over the owner's 2026-12-03 logs and the six watch films, 2639
+    /// frames of closes and opens, it shows either in the fewest of 34-38: 239, where 38 and the swipe's old finish
+    /// showed 298, 134 of them squares, now 45. Most of the 194 frames still showing ink are WindowManager holding the
+    /// row at rest while the labels close, which no plate covers.
+    static let plateBottom: CGFloat = 36
     /// How far a plate reaches either side of the wider of the native ink and the name's.
     static let plateSide: CGFloat = 14
     /// The names' text, as WindowManager's: SF Pro, the system font, Regular 14, opaque white, with no shadow.

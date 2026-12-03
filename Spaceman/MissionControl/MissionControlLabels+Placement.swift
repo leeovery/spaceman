@@ -103,7 +103,8 @@ extension MissionControlLabels {
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
         case let .released(time, released, direction, velocity):
             return releasedPlacement(
-                SwipeRelease(time: time, retraction: released, direction: direction, velocity: velocity),
+                SwipeRelease(time: time, began: swipe.gestureStart, retraction: released, direction: direction,
+                             velocity: velocity),
                 reading: reading, reported: reported, now: now, frameTime: frameTime)
         case .leavingBar(let lifted):
             return barLeftPlacement(liftedAt: lifted, reading: reading, reported: reported, now: now,
@@ -157,14 +158,6 @@ extension MissionControlLabels {
         return barBack || now - lift >= Self.releaseGrace
     }
 
-    private struct SwipeRelease {
-        let time: TimeInterval
-        let retraction: CGFloat
-        let direction: CGFloat
-        /// Bar heights a second, positive sliding off.
-        let velocity: Double
-    }
-
     /// Once the fingers lift, the host finishes the swipe: replayed on its finish where it has one, as
     /// WindowManager's Accessibility reports only its end, or springs it back, let go too slowly; else followed, as
     /// the Dock reports the bar as it goes, within about a frame of the bar on screen. A swipe with a finish let go
@@ -174,14 +167,12 @@ extension MissionControlLabels {
         _ release: SwipeRelease, reading: BarReading, reported: CGFloat?, now: TimeInterval,
         frameTime: TimeInterval
     ) -> Placement {
-        let way = environment.source.swipe.way(startingAt: swipe.gestureStart)
+        let way = environment.source.swipe.way(startingAt: release.began)
         if let finish = way.finish {
-            let reached = abs(release.retraction - swipe.gestureStart)
-            let speed = swipe.gestureStart < 0.5 ? release.velocity : -release.velocity
-            if let back = way.springBack, back.springsBack(reached: reached, speed: speed) {
+            if let back = way.springBack, back.springsBack(reached: release.reached, speed: release.speed) {
                 return springSwipeBack(release, on: back.timing)
             }
-            if reached > Self.restSlack {
+            if release.reached > Self.restSlack {
                 return finishSwipe(release, on: finish, lag: way.lag)
             }
             if reading.time <= release.time { return .hidden }
@@ -203,17 +194,14 @@ extension MissionControlLabels {
         return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
     }
 
-    /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift: from where its bar
-    /// shows as the finish starts, `lag` behind the fingers, the way the swipe was going, to rest opening, off the
-    /// screen closing.
-    private func finishSwipe(_ release: SwipeRelease, on finish: MotionTiming, lag: TimeInterval) -> Placement {
-        let closing = swipe.gestureStart < 0.5
-        let shown = swipeTrail.retraction(at: release.time + finish.delay - lag, of: swipe.gesture)
-            ?? release.retraction
+    /// Replays the host finishing the swipe let go as `release` has it, on `finish` from the lift, its bar shown `lag`
+    /// behind the fingers.
+    private func finishSwipe(_ release: SwipeRelease, on finish: SwipeFinish, lag: TimeInterval) -> Placement {
+        let trail = swipeTrail, gesture = swipe.gesture
         swipe.settle()
-        let finishing = TimedSlide(timing: finish, reference: release.time, from: shown, to: closing ? 1 : 0)
+        let finishing = finish.slide(after: release, lag: lag) { trail.retraction(at: $0, of: gesture) }
         slide = finishing
-        record(closing ? "swipe finishes closing" : "swipe finishes opening", at: release.time)
+        record(release.closing ? "swipe finishes closing" : "swipe finishes opening", at: release.time)
         return .slide(finishing)
     }
 
@@ -244,7 +232,7 @@ extension MissionControlLabels {
         guard reading.time - back.reference >= Self.springBackWait else { return .slide(back) }
         swipeSpringBack = nil
         guard let close = environment.source.swipe.closing.finish else { return nil }
-        let closing = TimedSlide(timing: close, reference: back.reference, from: back.from, to: 1)
+        let closing = TimedSlide(timing: close.spring, reference: back.reference, from: back.from, to: 1)
         slide = closing
         record("swipe closes after all", at: back.reference)
         return .slide(closing)

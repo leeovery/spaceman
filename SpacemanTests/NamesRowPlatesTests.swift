@@ -77,17 +77,17 @@ final class NamesRowPlatesTests: XCTestCase {
 
     // MARK: - The plate
 
-    /// A plate runs from 6 to 38 below the bar's top, and across, 14 past the wider of the native ink and the name's:
+    /// A plate runs from 6 to 36 below the bar's top, and across, 14 past the wider of the native ink and the name's:
     /// "Desktop 12"'s ink runs 1599 to 1669.5, wider than "Kit". "Desktop 13" starts 25 past it, so the plate stops 13
     /// past it on that side, where Desktop 13's pill would start.
-    func testAPlateRunsFrom6To38AndFourteenPastTheInk() throws {
+    func testAPlateRunsFrom6To36AndFourteenPastTheInk() throws {
         let caption = caption(12, named: "Kit")
         let look = try XCTUnwrap(try plates([caption]).looks[caption.key])
         let plain = try XCTUnwrap(look.plain)
 
         XCTAssertEqual(plain.top, NamesRowPlates.plateTop)
         XCTAssertEqual(plain.frame.height, NamesRowPlates.plateBottom - NamesRowPlates.plateTop)
-        XCTAssertEqual(NamesRowPlates.plateBottom, 38)
+        XCTAssertEqual(NamesRowPlates.plateBottom, 36)
         XCTAssertEqual(caption.centre.x + plain.frame.minX, 1599 - 14, accuracy: 0.5)
         XCTAssertEqual(caption.centre.x + plain.frame.maxX, 1669.5 + 13, accuracy: 0.5)
         XCTAssertEqual(plain.frame.minY + caption.centre.y, plain.top, "placed from the caption's middle")

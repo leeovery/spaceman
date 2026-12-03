@@ -137,8 +137,8 @@ struct SwipeMotion: Equatable {
         /// the swipe as it was this long before their frame reaches the screen.
         var lag: TimeInterval
         /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows as it starts to
-        /// where the swipe was taking it, however fast they lift; nil where the labels follow the reader instead.
-        var finish: MotionTiming?
+        /// where the swipe was taking it; nil where the labels follow the reader instead.
+        var finish: SwipeFinish?
         /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
         /// every swipe let go finishes, as far as is known.
         var springBack: SwipeSpringBack? = nil
@@ -152,6 +152,69 @@ struct SwipeMotion: Equatable {
     /// The way a swipe goes that started with the bar `start` of its travel off its screen: closing from open.
     func way(startingAt start: CGFloat) -> Way {
         start < 0.5 ? closing : opening
+    }
+}
+
+/// A swipe the fingers have let go: at `time` (system uptime), with the bar `retraction` of its travel off its screen,
+/// started at `began`, last moving in `direction` (1 sliding off, -1 sliding on, 0 still) at `velocity` bar heights a
+/// second, positive sliding off.
+struct SwipeRelease {
+    let time: TimeInterval
+    let began: CGFloat
+    let retraction: CGFloat
+    let direction: CGFloat
+    let velocity: Double
+
+    /// Whether it closes Mission Control, begun with the bar on its screen.
+    var closing: Bool { began < 0.5 }
+
+    /// How far it took the bar, as a share of its travel.
+    var reached: CGFloat { abs(retraction - began) }
+
+    /// Bar heights a second the way it goes, negative turning back.
+    var speed: Double { closing ? velocity : -velocity }
+}
+
+/// How the host finishes a swipe once the fingers lift: a critically damped spring of `omega`, released `delay` after
+/// the lift, from where its bar shows then to where the swipe was taking it. Let go faster than `stiffensPast` bar
+/// heights a second the way it goes, it runs `stiffening` radians a second stiffer for each bar height a second more,
+/// up to `stiffest`. It starts no nearer where the swipe began than `leastStart` of the way the fingers took the bar.
+struct SwipeFinish: Equatable {
+    var omega: Double
+    var delay: TimeInterval
+    var stiffening: Double = 0
+    var stiffensPast: Double = 0
+    var stiffest: Double = .infinity
+    var leastStart: CGFloat = 0
+
+    /// The finish of a swipe let go no faster than `stiffensPast`.
+    var spring: MotionTiming { .spring(omega: omega, delay: delay) }
+
+    /// The finish of a swipe let go at `speed` bar heights a second the way it goes.
+    func timing(liftedAt speed: Double) -> MotionTiming {
+        .spring(omega: min(omega + stiffening * max(speed - stiffensPast, 0), stiffest), delay: delay)
+    }
+
+    /// The host finishing the swipe let go as `release` has it, its bar shown `lag` behind the fingers, which had it at
+    /// `fingers(time)`: from where the bar shows as the spring is released, or where the fingers lifted where they
+    /// have no place then, or `leastStart` of their way, whichever is further along; to rest opening, off the screen
+    /// closing.
+    func slide(after release: SwipeRelease, lag: TimeInterval, fingers: (TimeInterval) -> CGFloat?) -> TimedSlide {
+        let shown = fingers(release.time + delay - lag) ?? release.retraction
+        return TimedSlide(
+            timing: timing(liftedAt: release.speed), reference: release.time,
+            from: start(after: release, shown: shown), to: release.closing ? 1 : 0)
+    }
+
+    /// Where the finish of `release` starts, its bar `shown` as the spring is released: no nearer where the swipe began
+    /// than `leastStart` of the way the fingers took the bar, a point between where they began and where they lifted.
+    /// A swipe begun mid-slide can be let go short of where it began, the fingers having taken the bar no way its own
+    /// way: it starts where the bar shows, as does any finish with no `leastStart`.
+    private func start(after release: SwipeRelease, shown: CGFloat) -> CGFloat {
+        let way = release.retraction - release.began
+        guard leastStart > 0, release.closing ? way > 0 : way < 0 else { return shown }
+        let least = release.began + way * leastStart
+        return release.closing ? max(shown, least) : min(shown, least)
     }
 }
 
