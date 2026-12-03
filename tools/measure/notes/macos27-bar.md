@@ -1036,18 +1036,20 @@ lift and not again until the next session, 261ms on at the soonest.
 
 **What the app does** (`WindowManagerMotion.closeHold`): a close starting within 60ms of a lift the labels never
 took holds them at rest until an event at least 50ms after that start, or 180ms after the lift with none, and
-replays the keyboard close from it. A finish that hears an event 45-170ms after its lift holds where it is until the
-keyboard close from that event catches it up. Before and after, at a plate bottom of 36 (`held.py`):
+replays the keyboard close from it. Before and after, at a plate bottom of 36 (`held.py`):
 
 | closes | squares | ink | rms, mean err (every frame) |
 |---|---|---|---|
 | untaken swipes, 2 | 0 → 2 (worst 34.1) | 17 → 0 (worst 40.8 → 6.2) | 21.67 → 8.92, 16.78 → 3.35 |
-| held swipes taken, 6 | 0 → 4 (worst 16.8) | 39 → 37 (worst 38.5 → 32.0) | 16.38 → 14.73, 10.29 → 9.52 |
+| held swipes taken, 6 | 0 → 0 | 39 → 39 (worst 38.5) | 16.38 → 16.38, unchanged |
 | tracked swipes, 41 | 14 → 14 | 12 → 12 | 2.17 → 2.17, unchanged |
 | clicks and keys, 10 | 9 → 9 | 8 → 8 | 5.49 → 5.49, unchanged |
 
-A taken swipe's second event comes with its finish most of the way off: holding there gains little, and leaves the
-labels a refresh behind the row's jump.
+**The held swipes the labels took stay as they are.** Their second event comes 61-125ms after the lift, with the
+finish already 17-32pt off: holding the labels there from it, until the keyboard close from it caught them up, cut
+the frames ahead of the row only from 39 to 37 (worst 38.5 to 32.0) and left 4 a refresh behind its jump, by up to
+16.8pt. An event 45-170ms after a lift isn't always that one, either: Ctrl+Up reopening 90ms after a lift falls in the
+same window. Nothing earlier tells these swipes from the ones WindowManager follows.
 
 ## 8. The open without a swipe
 

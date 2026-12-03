@@ -413,7 +413,7 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    // MARK: Closes WindowManager holds
+    // MARK: A close WindowManager holds
 
     /// The owner's close at 439218.905: the fingers move the bar 0.136 of the way in 66ms, but WindowManager keeps it
     /// at rest, still reporting it there, so the labels never take the swipe. It reports the bar gone 35ms after the
@@ -439,22 +439,6 @@ final class WindowManagerTraceTests: XCTestCase {
         swipe(trace, opening: false, at: 700, lift: 66, progress: 0.136, meanwhile: [
             (802, { trace.windowManagerShowsNoBar(at: 802) }),
             (814, { trace.windowServerAnnounces(at: 814) }),
-        ])
-        trace.wait(until: 1400)
-        assertTrace(trace)
-    }
-
-    /// The owner's close at 439348.467: WindowManager reports the bar gone 27ms in, so the labels take the swipe, and
-    /// the fingers lift 83ms in, 0.304 of the way at 3.69 bar heights a second; but it holds the row at rest, announces
-    /// the close 13ms before the lift and again 95ms after it. From that second event the labels hold where the finish
-    /// has them, until the keyboard close from it catches them up, and follow it off the screen.
-    func testASwipeCloseWindowManagerHeldHoldsTheFinishFromItsSecondEvent() {
-        let trace = harness(desktops: 16)
-        open(trace, onto: [.names(16)], at: 10)
-        swipe(trace, opening: false, at: 700, lift: 83, progress: 0.304, meanwhile: [
-            (727, { trace.windowManagerShowsNoBar(at: 727) }),
-            (770, { trace.windowServerAnnounces(at: 770) }),
-            (878, { trace.windowServerAnnounces(at: 878) }),
         ])
         trace.wait(until: 1400)
         assertTrace(trace)

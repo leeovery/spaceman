@@ -142,8 +142,8 @@ struct SwipeMotion: Equatable {
         /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
         /// every swipe let go finishes, as far as is known.
         var springBack: SwipeSpringBack? = nil
-        /// The swipe whose bar the host held where it was while the fingers moved, which it closes late; nil where none
-        /// is known.
+        /// The swipe the host never took, its bar held where it was while the fingers moved, which it closes late; nil
+        /// where none is known.
         var hold: SwipeHold? = nil
     }
 
@@ -221,21 +221,14 @@ struct SwipeFinish: Equatable {
     }
 }
 
-/// A closing swipe whose bar the host held at rest while the fingers moved: it announces the close again, `events`
-/// after the lift, and closes the bar on its keyboard close from that second event. A swipe the labels took, whose
-/// finish hears that event, holds where it is until that close catches it up. One the host never took, whose close
-/// starts within `untakenReach` of the lift, holds the labels where they are for an event at least `eventGap` after
-/// that start, or, with none, `latest` after the lift.
+/// A closing swipe the host never took, its bar held at rest while the fingers moved: its close, starting within
+/// `untakenReach` of the lift, is announced again at least `eventGap` after that start, and the host closes the bar on
+/// its keyboard close from that second event. The labels hold where they are until then, or, with none, until
+/// `latest` after the lift.
 struct SwipeHold: Equatable {
-    var events: ClosedRange<TimeInterval>
     var untakenReach: TimeInterval
     var eventGap: TimeInterval
     var latest: TimeInterval
-
-    /// Whether the host's event at `time` is its second for a swipe it held, the fingers having lifted at `lift`.
-    func heldBy(eventAt time: TimeInterval, liftedAt lift: TimeInterval) -> Bool {
-        events.contains(time - lift)
-    }
 
     /// Whether a close starting at `start` is the host's of a swipe it never took, lifted at `lift`.
     func holds(closeStartingAt start: TimeInterval, liftedAt lift: TimeInterval) -> Bool {

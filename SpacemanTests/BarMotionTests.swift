@@ -125,13 +125,12 @@ final class BarMotionTests: XCTestCase {
         XCTAssertNil(swipe.opening.springBack)
     }
 
-    /// WindowManager holds the row of some closing swipes at rest, then announces the close again 45-170ms after the
-    /// lift; the close of one it never took starts within 60ms of the lift, its second event 50ms or more after that
-    /// start, or with none the labels go 180ms after the lift. The Dock holds none; no open is held.
-    func testWindowManagerHoldsSomeSwipeClosesUntilItsSecondEvent() {
+    /// WindowManager holds the row of a closing swipe it never took at rest: its close starts within 60ms of the lift,
+    /// its second event 50ms or more after that start, or with none the labels go 180ms after the lift. The Dock holds
+    /// none; no open is held.
+    func testWindowManagerHoldsAnUntakenSwipesCloseUntilItsSecondEvent() {
         let swipe = SpacesBarHost.windowManager.fakeSource().swipe
-        XCTAssertEqual(swipe.closing.hold, SwipeHold(events: 0.045...0.17, untakenReach: 0.06, eventGap: 0.05,
-                                                     latest: 0.18))
+        XCTAssertEqual(swipe.closing.hold, SwipeHold(untakenReach: 0.06, eventGap: 0.05, latest: 0.18))
         XCTAssertNil(swipe.opening.hold)
         XCTAssertNil(BarSource.dock().swipe.closing.hold)
     }

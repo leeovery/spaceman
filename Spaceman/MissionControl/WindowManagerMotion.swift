@@ -112,17 +112,15 @@ enum WindowManagerMotion {
     /// films' 161, and their worst trail from 19.1 to 14.5 and 4.8 to 3.9.
     static let closeFinish = SwipeFinish(
         omega: 26, delay: eventLead + 0.008, stiffening: 3, stiffensPast: 3, stiffest: 40, leastStart: 0.4)
-    /// A closing swipe whose row WindowManager held at rest while the fingers moved, as in 6 of the owner's 47 logged
-    /// swipe closes of 2026-12-03 and 2 more the labels never took: it announces the close at the lift, 42ms before to
-    /// 49ms after by the fingers' own times, and again 61-174ms after; the row moves 37-70ms after that second event,
-    /// jumping 34-37pt in a refresh in 4 of the 6 sighted, on a 230ms curve in 2. The 41 closes it followed announce
-    /// it at most 36ms after the lift, and not again until the next session, 261ms on at the soonest. A close the
-    /// labels never took starts 22-36ms after the lift, the second event 80-136ms after that start and the first within
-    /// 14ms of it. Held and replayed from the second event, the 2 untaken sighted leave no frame with the labels ahead
-    /// of the row past the plates' 7.5pt, where the keyboard close from their start left 17, by as much as 40.8pt; they
-    /// trail the row's jump in 2, by up to 34.1. A taken one's second event comes with the finish most of the way:
-    /// held, its frames ahead fall from 39 to 37, the worst from 38.5 to 32.0, and 4 trail a jump, by up to 16.8.
-    static let closeHold = SwipeHold(events: 0.045...0.17, untakenReach: 0.06, eventGap: 0.05, latest: 0.18)
+    /// A closing swipe WindowManager never took, its row held at rest while the fingers moved and its Accessibility
+    /// reporting the bar there, as 2 of the owner's sighted closes of 2026-12-03 and 2-3 more that day: its close
+    /// starts 22-36ms after the lift by the fingers' own times, announced within 14ms of that start and again 80-136ms
+    /// after it, 103-174ms after the lift; the row moves 43-70ms after the second event, jumping 36pt in a refresh in
+    /// one, on a 230ms curve in the other. Held and replayed from the second event, the labels lead the row past the
+    /// plates' 7.5pt in no frame, where the keyboard close from the start did in 17, by as much as 40.8pt; they trail
+    /// the jump, by 34.1pt, in its 2 frames. Swipes it took and then held, 6 of the 47 logged, are left as they are:
+    /// their second event comes with the finish most of the way off, and holding then gains little.
+    static let closeHold = SwipeHold(untakenReach: 0.06, eventGap: 0.05, latest: 0.18)
     /// How much sooner a trackpad event's own timestamp is than film27's tap getting it: the labels fit their model
     /// 6-8ms early on b2-watch1's swipes.
     static let eventLead: TimeInterval = 0.007

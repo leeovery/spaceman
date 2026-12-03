@@ -380,26 +380,15 @@ extension MissionControlLabels {
         return .at(retraction)
     }
 
-    /// The host's event at `time`, taken for a close's: the second it announces for a closing swipe it held, which it
-    /// closes on its keyboard close from then. A close held for it replays that close; a swipe's finish still running
-    /// holds where it is until that close catches it up.
+    /// The host's event at `time`, taken for a close's: the second it announces for a held close, which it closes on
+    /// its keyboard close from then, for the labels to follow.
     func noteHeldCloseEvent(at time: TimeInterval) {
-        guard isTracking, let hold = environment.source.swipe.closing.hold, let lift = closingSwipeLift,
-              let close = hostClose(from: time)
+        guard var held = heldClose, held.close == nil, let hold = environment.source.swipe.closing.hold,
+              time - held.since >= hold.eventGap, let close = hostClose(from: time)
         else { return }
-        if var held = heldClose {
-            guard held.close == nil, time - held.since >= hold.eventGap else { return }
-            held.close = close
-            heldClose = held
-            record("held close's second event", at: time)
-            return
-        }
-        guard let finishing = slide, finishing.to > finishing.from, finishing.reference == lift,
-              hold.heldBy(eventAt: time, liftedAt: lift)
-        else { return }
-        heldClose = HeldClose(at: retraction, lift: lift, since: time, close: close)
-        slide = nil
-        record("swipe close held, its second event", at: time)
+        held.close = close
+        heldClose = held
+        record("held close's second event", at: time)
     }
 
     /// Starts replaying the close the host has just begun, timed from `reference`; nil when its close isn't replayed.
