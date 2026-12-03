@@ -201,10 +201,20 @@ struct SwipeFinish: Equatable {
     /// closing.
     func slide(after release: SwipeRelease, lag: TimeInterval, fingers: (TimeInterval) -> CGFloat?) -> TimedSlide {
         let shown = fingers(release.time + delay - lag) ?? release.retraction
-        let least = release.began + (release.retraction - release.began) * leastStart
         return TimedSlide(
             timing: timing(liftedAt: release.speed), reference: release.time,
-            from: release.closing ? max(shown, least) : min(shown, least), to: release.closing ? 1 : 0)
+            from: start(after: release, shown: shown), to: release.closing ? 1 : 0)
+    }
+
+    /// Where the finish of `release` starts, its bar `shown` as the spring is released: no nearer where the swipe began
+    /// than `leastStart` of the way the fingers took the bar, a point between where they began and where they lifted.
+    /// A swipe begun mid-slide can be let go short of where it began, the fingers having taken the bar no way its own
+    /// way: it starts where the bar shows, as does any finish with no `leastStart`.
+    private func start(after release: SwipeRelease, shown: CGFloat) -> CGFloat {
+        let way = release.retraction - release.began
+        guard leastStart > 0, release.closing ? way > 0 : way < 0 else { return shown }
+        let least = release.began + way * leastStart
+        return release.closing ? max(shown, least) : min(shown, least)
     }
 }
 

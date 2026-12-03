@@ -48,6 +48,22 @@ final class SwipeFinishTests: XCTestCase {
         XCTAssertEqual(finish.slide(after: release, lag: 0.067) { _ in nil }.from, 0.3)
     }
 
+    /// A close begun mid-slide, 0.3 off its screen, that dips to 0.05 and is flicked up, let go at 0.1: the fingers
+    /// took the bar no way its own way, so it starts where the bar shows, not back past where they began.
+    func testACloseLetGoShortOfWhereItBeganStartsWhereTheBarShows() {
+        let release = SwipeRelease(time: 10, began: 0.3, retraction: 0.1, direction: 1, velocity: 6)
+        XCTAssertEqual(finish.slide(after: release, lag: 0.067) { _ in 0.08 }.from, 0.08)
+    }
+
+    /// An open begun mid-slide, 0.6 off its screen, that dips to 0.55 and is let go at 0.7, past where it began: with
+    /// no least start, as WindowManager's open has none, it starts where the bar shows, held to no point of the way.
+    func testAnOpenLetGoPastWhereItBeganStartsWhereTheBarShows() {
+        let release = SwipeRelease(time: 10, began: 0.6, retraction: 0.7, direction: 1, velocity: 1)
+        XCTAssertEqual(WindowManagerMotion.openFinish.slide(after: release, lag: 0.051) { _ in 0.68 }.from, 0.68)
+        let floored = SwipeFinish(omega: 24.25, delay: 0.007, leastStart: 0.5)
+        XCTAssertEqual(floored.slide(after: release, lag: 0.051) { _ in 0.68 }.from, 0.68)
+    }
+
     /// An open let go runs to rest, at the lift's speed the way it goes, its least start measured from closed.
     func testAnOpensFinishRunsToRestFromNoFurtherThanItsLeastStart() {
         let opening = SwipeFinish(omega: 24.25, delay: 0.007, stiffening: 2, stiffensPast: 1, leastStart: 0.5)
