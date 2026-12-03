@@ -14,8 +14,10 @@
 //                                       opens Mission Control each way it can (5 times by default), closing each
 //   film27 <out-dir> --probe            opens Mission Control twice, recording in both layouts the bar's AX on
 //                                       every display, the windows over the bar and Spaceman's state
-//   film27 <out-dir> --watch [seconds]  films for 20s (or `seconds`), or until Ctrl+C, while the owner swipes;
-//                                       drives nothing, and logs the trackpad's dock-swipe events too
+//   film27 <out-dir> --watch [seconds]  films for 20s (or `seconds`), or until Ctrl+C, while the owner swipes,
+//                                       clicks and presses keys; drives nothing, and logs the trackpad's dock-swipe
+//                                       events, the left button, every 1508, the windows on screen every 5ms and
+//                                       WindowManager's top-level AX children too
 //   film27 --selftest <out-dir>        films for 2s; never touches Mission Control or the pointer
 //
 // Any of them also takes:
@@ -422,15 +424,23 @@ enum WindowServer {
     /// How many of each type are logged; the rest only counted. Mission Control's two are logged every time.
     static let logged = 5
 
+    /// WindowManager's 1508, which announces its Mission Control opening and closing alike: `--watch` logs it every
+    /// time, as it times each close there.
+    static let windowManagers: Int32 = 1508
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var counts: [Int32: Int] = [:]
+    nonisolated(unsafe) private static var everyTime: Set<Int32> = []
     /// Touched only on the main thread.
     nonisolated(unsafe) private static var testWindow: NSWindow?
 
     private static let notify: NotifyProc = { type, data, length, _ in
         let time = up()
-        let count = lock.withLock { counts[type, default: 0] += 1; return counts[type, default: 0] }
-        guard count <= logged || names[type] != nil else { return }
+        let (count, always) = lock.withLock {
+            counts[type, default: 0] += 1
+            return (counts[type, default: 0], everyTime.contains(type))
+        }
+        guard count <= logged || names[type] != nil || always else { return }
         let bytes = data.map { Array(UnsafeRawBufferPointer(start: $0, count: Int(min(length, 16)))) } ?? []
         let hex = bytes.isEmpty ? "-" : bytes.map { String(format: "%02x", $0) }.joined()
         log.line("ws \(type) \(length) \(hex)" + (names[type].map { " " + $0 } ?? ""), at: time)
@@ -451,6 +461,12 @@ enum WindowServer {
     }
 
     static var received: Int { lock.withLock { counts.values.reduce(0, +) } }
+
+    /// Logs every event of `type` from now on, not only its first `logged`.
+    static func logEveryTime(_ type: Int32) {
+        lock.withLock { _ = everyTime.insert(type) }
+        log.line("ws: \(type) logged every time from now")
+    }
 
     /// Whether events reach this tool at all: shows a 1pt window with nothing in it, far off every display, moves it
     /// and takes it away, and logs whether any event came of it. The window lives on the main thread alone, as
@@ -493,6 +509,8 @@ enum WindowServer {
 /// `swipe <phase> <progress> motion <motion> hid <hid type>`, read from the fields the app's
 /// `MissionControlSwipeTracker` reads. Every type-30 event is counted, a dock swipe or not, so a run with none
 /// says so. The tap's events arrive on the main thread's run loop, which AppKit's event loop runs.
+/// The left button's presses come through the same tap, each logged at the event's own time, which can be earlier
+/// than the tap gets it: `mouse <down|up> <x> <y> arrived +<ms>ms`, its place in global points from the top left.
 enum SwipeTap {
     // CGEventField(rawValue:) wraps any UInt32, so these never fail.
     // swiftlint:disable force_unwrapping
@@ -509,6 +527,7 @@ enum SwipeTap {
     nonisolated(unsafe) private static var tap: CFMachPort?
     /// Every type-30 event, by its IOHID type.
     nonisolated(unsafe) private static var counts: [Int64: Int] = [:]
+    nonisolated(unsafe) private static var presses = 0
 
     private static let callback: CGEventTapCallBack = { _, type, event, _ in
         let time = up()
@@ -518,8 +537,24 @@ enum SwipeTap {
             if let tap = lock.withLock({ tap }) { CGEvent.tapEnable(tap: tap, enable: true) }
         } else if type.rawValue == dockControlType {
             record(event, at: time)
+        } else if type == .leftMouseDown || type == .leftMouseUp {
+            recordPress(event, down: type == .leftMouseDown, at: time)
         }
         return Unmanaged.passUnretained(event)
+    }
+
+    /// The event's own time, in host-clock ticks as the HID system stamps it, on the run's clock; the time the tap
+    /// got it if the stamp is missing, later than that or more than a second before it.
+    private static func sent(_ event: CGEvent, arrived: Double) -> Double {
+        let sent = HostClock.uptime(machTime: event.timestamp)
+        return event.timestamp > 0 && sent <= arrived && arrived - sent < 1 ? sent : arrived
+    }
+
+    private static func recordPress(_ event: CGEvent, down: Bool, at time: Double) {
+        lock.withLock { presses += 1 }
+        let when = sent(event, arrived: time)
+        log.line(String(format: "mouse %@ %@ %@ arrived +%.1fms", down ? "down" : "up", number(event.location.x),
+                        number(event.location.y), (time - when) * 1000), at: when)
     }
 
     private static func record(_ event: CGEvent, at time: Double) {
@@ -534,6 +569,8 @@ enum SwipeTap {
     /// Starts the tap, or logs why it couldn't and lets the run carry on without it.
     static func listen() {
         let mask = CGEventMask(1) << CGEventMask(dockControlType)
+            | CGEventMask(1) << CGEventMask(CGEventType.leftMouseDown.rawValue)
+            | CGEventMask(1) << CGEventMask(CGEventType.leftMouseUp.rawValue)
         guard let created = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap,
                                               options: .listenOnly, eventsOfInterest: mask,
                                               callback: callback, userInfo: nil)
@@ -546,17 +583,19 @@ enum SwipeTap {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: created, enable: true)
         lock.withLock { tap = created }
-        log.line("swipe: listening for type-\(dockControlType) events, dock swipes (hid \(hidDockSwipe)) logged")
+        log.line("swipe: listening for type-\(dockControlType) events, dock swipes (hid \(hidDockSwipe)) logged, "
+                 + "and the left button's presses")
     }
 
     /// Only if the tap was made, so other modes' logs are unchanged.
     static func logCounts() {
         guard lock.withLock({ tap }) != nil else { return }
-        let all = lock.withLock { counts }
+        let (all, pressed) = lock.withLock { (counts, presses) }
         let total = all.values.reduce(0, +)
         let byType = all.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: " ")
         log.line("swipe: counts: \(total) type-\(dockControlType) events, \(all[hidDockSwipe, default: 0]) of them "
-                 + "dock swipes; by hid type: " + (byType.isEmpty ? "none" : byType))
+                 + "dock swipes; by hid type: " + (byType.isEmpty ? "none" : byType)
+                 + "; \(counted(pressed, "left-button event"))")
     }
 }
 
@@ -639,16 +678,22 @@ extension BarState {
 
 /// Reads the main display's Spaces Bar every 10ms on its own thread, publishing the latest state and logging
 /// each change. Only this thread reads the bar, so the driver's timed moves never wait on AX.
+/// Once `watchTopLevel` is called it also reads WindowManager's top-level AX children each time, logging each change
+/// of them as `wm top <count>: <role>/<subrole>/<identifier>@<frame> | ...`, and the reads' cost as it stops.
 final class BarSampler: @unchecked Sendable {
     private let windowManager: AXUIElement
     private let mainBounds = CGDisplayBounds(CGMainDisplayID())
     private let lock = NSLock()
     private var latest = BarState.unread
     private var running = true
+    private var watchingTopLevel = false
+    private let loopEnded = DispatchSemaphore(value: 0)
     // Touched only on the sampler thread.
     private var group: AXUIElement?
     private var list: AXUIElement?
     private var lastLine = ""
+    private var lastTopLevel = ""
+    private var topLevelCost = SampleCost()
 
     init(windowManager: AXUIElement) {
         self.windowManager = windowManager
@@ -662,7 +707,13 @@ final class BarSampler: @unchecked Sendable {
         thread.qualityOfService = .userInteractive
         thread.start()
     }
-    func stop() { lock.withLock { running = false } }
+    /// Watching the top level, waits for the loop to log the reads' cost, a sample's time at most.
+    func stop() {
+        let watching = lock.withLock { running = false; return watchingTopLevel }
+        if watching { _ = loopEnded.wait(timeout: .now() + 0.2) }
+    }
+
+    func watchTopLevel() { lock.withLock { watchingTopLevel = true } }
 
     private func loop() {
         var next = up()
@@ -671,9 +722,31 @@ final class BarSampler: @unchecked Sendable {
             lock.withLock { latest = state }
             let line = state.logLine
             if line != lastLine { log.line(line, at: state.time); lastLine = line }
+            if lock.withLock({ watchingTopLevel }) { sampleTopLevel() }
             next = max(next + 0.01, up())
             sleep(until: next)
         }
+        if lock.withLock({ watchingTopLevel }) { log.line(topLevelCost.summary("wm top: AX reads")) }
+        loopEnded.signal()
+    }
+
+    private func sampleTopLevel() {
+        let time = up()
+        let line = topLevel()
+        topLevelCost.note(at: time, took: up() - time)
+        if line != lastTopLevel { log.line(line, at: time); lastTopLevel = line }
+    }
+
+    private func topLevel() -> String {
+        let kids = children(windowManager)
+        let described = kids.map { element -> String in
+            let keys = [kAXRoleAttribute, kAXSubroleAttribute, kAXIdentifierAttribute, kAXPositionAttribute,
+                        kAXSizeAttribute]
+            guard let v = values(element, keys) else { return "unreadable" }
+            let texts = v[0..<3].map { ($0 as? String).map { $0.replacingOccurrences(of: " ", with: "_") } ?? "-" }
+            return texts.joined(separator: "/") + "@" + (rect(position: v[3], size: v[4]).map(numbers) ?? "-")
+        }
+        return "wm top \(kids.count)" + (described.isEmpty ? "" : ": " + described.joined(separator: " | "))
     }
 
     private func sample() -> BarState {
@@ -1041,6 +1114,7 @@ func abortRun(_ why: String) -> Never {
     stopFilms()
     if driving { closeAfterAbort() }
     sampler?.stop()
+    windowSampler?.stop()
     WindowServer.logCounts()
     SwipeTap.logCounts()
     pointer.restore()
@@ -1522,6 +1596,112 @@ enum WindowCensus {
     }
 }
 
+// MARK: - Windows during a close, for --watch
+
+/// How a sampler's reads went: how many, how far apart at worst, and what each cost.
+struct SampleCost {
+    private var costs: [Double] = []
+    private var last: Double?
+    private var longestGap = 0.0
+
+    mutating func note(at time: Double, took cost: Double) {
+        costs.append(cost)
+        if let last { longestGap = max(longestGap, time - last) }
+        last = time
+    }
+
+    func summary(_ what: String) -> String {
+        guard !costs.isEmpty else { return "\(what): none taken" }
+        let sorted = costs.sorted()
+        let mean = costs.reduce(0, +) / Double(costs.count)
+        let p95 = sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))], most = sorted[sorted.count - 1]
+        return String(format: "%@: %d, each %.3fms on average, %.3fms at the 95th percentile, %.3fms at most; "
+                      + "longest gap %.1fms", what, costs.count, mean * 1000, p95 * 1000, most * 1000,
+                      longestGap * 1000)
+    }
+}
+
+/// Every `interval`, on its own thread, the windows on screen that WindowManager or the Dock own, or that sit above
+/// the normal level, Spaceman's and this tool's aside, from `CGWindowListCopyWindowInfo`. It reads no window's
+/// title, the one thing in the list that needs Screen Recording, so the app could read the same. Logs only changes:
+/// `win + <window>` as one comes on screen, `win ~ <window>` as its layer, bounds or alpha change, `win - #<id>
+/// "<owner>"` as it leaves the screen, and `win order #<id> ...` as the ones on screen in both reads change places,
+/// front to back. As it stops, the reads' cost.
+final class WindowSampler: @unchecked Sendable {
+    static let interval = 0.005
+
+    private let watchedOwners: Set<pid_t>
+    private let ignoredOwners: Set<pid_t>
+    private let lock = NSLock()
+    private var running = true
+    private let loopEnded = DispatchSemaphore(value: 0)
+    // Touched only on the sampler thread.
+    private var shown: [Int: ListedWindow] = [:]
+    private var order: [Int] = []
+    private var cost = SampleCost()
+
+    init() {
+        let owners = [windowManagerID, "com.apple.dock"].flatMap(NSRunningApplication.runningApplications)
+        watchedOwners = Set(owners.map(\.processIdentifier))
+        let spaceman = NSRunningApplication.runningApplications(withBundleIdentifier: spacemanID)
+        ignoredOwners = Set(spaceman.map(\.processIdentifier) + [getpid()])
+        log.line("win: every \(number(CGFloat(Self.interval * 1000)))ms, the windows on screen of pids "
+                 + "\(watchedOwners.sorted()) (WindowManager, the Dock) and any above layer 0, but pids "
+                 + "\(ignoredOwners.sorted()) (Spaceman, this tool); no titles read")
+    }
+
+    func start() {
+        let thread = Thread { [self] in loop() }
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    /// Waits for the loop to log the reads' cost, a read's time at most.
+    func stop() {
+        lock.withLock { running = false }
+        _ = loopEnded.wait(timeout: .now() + 0.2)
+    }
+
+    private func loop() {
+        var next = up()
+        while lock.withLock({ running }) {
+            let time = up()
+            let listed = windows()
+            cost.note(at: time, took: up() - time)
+            compare(listed, at: time)
+            next = max(next + Self.interval, up())
+            sleep(until: next)
+        }
+        log.line(cost.summary("win: reads"))
+        loopEnded.signal()
+    }
+
+    private func windows() -> [ListedWindow] {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.compactMap(ListedWindow.init).filter {
+            !ignoredOwners.contains($0.pid) && (watchedOwners.contains($0.pid) || $0.layer > 0)
+        }
+    }
+
+    private func compare(_ listed: [ListedWindow], at time: Double) {
+        let now = Dictionary(listed.map { ($0.id, $0) }) { first, _ in first }
+        for window in listed {
+            guard let before = shown[window.id] else { log.line("win + \(window.logField)", at: time); continue }
+            if before.layer != window.layer || before.bounds != window.bounds || before.alpha != window.alpha {
+                log.line("win ~ \(window.logField)", at: time)
+            }
+        }
+        for (id, window) in shown where now[id] == nil { log.line("win - #\(id) \"\(window.owner)\"", at: time) }
+        let ids = listed.map(\.id)
+        let kept = ids.filter { shown[$0] != nil }
+        if kept != order.filter({ now[$0] != nil }) {
+            log.line("win order " + ids.map { "#\($0)" }.joined(separator: " "), at: time)
+        }
+        shown = now
+        order = ids
+    }
+}
+
 // MARK: - Main
 
 enum Mode {
@@ -1630,10 +1810,19 @@ func prepare(_ dir: URL) {
     rest(0.5)
 }
 
-/// Films and logs while the owner swipes, driving nothing, until `seconds` have passed or Ctrl+C.
+nonisolated(unsafe) var windowSampler: WindowSampler?
+
+/// Films and logs while the owner swipes, clicks and presses keys, driving nothing, until `seconds` have passed or
+/// Ctrl+C: the trackpad's swipes and the left button's presses, WindowManager's top-level AX children, and the
+/// windows on screen (`WindowSampler`), for when a close's row starts against everything the app could see.
 func watch(for seconds: Double) {
     log.mark("watch")
     SwipeTap.listen()
+    WindowServer.logEveryTime(WindowServer.windowManagers)
+    sampler?.watchTopLevel()
+    let windows = WindowSampler()
+    windowSampler = windows
+    windows.start()
     let start = up()
     watching = true
     log.line("watch: swipe now: filming for \(number(CGFloat(seconds)))s, Ctrl+C ends it sooner")
@@ -1646,6 +1835,7 @@ func finish() -> Never {
     abortLock.lock()
     stopFilms()
     sampler?.stop()
+    windowSampler?.stop()
     WindowServer.logCounts()
     SwipeTap.logCounts()
     // An abort that came once this had the lock waits for good; the driver had finished, so the run ends as it would.

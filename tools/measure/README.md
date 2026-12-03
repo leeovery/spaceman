@@ -65,7 +65,7 @@ finishes.
 | `film27 <dir> <desktops> --entries [entry-x ...]` | Where the thumbnails lay out for each entry x, no sweeps | Takes over both, about 4s an entry x |
 | `film27 <dir> <desktops> --opens [repeats]` | Opens Mission Control each way this Mac can, `repeats` rounds (5 by default), each closed by Escape a second later | Takes over both, about 2.5s an open: 25s for two ways, 37s with a hot corner |
 | `film27 <dir> --probe` | Opens Mission Control twice, recording the bar's AX, the windows over it and Spaceman's state, below | Takes over both, about 9s |
-| `film27 <dir> --watch [seconds]` | Films while the owner swipes, for 20s by default or until Ctrl+C, logging the trackpad's swipes too (below) | Films only; drives nothing |
+| `film27 <dir> --watch [seconds]` | Films while the owner swipes, clicks and presses keys, for 20s by default or until Ctrl+C, logging the trackpad's swipes, the left button, the windows on screen and WindowManager's top-level AX too (below) | Films only; drives nothing |
 | `film27 --selftest <dir>` | Films for 2s | Films only; never touches Mission Control or the pointer |
 
 Any mode takes `--band <points>` to film a taller strip than the default 200pt, for the thumbnails' whole close
@@ -112,6 +112,25 @@ The log's end counts every type-30 event, dock swipes or not, so a run that got 
 type-30 events, <m> of them dock swipes; by hid type: <type>:<count> ...`. If the tap can't be made, the log says
 `swipe: no event tap`, with whether the terminal has Accessibility and Input Monitoring, and the run films on
 without it. The tap is re-enabled if macOS disables it, which is logged.
+
+For when a keyboard or click close's names row really starts, against what the app could see without Screen
+Recording, `--watch` also logs:
+
+- **The left button**, from the same tap: `mouse <down|up> <x> <y> arrived +<ms>ms`, at the event's own time, its
+  place in global points from the top left, and how much later the tap got it. The end counts them.
+- **Every 1508**, WindowManager's event for Mission Control opening and closing alike, not only the first 5
+  (`ws: 1508 logged every time from now`).
+- **The windows on screen**, every 5ms from a thread of their own: those WindowManager and the Dock own, and any
+  other above layer 0, Spaceman's and the tool's own aside, from `CGWindowListCopyWindowInfo`. No title is read,
+  the one thing in the list that needs Screen Recording. Only changes are logged: `win + <window>` as one comes on
+  screen, `win ~ <window>` as its layer, bounds or alpha change, `win - #<id> "<owner>"` as it leaves, and `win
+  order #<id> ...` as windows on screen in both reads change places, front to back; each `<window>` is `#<id> layer
+  <layer> "<owner>" pid <pid> alpha <alpha> at <x,y,w,h> on screen`. The first read lists them all. The end gives
+  the reads' cost: `win: reads: <n>, each <ms> on average, ... longest gap <ms>`.
+- **WindowManager's top-level AX children**, read by the 10ms bar sampler: `wm top <count>: <role>/<subrole>/<id>@
+  <x,y,w,h> | ...` as they change, and their reads' cost at the end (`wm top: AX reads: ...`).
+
+`analysis/close_probe.py` reads a `--watch` run's closes against all of it.
 
 ### --opens
 
@@ -169,6 +188,7 @@ Each script takes a run folder (what `film27` wrote) first; its docstring has th
 ```bash
 python3 tools/measure/analysis/check_films.py tools/measure/runs/<run>
 python3 tools/measure/analysis/closes.py tools/measure/runs/<run>
+python3 tools/measure/analysis/close_probe.py tools/measure/runs/<run> [--all]
 python3 tools/measure/analysis/cover.py tools/measure/runs/<run> [--from <uptime>] [--to <uptime>] [--phase <name>]
 python3 tools/measure/analysis/cover.py tools/measure/runs/<run> --noise
 python3 tools/measure/frameat.py <run>/log.txt native <uptime>...
