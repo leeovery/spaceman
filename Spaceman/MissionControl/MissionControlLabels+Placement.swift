@@ -94,13 +94,14 @@ extension MissionControlLabels {
                 // The swipe moves the bar, not a replayed slide. Fingers down: the trackpad's progress is finer and
                 // more frequent than the host's.
                 slide = nil
+                heldClose = nil
                 return .at(swipeShown(at: frameTime, latest: swipeRetraction))
             }
-            return unconfirmedSwipePlacement(reported: reported)
+            return unconfirmedSwipePlacement(reported: reported, now: now, frameTime: frameTime)
         case let .released(time, released, direction, velocity):
-            if swipe.gestureStart < 0.5 { closingSwipeLift = time }
             guard confirmed else {
                 // The host never acted on this swipe: carry on as before it.
+                if swipe.gestureStart < 0.5 { closingSwipeLift = time }
                 swipe.settle()
                 return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
             }
@@ -119,22 +120,24 @@ extension MissionControlLabels {
     }
 
     /// Where the labels go while a swipe the host hasn't been seen to take moves: nowhere opening, as the host may yet
-    /// show the bar anywhere. Closing, on a host that finishes swipes itself, where they were, a running slide going
-    /// on, until the host takes the swipe, as it may not; on any other, where the host reports the bar.
-    private func unconfirmedSwipePlacement(reported: CGFloat?) -> Placement {
+    /// show the bar anywhere. Closing, on a host that finishes swipes itself, where they were, a held close or running
+    /// slide going on, until the host takes the swipe, as it may not; on any other, where the host reports the bar.
+    private func unconfirmedSwipePlacement(
+        reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
+    ) -> Placement {
         guard swipe.gestureStart < 0.5 else {
             slide = nil
             return .hidden
         }
-        if environment.source.swipe.closing.finish != nil { return slide.map(Placement.slide) ?? .at(retraction) }
+        if environment.source.swipe.closing.finish != nil { return carriedOn(now: now, frameTime: frameTime) }
         slide = nil
         return .at(reported ?? retraction)
     }
 
     /// Where the labels go during a swipe up begun with Mission Control open, which moves no bar, though
     /// WindowManager's Accessibility reports the bar closed 59-66ms in and open again 35-38ms after the lift (section
-    /// 7). The labels stay where they are, a slide running on, a reading without the bar meanwhile starting no close,
-    /// until the swipe is over (`leftBarIsOver`).
+    /// 7). The labels stay where they are, a held close or slide running on, a reading without the bar meanwhile
+    /// starting no close, until the swipe is over (`leftBarIsOver`).
     private func barLeftPlacement(
         liftedAt lifted: TimeInterval?, reading: BarReading, reported: CGFloat?, now: TimeInterval,
         frameTime: TimeInterval
@@ -144,7 +147,13 @@ extension MissionControlLabels {
             swipe.settle()
             return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
         }
-        return slide.map(Placement.slide) ?? .at(retraction)
+        return carriedOn(now: now, frameTime: frameTime)
+    }
+
+    /// Where the labels go while a swipe the host hasn't taken moves nothing: on the close held or the slide running,
+    /// else where they are.
+    private func carriedOn(now: TimeInterval, frameTime: TimeInterval) -> Placement {
+        heldCloseRunning(now: now, frameTime: frameTime) ?? slide.map(Placement.slide) ?? .at(retraction)
     }
 
     /// Whether a swipe that left the bar is over: once the fingers have lifted, a reading after the lift has the bar
@@ -337,19 +346,25 @@ extension MissionControlLabels {
         return .gone
     }
 
-    /// Where the labels go while the host holds a close: where they were, until its close, replayed from its second
-    /// event or, none come by `now`, from the hold's latest, catches them up; then on that close. The reader having
-    /// the bar back in, the close turns back from where the labels are. Nil with no close held.
+    /// Where the labels go while the host holds a close: on it (`heldCloseRunning`), until the reader has the bar back
+    /// in at rest, when the close turns back from where the labels are. Nil with no close held.
     private func heldPlacement(
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement? {
-        guard var held = heldClose else { return nil }
-        if reported != nil, reading.time > held.since {
+        guard let held = heldClose else { return nil }
+        if let reported, reported <= Self.restSlack, reading.time > held.since {
             heldClose = nil
             let asked = reopenEvent(after: held.lift) ?? readingChangedAt
             turnBack(from: held.retraction(at: asked), at: asked)
             return slide.map(Placement.slide) ?? .at(retraction)
         }
+        return heldCloseRunning(now: now, frameTime: frameTime)
+    }
+
+    /// Where the close held has the labels: where they were, until its close, replayed from its second event or, none
+    /// come by `now`, from the hold's latest, catches them up; then on that close. Nil with no close held.
+    private func heldCloseRunning(now: TimeInterval, frameTime: TimeInterval) -> Placement? {
+        guard var held = heldClose else { return nil }
         if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
            now >= held.lift + latest {
             held.close = hostClose(from: held.lift + latest)
@@ -381,9 +396,10 @@ extension MissionControlLabels {
     }
 
     /// The host's event at `time`, taken for a close's: the second it announces for a held close, which it closes on
-    /// its keyboard close from then, for the labels to follow.
+    /// its keyboard close from then, for the labels to follow. One during a later swipe may be that swipe's own.
     func noteHeldCloseEvent(at time: TimeInterval) {
-        guard var held = heldClose, held.close == nil, let hold = environment.source.swipe.closing.hold,
+        guard !swipe.isGestureActive, swipe.state == .idle,
+              var held = heldClose, held.close == nil, let hold = environment.source.swipe.closing.hold,
               time - held.since >= hold.eventGap, let close = hostClose(from: time)
         else { return }
         held.close = close

@@ -826,11 +826,13 @@ final class SwipeMotionTests: MotionOnFakesTestCase {
 
     /// A host whose bar trails the fingers by `lag` either way and finishes a swipe on `finish`, if any.
     private func makeLabels(
-        lag: TimeInterval, finish: SwipeFinish? = nil, springBack: SwipeSpringBack? = nil
+        lag: TimeInterval, finish: SwipeFinish? = nil, springBack: SwipeSpringBack? = nil, hold: SwipeHold? = nil
     ) -> MissionControlLabels {
         var environment = system.environment()
         let way = SwipeMotion.Way(lag: lag, finish: finish, springBack: springBack)
-        environment.source.swipe = SwipeMotion(opening: way, closing: way)
+        var closing = way
+        closing.hold = hold
+        environment.source.swipe = SwipeMotion(opening: way, closing: closing)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
     }
@@ -1362,6 +1364,96 @@ extension SwipeMotionTests {
         XCTAssertEqual(swipe.state, .idle)
         XCTAssertEqual(overlay.renders.last?.retraction, 0)
         XCTAssertFalse(noted("swipe finishes closing"))
+    }
+}
+
+extension SwipeMotionTests {
+
+    // MARK: A close the host holds
+
+    /// A closing swipe the host never takes, the reader keeping the bar at rest, let go onto `names`, the reader then
+    /// having no bar: the close held. The lift's time.
+    private func holdUntakenClose(
+        _ labels: MissionControlLabels, onto names: BarLayout, file: StaticString = #filePath, line: UInt = #line
+    ) -> TimeInterval {
+        open(labels, onto: names, file: file, line: line)
+        let start = system.now
+        fingersDown()
+        swipe(to: 0.1, at: start + 0.01)
+        frame(reaching: start + 0.03, showing: [names])
+        XCTAssertNotEqual(labels.confirmedGesture, swipe.gesture, file: file, line: line)
+        lift(at: 0.1, at: start + 0.05, velocity: 2)
+        frame(reaching: start + 0.075, showing: [names])
+        frame(reaching: start + 0.09, showing: [])
+        XCTAssertNotNil(labels.heldClose, file: file, line: line)
+        return start + 0.05
+    }
+
+    /// A held close turns back only once the reader has the bar back at rest: a reading of it part way off is no
+    /// reopen.
+    func testAHeldCloseTurnsBackOnlyOnceTheReaderHasTheBarBackAtRest() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, hold: WindowManagerMotion.closeHold)
+        let names = try layout(.names(3))
+        let lift = holdUntakenClose(labels, onto: names)
+
+        frame(reaching: lift + 0.07, showing: [try layout(.names(3), retraction: 0.3)])
+        XCTAssertNotNil(labels.heldClose)
+        XCTAssertFalse(noted("reverse"))
+
+        frame(reaching: lift + 0.09, showing: [names])
+        XCTAssertNil(labels.heldClose)
+        XCTAssertTrue(noted("reverse"))
+    }
+
+    /// A closing swipe the host took, let go about where it started, that then closes is replayed on the host's close
+    /// at once, as one never held: only a swipe the host never took holds its close.
+    func testATakenSwipeLetGoAtRestThatClosesReplaysItsCloseAtOnce() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, hold: WindowManagerMotion.closeHold)
+        let names = try layout(.names(3))
+        open(labels, onto: names)
+        let start = system.now
+        fingersDown()
+        swipe(to: 0.1, at: start + 0.01)
+        frame(reaching: start + 0.03, showing: [try layout(.names(3), retraction: 0.05)])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        swipe(to: 0.02, at: start + 0.04)
+        lift(at: 0.02, at: start + 0.05)
+        frame(reaching: start + 0.075, showing: [names])
+        XCTAssertEqual(swipe.state, .idle)
+
+        frame(reaching: start + 0.09, showing: [])
+        XCTAssertNil(labels.heldClose)
+        XCTAssertEqual(labels.slide?.to, 1)
+        XCTAssertTrue(noted("close"))
+        XCTAssertFalse(noted("close held, the swipe untaken"))
+    }
+
+    /// A swipe the host takes during a held close moves the labels itself: the hold is dropped, as a running close
+    /// would be.
+    func testASwipeTheHostTakesDuringAHeldCloseDropsTheHold() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, hold: WindowManagerMotion.closeHold)
+        let names = try layout(.names(3))
+        let lift = holdUntakenClose(labels, onto: names)
+
+        fingersDown()
+        swipe(to: 0.1, at: lift + 0.06)
+        frame(reaching: lift + 0.08, showing: [])
+        XCTAssertEqual(labels.confirmedGesture, swipe.gesture)
+        XCTAssertNil(labels.heldClose)
+        XCTAssertNil(labels.slide)
+    }
+
+    /// The host's event during a later swipe may be that swipe's own: it replays no held close, which goes on to the
+    /// hold's latest.
+    func testAnEventDuringALaterSwipeIsNoHeldClosesSecond() throws {
+        let labels = makeLabels(lag: 0.06, finish: finish, hold: WindowManagerMotion.closeHold)
+        let names = try layout(.names(3))
+        let lift = holdUntakenClose(labels, onto: names)
+
+        fingersDown()
+        labels.noteHeldCloseEvent(at: lift + 0.12)
+        XCTAssertNil(labels.heldClose?.close)
+        XCTAssertFalse(noted("held close's second event"))
     }
 }
 
