@@ -91,7 +91,7 @@ enum WindowManagerMotion {
         opening: SwipeMotion.Way(lag: 0.065 + eventLead, finish: openFinish),
         closing: SwipeMotion.Way(
             lag: 0.060 + eventLead, finish: closeFinish,
-            springBack: SwipeSpringBack(speed: 0.5, reach: 0.5, timing: openFinish.spring)))
+            springBack: SwipeSpringBack(speed: 0.5, reach: 0.5, timing: openFinish.spring), hold: closeHold))
     /// An opening swipe's finish, and a closing one's spring back: ω 25/s from the lift, fast opens running stiff or
     /// not by no measure of their speed. It and the opening's lag are fitted to the six watch films' 41 swipe opens and
     /// the owner's 61 in 2026-12-03's two logs (section 7). In the row's first 200ms on the screen it is 65ms behind
@@ -112,6 +112,15 @@ enum WindowManagerMotion {
     /// films' 161, and their worst trail from 19.1 to 14.5 and 4.8 to 3.9.
     static let closeFinish = SwipeFinish(
         omega: 26, delay: eventLead + 0.008, stiffening: 3, stiffensPast: 3, stiffest: 40, leastStart: 0.4)
+    /// A closing swipe WindowManager never took, its row held at rest while the fingers moved and its Accessibility
+    /// reporting the bar there, as 2 of the owner's sighted closes of 2026-12-03 and 2-3 more that day: its close
+    /// starts 22-36ms after the lift by the fingers' own times, announced within 14ms of that start and again 80-136ms
+    /// after it, 103-174ms after the lift; the row moves 43-70ms after the second event, jumping 36pt in a refresh in
+    /// one, on a 230ms curve in the other. Held and replayed from the second event, the labels lead the row past the
+    /// plates' 7.5pt in no frame, where the keyboard close from the start did in 17, by as much as 40.8pt; they trail
+    /// the jump, by 34.1pt, in its 2 frames. Swipes it took and then held, 6 of the 47 logged, are left as they are:
+    /// their second event comes with the finish most of the way off, and holding then gains little.
+    static let closeHold = SwipeHold(untakenReach: 0.06, eventGap: 0.05, latest: 0.18)
     /// How much sooner a trackpad event's own timestamp is than film27's tap getting it: the labels fit their model
     /// 6-8ms early on b2-watch1's swipes.
     static let eventLead: TimeInterval = 0.007

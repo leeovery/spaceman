@@ -413,6 +413,69 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    // MARK: A close WindowManager holds
+
+    /// The owner's close at 439218.905: the fingers move the bar 0.136 of the way in 66ms, but WindowManager keeps it
+    /// at rest, still reporting it there, so the labels never take the swipe. It reports the bar gone 35ms after the
+    /// lift and announces the close 48ms after; it announces it again 171ms after and moves the row 71ms after that.
+    /// The labels hold at rest from the bar gone, then close on the keyboard close from that second event.
+    func testASwipeCloseWindowManagerNeverTookClosesFromItsSecondEvent() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        swipe(trace, opening: false, at: 700, lift: 66, progress: 0.136, meanwhile: [
+            (802, { trace.windowManagerShowsNoBar(at: 802) }),
+            (814, { trace.windowServerAnnounces(at: 814) }),
+            (937, { trace.windowServerAnnounces(at: 937) }),
+        ])
+        trace.wait(until: 1400)
+        assertTrace(trace)
+    }
+
+    /// The same close, announced only once: the labels hold at rest until 180ms after the lift, later than any second
+    /// event seen, then close on the keyboard close from then.
+    func testASwipeCloseWindowManagerNeverTookAndAnnouncesOnceClosesFromTheHoldsLatest() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        swipe(trace, opening: false, at: 700, lift: 66, progress: 0.136, meanwhile: [
+            (802, { trace.windowManagerShowsNoBar(at: 802) }),
+            (814, { trace.windowServerAnnounces(at: 814) }),
+        ])
+        trace.wait(until: 1400)
+        assertTrace(trace)
+    }
+
+    /// That close announced once, the fingers down again 120ms after the lift, up, a swipe that moves no bar, the
+    /// window server announcing it 51ms in. The labels hold, then follow the keyboard close from the hold's latest,
+    /// 180ms after the lift: never at rest while the bar has gone, though the swipe runs on 200ms more. The swipe's own
+    /// event replays nothing.
+    func testASwipeDuringAnUntakenClosesHoldLeavesTheLabelsOnItsClose() throws {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 10)
+        swipe(trace, opening: false, at: 700, lift: 66, progress: 0.136, meanwhile: [
+            (802, { trace.windowManagerShowsNoBar(at: 802) }),
+            (814, { trace.windowServerAnnounces(at: 814) }),
+        ])
+        trace.fingersDown(at: 886)
+        trace.swipeLeavesBar(at: 905)
+        trace.windowServerAnnounces(at: 937)
+        trace.liftLeavingBar(at: 1146)
+        trace.wait(until: 1700)
+        assertTrace(trace)
+
+        let lift = trace.start + 0.766
+        let latest = lift + WindowManagerMotion.closeHold.latest
+        let close = TimedSlide(timing: WindowManagerMotion.close, reference: latest, from: 0, to: 1)
+        let held = trace.placedByFrame.filter { $0.time > lift + 0.05 && $0.time < close.reference }
+        XCTAssertFalse(held.isEmpty)
+        XCTAssertTrue(held.allSatisfy { $0.retraction == 0 }, "held at rest")
+        let closing = trace.placedByFrame.filter { $0.time > close.reference }
+        XCTAssertGreaterThan(closing.count, 30)
+        for frame in closing {
+            XCTAssertEqual(frame.retraction, close.retraction(at: frame.time), accuracy: 0.001,
+                           "on the close at \(frame.time - trace.start)s, never frozen at rest")
+        }
+    }
+
     // MARK: The thumbnails
 
     /// Each frame `trace` rendered, its time in ms from the trace's start as it reaches the screen, with where it drew

@@ -142,6 +142,9 @@ struct SwipeMotion: Equatable {
         /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
         /// every swipe let go finishes, as far as is known.
         var springBack: SwipeSpringBack? = nil
+        /// The swipe the host never took, its bar held where it was while the fingers moved, which it closes late; nil
+        /// where none is known.
+        var hold: SwipeHold? = nil
     }
 
     /// Opening Mission Control, from closed.
@@ -215,6 +218,40 @@ struct SwipeFinish: Equatable {
         guard leastStart > 0, release.closing ? way > 0 : way < 0 else { return shown }
         let least = release.began + way * leastStart
         return release.closing ? max(shown, least) : min(shown, least)
+    }
+}
+
+/// A closing swipe the host never took, its bar held at rest while the fingers moved: its close, starting within
+/// `untakenReach` of the lift, is announced again at least `eventGap` after that start, and the host closes the bar on
+/// its keyboard close from that second event. The labels hold where they are until then, or, with none, until
+/// `latest` after the lift.
+struct SwipeHold: Equatable {
+    var untakenReach: TimeInterval
+    var eventGap: TimeInterval
+    var latest: TimeInterval
+
+    /// Whether a close starting at `start` is the host's of a swipe it never took, lifted at `lift`.
+    func holds(closeStartingAt start: TimeInterval, liftedAt lift: TimeInterval) -> Bool {
+        (0...untakenReach).contains(start - lift)
+    }
+}
+
+/// A close the host holds: the labels stay `at` where they were, from `since`, until `close`, the host's close
+/// replayed from its second event, catches them up. The swipe it follows lifted at `lift`.
+struct HeldClose: Equatable {
+    let at: CGFloat
+    let lift: TimeInterval
+    let since: TimeInterval
+    var close: TimedSlide?
+
+    /// Where the labels go at `time`: where they are held, or on the close once past it.
+    func retraction(at time: TimeInterval) -> CGFloat {
+        max(at, close?.retraction(at: time) ?? at)
+    }
+
+    /// Whether the close has caught the labels up by `time`.
+    func caughtUp(at time: TimeInterval) -> Bool {
+        close.map { $0.retraction(at: time) >= at } ?? false
     }
 }
 
