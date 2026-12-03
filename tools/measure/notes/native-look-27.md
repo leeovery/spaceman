@@ -17,6 +17,8 @@ measured geometry instead of 26's text measuring. Start with stage 0, a mock-up 
 no screen takeover. Go on to stage 1 only if the mock-up shows the plates invisible at rest and no more glitches in
 motion than today's boxes. Space colours stay the default.
 
+Stage 0 has run and passed that gate: see 6, with what it changes for stage 1.
+
 ## 1. What "native" is on 27
 
 ### Measured
@@ -78,7 +80,8 @@ motion than today's boxes. Space colours stay the default.
 - Text colour, pill delta and band smoothness on a light or busy wallpaper, in light appearance, with Reduce
   Transparency or Increase Contrast. All films share one wallpaper.
 - Whether the 5-14 levels at the open's landing and the close's start are the band or my reading. Re-measure with
-  `mc27.names_row_offset` on swipe1, b2-watch1/2, b3-watch1-3 and thumbs1 before stage 1 (no film needed).
+  `mc27.names_row_offset` on swipe1, b2-watch1/2, b3-watch1-3 and thumbs1 before stage 1 (no film needed). Settled
+  in 6, on b3-watch1, b3-watch3 and thumbs1: the menu bar's, not the band's.
 - Dynamic and aerial wallpapers: whether the band changes during a session.
 - The ring's bottom edge at 15 (its top and sides are measured, 4-4.25pt).
 - The band's grow at 15 along the captions' ride: whether its colour at the riding caption is a blend of the two rest
@@ -255,7 +258,7 @@ until +420ms.
   setting the signature misses) is a faint rectangle on every open until refreshed. Stage 1 refreshes each session;
   stage 3 each frame at rest.
 - **The open's landing and the close's start:** if the 5-14 levels measured are real, plates flicker faintly as the
-  row lands. Settle this in stage 0.
+  row lands. Settled in stage 0: the band holds its rest colour there, and the levels were the menu bar's (6).
 - **Menu-bar detail behind a caption** (smaller screens, long app menus, more desktops): ≤6 levels erased inside the
   plate, a faintly cleaner rectangle.
 - **Busy or light wallpapers:** fill error grows with detail; text may not be white on a light band. Run 1 decides.
@@ -270,3 +273,108 @@ until +420ms.
 
 The style stays the owner's choice in Preferences, space colours by default. A stage that can't beat boxes in its
 film's scores, or looks worse to the owner, stops there and the native look stays off on 27.
+
+## 6. Stage 0 results (2026-12-03)
+
+Offline and read-only, from b3-watch3, b3-watch1 and thumbs1: every frame of 37 opens and 31 closes, by keyboard and
+by swipe, and 220 frames at rest. r2 gives the hover. Thumbnail frames are left out, since thumbnails keep boxes.
+
+- **The plates** are built as in A, from one resting 2x frame per run: y 6-34pt, and across, the ink's centre
+  ± (wider ink / 2 + 14).
+- **Placement:** each frame, the plate goes where that run's `motion.log` "ours" lines put the label, so it moves
+  with the label's centre. Today's box is the "ours" rect.
+- **Ink** is native caption pixels over 150 levels, in each caption's window at the row's offset, with the menu
+  bar's own text and the pointer taken out. A frame counts as showing ink when 6px (1.5pt²) or more fall outside
+  every cover.
+
+The images, the per-frame scores and the scripts are in the session's scratchpad, `nl27/stage0/`, with an
+`index.md`.
+
+**Gate: pass.** The plates are invisible at rest, and native ink shows in fewer frames under plates than under
+today's boxes, in every kind of motion.
+
+At rest:
+
+| Check | Result, levels |
+|---|---|
+| Native ink past a plate | 0 of 220 frames |
+| Inpainted ink against the true band (42 masks, 2 runs) | luma rms 0.18, p99 1.0, max 1.7; RGB rms 0.27 |
+| A plate's edge against the band, in its own session | 0.0: outside the ink, a plate is the band |
+| A plate kept from a session 3.2h before or 2.6h after | mean 0.00, p95 0.4-0.6, max 4 |
+| Our "Desktop 5" against WindowManager's | ink mass -0.1%, best fit at 0,0px, mean alpha diff 0.022 |
+| The pill's lift over the band | +35.0, +35.0, +35.1 (R, G, B) |
+
+Frames where native ink shows past each cover. "Frames" counts labelled frames with caption ink on screen, and the
+number in brackets is the events of that kind:
+
+| Motion | Frames | Past the box | Past the plate | Events with any, box / plate |
+|---|---|---|---|---|
+| Open, keyboard (10) | 158 | 5 | 1 | 1 / 1 |
+| Open, swipe (27) | 607 | 38 | 20 | 8 / 5 |
+| Close, keyboard (3) | 25 | 10 | 6 | 2 / 2 |
+| Close, swipe (28) | 561 | 126 | 52 | 21 / 8 |
+| All | 1351 | 179 | 79 | 32 / 16 |
+
+- **Why ink shows: the motion, not the plate.** All 79 frames with ink past a plate have the label 5.2-44.5pt
+  above the row, median 10, and so do 176 of the 179 past a box. Two misses cause most of them:
+  - The close's start runs 1-2 frames early: in a keyboard close the labels leave at +42ms and the row at +76ms.
+  - In some swipes, the labels go with the fingers while the row stays put: one rises 8-10pt for 150ms.
+
+  The labels are within the box's room in 1128 of the 1351 frames, and within the plate's in 1246. In one frame
+  the labels were hidden while ink showed (b3-watch1 1038), the same under either cover.
+- **The band at the open's landing and the close's start is its rest colour.** The 5-14 levels in 1 were the menu
+  bar and the pointer:
+  - The open's last 4 moving frames (130): between captions, the band at caption depth is within 0.24 levels of
+    rest (p95, worst column 3). A plate at the native row's own offset steps 0.34 at its edge (p95).
+  - The close's first 3 moving frames (61): the plate's edge steps 0.92 (p95), max 3.0. Columns between captions
+    reach 25 levels there. The cause is the menu bar's status items, Spaceman's own menu-bar labels among them,
+    fading in over the row while the row is still at rest.
+  - In one fast swipe open the menu bar's icons are still fading in the last frame (b3-watch1 700), 12 levels at a
+    plate's edge.
+- **Plate edges in motion,** at Spaceman's places: 1.2-2.0 levels (p95), max 5.1. The most is where the menu bar's
+  background crosses the band.
+
+Costs the gate doesn't count:
+
+- **Slivers past the band's bottom:** 8 frames over 1pt (11 over 0.5pt), up to 7.5pt, against 1 frame for boxes.
+  The desktop under the band is 14-34 levels brighter than the band (median 16).
+- **The menu bar under the plates:**
+  - **When:** in the open's first frames, the close's last, and the close's first while the menu bar's items fade
+    in.
+  - **What:** a plate covers the menu bar's text and icons with band: 223 frames with 30px or more under a plate,
+    against 178 under a box, and 3x the pixels.
+  - **How it looks:** a box covers the same frames, but where a box sits over the menu bar, a plate leaves a gap
+    in it (image 4, row 2: "Help" cut).
+- **Name centring:** WindowManager centres a caption's ink, not its AX frame, and the two differ by up to 0.73pt.
+
+How tall a plate should be, from the same frames:
+
+| Plate bottom | Ink past it | Slivers over 1pt |
+|---|---|---|
+| 34pt (built) | 79 | 8 |
+| 36pt | 60 | 22 |
+| 38pt | 39 | 41, median 3pt |
+| 40pt | 34 | 107 |
+| Today's box | 179 | 1 |
+
+What stage 1 changes because of it:
+
+- **Plate bottom at 38pt, not 34.** It halves the frames with ink showing again, from 79 to 39, for 41 frames with
+  a 3pt strip about 16 levels darker than the desktop under it. That reads far less than a white "Desktop".
+- **Place by the capture's ink:** the plate's rect and the name's centre come from the ink measured in the capture,
+  not the AX frame.
+- **Keep plates per background,** with the 3-level rule. On one wallpaper, kept plates held within 0.6 levels
+  (p95) over 6 hours.
+- **The menu bar:** accept it in stage 1 and judge it in run 2's film. Carrying the menu bar in a plate needs
+  stage 3's live plates.
+- **Run 2 adds a colour check.** Stage 0 composited in the film's own pixels (yuv420p, chroma at half resolution),
+  so the app's drawing, its colour space included, is first checked in run 2's shown.mov.
+- **The motion, outside this plan:** the close's early start and the swipes that run ahead of the row cause most
+  of the ink showing, under boxes and under plates. They are worth their own measured fix, film first. Plates make
+  those frames read worse: a white "Desktop" under a native-looking name.
+- **Not covered by stage 0:**
+  - r1's grow rides.
+  - A side-by-side clip.
+  - The hover in motion: the hover image is one still at rest, since r2 has no `motion.log`.
+
+  All three go to stage 2.
