@@ -1117,18 +1117,19 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
         XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)
-        // The native look on its names row alone; its bar watched, which asks for Screen Recording whatever the style.
+        // The native look on its names row alone. Nothing streams the screen on either host, so only the native look
+        // asks for Screen Recording.
         let windowManager = TrackerEnvironment.live(on: .windowManager)
         XCTAssertTrue(windowManager.allowsNativeLook)
         XCTAssertFalse(windowManager.allowsThumbnailLooks)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).allowsThumbnailLooks)
-        XCTAssertTrue(windowManager.watchesTheBar)
+        XCTAssertFalse(windowManager.watchesTheBar)
         XCTAssertFalse(TrackerEnvironment.live(on: .dock).watchesTheBar)
         for chosen in [MissionControlLabelStyle.nativeLook, .spaceColors] {
             let needs = { (shown: Bool, granted: Bool) in
                 windowManager.needsScreenRecording(namesShown: shown, chosen: chosen, screenRecordingGranted: granted)
             }
-            XCTAssertTrue(needs(true, false))
+            XCTAssertEqual(needs(true, false), chosen == .nativeLook)
             XCTAssertFalse(needs(true, true))
             XCTAssertFalse(needs(false, false))
         }
