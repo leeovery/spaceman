@@ -1122,6 +1122,17 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// The same, timed: a bar that doesn't magnify, seen grown with no entry known, waits the whole 670ms from the
+    /// reading that shows its thumbnails, 114ms in, as 15's captions settle 650-700ms after the pointer.
+    func testABarThatDoesntMagnifyFirstSeenGrownWaits670ms() throws {
+        let trace = harness(desktops: 15)
+        trace.movePointer(to: CGPoint(x: 1280, y: 0), at: 50)
+        open(trace, onto: [.thumbnails(15)], at: 110)
+        trace.wait(until: 1500)
+        let shown = try XCTUnwrap(drawnPlaces(trace).first { !$0.places.isEmpty })
+        XCTAssertEqual(shown.ms, 114 + 670, accuracy: 1000.0 / 60)
+    }
+
     /// At 16 the pointer enters the names at x 1508, and WindowManager reports the thumbnails 27ms later, Desktop 10
     /// magnified under it. The bar is learned to magnify while the grow is hidden, so once it is over only Desktop
     /// 10's label shows, as macOS captions only the hovered picture, on the pictures' row too; with the pointer off
@@ -1139,8 +1150,9 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// At 16, entered with Mission Control at rest and the bar not yet learned to magnify: WindowManager reports the
-    /// thumbnails magnified under the pointer, whose captions' ride is unfitted, so the grow is hidden whole, for 670ms
-    /// from the reading that shows them, as with no entry known; then only the hovered picture's label shows.
+    /// thumbnails magnified under the pointer, whose captions' ride is unfitted, so the grow is hidden whole, for 550ms
+    /// from the reading that shows them, every picture in its place by then; then only the hovered picture's label
+    /// shows.
     func testAGrowAtSixteenEnteredAtRestIsHiddenWhole() {
         let trace = harness(desktops: 16)
         open(trace, onto: [.names(16)], at: 110)
@@ -1150,9 +1162,28 @@ final class WindowManagerTraceTests: XCTestCase {
 
         let frames = drawnPlaces(trace).filter { $0.ms > 650 }
         let shown = frames.first { !$0.places.isEmpty }
-        XCTAssertGreaterThanOrEqual(shown?.ms ?? 0, 627 + 670 - 1000.0 / 60, "hidden for 670ms from the reading")
+        XCTAssertEqual(shown?.ms ?? 0, 627 + 550, accuracy: 1000.0 / 60, "hidden for 550ms from the reading")
         XCTAssertEqual(shown.map { Set($0.places.keys) }, ["110"])
         XCTAssertFalse(trace.log.text.contains(" move "), "no label rides the grow")
+    }
+
+    /// At 16 with a second display of one desktop, as on the owner's Mac: the main display's magnifying grow hides its
+    /// own labels alone, for 550ms from the reading. The other display's bar stays names, and its label is drawn
+    /// throughout, never back later than the main display's.
+    func testAMagnifyingGrowLeavesTheOtherDisplaysLabelShowing() throws {
+        let trace = WindowManagerTraceHarness(
+            defaults: defaults, desktops: 16, screens: [FakeSystem.screen, FakeSystem.builtIn], otherDesktops: 1)
+        let other = WindowManagerBar.names(1, on: FakeSystem.builtIn)
+        open(trace, onto: [other, .names(16)], at: 110)
+        trace.movePointer(to: intoTheNames(at: WindowManagerBar.hoverPointer.x), at: 600)
+        trace.windowManagerShows([other, .thumbnails(16, hovering: 9)], at: 627)
+        trace.wait(until: 1500)
+
+        let frames = drawnPlaces(trace).filter { $0.ms > 550 }
+        XCTAssertGreaterThan(frames.count, 50)
+        XCTAssertTrue(frames.allSatisfy { $0.places["201"] != nil }, "the other display's label drawn throughout")
+        let main = frames.filter { $0.ms > 650 && $0.places.keys.contains { $0.hasPrefix("1") } }
+        XCTAssertEqual(main.first?.ms ?? 0, 627 + 550, accuracy: 1000.0 / 60, "the main display's back after 550ms")
     }
 
     /// At 15, entered at x 600: the thumbnails grow off centre, 456 right of their rest, and once the pointer leaves

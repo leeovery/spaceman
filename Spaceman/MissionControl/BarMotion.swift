@@ -112,11 +112,18 @@ struct GrowMotion: Equatable {
 
 /// A grow whose start can't be replayed, as the host starts it late or stalls it. The labels are hidden, as for a
 /// hidden motion, from the reading that reports the thumbnails until `shown` after the pointer entered the names,
-/// then drawn where the replay has them by then, riding the rest of the way. Where it isn't replayed, the pointer's
-/// entry unknown or the thumbnails magnifying, they are hidden for `span` from that reading.
+/// then drawn where the replay has them by then, riding the rest of the way. Where it isn't replayed, they are hidden
+/// from that reading for `magnifyingSpan` onto thumbnails that magnify, and for `span` onto any others, the pointer's
+/// entry unknown.
 struct GrowHide: Equatable {
     var shown: TimeInterval
     var span: TimeInterval
+    var magnifyingSpan: TimeInterval
+
+    /// How long a grow left hidden whole is hidden from the reading that shows its thumbnails.
+    func span(magnifies: Bool) -> TimeInterval {
+        magnifies ? magnifyingSpan : span
+    }
 }
 
 /// How the host moves the bar under a trackpad swipe that opens or closes Mission Control, which isn't among its

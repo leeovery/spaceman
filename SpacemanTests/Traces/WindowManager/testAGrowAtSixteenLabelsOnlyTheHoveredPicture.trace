@@ -190,19 +190,19 @@
 1.0333 frame: request remeasure, window manager measures, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 1.0500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
 1.0530 poll
-1.0667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.0833 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1000 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1030 poll
-1.1167 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1333 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1500 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1530 poll
-1.1667 frame: request remeasure, render r0.0000, held 0.00,0.00 2560.00x1440.00, no labels
-1.1833 frame: request remeasure
+1.0667 frame: request remeasure
   render r0.0000:
     110 "Desktop 10" on 0,0 2560x1440 at 1508.00,129.16 max 172.00 bar 146.00 colour none
     drawn 110 1508.00,129.16
+1.0833 frame: request remeasure, render r0.0000, same labels
+1.1000 frame: request remeasure, render r0.0000, same labels
+1.1030 poll
+1.1167 frame: request remeasure, render r0.0000, same labels
+1.1333 frame: request remeasure, render r0.0000, same labels
+1.1500 frame: request remeasure, render r0.0000, same labels
+1.1530 poll
+1.1667 frame: request remeasure, render r0.0000, same labels
+1.1833 frame: request remeasure, render r0.0000, same labels
 1.2000 frame: request remeasure, render r0.0000, same labels
 1.2030 poll
 1.2167 frame: request remeasure, render r0.0000, same labels
