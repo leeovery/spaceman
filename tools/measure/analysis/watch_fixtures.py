@@ -23,6 +23,9 @@ FIXTURES = [
     ('opening-35', 'b2-watch2', 182133.0955),  # swipe 12's open, after its lift: the band alone
     ('off', 'b2-watch2', 182146.8954),  # Mission Control closed: the menu bar and windows
     ('rest-cursor', 'r2', 7795.0954),  # at rest, the pointer on Desktop 9's caption, before the grow
+    # a close at 15 desktops, the captions' last rows over a menu bar item under the band, which the app's finder
+    # once read as one caption's ink: the row at -16.2 where the band's edge has it at -24.1
+    ('closing-24-menu-bar', 'b3-watch3', 265910.8714),
 ]
 
 

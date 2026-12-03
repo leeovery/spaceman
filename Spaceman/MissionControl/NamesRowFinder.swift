@@ -31,12 +31,14 @@ struct LumaImage {
 /// corner, as `mc27.names_row_offset` reads it on film (`tools/measure/notes/macos27-bar.md`, section 7).
 ///
 /// The captions come first: the ink in a window around each of `captionXs`, the resting layout's caption middles
-/// across the frame, must sit clear of the window's sides, centred on its caption, and no taller than a line of text;
-/// two or more must agree on where their ink ends. Their ink's bottom against its resting row is the offset, read
-/// until the captions leave the top, 24pt up. Further up only the band's bottom edge shows, from 1.5pt of band down
-/// to 22pt, and the menu bar fades in under it: it counts only where two or more caption windows find the same rise
-/// out of the band's own grey there, as last learned from a frame whose captions showed. The band lets the wallpaper
-/// through, so its grey is learned window by window: 79 to 92 across the films' row at rest.
+/// across the frame, must sit clear of the window's sides, centred on its caption, and in one run of rows no taller
+/// than a line of text; two or more must agree on where their ink ends. Ink in two runs is two things: near their
+/// reach, the captions' last rows over a menu bar item fading in under the band, which read as one put the row about
+/// 15pt up wherever it was past 20pt. Their ink's bottom against its resting row is the offset, read until the
+/// captions leave the top, 24pt up. Further up only the band's bottom edge shows, from 1.5pt of band down to 22pt, and
+/// the menu bar fades in under it: it counts only where two or more caption windows find the same rise out of the
+/// band's own grey there, as last learned from a frame whose captions showed. The band lets the wallpaper through, so
+/// its grey is learned window by window: 79 to 92 across the films' row at rest.
 struct NamesRowFinder {
 
     /// Where the captions are across the frame, in points from its left edge.
@@ -135,9 +137,9 @@ struct NamesRowFinder {
         else { return nil }
         let rows = ink.map { $0.max() ?? 0 }
         let lines = rows.indices.filter { rows[$0] > half }
-        guard let top = lines.first, let bottom = lines.last, bottom - top + 1 <= Self.tallestCaption else {
-            return nil
-        }
+        guard let top = lines.first, let bottom = lines.last, bottom - top + 1 <= Self.tallestCaption,
+              lines.count == bottom - top + 1
+        else { return nil }
         return Self.crossing(rows, level: half, from: bottom, step: 1) + 0.5
     }
 

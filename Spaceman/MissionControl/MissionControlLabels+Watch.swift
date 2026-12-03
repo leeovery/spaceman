@@ -188,14 +188,15 @@ extension MissionControlLabels {
     }
 
     /// Takes in a frame of the names row as the screen showed it, while the bar is watched; the debug recording notes
-    /// it, and how late it came, an idle frame's apart, for a film to tell how macOS stamps one.
+    /// it, whether it was believed, and how late it came, an idle frame's apart, for a film to tell how macOS stamps
+    /// one.
     func barSighted(_ sighting: BarSighting) {
-        guard barWatch.correction != nil else { return }
-        barWatch.correction?.note(sighting)
+        guard let believed = barWatch.correction?.note(sighting) else { return }
         let offset = sighting.offset.map { String(format: "%.2f", $0) } ?? "unknown"
         let late = (sighting.delivered - sighting.shown) * 1000
         let kind = sighting.idle ? "screen idle" : "screen"
-        record(String(format: "%@ %@, %.1fms after it showed", kind, offset, late), at: sighting.shown)
+        let doubt = believed ? "" : " not believed"
+        record(String(format: "%@ %@%@, %.1fms after it showed", kind, offset, doubt, late), at: sighting.shown)
     }
 
     /// Notes in the debug recording what the screen did to the labels, as it changes.

@@ -164,7 +164,8 @@ references (add files one PR at a time).
     of each kind it read (rest, moving, band, nothing) to bands/ beside the log, as the stream gave them: fixtures
     for the next filmed run, since the finder's levels were tuned on ffmpeg's decode of HEVC films.
   - `NamesRowFinder`: the captions' ink in windows 40pt either side of four captions spread along the resting row,
-    clear of the window's sides, centred within 2pt, no taller than 15px; two or more bottoms agreeing within 1pt
+    clear of the window's sides, centred within 2pt, in one run of rows no taller than 15px (section 7 of
+    macos27-bar.md: the captions' last rows over a menu bar item misread); two or more bottoms agreeing within 1pt
     give the offset, read to 24pt up. Above that, the band's bottom edge, where two or more windows find a rise of
     8-60 levels over 3 rows out of the band's grey there, learned window by window from the last frame with captions
     (it lets the wallpaper through: 79-92 across the films' row), read from 18 to 40pt up. Otherwise unknown. On

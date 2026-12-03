@@ -31,6 +31,10 @@ import Foundation
 ///   covered, by the pointer or a pill, and leaves the model alone.
 /// - **Stale:** a sighting with none newer for longer than `freshFor`, the stream stalled, leaves the model alone, so a
 ///   stalled stream never pins the labels.
+/// - **Not believed:** a sighting that has the row jump against the way the model moves, toward rest closing or away
+///   from it opening, more than `believableJump` from the latest believed, beyond the model's own move that way since,
+///   is a misread and stands as one the finder couldn't read. The row never turns back faster than the fingers take
+///   it; WindowManager's holds and jumps go the model's way. Judged only by a model of a frame made within `freshFor`.
 struct ScreenCorrection {
 
     /// How far above the row the labels may go, in points: further, they uncover the names.
@@ -54,6 +58,9 @@ struct ScreenCorrection {
     /// How long a sighting with none newer leashes the labels: three refreshes at 60Hz. The stream sends a frame
     /// every refresh it runs, complete or idle, and the recordings' tallies show at most three apart.
     static let freshFor: TimeInterval = 0.05
+    /// The furthest a sighting may have the row jump against the model's way, beyond the model's own move, in points:
+    /// the finder's misreads with the captions near their reach, a menu bar item read as their ink, jumped 5.2-8.5.
+    static let believableJump: CGFloat = 4
 
     /// What the correction does to a frame.
     enum Outcome: Equatable {
@@ -77,13 +84,15 @@ struct ScreenCorrection {
     let travel: CGFloat
 
     /// The latest sighting, complete or idle: when shown, and the bar's retraction then, nil where the frame couldn't
-    /// tell.
+    /// tell or wasn't believed.
     private var latest: (shown: TimeInterval, retraction: CGFloat?)?
-    /// The latest retraction a sighting could tell, however old.
-    private var lastRead: CGFloat?
+    /// The latest sighting believed that could tell the row, however old: when shown, and the retraction then.
+    private var lastRead: (shown: TimeInterval, retraction: CGFloat)?
     /// The latest retraction a sighting before `latest` could tell, however old. An idle frame repeats the last
     /// complete one, so it is the one before whatever its kind.
     private var readBefore: CGFloat?
+    /// The model of the latest frame corrected, and when that frame was made, which the sightings are judged by.
+    private var motion: (model: Model, made: TimeInterval)?
 
     init(travel: CGFloat) {
         self.travel = travel
@@ -94,16 +103,20 @@ struct ScreenCorrection {
         latest != nil
     }
 
-    /// Takes in what the screen showed.
-    mutating func note(_ sighting: BarSighting) {
-        let retraction = sighting.offset.map { -$0 / travel }
-        readBefore = lastRead
+    /// Takes in what the screen showed; whether it was believed, as any sighting the finder couldn't read is.
+    @discardableResult
+    mutating func note(_ sighting: BarSighting) -> Bool {
+        let read = sighting.offset.map { -$0 / travel }
+        let retraction = read.flatMap { isBelievable($0, shownAt: sighting.shown) ? $0 : nil }
+        readBefore = lastRead?.retraction
         latest = (sighting.shown, retraction)
-        if let retraction { lastRead = retraction }
+        if let retraction { lastRead = (sighting.shown, retraction) }
+        return read == retraction
     }
 
-    /// Where the labels go for `model`, `now` the time the frame is made.
-    func correct(_ model: Model, now: TimeInterval) -> Outcome {
+    /// Where the labels go for `model`, `now` the time the frame is made. The sightings that follow are judged by it.
+    mutating func correct(_ model: Model, now: TimeInterval) -> Outcome {
+        motion = (model, now)
         guard let leash = leash(for: model, now: now) else { return .model }
         let place = min(max(model.place, leash.low), leash.high)
         return abs(place - model.place) < 1e-6 ? .model : .leashed(place)
@@ -114,12 +127,24 @@ struct ScreenCorrection {
     private func leash(for model: Model, now: TimeInterval) -> (low: CGFloat, high: CGFloat)? {
         guard let latest, now - latest.shown <= Self.freshFor else { return nil }
         guard let read = latest.retraction else {
-            guard let lastRead, lastRead * travel > Self.pastReachFrom else { return nil }
+            guard let lastRead, lastRead.retraction * travel > Self.pastReachFrom else { return nil }
             return (Self.pastReachFloor / travel, .infinity)
         }
         let row = model.closing ? read : carried(read, shownAt: latest.shown, by: model)
         let above = isStillAtRest ? Self.stillAbove : Self.leashAbove
         return (row - Self.leashBelow / travel, row + above / travel)
+    }
+
+    /// Whether a sighting of the row at `retraction`, shown at `shown`, is believed: it jumps against the way the
+    /// latest frame's model moves no more than `believableJump` from the latest believed, beyond the model's own move
+    /// that way between their showings, where it can say. Without a model of a frame made within `freshFor`, or a
+    /// sighting believed before, every one is.
+    private func isBelievable(_ retraction: CGFloat, shownAt shown: TimeInterval) -> Bool {
+        guard let motion, shown - motion.made <= Self.freshFor, let lastRead else { return true }
+        let against = { (move: CGFloat) in motion.model.closing ? -move : move }
+        let modelMoved = motion.model.placeAt.map { placeAt in against(placeAt(shown) - placeAt(lastRead.shown)) }
+        let jumped = against(retraction - lastRead.retraction) - max(modelMoved ?? 0, 0)
+        return jumped * travel <= Self.believableJump
     }
 
     /// The row shown at `read` at `shown`, carried on by `model`'s own move since, where it can say where it was then,
