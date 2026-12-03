@@ -190,4 +190,75 @@ final class SwipeReplayTests: XCTestCase {
         let rows: [Frame] = [(27.5, 0.02), (44.1, 1.46), (60.8, 1.46), (77.5, 5.53)]
         XCTAssertEqual(PlateReplay.uncovered(rows, model: followed(fingers: fingers, at: rows)), [77.5])
     }
+
+    // MARK: Closes WindowManager holds, as the owner's screen watch sighted them
+
+    private let hold = WindowManagerMotion.closeHold
+
+    /// The host's keyboard close of the names row, from rest, replayed from `seconds`.
+    private func hostClose(from seconds: TimeInterval) -> TimedSlide {
+        TimedSlide(timing: WindowManagerMotion.close, reference: seconds, from: 0, to: 1)
+    }
+
+    /// The close at 439218.905, a swipe WindowManager never took, its rows from the fingers' lift: it reports the bar
+    /// gone 35.7ms after the lift and announces the close 49.3 and 172.1ms after, the row moving 71ms after the second.
+    /// Held at rest from the bar gone and replayed from the second event, the labels stay over the row throughout,
+    /// where the keyboard close from the bar gone led it past the plate in 12 frames, by as much as 36.8pt.
+    func testAnUntakenSwipeCloseHeldForItsSecondEventKeepsThePlatesOverTheRow() {
+        let rows: [Frame] = [
+            (42.6, -0.15), (59.2, -0.15), (75.9, -0.17), (92.6, -0.17), (109.2, -0.17), (125.9, -0.17),
+            (142.6, -0.17), (159.2, -0.17), (192.6, -0.17), (209.2, -0.17), (225.9, -0.17), (242.6, 5.19),
+            (259.2, 18.24), (275.9, 18.24), (292.6, 25.05), (309.2, 33.54),
+        ]
+        let start = 0.0357, events = [0.0493, 0.1721]
+        XCTAssertTrue(hold.holds(closeStartingAt: start, liftedAt: 0))
+        XCTAssertLessThan(events[0] - start, hold.eventGap)
+        XCTAssertGreaterThanOrEqual(events[1] - start, hold.eventGap)
+        let held = HeldClose(at: 0, lift: 0, since: start, close: hostClose(from: events[1]))
+        let model = rows.map { held.retraction(at: $0.ms / 1000) * PlateReplay.travel }
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: model), [])
+        let unheld = rows.map { hostClose(from: start).retraction(at: $0.ms / 1000) * PlateReplay.travel }
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: unheld),
+                       [109.2, 125.9, 142.6, 159.2, 192.6, 209.2, 225.9, 242.6, 259.2, 275.9, 292.6, 309.2])
+    }
+
+    /// The close at 439348.467, a swipe the labels took that WindowManager held at rest, its rows from the lift: it
+    /// announces the close 0.1 and 107.6ms after the lift, and the finish has the labels 30.69pt up at the frame
+    /// before the second. From it they hold there, never moving back, where the finish ran on to 37.27pt over the
+    /// still row; and trail the row's jump to 37pt by 6.3pt for its two frames, where the finish was ahead of it.
+    func testAHeldSwipeClosesFinishHoldsFromItsSecondEvent() {
+        let rows: [Frame] = [(111.6, -0.16), (128.2, -0.16), (144.9, 37.00), (161.6, 37.00)]
+        XCTAssertFalse(hold.heldBy(eventAt: 0.0001, liftedAt: 0))
+        XCTAssertTrue(hold.heldBy(eventAt: 0.1076, liftedAt: 0))
+        let held = HeldClose(at: 30.69 / PlateReplay.travel, lift: 0, since: 0.1076, close: hostClose(from: 0.1076))
+        let model = rows.map { held.retraction(at: $0.ms / 1000) * PlateReplay.travel }
+        for labels in model { XCTAssertEqual(labels, 30.69, accuracy: 1e-9) }
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: model), [111.6, 128.2, 144.9, 161.6])
+        XCTAssertFalse(held.caughtUp(at: 0.1616))
+    }
+
+    /// The 41 closes WindowManager followed announce the close 9-36ms after the lift and none again until the next
+    /// session, 261ms on at the soonest: none is held. The 6 it held announce it again 61-125ms after the lift.
+    func testOnlyAHeldSwipeClosesSecondEventHoldsIt() {
+        for followed in [0.009, 0.019, 0.036, 0.261, 0.342] {
+            XCTAssertFalse(hold.heldBy(eventAt: 10 + followed, liftedAt: 10), "at +\(followed)s")
+        }
+        for heldBy in [0.061, 0.087, 0.098, 0.101, 0.108, 0.125] {
+            XCTAssertTrue(hold.heldBy(eventAt: 10 + heldBy, liftedAt: 10), "at +\(heldBy)s")
+        }
+    }
+
+    /// With no second event, a held close holds where the labels are; once its close passes them, it follows it.
+    func testAHeldCloseHoldsUntilItsCloseCatchesItUp() {
+        var held = HeldClose(at: 0.3, lift: 0, since: 0.04)
+        XCTAssertEqual(held.retraction(at: 5), 0.3)
+        XCTAssertFalse(held.caughtUp(at: 5))
+        held.close = hostClose(from: 1)
+        XCTAssertEqual(held.retraction(at: 1.05), 0.3)
+        XCTAssertFalse(held.caughtUp(at: 1.05))
+        let past = hostClose(from: 1).retraction(at: 1.2)
+        XCTAssertGreaterThan(past, 0.3)
+        XCTAssertEqual(held.retraction(at: 1.2), past)
+        XCTAssertTrue(held.caughtUp(at: 1.2))
+    }
 }

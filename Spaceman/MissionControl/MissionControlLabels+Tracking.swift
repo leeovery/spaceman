@@ -196,6 +196,8 @@ extension MissionControlLabels {
         slide = nil
         openAwaitsEvent = false
         closeTurnedBackAt = nil
+        heldClose = nil
+        closingSwipeLift = nil
         hides = Hides()
         shift = nil
         grow = nil

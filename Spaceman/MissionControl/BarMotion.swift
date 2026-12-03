@@ -142,6 +142,9 @@ struct SwipeMotion: Equatable {
         /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
         /// every swipe let go finishes, as far as is known.
         var springBack: SwipeSpringBack? = nil
+        /// The swipe whose bar the host held where it was while the fingers moved, which it closes late; nil where none
+        /// is known.
+        var hold: SwipeHold? = nil
     }
 
     /// Opening Mission Control, from closed.
@@ -215,6 +218,47 @@ struct SwipeFinish: Equatable {
         guard leastStart > 0, release.closing ? way > 0 : way < 0 else { return shown }
         let least = release.began + way * leastStart
         return release.closing ? max(shown, least) : min(shown, least)
+    }
+}
+
+/// A closing swipe whose bar the host held at rest while the fingers moved: it announces the close again, `events`
+/// after the lift, and closes the bar on its keyboard close from that second event. A swipe the labels took, whose
+/// finish hears that event, holds where it is until that close catches it up. One the host never took, whose close
+/// starts within `untakenReach` of the lift, holds the labels where they are for an event at least `eventGap` after
+/// that start, or, with none, `latest` after the lift.
+struct SwipeHold: Equatable {
+    var events: ClosedRange<TimeInterval>
+    var untakenReach: TimeInterval
+    var eventGap: TimeInterval
+    var latest: TimeInterval
+
+    /// Whether the host's event at `time` is its second for a swipe it held, the fingers having lifted at `lift`.
+    func heldBy(eventAt time: TimeInterval, liftedAt lift: TimeInterval) -> Bool {
+        events.contains(time - lift)
+    }
+
+    /// Whether a close starting at `start` is the host's of a swipe it never took, lifted at `lift`.
+    func holds(closeStartingAt start: TimeInterval, liftedAt lift: TimeInterval) -> Bool {
+        (0...untakenReach).contains(start - lift)
+    }
+}
+
+/// A close the host holds: the labels stay `at` where they were, from `since`, until `close`, the host's close
+/// replayed from its second event, catches them up. The swipe it follows lifted at `lift`.
+struct HeldClose: Equatable {
+    let at: CGFloat
+    let lift: TimeInterval
+    let since: TimeInterval
+    var close: TimedSlide?
+
+    /// Where the labels go at `time`: where they are held, or on the close once past it.
+    func retraction(at time: TimeInterval) -> CGFloat {
+        max(at, close?.retraction(at: time) ?? at)
+    }
+
+    /// Whether the close has caught the labels up by `time`.
+    func caughtUp(at time: TimeInterval) -> Bool {
+        close.map { $0.retraction(at: time) >= at } ?? false
     }
 }
 

@@ -40,10 +40,17 @@ extension MissionControlLabels {
     /// which the Dock reports only some way in: slide the labels up with it from the click. So does a click off the
     /// bars while one shows thumbnails. A click on the add button, or on a thumbnail's close button, waits for the
     /// window server to confirm it.
+    /// A host whose clicks aren't followed has each click in Mission Control noted, with what it hit, for its timing to
+    /// be measured.
     func handleClick(at point: CGPoint) {
-        guard environment.source.features.contains(.clicks) else { return }
         let time = environment.now()
         let geometry = environment.source.geometry
+        guard environment.source.features.contains(.clicks) else {
+            guard isTracking else { return }
+            let hit = Self.hit(at: point, bars: restingLayouts, geometry: geometry)
+            record(String(format: "click at %.0f,%.0f on ", point.x, point.y) + hit, at: time)
+            return
+        }
         let change = restingLayouts.lazy.compactMap { Self.desktopChange(bar: $0, at: point, geometry: geometry) }.first
         record(String(format: "click at %.0f,%.0f", point.x, point.y) + (change.map { " (\($0))" } ?? ""), at: time)
         guard isTracking, let reader, retraction <= 0, swipe.state == .idle, slide == nil else { return }
@@ -84,6 +91,16 @@ extension MissionControlLabels {
         // showing until the zoom covers them: so do the labels, kept to this desktop since they came in.
         zoom = environment.source.motion.zoom?.timing.map { (bar.screen, button.frame, time, $0) }
         record(Self.noted("chose \(button.title)", replayed: zoom != nil), at: time)
+    }
+
+    /// What a click at `point` hit among `bars`, as `geometry` tells them: a desktop's thumbnail or its name in a row
+    /// of names; a bar between its desktops; or off every bar, a window or the desktop behind them.
+    static func hit(at point: CGPoint, bars: [BarLayout], geometry: BarGeometry) -> String {
+        guard let bar = bars.first(where: { $0.frame.contains(point) }) else { return "a window or the desktop" }
+        guard let button = bar.buttons.first(where: { $0.frame.contains(point) }) else {
+            return "the bar, off its desktops"
+        }
+        return (geometry.showsThumbnails(bar) ? "thumbnail " : "names row ") + "\"\(button.title)\""
     }
 
     /// Whether a click at `point` closes Mission Control from `bars` as a click on a window or the desktop does,
@@ -225,6 +242,7 @@ extension MissionControlLabels {
         }
         missionControlEndedAt = time
         if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
+        noteHeldCloseEvent(at: time)
         guard isTracking, drag != nil else { return }
         // The dragged thumbnail has settled in its new place.
         drag = nil

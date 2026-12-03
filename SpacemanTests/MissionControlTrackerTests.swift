@@ -940,17 +940,43 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     /// With clicks off, the trackpad's clicks and drops reach the tracker and do nothing, though its swipes are
-    /// followed.
-    func testWithClicksOffAClickOrADropDoesNothing() {
+    /// followed: a click in Mission Control is only noted, with what it hit, for its timing to be measured.
+    func testWithClicksOffAClickIsOnlyNotedAndADropDoesNothing() {
         system.isRecording = true
         let labels = makeLabels(features: BarFeatures.all.subtracting(.clicks))
 
         swipe.onSwipe?()
         XCTAssertTrue(labels.isTracking)
+        let slide = labels.slide
         swipe.onClick?(CGPoint(x: 10, y: 20))
         swipe.onDrop?(CGPoint(x: 30, y: 40))
-        XCTAssertFalse(system.notes.contains { $0.text.hasPrefix("click at") || $0.text.hasPrefix("drop at") })
+        XCTAssertEqual(system.notes.filter { $0.text.hasPrefix("click at") }.map(\.text),
+                       ["click at 10,20 on a window or the desktop"])
+        XCTAssertFalse(system.notes.contains { $0.text.hasPrefix("drop at") })
+        XCTAssertEqual(labels.slide, slide)
         XCTAssertEqual(reader.remeasuresSoon, 0)
+    }
+
+    /// A click is told by what it hit among the bars: a desktop's thumbnail, or its name in a row of names; a bar
+    /// between its desktops; or off every bar.
+    func testAClickIsToldByWhatItHit() {
+        let screen = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+        let frames = (0..<3).map { CGRect(x: 600 + CGFloat($0) * 90, y: 4, width: 80, height: 32) }
+        let names = BarLayout(
+            bar: nil, firstButton: nil, frame: CGRect(x: 0, y: 0, width: 2560, height: 40), firstButtonX: nil,
+            screen: screen, displayID: 1, captions: [],
+            buttons: frames.enumerated().map { (AXUIElementCreateApplication(getpid()), "Desktop \($0.offset + 1)",
+                                                $0.element) })
+        let geometry = SpacesBarHost.windowManager.fakeSource().geometry
+        XCTAssertFalse(geometry.showsThumbnails(names))
+        XCTAssertEqual(MissionControlLabels.hit(at: CGPoint(x: 640, y: 20), bars: [names], geometry: geometry),
+                       "names row \"Desktop 1\"")
+        XCTAssertEqual(MissionControlLabels.hit(at: CGPoint(x: names.frame.maxX - 1, y: names.frame.midY),
+                                                bars: [names], geometry: geometry),
+                       "the bar, off its desktops")
+        XCTAssertEqual(MissionControlLabels.hit(at: CGPoint(x: names.frame.midX, y: names.frame.maxY + 100),
+                                                bars: [names], geometry: geometry),
+                       "a window or the desktop")
     }
 
     func testWithTheNativeLookOffItsChosenStyleReadsNoBackgroundsAndASessionIsInTheSpacesColours() {

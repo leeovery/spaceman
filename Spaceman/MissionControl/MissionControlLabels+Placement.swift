@@ -97,11 +97,13 @@ extension MissionControlLabels {
                 return .at(swipeShown(at: frameTime, latest: swipeRetraction))
             }
             return unconfirmedSwipePlacement(reported: reported)
-        case .released where !confirmed:
-            // The host never acted on this swipe: carry on as before it.
-            swipe.settle()
-            return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
         case let .released(time, released, direction, velocity):
+            if swipe.gestureStart < 0.5 { closingSwipeLift = time }
+            guard confirmed else {
+                // The host never acted on this swipe: carry on as before it.
+                swipe.settle()
+                return restingPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime)
+            }
             return releasedPlacement(
                 SwipeRelease(time: time, began: swipe.gestureStart, retraction: released, direction: direction,
                              velocity: velocity),
@@ -243,6 +245,9 @@ extension MissionControlLabels {
         reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
     ) -> Placement {
         if let springingBack = springBackPlacement(reading: reading, reported: reported) { return springingBack }
+        if let held = heldPlacement(reading: reading, reported: reported, now: now, frameTime: frameTime) {
+            return held
+        }
         // Found open by the poll, its open's event may yet come to replay it from.
         if openAwaitsEvent, let within = environment.source.events.barReportedWithin, now - trackingStarted < within {
             return .hidden
@@ -282,12 +287,12 @@ extension MissionControlLabels {
         return event
     }
 
-    /// When Mission Control was asked back during the replayed close `timed`, the reader now having the bar back in:
+    /// When Mission Control was asked back during the close begun at `start`, the reader now having the bar back in:
     /// at the latest event announcing its start and end alike, where one did, later than the close's own and within
     /// `reopenEventReach` of this reading. WindowManager's Accessibility can report the bar just before it.
-    private func reopenEvent(during timed: TimedSlide) -> TimeInterval? {
+    private func reopenEvent(after start: TimeInterval) -> TimeInterval? {
         guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
-              event > timed.reference + Self.closeOwnEventWindow, latestReadingTime - event < Self.reopenEventReach
+              event > start + Self.closeOwnEventWindow, latestReadingTime - event < Self.reopenEventReach
         else { return nil }
         return event
     }
@@ -315,7 +320,7 @@ extension MissionControlLabels {
             // A close turned back: the host reports the bar coming back in.
             if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
-                turnBack(timed, at: reopenEvent(during: timed) ?? readingChangedAt)
+                turnBack(timed, at: reopenEvent(after: timed.reference) ?? readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(reported)
             }
             return .slide(timed)
@@ -332,9 +337,75 @@ extension MissionControlLabels {
         return .gone
     }
 
+    /// Where the labels go while the host holds a close: where they were, until its close, replayed from its second
+    /// event or, none come by `now`, from the hold's latest, catches them up; then on that close. The reader having
+    /// the bar back in, the close turns back from where the labels are. Nil with no close held.
+    private func heldPlacement(
+        reading: BarReading, reported: CGFloat?, now: TimeInterval, frameTime: TimeInterval
+    ) -> Placement? {
+        guard var held = heldClose else { return nil }
+        if reported != nil, reading.time > held.since {
+            heldClose = nil
+            let asked = reopenEvent(after: held.lift) ?? readingChangedAt
+            turnBack(from: held.retraction(at: asked), at: asked)
+            return slide.map(Placement.slide) ?? .at(retraction)
+        }
+        if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
+           now >= held.lift + latest {
+            held.close = hostClose(from: held.lift + latest)
+            heldClose = held
+            record("held close replayed with no second event", at: held.lift + latest)
+        }
+        guard let close = held.close, held.caughtUp(at: frameTime) else { return .at(held.retraction(at: frameTime)) }
+        heldClose = nil
+        slide = close
+        return .slide(close)
+    }
+
+    /// The host's close of the names row from rest, replayed from `time`; nil where it isn't replayed.
+    func hostClose(from time: TimeInterval) -> TimedSlide? {
+        environment.source.motion.close?.timing.map { TimedSlide(timing: $0, reference: time, from: 0, to: 1) }
+    }
+
+    /// Holds the close starting at `start` where the labels are, where it is the host's of a closing swipe it never
+    /// took, lifted just before; nil for any other.
+    private func holdUntakenClose(startingAt start: TimeInterval) -> Placement? {
+        guard let hold = environment.source.swipe.closing.hold, let lift = closingSwipeLift,
+              hold.holds(closeStartingAt: start, liftedAt: lift), hostClose(from: start) != nil
+        else { return nil }
+        heldClose = HeldClose(at: retraction, lift: lift, since: start)
+        closeBegan = start
+        record("close held, the swipe untaken", at: start)
+        noteWindowsOverBars(at: "closing")
+        return .at(retraction)
+    }
+
+    /// The host's event at `time`, taken for a close's: the second it announces for a closing swipe it held, which it
+    /// closes on its keyboard close from then. A close held for it replays that close; a swipe's finish still running
+    /// holds where it is until that close catches it up.
+    func noteHeldCloseEvent(at time: TimeInterval) {
+        guard isTracking, let hold = environment.source.swipe.closing.hold, let lift = closingSwipeLift,
+              let close = hostClose(from: time)
+        else { return }
+        if var held = heldClose {
+            guard held.close == nil, time - held.since >= hold.eventGap else { return }
+            held.close = close
+            heldClose = held
+            record("held close's second event", at: time)
+            return
+        }
+        guard let finishing = slide, finishing.to > finishing.from, finishing.reference == lift,
+              hold.heldBy(eventAt: time, liftedAt: lift)
+        else { return }
+        heldClose = HeldClose(at: retraction, lift: lift, since: time, close: close)
+        slide = nil
+        record("swipe close held, its second event", at: time)
+    }
+
     /// Starts replaying the close the host has just begun, timed from `reference`; nil when its close isn't replayed.
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
+        if !expanded, let held = holdUntakenClose(startingAt: reference) { return held }
         let motion = environment.source.motion
         guard let timing = (expanded ? motion.closeExpanded : motion.close)?.timing else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
@@ -347,10 +418,13 @@ extension MissionControlLabels {
     /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close
     /// has the labels, hidden, or followed.
     func turnBack(_ timed: TimedSlide, at time: TimeInterval) {
+        turnBack(from: timed.retraction(at: time), at: time)
+    }
+
+    /// Turns a close back at `time` from `retraction`, as the host answers the reverse.
+    private func turnBack(from retraction: CGFloat, at time: TimeInterval) {
         let answer = environment.source.motion.reverse
-        slide = answer?.timing.map {
-            TimedSlide(timing: $0, reference: time, from: timed.retraction(at: time), to: 0)
-        }
+        slide = answer?.timing.map { TimedSlide(timing: $0, reference: time, from: retraction, to: 0) }
         if slide == nil { closeTurnedBackAt = time }
         hides.add(for: answer?.span, from: time, on: nil)
         record(Self.noted("reverse", answer), at: time)
