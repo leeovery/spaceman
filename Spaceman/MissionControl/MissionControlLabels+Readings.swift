@@ -161,15 +161,18 @@ extension MissionControlLabels {
 
     /// The host reports a bar of names grown into thumbnails, or a bar first seen already grown, as when the pointer
     /// sat in the names' band as Mission Control opened: where its grow is hidden, or its start is, hide that bar's
-    /// screen's labels for it from when the reader noticed, the whole grow long; a replay starting cuts it short
-    /// (`startGrowIfDue`). WindowManager's Accessibility switches in one step 27-41ms after the pointer enters, before
-    /// anything moves on screen, so the labels stay on the names until then.
+    /// screen's labels for it from when the reader noticed, the whole grow long, shorter onto thumbnails that magnify,
+    /// known to or reported magnified; a replay starting cuts it short (`startGrowIfDue`). WindowManager's
+    /// Accessibility switches in one step 27-41ms after the pointer enters, before anything moves on screen, so the
+    /// labels stay on the names until then.
     private func noticeHiddenGrow(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         let answer = environment.source.motion.grow, geometry = environment.source.geometry
-        guard let span = answer?.span ?? answer?.timing?.hidden?.span else { return }
+        let hidden = answer?.timing?.hidden
+        guard answer?.span != nil || hidden != nil else { return }
         for bar in new where geometry.showsThumbnails(bar) {
             if let before = old.first(where: { $0.screen == bar.screen }), geometry.showsThumbnails(before) { continue }
-            hides.add(for: span, from: time, on: bar.screen)
+            let magnifies = magnification.magnifies(bar) || magnification.showsMagnification(bar)
+            hides.add(for: answer?.span ?? hidden?.span(magnifies: magnifies), from: time, on: bar.screen)
             record("grow (hidden)", at: time)
         }
     }

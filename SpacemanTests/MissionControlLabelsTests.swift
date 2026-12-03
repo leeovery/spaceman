@@ -2521,7 +2521,7 @@ final class MissionControlLabelsTests: XCTestCase {
     func testAGrowHiddenAtItsStartIsReplayedOnlyOntoReportedThumbnailsThatDontMagnify() {
         let frame = 1.0 / 60
         var hidden = dockGrow
-        hidden.hidden = GrowHide(shown: 0.42, span: 0.67)
+        hidden.hidden = GrowHide(shown: 0.42, span: 0.67, magnifyingSpan: 0.55)
         func start(at ms: Double, reported: Bool = true, known: Bool = true, magnifies: Bool = false)
             -> MissionControlLabels.GrowStart {
             MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,

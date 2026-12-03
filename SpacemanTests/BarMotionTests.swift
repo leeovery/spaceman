@@ -73,7 +73,8 @@ final class BarMotionTests: XCTestCase {
     /// WindowManager's grow at 15 is replayed from the pointer reaching the names on the captions' fits (section 2):
     /// across, 105ms on, over 544ms, on (0.160, 1.089, 0.493, 0.980); down from their 11pt jump up, 105ms on, over
     /// 628ms, on (0.143, 1.033, 0.301, 0.992). Its start is hidden until 420ms after the pointer, from the reading that
-    /// reports the thumbnails; where it isn't replayed, for 670ms from that reading, as the whole grow was before.
+    /// reports the thumbnails; where it isn't replayed, from that reading, for 550ms onto a magnifying bar, whose every
+    /// picture is in place by about 570ms after the pointer, and for 670ms onto any other, the pointer's entry unknown.
     func testWindowManagerReplaysTheGrowsTailOnTheCaptionsFitsItsStartHidden() throws {
         let grow = try XCTUnwrap(SpacesBarHost.windowManager.fakeSource().motion.grow?.timing)
         let ride = MoveTiming.perAxis(
@@ -81,7 +82,9 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(grow.thumbnails, ride)
         XCTAssertEqual(grow.captions, ride)
         XCTAssertEqual(grow.jump, 11)
-        XCTAssertEqual(grow.hidden, GrowHide(shown: 0.42, span: 0.67))
+        XCTAssertEqual(grow.hidden, GrowHide(shown: 0.42, span: 0.67, magnifyingSpan: 0.55))
+        XCTAssertEqual(grow.hidden?.span(magnifies: true), 0.55)
+        XCTAssertEqual(grow.hidden?.span(magnifies: false), 0.67)
         XCTAssertNil(BarSource.dock().motion.grow?.timing?.hidden, "the Dock's grow is replayed whole")
         XCTAssertEqual(BarSource.dock().motion.grow?.timing?.jump, 0)
     }

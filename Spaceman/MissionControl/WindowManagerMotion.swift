@@ -28,12 +28,12 @@ enum WindowManagerMotion {
 
     /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
     /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'
-    /// jump. At 16 the names cut out and the hovered caption's ride is unfitted, so the grow is hidden whole, as where
-    /// the pointer's entry isn't known, and the parts of a ride onto a magnifying bar go unused.
+    /// jump. At 16 the names cut out and the hovered caption's ride is unfitted, so the grow is hidden whole, for less
+    /// time than where the pointer's entry isn't known, and the parts of a ride onto a magnifying bar go unused.
     static let grow = GrowMotion(
         thumbnails: .perAxis(x: growAcross, y: growDown), captions: .perAxis(x: growAcross, y: growDown),
         captionsGone: 0, pillGone: 0, rideSpread: 0, jump: growJump,
-        hidden: GrowHide(shown: growShown, span: growSpan))
+        hidden: GrowHide(shown: growShown, span: growSpan, magnifyingSpan: growMagnifyingSpan))
     /// The captions' left edge across, from rest: rms 0.60pt, worst 2.78, on 924 of 1189 samples.
     static let growAcross = MotionTiming(
         delay: 0.105, duration: 0.544, curve: CubicBezier(0.160, 1.089, 0.493, 0.980))
@@ -47,11 +47,16 @@ enum WindowManagerMotion {
     /// ride late and stalls it for up to 80ms, so its first 400ms can't be replayed; from 420ms the fits cover 99.1% of
     /// the captions' frames (437 of 441, thumbs1).
     static let growShown: TimeInterval = 0.42
-    /// The grow hidden whole from the reading that shows the thumbnails, or that first shows a bar already grown, the
-    /// pointer in the names' band as Mission Control opened. Accessibility switches 27-41ms after the pointer enters;
-    /// at 15 the captions settle 650-700ms after the pointer, at 16 the band about 525ms after, so about 670ms after
-    /// the switch covers both.
+    /// The grow hidden whole from the reading that shows the thumbnails of a bar that doesn't magnify, or that first
+    /// shows one already grown, the pointer in the names' band as Mission Control opened. Accessibility switches
+    /// 27-41ms after the pointer enters, and at 15 the captions settle 650-700ms after it: 670ms after the switch.
     static let growSpan: TimeInterval = 0.67
+    /// A magnifying bar's grow hidden whole from the reading that shows its thumbnails. At 16 Accessibility switches
+    /// 27-41ms after the pointer enters; the pictures' bottom edge settles 152 + 243 = 395ms after it, the strip's
+    /// ends, on overshooting curves, 153 + 334 to 154 + 336ms, about 490ms, and the band 53 + 472 = 525ms. With
+    /// WindowManager's late start and stalls of up to 80ms (`growShown`), every picture is in its place by about 570ms
+    /// after the pointer: about 540ms after the switch.
+    static let growMagnifyingSpan: TimeInterval = 0.55
     /// 15's thumbnails sliding back to the middle once the pointer leaves an off-centre row, from the reading that
     /// shows them centred (section 5). Accessibility reports it 23ms after the pointer leaves the band, and the first
     /// picture moves 58ms after it, over 631ms, rms 0.44pt and worst 2.5 on 60 of 73 samples: 35ms after Accessibility.
