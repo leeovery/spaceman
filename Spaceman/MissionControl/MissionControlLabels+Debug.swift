@@ -91,7 +91,7 @@ extension MissionControlLabels {
     }
 
     /// "display <id> all", "display <id> none", "display <id> hovered 9+10", or "display <id> between 9" with the
-    /// pointer on the bar between pictures: the spaces whose labels `bar` shows.
+    /// pointer on the bar between thumbnails: the spaces whose labels `bar` shows.
     static func shownRecord(bar: BarLayout, shown: ShownLabels) -> String {
         let which: String
         switch shown {

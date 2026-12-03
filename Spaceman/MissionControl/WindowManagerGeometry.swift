@@ -72,18 +72,26 @@ struct WindowManagerGeometry: BarGeometry {
 
     // MARK: Hover
 
-    /// Over the bar while the pointer is within its height and width, and on the thumbnail whose picture it is over,
-    /// across alone: the film shows the caption at 16 while the pointer's x is over the picture, on the pictures' row
-    /// and above it alike, and none between two pictures or beside the end ones. A names row has none.
+    /// Over the bar while the pointer is within its height and width. On the thumbnails' row the hovered thumbnail is
+    /// the one whose button's frame holds the pointer, across and down: the person sees macOS caption a thumbnail out
+    /// to about the middle of the gap either side, and none in the sliver between two frames, which AX has wider than
+    /// their pictures (the film's 0.840 × AX width + 1.47). Off every frame, as above the pictures or in that sliver,
+    /// the one whose picture the pointer's x is over: the film's sweeps, the pointer at y 15, show the caption at 16
+    /// only there, and none between two pictures or beside the end ones. A names row has none.
     func hover(on bar: BarLayout, pointer: CGPoint) -> BarHover {
         let top = bar.screen.minY
         guard (top...(top + bar.frame.height)).contains(pointer.y),
               (bar.frame.minX...bar.frame.maxX).contains(pointer.x)
         else { return .off }
-        return .over(pictures(on: bar).firstIndex { $0.contains(pointer.x) })
+        let pictures = pictures(on: bar)
+        guard !pictures.isEmpty else { return .over(nil) }
+        let cell = bar.buttons.firstIndex { $0.frame.contains(pointer) }
+        return .over(cell ?? pictures.firstIndex { $0.contains(pointer.x) })
     }
 
-    /// Each picture's edges, where the hover passes between it and the gap beside it.
+    /// Each picture's edges, where the hover passes between it and the gap beside it above the pictures. On their row
+    /// it passes at the buttons' frames' edges instead, which needs the pointer's y: left until `hoverCaptionDelay`,
+    /// the only reason passes are asked for, is measured.
     func hoverPasses(on bar: BarLayout) -> [HoverPass] {
         pictures(on: bar).enumerated().flatMap { place, picture in
             [HoverPass(x: picture.lowerBound, from: nil, to: place),

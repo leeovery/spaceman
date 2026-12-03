@@ -433,34 +433,53 @@ final class BarGeometryTests: XCTestCase {
 
     private var magnifiedAt16: BarLayout { bar(height: 146, frames: thumbnailsAt16) }
 
-    /// At 16 the pointer hovers the thumbnail whose picture it is over, across alone: on the pictures' row and above
-    /// it; none between Desktop 8's and 9's pictures, where the probe's pointer was, nor left of Desktop 1's picture
-    /// at x 40, where the film shows Desktop 1 magnified and uncaptioned; off below the bar or past its sides.
-    func testSixteensHoverIsOnThePictureUnderThePointersX() {
+    /// At 16 the pointer hovers the thumbnail whose picture it is over, on the pictures' row and above it; none between
+    /// Desktop 8's and 9's frames, where the probe's pointer was, nor left of Desktop 1's picture above it at x 40,
+    /// where the film shows Desktop 1 magnified and uncaptioned; off below the bar or past its sides.
+    func testSixteensHoverIsOnThePictureUnderThePointer() {
         let geometry = windowManager
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 78)), .over(7))
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 15)), .over(7))
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1370, y: 78)), .over(8))
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: WindowManagerBar.probePointer), .over(nil))
-        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 40, y: 78)), .over(nil))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 40, y: 15)), .over(nil))
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1190, y: 146.5)), .off)
         XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: -1, y: 78)), .off)
     }
 
+    /// On the thumbnails' row the hover is by button frame, as the person sees macOS caption it: in the gap between
+    /// Desktop 7's and 8's pictures, left of its middle on 7, right of it on 8, and none in the sliver between their
+    /// frames, 1099 to 1101. Above the pictures, at the film's y 15, the same points hover none.
+    func testSixteensHoverOnTheRowIsByButtonFrame() {
+        let geometry = windowManager
+        let pictures = WindowManagerRow.magnifying.pictures(in: thumbnailsAt16)
+        XCTAssertEqual(pictures[6].upperBound, 1087.7, accuracy: 0.1)
+        XCTAssertEqual(pictures[7].lowerBound, 1114.5, accuracy: 0.1)
+        for (x, hovered) in [(1088.0, 6), (1098.5, 6), (1101.5, 7), (1114.0, 7)] {
+            XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: x, y: 78)), .over(hovered), "x \(x)")
+            XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: x, y: 15)), .over(nil), "x \(x)")
+        }
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 1100, y: 78)), .over(nil))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: 40, y: 78)), .over(0))
+    }
+
     /// A picture's span is 0.840 of its cell's width and 1.47pt at 16, about its cell's middle: 151 wide in Desktop
-    /// 8's 178pt cell, as the film shows a 178 cell's picture 150 wide.
+    /// 8's 178pt cell, as the film shows a 178 cell's picture 150 wide. Above the pictures, where it alone is hovered.
     func testAHoveredPictureIsAsWideAsTheFilmHasIt() {
         let geometry = windowManager
         let left = 1190 - (0.840 * 178.00000000000003 + 1.47) / 2
-        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left, y: 78)), .over(7))
-        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left - 0.01, y: 78)), .over(nil))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left, y: 15)), .over(7))
+        XCTAssertEqual(geometry.hover(on: magnifiedAt16, pointer: CGPoint(x: left - 0.01, y: 15)), .over(nil))
     }
 
-    /// At 15 the hover is on the picture too, 0.839 of its cell's width, across from where the film has it.
-    func testFifteensHoverIsOnThePictureUnderThePointersX() {
+    /// At 15 the hover is on the picture above the row, 0.839 of its cell's width, across from where the film has it,
+    /// and on the button's frame on the row.
+    func testFifteensHoverIsOnThePictureAboveTheRowAndTheFrameOnIt() {
         let fifteen = bar(height: 146, frames: thumbnailsAt15)
+        let pastPicture = thumbnailsAt15[0].maxX - 1
         XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: thumbnailsAt15[14].midX, y: 78)), .over(14))
-        XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: thumbnailsAt15[0].maxX, y: 78)), .over(nil))
+        XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: pastPicture, y: 15)), .over(nil))
+        XCTAssertEqual(windowManager.hover(on: fifteen, pointer: CGPoint(x: pastPicture, y: 78)), .over(0))
     }
 
     /// The hover passes at each picture's edges, from the gap onto it and off it again, left to right.

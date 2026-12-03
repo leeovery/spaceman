@@ -1149,6 +1149,33 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
+    /// At 16, the thumbnails grown as the probe read them, the pointer sweeps the pictures' row across the gap between
+    /// Desktop 7's and 8's pictures, 1087.7 to 1114.5: Desktop 7's label stays out to its frame's edge at 1099, none
+    /// shows in the sliver to Desktop 8's at 1101, and Desktop 8's shows from there, before its picture, as the person
+    /// sees macOS caption them. Above the pictures, at the film's y 15, the gap shows none.
+    func testASweepAcrossAGapAtSixteenChangesTheLabelAtTheFramesEdge() {
+        let trace = harness(desktops: 16)
+        open(trace, onto: [.names(16)], at: 110)
+        trace.movePointer(to: intoTheNames(at: WindowManagerBar.probePointer.x), at: 500)
+        trace.windowManagerShows([.thumbnails(16)], at: 527)
+        trace.wait(until: 1300)
+        let sweep: [(x: CGFloat, y: CGFloat, shown: Set<String>)] = [
+            (1088, 78, ["107"]), (1098.5, 78, ["107"]), (1100, 78, []), (1101.5, 78, ["108"]), (1114, 78, ["108"]),
+            (1101.5, 15, []), (1115, 15, ["108"]),
+        ]
+        for (step, point) in sweep.enumerated() {
+            trace.movePointer(to: CGPoint(x: point.x, y: point.y), at: 1300 + Double(step) * 100)
+        }
+        trace.wait(until: 1300 + Double(sweep.count) * 100)
+
+        let frames = drawnPlaces(trace)
+        for (step, point) in sweep.enumerated() {
+            let last = frames.last { $0.ms < 1300 + Double(step + 1) * 100 }
+            XCTAssertEqual(last.map { Set($0.places.keys) }, point.shown, "x \(point.x), y \(point.y)")
+        }
+        assertTrace(trace)
+    }
+
     /// At 16, entered with Mission Control at rest and the bar not yet learned to magnify: WindowManager reports the
     /// thumbnails magnified under the pointer, whose captions' ride is unfitted, so the grow is hidden whole, for 550ms
     /// from the reading that shows them, every picture in its place by then; then only the hovered picture's label
