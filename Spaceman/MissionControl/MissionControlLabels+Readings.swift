@@ -22,7 +22,6 @@ extension MissionControlLabels {
                         + bar.captions.map { "\($0.spaceID)@\(Int($0.centre.x.rounded()))" }.joined(separator: " ")
                 }.joined(separator: " | "), at: reading.answered)
                 restingLayouts = reading.layouts.map { $0.atRest() }
-                followBarWatch(onto: watchedBar(among: restingLayouts))
                 settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {

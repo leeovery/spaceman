@@ -42,9 +42,6 @@ struct BarSource {
     var makeMagnification: (BarGeometry) -> MagnificationPolicy
     /// How often the reader measures the bars afresh while they rest, for reorders and renames.
     var measureInterval: TimeInterval
-    /// How the host's names row is watched on screen, for the labels to correct the motions they replay by; nil where
-    /// it isn't.
-    var screenWatch: ScreenWatch?
     /// The folders what the tracker keeps of the host's bars, from one run to the next, is filed in.
     var keptFolders: KeptFolders
     /// How the host's labels take the native look, where `nativeLook` is on.
@@ -64,7 +61,7 @@ extension BarSource {
     /// The Dock's, up to macOS 26: every feature on, its Mission Control's start and end announced, its geometry and
     /// motion as measured on 26.7, its bars read through `ax` where it keeps them, their frames taken as they are,
     /// every frame by a `SpacesBarReader`, measured afresh twice a second, and which bars magnify learned, and kept
-    /// across runs in the folders every run used. Its bar isn't watched on screen: its reports follow it.
+    /// across runs in the folders every run used.
     static func dock(through ax: AXClient = AX()) -> BarSource {
         let dock = SpacesBarHost.dock
         return BarSource(
@@ -80,7 +77,6 @@ extension BarSource {
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
-            screenWatch: nil,
             keptFolders: .dock,
             nativeLook: .dock)
     }
@@ -93,11 +89,9 @@ extension BarSource {
     /// `ax` where it keeps them, its buttons' frames turned from centres into rects and its thumbnails at 15 desktops
     /// moved to where the film has them, every frame by a `SpacesBarReader`. Which bars magnify is learned as on the
     /// Dock: AX at 16 reports even widths once the pointer leaves, so no reading alone tells. Its cadence is the
-    /// Dock's, unmeasured on 27; what is kept is filed apart from the Dock's. Nothing watches its names row on screen
-    /// unless `makeWatcher` is given: the owner wants no stream of the screen, so the labels follow the model alone.
+    /// Dock's, unmeasured on 27; what is kept is filed apart from the Dock's.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
-        watchedBy makeWatcher: (() -> BarWatching)? = nil,
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
             WindowManagerGeometry.flagUnmeasured($0, step: $1)
         }
@@ -116,45 +110,19 @@ extension BarSource {
             makeReader: { SpacesBarReader(environment: $0) },
             makeMagnification: { BarMagnification(geometry: $0) },
             measureInterval: 0.5,
-            screenWatch: makeWatcher.map(ScreenWatch.init),
             keptFolders: .windowManager,
             nativeLook: .windowManager)
     }
 }
 
-/// How a host's names row is watched on screen, for the labels to correct their motion model by where it really is.
-struct ScreenWatch {
-    /// Makes the watcher.
-    var makeWatcher: () -> BarWatching
-}
-
 /// How a host's labels take the native look: how its bars are captured and their captions matched, how long they rest
 /// first, and what a caption with no look yet shows.
 struct NativeLookTuning {
-
-    /// How long the bars rest, fully in and unchanged, before they are captured.
-    enum Settle: Equatable {
-        /// For this long.
-        case resting(TimeInterval)
-        /// For this many display frames.
-        case frames(Int)
-
-        /// Whether bars resting for `time`, over `frames` display frames, have rested long enough.
-        func isSettled(restingFor time: TimeInterval, frames: Int) -> Bool {
-            switch self {
-            case .resting(let least): return time >= least
-            case .frames(let least): return frames >= least
-            }
-        }
-    }
-
     /// Captures each job's screen and matches its captions, off the main thread: the live environment's
     /// `captureLooks`.
     var capture: MissionControlLabels.LookCapturing
-    /// How long the bars rest where only the host's Accessibility reports them, and where the watch on the screen also
-    /// streams the row, its sightings showing it still at rest throughout.
-    var settle: Settle
-    var watchedSettle: Settle
+    /// How long the bars rest, fully in and unchanged, before they are captured.
+    var settle: TimeInterval
     /// Whether a caption with no look yet leaves its native caption showing while one may still arrive, for
     /// `CaptionLooks.lookWait` of the bars at rest. Otherwise it is drawn as a box until the session ends, so no label
     /// turns from a box into a look before the eye, and no "Desktop N" shows waiting for a capture.
@@ -164,16 +132,14 @@ struct NativeLookTuning {
     /// Dock reports where its timed animations end as they start, and they run up to about 0.27s (opening, thumbnails
     /// growing under the pointer), so a bar it reports at rest can still be moving.
     static let dock = NativeLookTuning(
-        capture: MissionControlLabels.captureLooks, settle: .resting(0.3), watchedSettle: .resting(0.3),
-        awaitsLooks: true)
-    /// WindowManager's on macOS 27: a plate for each caption on the names row, once the row is at rest. Its
-    /// Accessibility reports only where each motion ends, as it starts: where the watch streams, the watch has the row
-    /// where it really is, and two frames of it at rest do; where nothing watches, 0.35s, past the 298-329ms the
-    /// keyboard's open takes to rest after Accessibility reports it (`macos27-bar.md`). Each name sits on the baseline
-    /// its geometry places the caption by.
+        capture: MissionControlLabels.captureLooks, settle: 0.3, awaitsLooks: true)
+    /// WindowManager's on macOS 27: a plate for each caption on the names row, once the row has rested 0.35s. Its
+    /// Accessibility reports only where each motion ends, as it starts, and 0.35s is past the 298-329ms the keyboard's
+    /// open takes to rest after Accessibility reports it (`macos27-bar.md`). Each name sits on the baseline its
+    /// geometry places the caption by.
     static let windowManager = NativeLookTuning(
         capture: MissionControlLabels.capturePlates(baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline),
-        settle: .resting(0.35), watchedSettle: .frames(2), awaitsLooks: false)
+        settle: 0.35, awaitsLooks: false)
 }
 
 extension SpacesBarHost {

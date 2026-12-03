@@ -62,14 +62,10 @@ the release command. Release only when the person asks you to.
 
 On macOS 27 WindowManager draws the Spaces Bar. Its accessibility tree reports where the bar ends up, never where it is
 mid-motion, so the labels move by a model measured from film: the fingers' progress through a swipe, then springs.
-Where Screen Recording is granted, a stream of the top of the screen reads where the names row really is and keeps the
-model to it.
 
-- **The tracker:** `Spaceman/MissionControl/MissionControlLabels*.swift`, for readings, placement, drawing and the
-  screen watch.
+- **The tracker:** `Spaceman/MissionControl/MissionControlLabels*.swift`, for readings, placement and drawing.
 - **The motion:** `WindowManagerMotion.swift` and `BarMotion.swift` hold the measured springs and timings, and
   `MissionControlSwipeTracker.swift` the swipes.
-- **The screen watch:** `BarWatcher.swift`, `NamesRowFinder.swift` and `ScreenCorrection.swift`.
 - **What's measured,** with the numbers the model uses: `tools/measure/notes/macos27-bar.md`. The plan and its
   decisions: `tools/measure/notes/port-plan.md`.
 

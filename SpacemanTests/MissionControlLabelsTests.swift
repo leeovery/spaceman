@@ -865,27 +865,15 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(try heights(), [0, 0, 1])
     }
 
-    /// Asked to, the windows are redrawn every frame though nothing in them moves: the corner layer changes shade each
-    /// frame. Not asked, with nothing running, it is left as it was.
-    func testTheWindowsAreNudgedEveryFrameOnlyWhenAsked() throws {
+    /// With nothing running, the windows are left as they were: the corner layer keeps its shade.
+    func testTheWindowsAreLeftAsTheyWereWithNothingRunning() throws {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
         overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
         let corner = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.last)
-        func shade() -> CGFloat? { corner.backgroundColor?.alpha }
-        let still = shade()
+        let still = corner.backgroundColor?.alpha
         overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
-        XCTAssertEqual(shade(), still, "nothing running, not asked")
-
-        overlay.nudgesEveryFrame = true
-        var shades: [CGFloat?] = []
-        for _ in 0..<3 {
-            overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
-            shades.append(shade())
-        }
-        XCTAssertNotEqual(shades[0], still)
-        XCTAssertNotEqual(shades[1], shades[0])
-        XCTAssertNotEqual(shades[2], shades[1])
+        XCTAssertEqual(corner.backgroundColor?.alpha, still)
     }
 
     /// Moved up by a retraction, as the fingers hold or move the bar, the labels are lifted by exactly the retraction

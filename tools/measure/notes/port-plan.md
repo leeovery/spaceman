@@ -214,6 +214,8 @@ references (add files one PR at a time).
     judged against the model's place now held, then replayed; and the keyboard close and the flick with the screen 8ms
     and a whole refresh behind the model, and the keyboard close at 120Hz a refresh behind, which, with no frame
     allowed, held and replayed or eased.
+  - Removed 2026-12-03 at the owner's decision: he wants no stream of the screen, which had macOS show its recording
+    indicator at every open and added load, and the labels look as good or better on the motion model alone.
 - B2d (done 2026-12-01) slow swipes, from lee-clip-1400's `motion.log` (`macos27-bar.md` section 7):
   - a swipe begun with Mission Control open leaves the bar (`SwipeState.leavingBar`) from the fingers down until it is
     seen to close it, so AX's no bar about 60ms in and its 1508 start no close while a slow close's way is unknown;

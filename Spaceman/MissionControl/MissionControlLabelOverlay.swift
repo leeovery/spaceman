@@ -87,7 +87,6 @@ final class MissionControlLabelOverlay: LabelDrawing {
     static let stripHeight: CGFloat = 400
 
     private var windows: [OverlayWindow] = []
-    var nudgesEveryFrame = false
     var windowIDs: [CGWindowID] { windows.map { CGWindowID($0.windowNumber) } }
     /// Whether the label windows belong to every desktop: see `showOnEveryDesktop`.
     private var onEveryDesktop = true
@@ -129,11 +128,10 @@ final class MissionControlLabelOverlay: LabelDrawing {
         for screen in screens {
             window(for: screen).show(
                 labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide,
-                redrawing: redrawing, nudging: nudgesEveryFrame)
+                redrawing: redrawing)
         }
         for window in emptied {
-            window.show(
-                [], style: style, retraction: retraction, slide: nil, redrawing: redrawing, nudging: nudgesEveryFrame)
+            window.show([], style: style, retraction: retraction, slide: nil, redrawing: redrawing)
         }
         CATransaction.commit()
         // Send the labels' new places to the screen now, not whenever the run loop next idles.
@@ -443,7 +441,7 @@ private final class OverlayWindow: NSWindow {
 
     func show(
         _ labels: [MissionControlLabel], style: LabelLayer.Style, retraction: CGFloat, slide: TimedSlide?,
-        redrawing: Bool = false, nudging: Bool = false
+        redrawing: Bool = false
     ) {
         while layers.count < labels.count {
             let layer = LabelLayer()
@@ -483,7 +481,7 @@ private final class OverlayWindow: NSWindow {
         if repaint { root.backgroundColor = backing }
         lift(travel: labels.first?.travel ?? 0, retraction: retraction, slide: slide)
         glide(labels.first?.shift)
-        if nudging || runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) {
+        if runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) {
             nudge()
         }
     }

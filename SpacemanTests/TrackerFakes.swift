@@ -102,8 +102,6 @@ final class FakeSystem {
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
     var lacksScreenRecording = false
-    /// Whether Screen Recording is granted, which the watch on the bar needs whatever the style.
-    var screenRecordingGranted = true
     let main = FakeQueue()
     let background = FakeQueue()
 
@@ -224,7 +222,6 @@ final class FakeSystem {
                 return self.takesWindowServerEvents
             },
             lacksScreenRecording: { [unowned self] in self.lacksScreenRecording },
-            screenRecordingGranted: { [unowned self] in self.screenRecordingGranted },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
             stopRecorder: { [unowned self] in self.recorderStops += 1 },
@@ -271,12 +268,12 @@ extension SpacesBarHost {
 
     /// The host's bar source as the fakes make it: read through Accessibility that answers nothing, its geometry tuned
     /// by `defaults`, the standard ones unless given, which only its answers read, and failing the test that asks one
-    /// not yet measured. No bar is watched on screen: a test that wants it hands in a watcher.
+    /// not yet measured.
     func fakeSource(tunedBy defaults: UserDefaults = .standard) -> BarSource {
         switch self {
         case .dock: return .dock(through: SilentAccessibility())
         case .windowManager:
-            return .windowManager(tunedBy: defaults, through: SilentAccessibility(), watchedBy: nil) {
+            return .windowManager(tunedBy: defaults, through: SilentAccessibility()) {
                 XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
             }
         }
@@ -402,9 +399,6 @@ final class FakeLabelDrawing: LabelDrawing {
     }
 
     private(set) var renders: [Render] = []
-    /// Whether each render had the windows redrawn every frame.
-    private(set) var nudgedRenders: [Bool] = []
-    var nudgesEveryFrame = false
     var windowIDs: [CGWindowID] = [7001, 7002]
     private(set) var prepared: [[CGRect]] = []
     private(set) var hides = 0
@@ -420,7 +414,6 @@ final class FakeLabelDrawing: LabelDrawing {
         _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
     ) {
         renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
-        nudgedRenders.append(nudgesEveryFrame)
         if !labels.isEmpty || !held.isEmpty { isShowing = true }
         showsLabels = !labels.isEmpty
     }
