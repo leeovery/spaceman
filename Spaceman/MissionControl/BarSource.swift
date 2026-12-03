@@ -93,11 +93,11 @@ extension BarSource {
     /// `ax` where it keeps them, its buttons' frames turned from centres into rects and its thumbnails at 15 desktops
     /// moved to where the film has them, every frame by a `SpacesBarReader`. Which bars magnify is learned as on the
     /// Dock: AX at 16 reports even widths once the pointer leaves, so no reading alone tells. Its cadence is the
-    /// Dock's, unmeasured on 27; what is kept is filed apart from the Dock's. Its names row is watched on screen by
-    /// what `makeWatcher` makes, where it makes one, as its Accessibility reports only where each motion ends.
+    /// Dock's, unmeasured on 27; what is kept is filed apart from the Dock's. Nothing watches its names row on screen
+    /// unless `makeWatcher` is given: the owner wants no stream of the screen, so the labels follow the model alone.
     static func windowManager(
         tunedBy defaults: UserDefaults, through ax: AXClient = AX(),
-        watchedBy makeWatcher: (() -> BarWatching)? = { BarWatcher() },
+        watchedBy makeWatcher: (() -> BarWatching)? = nil,
         reportingUnmeasured report: @escaping @Sendable (_ answer: String, _ step: String) -> Void = {
             WindowManagerGeometry.flagUnmeasured($0, step: $1)
         }
