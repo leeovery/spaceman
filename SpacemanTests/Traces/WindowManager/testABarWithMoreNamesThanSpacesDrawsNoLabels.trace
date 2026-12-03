@@ -7,33 +7,33 @@
   window manager answers in 1ms
 0.0167 frame: request, hide
 0.0333 frame: window manager measures, 15 thumbnails but 14 spaces, request
-  render r0.8372, slide 1.0000>0.0000 at 0.0017 [0.010+0.385 spring w24.00], no labels
-0.0500 frame: request, render r0.6917, same slide, no labels
+  render r0.9012, slide 1.0000>0.0000 at 0.0017 [0.018+0.385 spring w24.00], no labels
+0.0500 frame: request, render r0.7622, same slide, no labels
 0.0530 poll
-0.0667 frame: request, render r0.5512, same slide, no labels
-0.0833 frame: request, render r0.4281, same slide, no labels
-0.1000 frame: request, render r0.3263, same slide, no labels
+0.0667 frame: request, render r0.6169, same slide, no labels
+0.0833 frame: request, render r0.4846, same slide, no labels
+0.1000 frame: request, render r0.3725, same slide, no labels
 0.1030 poll
-0.1167 frame: request, render r0.2451, same slide, no labels
-0.1333 frame: request, render r0.1819, same slide, no labels
-0.1500 frame: request, render r0.1338, same slide, no labels
+0.1167 frame: request, render r0.2816, same slide, no labels
+0.1333 frame: request, render r0.2102, same slide, no labels
+0.1500 frame: request, render r0.1552, same slide, no labels
 0.1530 poll
-0.1667 frame: request, render r0.0976, same slide, no labels
-0.1833 frame: request, render r0.0708, same slide, no labels
-0.2000 frame: request, render r0.0510, same slide, no labels
+0.1667 frame: request, render r0.1137, same slide, no labels
+0.1833 frame: request, render r0.0826, same slide, no labels
+0.2000 frame: request, render r0.0597, same slide, no labels
 0.2030 poll
-0.2167 frame: request, render r0.0366, same slide, no labels
-0.2333 frame: request, render r0.0261, same slide, no labels
-0.2500 frame: request, render r0.0186, same slide, no labels
+0.2167 frame: request, render r0.0429, same slide, no labels
+0.2333 frame: request, render r0.0307, same slide, no labels
+0.2500 frame: request, render r0.0219, same slide, no labels
 0.2530 poll
-0.2667 frame: request, render r0.0132, same slide, no labels
-0.2833 frame: request, render r0.0093, same slide, no labels
+0.2667 frame: request, render r0.0155, same slide, no labels
+0.2833 frame: request, render r0.0110, same slide, no labels
 0.3000 window manager shows no bar
-0.3000 frame: request, render r0.0066, same slide, no labels
+0.3000 frame: request, render r0.0078, same slide, no labels
 0.3030 poll
 0.3167 frame: window manager measures no bar, request
-  render r0.0523, slide 0.0066>1.0000 at 0.2843 [0.019+0.261 c0.251,0.010,0.238,1.025], no labels
-0.3333 frame: window manager measures no bar, request, render r0.1530, same slide, no labels
-0.3500 frame: window manager measures no bar, request, render r0.2960, same slide, no labels
+  render r0.0534, slide 0.0078>1.0000 at 0.2843 [0.019+0.261 c0.251,0.010,0.238,1.025], no labels
+0.3333 frame: window manager measures no bar, request, render r0.1540, same slide, no labels
+0.3500 frame: window manager measures no bar, request, render r0.2968, same slide, no labels
 0.3530 poll
-0.3667 frame: window manager measures no bar, request, render r0.4446, same slide, no labels
+0.3667 frame: window manager measures no bar, request, render r0.4452, same slide, no labels

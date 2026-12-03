@@ -16,11 +16,13 @@ import Foundation
 enum WindowManagerMotion {
 
     /// Opening, from the window server's event: the bar drops from 44pt above the screen's top on a critically damped
-    /// spring, ω 24/s, released 10ms after 1508, fitted on 23 opens, from `open -a` and Ctrl+Up alike (section 8),
-    /// rms 2.0pt. The bar first shows 31-62ms after the event and rests 298-329ms after it. A close turned back, by
-    /// the keyboard during a close or a swipe's finish, unfilmed, is taken to be this spring from where the close has
-    /// the bar, once WindowManager reports the bar back in, timed from its event where one came after the close's own.
-    static let open = MotionTiming.spring(omega: 24, delay: 0.010)
+    /// spring, ω 24/s, fitted on 23 opens, from `open -a` and Ctrl+Up alike (section 8), rms 2.0pt. The bar first
+    /// shows 31-62ms after the event and rests 298-329ms after it. Released 18ms after 1508, not the fit's 10, as the
+    /// plates have 4.5pt to spare below the band and 7.5 above the captions: the labels ran ahead of the row in its
+    /// first frames, a square below the band in 21 of the films' 360, and now in 2, rms 2.02pt. A close turned back,
+    /// by the keyboard during a close or a swipe's finish, unfilmed, is taken to be this spring from where the close
+    /// has the bar, once WindowManager reports the bar back in, timed from its event where one came after the close's.
+    static let open = MotionTiming.spring(omega: 24, delay: 0.018)
     /// The names row closing, from WindowManager reporting the bar gone, or from its event where that came between the
     /// reading that had the bar and the one without: five closes, Escape and a click, pooled, travel 44pt, rms 1.35pt
     /// (section 4). 1508 is that report on the window server's clock, within 2ms of it.
@@ -77,22 +79,28 @@ enum WindowManagerMotion {
         makeRoom: .follow(dragFollowed), zoom: .follow(clickFollowed), dropSettle: .follow(dragFollowed))
 
     /// The trackpad's swipes (section 7). Fingers down, the names row's offset from rest is the progress times its
-    /// 44pt travel, shown 44ms after the event opening and 60ms after it closing (the captions' fits). Once they lift,
-    /// it finishes the way it was going on a critically damped spring from where it shows then: opening, ω 24.25/s
-    /// from the lift, rms 2.71pt over the three films' 17 opens, whose fast ones run stiff or not by no measure of
-    /// their speed; closing, `closeFinish`. Those times count from when film27's tap got each event; Spaceman times the
-    /// fingers by the event's own timestamp, 6-8ms sooner, so `eventLead` more on the lags and on the release.
+    /// 44pt travel, shown 65ms after the event opening and 60ms after it closing (the captions' fits). Once they lift,
+    /// it finishes the way it was going on a critically damped spring from where it shows then: `openFinish` and
+    /// `closeFinish`. Those times count from when film27's tap got each event; Spaceman times the fingers by the
+    /// event's own timestamp, 6-8ms sooner, so `eventLead` more on the lags and on the release.
     /// A close let go slower than 0.5 bar heights a second springs back open: in lee-clip-1400's motion.log the 10
     /// closes let go at 0-0.44/s stayed open and 5 of 6 at 0.57-2.35/s closed, as all 15 filmed at 1.03-4.27/s did.
     /// Its spring back is unfilmed, so taken to be the open's finish. One let go past halfway is taken to close however
     /// slowly, and a slow open to finish, both unfilmed.
     static let swipe = SwipeMotion(
-        opening: SwipeMotion.Way(lag: 0.044 + eventLead, finish: openFinish),
+        opening: SwipeMotion.Way(lag: 0.065 + eventLead, finish: openFinish),
         closing: SwipeMotion.Way(
             lag: 0.060 + eventLead, finish: closeFinish,
             springBack: SwipeSpringBack(speed: 0.5, reach: 0.5, timing: openFinish.spring)))
-    /// An opening swipe's finish, and a closing one's spring back.
-    static let openFinish = SwipeFinish(omega: 24.25, delay: eventLead)
+    /// An opening swipe's finish, and a closing one's spring back: ω 25/s from the lift, fast opens running stiff or
+    /// not by no measure of their speed. It and the opening's lag are fitted to the six watch films' 41 swipe opens and
+    /// the owner's 61 in 2026-12-03's two logs (section 7). In the row's first 200ms on the screen it is 65ms behind
+    /// the fingers, not the 44 once fitted, which had the labels about 1pt ahead of it. As after a close's lift,
+    /// WindowManager holds the row for 1-3 refreshes, then jumps, and no hold can be replayed; the longer lag starts
+    /// the finish from further up. Against a 44ms lag and ω 24.25/s, frames with a square below the band fall from 62
+    /// to 30 of the films' 1022 and 13 to 11 of the logs' 781, the worst from 16.3 to 14.6pt and 19.4 to 18.4; rms from
+    /// 2.52 to 2.42pt and 1.90 to 1.84; frames with a caption's ink below the plate rise from 13 to 27, and stay at 5.
+    static let openFinish = SwipeFinish(omega: 25, delay: eventLead)
     /// A closing swipe's finish, fitted to the owner's 41 tracked swipe closes on the screen watch (2026-12-03's two
     /// logs) and the six watch films' 22 together (section 7). WindowManager holds the row for 1-3 refreshes from about
     /// 10ms after the lift, then jumps ahead of a spring released at the lift, by up to 19pt after a flick. No hold can

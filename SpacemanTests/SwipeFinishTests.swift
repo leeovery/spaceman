@@ -89,29 +89,11 @@ final class SwipeFinishTests: XCTestCase {
     }
 }
 
-/// The motion model replayed against WindowManager's names row, frame by frame. A plate covers its caption while the
-/// labels trail the row by no more than the band's edge lies below the plate's bottom, past which the plate shows over
-/// the desktop, a square of band; and lead it by no more than the plate's bottom lies below the native ink's, past
-/// which the ink shows below the plate. Rows are in points up from rest, times in ms.
+/// The swipes' model replayed against WindowManager's names row (`PlateReplay`).
 final class SwipeReplayTests: XCTestCase {
 
-    /// The band's edge and the bottom of the captions' ink, below the bar's top, at rest (`native-look-27.md`).
-    private static let bandEdge: CGFloat = 40.5
-    private static let inkBottom: CGFloat = 28.48
-    /// The names row's travel, from rest to off the screen.
-    private static let travel: CGFloat = 44
-
-    private typealias Frame = (ms: Double, row: CGFloat)
-    private typealias Report = (ms: Double, at: CGFloat)
-
-    /// The frames of `rows` whose plates show a square or native ink, the labels at `model`.
-    private func uncovered(_ rows: [Frame], model: [CGFloat]) -> [Double] {
-        let trailing = Self.bandEdge - NamesRowPlates.plateBottom
-        let leading = NamesRowPlates.plateBottom - Self.inkBottom
-        return zip(rows, model).filter { frame, labels in
-            frame.row - labels > trailing || labels - frame.row > leading
-        }.map(\.0.ms)
-    }
+    private typealias Frame = PlateReplay.Frame
+    private typealias Report = PlateReplay.Report
 
     // MARK: Finishes, as the owner's screen watch sighted them
 
@@ -119,17 +101,10 @@ final class SwipeReplayTests: XCTestCase {
     /// labels drew it before the lift, at each frame's time less the lag, ending where they lifted, `fingers` (points);
     /// let go at `speed` bar heights a second.
     private func finished(fingers: [Report], speed: Double, at rows: [Frame]) throws -> [CGFloat] {
-        let way = WindowManagerMotion.swipe.closing
-        let finish = try XCTUnwrap(way.finish)
-        let lifted = try XCTUnwrap(fingers.last)
-        var trail = SwipeTrail()
-        for report in fingers {
-            trail.note(.swiping(retraction: report.at / Self.travel), of: 1, startingAt: 0, at: report.ms / 1000)
-        }
-        let release = SwipeRelease(
-            time: 0, began: 0, retraction: lifted.at / Self.travel, direction: 1, velocity: speed)
-        let slide = finish.slide(after: release, lag: way.lag) { trail.retraction(at: $0, of: 1) }
-        return rows.map { slide.retraction(at: $0.ms / 1000) * Self.travel }
+        let slide = try PlateReplay.finish(
+            of: WindowManagerMotion.swipe.closing, startingAt: 0,
+            trail: fingers.map { ($0.ms / 1000, $0.at / PlateReplay.travel) }, velocity: speed)
+        return rows.map { slide.retraction(at: $0.ms / 1000) * PlateReplay.travel }
     }
 
     /// A slow close, let go at 0.62 bar heights a second 11.4pt up (439351.50): WindowManager catches up 9pt in a
@@ -137,7 +112,7 @@ final class SwipeReplayTests: XCTestCase {
     func testASlowSwipeClosesFinishKeepsThePlatesOverTheRow() throws {
         let fingers: [Report] = [(-124.0, 0.0), (-107.3, 0.0), (-104.0, 0.0), (-90.6, 3.7), (-57.3, 7.8), (0, 11.44)]
         let rows: [Frame] = [(26.4, 8.24), (43.0, 17.41), (59.7, 22.17), (93.0, 31.95), (109.7, 35.12)]
-        XCTAssertEqual(uncovered(rows, model: try finished(fingers: fingers, speed: 0.62, at: rows)), [])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: try finished(fingers: fingers, speed: 0.62, at: rows)), [])
     }
 
     /// A typical close, let go at 1.37 bar heights a second 14.9pt up (439248.57): WindowManager holds the row a
@@ -147,7 +122,7 @@ final class SwipeReplayTests: XCTestCase {
             (-124.5, 7.63), (-107.8, 7.96), (-91.1, 8.44), (-74.5, 10.12), (-57.8, 11.46), (0, 14.87),
         ]
         let rows: [Frame] = [(25.9, 11.76), (42.5, 19.86), (75.9, 29.54), (92.5, 32.99), (109.2, 35.97)]
-        XCTAssertEqual(uncovered(rows, model: try finished(fingers: fingers, speed: 1.37, at: rows)), [])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: try finished(fingers: fingers, speed: 1.37, at: rows)), [])
     }
 
     /// A quick close, let go at 2.53 bar heights a second 15.1pt up (439341.78): WindowManager shows it 18.4pt up 45ms
@@ -157,7 +132,7 @@ final class SwipeReplayTests: XCTestCase {
             (-122.2, 4.66), (-105.6, 4.99), (-88.9, 5.75), (-72.2, 7.05), (-55.6, 8.86), (0, 15.09),
         ]
         let rows: [Frame] = [(44.8, 18.41), (61.4, 24.53), (78.1, 29.0), (94.8, 32.99), (111.4, 35.97)]
-        XCTAssertEqual(uncovered(rows, model: try finished(fingers: fingers, speed: 2.53, at: rows)), [])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: try finished(fingers: fingers, speed: 2.53, at: rows)), [])
     }
 
     /// A flick, let go at 7.43 bar heights a second 13.9pt up, 50ms after the fingers went down (439343.15).
@@ -169,7 +144,7 @@ final class SwipeReplayTests: XCTestCase {
         let fingers: [Report] = [(-57.6, 0.31), (-18.2, 0.31), (0, 13.86)]
         let rows: [Frame] = [(26.1, 5.79), (42.7, 28.61), (59.4, 34.9)]
         let model = try finished(fingers: fingers, speed: 7.43, at: rows)
-        XCTAssertEqual(uncovered(rows, model: model), [42.7, 59.4])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: model), [42.7, 59.4])
         for (frame, labels) in zip(rows, model) {
             XCTAssertLessThan(frame.row - labels, 12, "at +\(frame.ms)ms")
         }
@@ -177,22 +152,9 @@ final class SwipeReplayTests: XCTestCase {
 
     // MARK: Starts, as the films caught them
 
-    /// Where the fingers have the labels at `rows`' times, as the app follows them: each of the fingers' events,
-    /// `fingers` (ms on the films' clock, film27's tap getting it, and the bar's retraction), noted as it comes,
-    /// timed by its own timestamp, `eventLead` sooner; each frame drawn the closing lag behind them.
+    /// Where the fingers have the labels at `rows`' times, as the app follows a close from rest.
     private func followed(fingers: [Report], at rows: [Frame]) -> [CGFloat] {
-        let lag = WindowManagerMotion.swipe.closing.lag
-        var trail = SwipeTrail(), noted = 0, latest: CGFloat = 0
-        return rows.map { frame in
-            while noted < fingers.count, fingers[noted].ms <= frame.ms {
-                let report = fingers[noted]
-                trail.note(.swiping(retraction: report.at), of: 1, startingAt: 0,
-                           at: report.ms / 1000 - WindowManagerMotion.eventLead)
-                latest = report.at
-                noted += 1
-            }
-            return (trail.retraction(at: frame.ms / 1000 - lag, of: 1) ?? latest) * Self.travel
-        }
+        PlateReplay.followed(fingers: fingers, on: WindowManagerMotion.swipe.closing, startingAt: 0, at: rows)
     }
 
     /// swipe1's swipe 4, a slow close from rest, its fingers down 600ms: the labels stay over the row in all 32
@@ -215,7 +177,7 @@ final class SwipeReplayTests: XCTestCase {
             (529.1, 9.16), (545.7, 9.44), (562.4, 9.87), (579.1, 10.5),
         ]
         let model = followed(fingers: fingers, at: rows)
-        XCTAssertEqual(uncovered(rows, model: model), [])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: model), [])
         for (frame, labels) in zip(rows, model) {
             XCTAssertEqual(labels, frame.row, accuracy: 1, "at +\(frame.ms)ms")
         }
@@ -226,6 +188,6 @@ final class SwipeReplayTests: XCTestCase {
     func testAFastSwipeClosesStartTrailsTheRowInOneFrameAlone() {
         let fingers: [Report] = [(17.6, 0.0874), (36.9, 0.1453), (50.8, 0.2184), (69.4, 0.2993), (84.8, 0.3497)]
         let rows: [Frame] = [(27.5, 0.02), (44.1, 1.46), (60.8, 1.46), (77.5, 5.53)]
-        XCTAssertEqual(uncovered(rows, model: followed(fingers: fingers, at: rows)), [77.5])
+        XCTAssertEqual(PlateReplay.uncovered(rows, model: followed(fingers: fingers, at: rows)), [77.5])
     }
 }

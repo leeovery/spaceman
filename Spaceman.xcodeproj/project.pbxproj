@@ -112,6 +112,8 @@
 		070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */; };
 		d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */; };
 		0365fb9c528bd698306297ac /* SwipeFinishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */; };
+		b7fb312e3b5ce1e8639a0d41 /* OpenReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */; };
+		064dc5f5de94487a339b7aa7 /* PlateReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = a46171470558509739b42332 /* PlateReplay.swift */; };
 		b74654016ad424f4aa14ccd0 /* MotionHiddenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = f97781f9d45e08325893b658 /* MotionHiddenTests.swift */; };
 		4BB5FE1288B311658E3182E2 /* HidesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AF9243BACAA8B607497B6DE /* HidesTests.swift */; };
 		FB00CCE7A74338BED974EEEB /* NamesRowPlatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0D4BAAA2FE03FB2055419AC /* NamesRowPlatesTests.swift */; };
@@ -198,6 +200,8 @@
 		3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarGeometryTests.swift; path = SpacemanTests/BarGeometryTests.swift; sourceTree = "<group>"; };
 		68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarMotionTests.swift; path = SpacemanTests/BarMotionTests.swift; sourceTree = "<group>"; };
 		c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SwipeFinishTests.swift; path = SpacemanTests/SwipeFinishTests.swift; sourceTree = "<group>"; };
+		c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenReplayTests.swift; path = SpacemanTests/OpenReplayTests.swift; sourceTree = "<group>"; };
+		a46171470558509739b42332 /* PlateReplay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlateReplay.swift; path = SpacemanTests/PlateReplay.swift; sourceTree = "<group>"; };
 		f97781f9d45e08325893b658 /* MotionHiddenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MotionHiddenTests.swift; path = SpacemanTests/MotionHiddenTests.swift; sourceTree = "<group>"; };
 		4AF9243BACAA8B607497B6DE /* HidesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HidesTests.swift; path = SpacemanTests/HidesTests.swift; sourceTree = "<group>"; };
 		C0D4BAAA2FE03FB2055419AC /* NamesRowPlatesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NamesRowPlatesTests.swift; path = SpacemanTests/NamesRowPlatesTests.swift; sourceTree = "<group>"; };
@@ -383,6 +387,8 @@
 				3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */,
 				68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */,
 				c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */,
+				c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */,
+				a46171470558509739b42332 /* PlateReplay.swift */,
 				f97781f9d45e08325893b658 /* MotionHiddenTests.swift */,
 				4AF9243BACAA8B607497B6DE /* HidesTests.swift */,
 				C0D4BAAA2FE03FB2055419AC /* NamesRowPlatesTests.swift */,
@@ -772,6 +778,8 @@
 				070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */,
 				d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */,
 				0365fb9c528bd698306297ac /* SwipeFinishTests.swift in Sources */,
+				b7fb312e3b5ce1e8639a0d41 /* OpenReplayTests.swift in Sources */,
+				064dc5f5de94487a339b7aa7 /* PlateReplay.swift in Sources */,
 				b74654016ad424f4aa14ccd0 /* MotionHiddenTests.swift in Sources */,
 				4BB5FE1288B311658E3182E2 /* HidesTests.swift in Sources */,
 				FB00CCE7A74338BED974EEEB /* NamesRowPlatesTests.swift in Sources */,
