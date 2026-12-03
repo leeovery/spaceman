@@ -124,9 +124,12 @@ final class SpacesBarHostTests: XCTestCase {
         XCTAssertEqual(tree.asked, 0)
     }
 
-    func testTheNativeLookIsAllowedUpToMacOS26AsBefore() {
+    /// The native look on every version: on 26 under thumbnails as on the names, from 27 on the names row alone.
+    func testTheNativeLookIsAllowedOnEveryVersionUnderThumbnailsUpToMacOS26() {
+        XCTAssertTrue(TrackerEnvironment.live.allowsNativeLook)
         XCTAssertEqual(
-            TrackerEnvironment.live.allowsNativeLook, ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
+            TrackerEnvironment.live.allowsThumbnailLooks,
+            ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
     }
 }
 

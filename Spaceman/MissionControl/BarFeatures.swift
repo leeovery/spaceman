@@ -34,12 +34,17 @@ struct BarFeatures: OptionSet {
     /// opens, reverses, desktops added and removed and drags, and, with per-frame tracking and events that announce
     /// every open, the 1s safety-net poll in place of the 50ms one.
     static let windowServerEvents = BarFeatures(rawValue: 1 << 2)
-    /// Labels drawn to match the native captions, from captures of the bar at rest. Carries, for now, magnifying bars'
-    /// caption strips, and reading what the screens show behind their bars while Mission Control is closed, which
-    /// nothing else needs. Needs Screen Recording.
+    /// Labels drawn to match the native captions, from captures of the bar at rest, on the bars the host's look
+    /// covers: every bar with `thumbnailLooks` on, the names row alone without it. Carries, for now, reading what the
+    /// screens show behind their bars while Mission Control is closed, which nothing else needs. Needs Screen
+    /// Recording.
     static let nativeLook = BarFeatures(rawValue: 1 << 3)
+    /// The native look under thumbnails too, and on magnifying bars from their caption strips. Needs `nativeLook`.
+    static let thumbnailLooks = BarFeatures(rawValue: 1 << 5)
 
-    static let all: BarFeatures = [.perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook]
+    static let all: BarFeatures = [
+        .perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook, .thumbnailLooks,
+    ]
 
     /// Whether the swipe tracker's event tap is wanted: for swipes, clicks or both.
     var listensToTheTrackpad: Bool {

@@ -25,7 +25,7 @@ extension MissionControlLabels {
         guard labelStyle == .nativeLook, !isCapturingStrip,
               let steadySince = CaptionStrips.steadySince(stillSince: stillSince, resizedAt: thumbnailsResizedAt)
         else { return }
-        for bar in measured where magnification.magnifies(bar) {
+        for bar in measured where magnification.magnifies(bar) && environment.looksNative(bar) {
             guard environment.source.geometry.retraction(bar: bar.frame, screen: bar.screen) <= Self.restSlack,
                   let place = shownLabels(on: bar, at: now).hovered, bar.buttons.indices.contains(place),
                   let key = captionStrips.key(for: bar),

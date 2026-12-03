@@ -82,6 +82,8 @@ struct CaptionLooks {
     /// This session's captions no look can arrive for, by `Keys.exact`: a capture with the bar at one height
     /// says nothing of its captions at another.
     private var spent: Set<String> = []
+    /// This session's captions drawn as boxes for want of a look, by `Keys.exact`, where the host never awaits one.
+    private var boxed: Set<String> = []
     /// How long the bars have rested this session, and since when they have been resting, if they are.
     private var restTime: TimeInterval = 0
     private var restingAt: TimeInterval?
@@ -103,12 +105,24 @@ struct CaptionLooks {
             name: "\(screen)|\(caption.name)|\(height)")
     }
 
+    /// The look `caption` wears on `bar`, if one fits it there.
     func look(for caption: Caption, on bar: BarLayout) -> Found? {
         let keys = Self.keys(bar: bar, caption: caption)
-        if let look = exact[keys.exact] { return (look, true) }
+        if let look = exact[keys.exact], look.fits(caption) { return (look, true) }
         // Moved to another thumbnail, as when a desktop comes, goes or is dragged: until a capture
         // of it there, the look it had elsewhere.
-        return byName[keys.name].map { ($0, false) }
+        return byName[keys.name].flatMap { $0.fits(caption) ? ($0, false) : nil }
+    }
+
+    /// The look `caption` wears on `bar` for a host that never waits for one: the one held, unless this session has
+    /// drawn the caption without one, which keeps it a box until the session ends.
+    mutating func lookHeldThroughout(for caption: Caption, on bar: BarLayout) -> Found? {
+        let key = Self.keys(bar: bar, caption: caption).exact
+        guard !boxed.contains(key), let found = look(for: caption, on: bar) else {
+            boxed.insert(key)
+            return nil
+        }
+        return found
     }
 
     /// A caption's text colour and the bar's colour, each nil where none was measured.
@@ -149,6 +163,7 @@ struct CaptionLooks {
     mutating func beginSession() {
         session += 1
         spent = []
+        boxed = []
         restTime = 0
         restingAt = nil
         lookless = [:]

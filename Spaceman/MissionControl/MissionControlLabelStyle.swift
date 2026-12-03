@@ -25,9 +25,9 @@ enum MissionControlLabelStyle: String, CaseIterable {
     /// native look leaves an unnamed space its native caption, which already looks right.
     var labelsUnnamed: Bool { self == .spaceColors }
 
-    /// The style picked in Preferences.
+    /// The style picked in Preferences: the spaces' colours until another is.
     static func chosen(in defaults: UserDefaults = .standard) -> MissionControlLabelStyle {
-        defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? .nativeLook
+        defaults.string(forKey: defaultsKey).flatMap(Self.init(rawValue:)) ?? .spaceColors
     }
 
     /// The style `chosen`, as Screen Recording grants it: the native look only once it is granted, which macOS only
@@ -61,12 +61,12 @@ enum MissionControlLabelStyle: String, CaseIterable {
             screenRecordingGranted: screenRecordingGranted)
     }
 
-    /// Starts the style from the hidden default it replaced, once: colours if the native look was
-    /// turned off, otherwise native. The defaults it replaced are dropped.
+    /// Starts the style from the hidden default it replaced, once: native if the native look was
+    /// turned on, otherwise colours. The defaults it replaced are dropped.
     static func migrate(_ defaults: UserDefaults = .standard) {
         guard defaults.object(forKey: defaultsKey) == nil else { return }
-        let wasOff = defaults.object(forKey: legacyNativeLookKey) as? Bool == false
-        defaults.set((wasOff ? spaceColors : nativeLook).rawValue, forKey: defaultsKey)
+        let wasOn = defaults.object(forKey: legacyNativeLookKey) as? Bool == true
+        defaults.set((wasOn ? nativeLook : spaceColors).rawValue, forKey: defaultsKey)
         defaults.removeObject(forKey: legacyNativeLookKey)
         defaults.removeObject(forKey: legacyColoredKey)
     }

@@ -174,9 +174,10 @@ final class MissionControlLabels {
     // Native look: labels drawn to match the captions they cover, from a capture of the bar at rest.
     /// Looks by caption, kept across sessions so a label slides in matched from its first frame.
     var captionLooks = CaptionLooks()
-    /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
+    /// The bars as last seen at rest, since when, and over how many frames, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
+    var restingFrames = 0
     /// The bars this session last captured, and whether a capture is under way.
     var capturedSignature: String?
     var isCapturing = false
@@ -328,10 +329,12 @@ final class MissionControlLabels {
     enum Kept: CaseIterable {
         case strips, magnification, looks
 
-        /// The feature that uses it: the native look's strips and looks; which bars magnify, learned while tracking.
+        /// The features that use it: the native look's strips, on magnifying bars, and its looks; which bars magnify,
+        /// learned while tracking.
         var feature: BarFeatures {
             switch self {
-            case .strips, .looks: return .nativeLook
+            case .strips: return [.nativeLook, .thumbnailLooks]
+            case .looks: return .nativeLook
             case .magnification: return .perFrameTracking
             }
         }

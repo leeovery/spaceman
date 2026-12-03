@@ -24,6 +24,7 @@ extension MissionControlLabels {
     func beginLookSession(screens: [ScreenInfo]) {
         labelStyle = environment.labelStyle()
         restingSignature = nil
+        restingFrames = 0
         capturedSignature = nil
         captureAttempts = [:]
         // A capture from the last session may still be running: it is ignored when it lands.
@@ -41,11 +42,6 @@ extension MissionControlLabels {
         let dropped = captionLooks.dropLooks(capturedOver: backgrounds)
         if dropped > 0 { Self.log.log("Dropped looks captured over another background on \(dropped) screens") }
     }
-
-    /// How long the bars must rest, fully in and unchanged, before they are captured. The Dock reports
-    /// where its timed animations end as they start, and they run up to about 0.27s (opening,
-    /// thumbnails growing under the pointer), so a bar it reports at rest can still be moving.
-    private static let captureSettle: TimeInterval = 0.3
 
     typealias FoundLook = CaptionLooks.Found
 
@@ -65,9 +61,10 @@ extension MissionControlLabels {
         if isCapturing, movedAt == nil { movedAt = environment.now() }
     }
 
-    /// Once the bars have rested, fully in and unchanged, for a moment, captures them to match the
-    /// native captions: each session, and again when they change, as when hovering expands the
-    /// thumbnails. Magnifying bars are left out: their labels are drawn from their caption strips.
+    /// Once the bars have rested, fully in and unchanged, as long as the host's native look asks, and the screen, where
+    /// it is watched, shows its row at rest, captures them to match the native captions: each session, and again when
+    /// they change, as when hovering expands the thumbnails. Magnifying bars are left out: their labels are drawn from
+    /// their caption strips. So are bars whose labels don't take the native look.
     func captureIfSettled(_ measured: [BarLayout], now: TimeInterval) {
         guard labelStyle == .nativeLook else { return }
         // Captions measured mid-slide sit off their resting places: wait for a measurement at rest.
@@ -75,17 +72,21 @@ extension MissionControlLabels {
             noteMotion()
             return
         }
-        let bars = Self.barsCapturedByCaption(measured, magnification: magnification)
+        let bars = Self.barsCapturedByCaption(measured, magnification: magnification).filter(environment.looksNative)
         let signature = Self.signature(of: bars)
         guard signature == restingSignature else {
             noteMotion()
             restingSignature = signature
             restingSince = now
+            restingFrames = 1
             return
         }
+        restingFrames += 1
         let attempts = captureAttempts[signature, default: 0]
+        let settle = environment.source.nativeLook.settle
         guard !isCapturing, signature != capturedSignature, attempts < CaptionLooks.attemptLimit,
-              now - restingSince >= Self.captureSettle, bars.contains(where: { !$0.captions.isEmpty })
+              settle.isSettled(restingFor: now - restingSince, frames: restingFrames), screenShowsTheRowAtRest(),
+              bars.contains(where: { !$0.captions.isEmpty })
         else { return }
         capturedSignature = signature
         captureAttempts[signature] = attempts + 1
@@ -113,18 +114,41 @@ extension MissionControlLabels {
     typealias LookJob = (displayID: CGDirectDisplayID, screen: CGRect, captions: [CaptionToMatch])
     /// What a capture reports of a screen, by `CaptionLooks.Keys.screen`, for the debug recording.
     typealias LookReport = (screen: String, report: CaptureReport)
+    /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over the
+    /// backgrounds given, to the completion on the main thread.
+    typealias LookCapturing = (
+        [LookJob], [String: String], @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
+    ) -> Void
+    /// Captures one job's screen and matches its captions: nil where the capture failed.
+    typealias ScreenCapturing = @Sendable (CGDirectDisplayID, CGRect, [CaptionToMatch]) async
+        -> MissionControlCaptionLook.Captured?
 
-    /// Captures each of `jobs`' screens off the main thread and matches its captions, then hands what was found,
-    /// over `backgrounds`, to `done` on the main thread.
+    /// Captures each of `jobs`' screens off the main thread and finds each caption's look in it, as the Dock's are
+    /// found, then hands what was found, over `backgrounds`, to `done` on the main thread.
     static func captureLooks(
         _ jobs: [LookJob], backgrounds: [String: String],
+        then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
+    ) {
+        capture(jobs, backgrounds: backgrounds, by: MissionControlCaptionLook.capture, then: done)
+    }
+
+    /// Captures each of `jobs`' screens off the main thread and makes each caption's plate on its names row, as
+    /// WindowManager's are made, then hands what was made, over `backgrounds`, to `done` on the main thread.
+    static func capturePlates(
+        _ jobs: [LookJob], backgrounds: [String: String],
+        then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
+    ) {
+        capture(jobs, backgrounds: backgrounds, by: NamesRowPlates.capture, then: done)
+    }
+
+    private static func capture(
+        _ jobs: [LookJob], backgrounds: [String: String], by screenCapture: @escaping ScreenCapturing,
         then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
     ) {
         Task.detached(priority: .userInitiated) {
             var captured: [MissionControlCaptionLook.Captured?] = []
             for job in jobs {
-                captured.append(await MissionControlCaptionLook.capture(
-                    displayID: job.displayID, screen: job.screen, captions: job.captions))
+                captured.append(await screenCapture(job.displayID, job.screen, job.captions))
             }
             let (result, reports) = MissionControlLabels.lookResult(
                 of: jobs, captured: captured, backgrounds: backgrounds)
@@ -202,6 +226,7 @@ extension MissionControlLabels {
         guard outcome != .kept else { return }
         capturedSignature = nil
         restingSince = environment.now()
+        restingFrames = 1
         if environment.isDebuggingLooks() {
             let why = outcome == .moved ? "the bars moved while it ran" : "a screen failed or a caption moved"
             let next = capture.attempt < CaptionLooks.attemptLimit ? "capturing again after another rest"

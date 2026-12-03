@@ -129,6 +129,13 @@ struct ScreenCorrection {
         return max(read + model.place - then, 0)
     }
 
+    /// Whether the screen shows the row still at rest, `now`: its latest sighting fresh, and it and the one before at
+    /// rest.
+    func showsRowStillAtRest(now: TimeInterval) -> Bool {
+        guard let latest, now - latest.shown <= Self.freshFor else { return false }
+        return isStillAtRest
+    }
+
     /// Whether the latest sighting shows the row still at rest.
     private var isStillAtRest: Bool {
         guard let read = latest?.retraction, let readBefore else { return false }

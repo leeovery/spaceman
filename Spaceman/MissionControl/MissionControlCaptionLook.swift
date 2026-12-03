@@ -44,9 +44,22 @@ struct NativeCaptionLook {
     /// The caption's text colour and the bar's colour beside the caption, as measured.
     var textColor: CGColor?
     var barColor: CGColor?
+    /// For a look made of the bar behind it, as a plate is: where across its caption was captured, for it to cover no
+    /// caption elsewhere, over another stretch of the bar; and how far, in levels, a fresh capture's pixels must part
+    /// from it to replace it. Nil for a look that goes wherever its caption does, and gives way to each capture.
+    var capturedX: CGFloat?
+    var refreshLevels: Double?
+
+    /// How far, in points, a caption may sit from where its look was captured and still wear it.
+    static let placeSlack: CGFloat = 1
 
     func variant(current isCurrent: Bool) -> Variant? {
         isCurrent ? (current ?? plain) : (plain ?? current)
+    }
+
+    /// Whether `caption` may wear this look where it is now.
+    func fits(_ caption: Caption) -> Bool {
+        capturedX.map { abs($0 - caption.centre.x) <= Self.placeSlack } ?? true
     }
 
     /// How far apart, in points, two captures may place a caption and still agree.
@@ -63,13 +76,23 @@ struct NativeCaptionLook {
 
     /// Which look to use for a caption after a capture, given the look in use and an earlier capture
     /// waiting for a second to agree with it. A capture that moves a caption is used only once
-    /// another agrees, so one caught as the bar moved never moves the labels. `use` is nil to keep
-    /// the look in use.
+    /// another agrees, so one caught as the bar moved never moves the labels; one that agrees replaces the look in use
+    /// unless that outlasts it. `use` is nil to keep the look in use and capture again.
     static func settle(captured: NativeCaptionLook, held: NativeCaptionLook?, waiting: NativeCaptionLook?)
         -> (use: NativeCaptionLook?, waiting: NativeCaptionLook?) {
-        guard let held, !held.agrees(with: captured) else { return (captured, nil) }
+        guard let held else { return (captured, nil) }
+        if held.agrees(with: captured) { return (held.outlasts(captured) ? held : captured, nil) }
         if let waiting, waiting.agrees(with: captured) { return (captured, nil) }
         return (nil, captured)
+    }
+
+    /// Whether this look stays in use over `captured`, which agrees with it: only one with `refreshLevels`, whose
+    /// plain pixels `captured`'s part from by no more.
+    func outlasts(_ captured: NativeCaptionLook) -> Bool {
+        guard let refreshLevels, let mine = plain?.image, let theirs = captured.plain?.image,
+              let apart = PlatePixels.levelsApart(mine, theirs)
+        else { return false }
+        return apart <= refreshLevels
     }
 }
 
@@ -276,7 +299,7 @@ enum MissionControlCaptionLook {
 
     /// A screenshot of `sourceRect` of `screen`, its top-left pixel at `origin` (AX coordinates) with `scale` pixels
     /// to the point, and when it was asked for and came back (system uptime).
-    private struct Shot {
+    struct Shot {
         let image: CGImage
         let origin: CGPoint
         let scale: CGFloat
@@ -285,7 +308,7 @@ enum MissionControlCaptionLook {
     }
 
     /// Captures `sourceRect` of `screen`, leaving out Spaceman's own windows. Nil when the capture fails.
-    private static func shoot(displayID: CGDirectDisplayID, screen: CGRect, sourceRect: CGRect) async -> Shot? {
+    static func shoot(displayID: CGDirectDisplayID, screen: CGRect, sourceRect: CGRect) async -> Shot? {
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
@@ -781,7 +804,7 @@ enum MissionControlCaptionLook {
                       boxBottom: boxBottom, origin: origin, scale: scale)
     }
 
-    private static func context(_ width: Int, _ height: Int, _ space: CGColorSpace) -> CGContext? {
+    static func context(_ width: Int, _ height: Int, _ space: CGColorSpace) -> CGContext? {
         CGContext(
             data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -916,7 +939,7 @@ enum MissionControlCaptionLook {
     }
 
     /// Spaceman's caches folder, made if need be.
-    private static func debugFolder() -> URL? {
+    static func debugFolder() -> URL? {
         guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
         else { return nil }
         let folder = caches.appendingPathComponent(Constants.AppInfo.bundleId, isDirectory: true)
@@ -924,7 +947,7 @@ enum MissionControlCaptionLook {
         return folder
     }
 
-    private static func write(_ image: CGImage, to url: URL) {
+    static func write(_ image: CGImage, to url: URL) {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil)
         else { return }
         CGImageDestinationAddImage(destination, image, nil)
@@ -935,7 +958,7 @@ enum MissionControlCaptionLook {
 // MARK: - Pixels
 
 /// A capture's pixels as 8-bit RGB, in the capture's own colour space, read from the top-left.
-private struct Pixels {
+struct Pixels {
     let width: Int
     let height: Int
     let colorSpace: CGColorSpace

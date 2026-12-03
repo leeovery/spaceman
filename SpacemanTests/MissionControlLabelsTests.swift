@@ -3458,6 +3458,8 @@ final class MissionControlLabelsTests: XCTestCase {
         let data = try XCTUnwrap(CaptionLookStore.encode(written))
         let read = try XCTUnwrap(CaptionLookStore.decode(data))
         XCTAssertTrue(read.holdsSame(as: try XCTUnwrap(CaptionLookStore.decode(data))))
+        XCTAssertEqual(read.entries.map(\.look.capturedX), [600, 600])
+        XCTAssertEqual(read.entries.map(\.look.refreshLevels), [3, 3])
     }
 
     /// A screen's looks hold the same as others exactly when their files would, each field the file holds, and its
@@ -3488,9 +3490,17 @@ final class MissionControlLabelsTests: XCTestCase {
         return Set(leaves(try XCTUnwrap(stored), prefix: ""))
     }
 
+    /// The names row's looks as a screen's file holds them, each made of the bar behind it, as WindowManager's plates
+    /// are, so the file holds every field a look has.
     private func namesRowScreenLooks(over background: String = "hills", top: CGFloat = 7.5) throws
         -> CaptionLooks.ScreenLooks {
-        try XCTUnwrap(try namesRowLooks(over: background, top: top).screenLooks(primaryKey))
+        let looks = try XCTUnwrap(try namesRowLooks(over: background, top: top).screenLooks(primaryKey))
+        return CaptionLooks.ScreenLooks(background: looks.background, entries: looks.entries.map { entry in
+            var look = entry.look
+            look.capturedX = 600
+            look.refreshLevels = 3
+            return CaptionLooks.ScreenLooks.Entry(exact: entry.exact, name: entry.name, look: look)
+        })
     }
 
     /// `written` captured again as it is, and changed in each field its file holds but its version, by the field's
@@ -3506,12 +3516,15 @@ final class MissionControlLabelsTests: XCTestCase {
                     baseline: baseline ?? base.baseline)
         }
         func look(plain: Variant? = nil, current: Variant? = nil, wasCurrent: Bool? = nil, summary: String? = nil,
-                  textColor: CGColor? = nil, barColor: CGColor? = nil) -> NativeCaptionLook {
+                  textColor: CGColor? = nil, barColor: CGColor? = nil, capturedX: CGFloat? = nil,
+                  refreshLevels: Double? = nil) -> NativeCaptionLook {
             var made = NativeCaptionLook(
                 plain: plain ?? first.look.plain, current: current ?? first.look.current,
                 wasCurrent: wasCurrent ?? first.look.wasCurrent, summary: summary ?? first.look.summary)
             made.textColor = textColor ?? first.look.textColor
             made.barColor = barColor ?? first.look.barColor
+            made.capturedX = capturedX ?? first.look.capturedX
+            made.refreshLevels = refreshLevels ?? first.look.refreshLevels
             return made
         }
         func changed(exact: String? = nil, name: String? = nil, look: NativeCaptionLook? = nil)
@@ -3532,6 +3545,8 @@ final class MissionControlLabelsTests: XCTestCase {
             "looks.summary": changed(look: look(summary: "measured otherwise")),
             "looks.textColor": changed(look: look(textColor: cgColor((120, 120, 130)))),
             "looks.barColor": changed(look: look(barColor: cgColor((40, 10, 10)))),
+            "looks.capturedX": changed(look: look(capturedX: 692)),
+            "looks.refreshLevels": changed(look: look(refreshLevels: 4)),
             "looks.plain.frame": changed(look: look(plain: variant(plain, frame: moved))),
             "looks.plain.top": changed(look: look(plain: variant(plain, top: plain.top + 1))),
             "looks.plain.baseline": changed(look: look(plain: variant(plain, baseline: plain.baseline + 1))),

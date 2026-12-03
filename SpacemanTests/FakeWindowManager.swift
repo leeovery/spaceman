@@ -142,6 +142,29 @@ struct WindowManagerBar: CustomStringConvertible {
         (0..<count).map { "Desktop \($0 + 1)" }
     }
 
+    /// The bar's layout as WindowManager's reader measures it with WindowManager showing it alone, macOS listing
+    /// `spaces` on its display, its captions matched with the names `storedNames` as a session labelling unnamed
+    /// spaces or not matches them, its geometry tuned by `defaults`.
+    func layout(
+        spaces: [String], labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], tunedBy defaults: UserDefaults
+    ) throws -> BarLayout {
+        let accessibility = FakeWindowManagerAccessibility()
+        accessibility.shown.bars = [self]
+        let source = BarSource.windowManager(tunedBy: defaults, through: accessibility, watchedBy: nil) {
+            XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
+        }
+        var follower = BarFollower(
+            source: source,
+            matcher: CaptionMatcher(geometry: source.geometry, labelHeight: FakeText.labelHeight,
+                                    spaceOrder: { _ in spaces }, storedNames: { storedNames }))
+        let subject = ReadingQueue.Subject(
+            pid: FakeWindowManagerAccessibility.pid, screens: [screen], labelsUnnamed: labelsUnnamed)
+        let read = follower.read(
+            session: 1, subject: subject, remeasure: false, force: false,
+            follows: BarMagnification(geometry: source.geometry).follows, at: 0)
+        return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
+    }
+
     var description: String {
         let place = screen.displayID == FakeSystem.screen.displayID ? "" : " on display \(screen.displayID)"
         let extrapolated = measured == nil ? ", extrapolated" : ""

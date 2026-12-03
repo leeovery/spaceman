@@ -297,4 +297,23 @@ final class ScreenCorrectionTests: XCTestCase {
         XCTAssertEqual(run(0, model: 1, screen: 0, closing: false, slide: slide), .model)
         assertLeashed(run(1, model: 1, screen: 0, closing: false, slide: slide), to: 0.5)
     }
+
+    // MARK: - The row at rest, for the native look's capture
+
+    /// The screen shows the row still at rest once two sightings in a row have it there, the latest fresh: not after
+    /// one, nor with the row moving, nor once the stream has stalled.
+    func testTheScreenShowsTheRowStillAtRestOnceTwoFreshSightingsHaveIt() {
+        let sight = { (points: CGFloat, index: Int) in
+            self.correction.note(BarSighting(offset: -points, shown: self.time(index), delivered: self.time(index)))
+        }
+        sight(0, 0)
+        XCTAssertFalse(correction.showsRowStillAtRest(now: time(0)))
+        sight(0, 1)
+        XCTAssertTrue(correction.showsRowStillAtRest(now: time(1)))
+        XCTAssertFalse(correction.showsRowStillAtRest(now: time(1) + ScreenCorrection.freshFor + 0.001))
+        sight(2, 2)
+        XCTAssertFalse(correction.showsRowStillAtRest(now: time(2)))
+        sight(2, 3)
+        XCTAssertFalse(correction.showsRowStillAtRest(now: time(3)), "still, but off rest")
+    }
 }
