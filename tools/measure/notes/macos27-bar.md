@@ -44,7 +44,9 @@ The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "
 - **After the fingers lift, the bar finishes on a spring.** Critically damped, ω ≈ 23/s, released at rest from
   wherever the bar is at the lift, with no delay. It settles about 290ms after the lift, whatever the distance left
   or the finger's speed. All 7 swipes finished the way they were going; none snapped back. A close let go slower
-  than about 0.5 |p|/s springs back (section 7, lee-clip-1400's log).
+  than about 0.5 |p|/s springs back (section 7, lee-clip-1400's log). A close's finish holds a refresh or three,
+  then catches up ahead of that spring, furthest after a flick: the app's is fitted to the owner's logs and the films
+  together (section 7, the model alone against the row).
 - **The keyboard open is the same spring** (section 8), from 44pt above rest, released about 10ms after 1508. The
   bar first shows 31–62ms after 1508, already at −35, and rests 298–329ms after it. The close from the names row
   fits the same spring as well as section 4's curve.
@@ -914,6 +916,55 @@ the labels down to 17.3pt, then let them pop back to 23pt once the stream read n
   reads it (b3-watch1 frames 1103–1106, −10.9 to −11.4, the band's edge still at rest). The layout has thumbnails
   from that frame and the labels hide behind the grow, so nothing is corrected: thumbs1's 4 grows read −11 to −12
   and leashed nothing.
+
+### The model alone against the row, for the native look's plates (2026-12-03)
+
+With the screen watch gone the labels follow the model alone, and the native look's plates show its misses: a plate
+trailing the row shows its bottom past the band's edge, a square of band over the desktop; one leading it shows the
+native ink below it. A replay rebuilds the model's place in every frame and sets it against the row's place in the
+same frame: the owner's two `motion.log`s of 2026-12-03 (the watch's sightings, readable to about 37pt up, its
+−15.3 misreads dropped) and every swipe close on the six watch films (swipe1, b2-watch1/2, b3-watch1/2/3). On the
+logs the fingers' trail is rebuilt from the frames drawn off the leash, each the trail 67ms before; on the films it
+is the events. 47 logged swipe closes, 12 keyboard closes, 38 filmed swipe closes, and 823 logged frames of opens.
+
+- **Fingers down, the lag fits.** On the logs' tracked closes the row against the trail is least off at a lag of
+  65ms (mean +0.03pt, p95 1.3), the app's 67. The close's start needs no other rule: where WindowManager moves first
+  it is a short swipe whose row jumps a few points in a refresh, as at a finish.
+- **The keyboard close's start varies by ±30ms.** Fitted one at a time from their `close` lines, the 10 logged start
+  −12 to +46ms from section 4's delay (median +22, the model's 19), and two more hold at rest 150–190ms first. The
+  events and readings around them are alike either way, so nothing tells the app which.
+- **Untracked closes, 6 of 47 logged and 13 of 38 filmed:** WindowManager holds the row at rest while the fingers
+  move, then jumps 15–37pt 110–160ms after the lift. Nothing at the start tells them apart (AX's `bar closed`,
+  1508's timing). They are most of the frames left showing ink below a plate.
+- **The finish holds, then catches up.** WindowManager holds the row 1–3 refreshes from about 10ms after the lift,
+  then jumps 8–23pt in one and lands ahead of a spring from the lift; the tail stays 1.5–3pt ahead. Fitted alone,
+  the logged finishes' ω runs 23–30 below 3 |p|/s (median 26.5, released 7ms after the lift), and the flicks want
+  30–59. After a flick WindowManager shows 0.36–0.5 of the fingers' way at the lift, where the trail, 60ms behind,
+  is still at rest.
+- **What the app does:** the close's finish runs ω 26/s released 15ms after the lift by the events' times, 3/s
+  stiffer for each |p|/s past 3 up to 40, from no less than 0.4 of the fingers' way. A held finish can't be
+  replayed: its length and start vary a refresh either way. Against ω 24 from the lift:
+
+  | finishes | rms | worst trail | worst lead |
+  |---|---|---|---|
+  | logs, 201 frames | 4.56 → 4.10 | 19.1 → 14.5 | 20.0 → 20.0 |
+  | films, 161 frames | 2.84 → 2.69 | 4.8 → 3.9 | 11.5 → 10.9 |
+
+  The flick at 439343.15 (7.43 |p|/s) still trails WindowManager's 23pt jump by 11.7 and 9.3 in the two frames
+  after it, from 19.1 and 19.0.
+- **The plate's bottom: 36.** Frames showing a square or ink, over every frame replayed (1816 of closes, 823 of
+  opens), with the new finish; 38 with the old finish for comparison:
+
+  | plate bottom | squares | ink | both |
+  |---|---|---|---|
+  | 34 | 27 | 235 | 262 |
+  | 35 | 35 | 208 | 243 |
+  | 36 | 45 | 194 | 239 |
+  | 38 | 140 | 162 | 302 |
+  | 38, old finish | 134 | 164 | 298 |
+
+  Opens alone favour a low bottom (6 squares at 34, 53 at 38); closes a high one. 36 leaves 4.5pt for the labels to
+  trail and 7.5 to lead, and covers the pill at rest with 3.5 to spare.
 
 ## 8. The open without a swipe
 

@@ -268,8 +268,8 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// swipe1's swipe 4, closing from the names row: WindowManager has the bar gone 27ms in and announces it 36ms in;
     /// the labels follow the fingers 60ms behind, 67ms by the events' own times, and once they lift, 603ms in, 0.43 of
-    /// the way, finish off the screen on the spring, ω 24/s, released 7ms on. The window server's event 13ms after
-    /// the lift is the close's: it opens nothing.
+    /// the way, at 0.72 bar heights a second, finish off the screen on the spring, ω 26/s, released 15ms on. The window
+    /// server's event 13ms after the lift is the close's: it opens nothing.
     func testASwipeCloseFollowsTheFingers60msBehindAndFinishesOffTheScreen() {
         let trace = harness(desktops: 16)
         open(trace, onto: [.names(16)], at: 10)
