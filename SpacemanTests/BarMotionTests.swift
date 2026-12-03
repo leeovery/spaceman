@@ -46,13 +46,14 @@ final class BarMotionTests: XCTestCase {
     }
 
     /// WindowManager replays its open and its names row's close as filmed: the open on a critically damped spring, ω
-    /// 24/s, released 10ms after 1508; the close on the five closes' pooled curve; a close turned back on the open's
-    /// spring; the thumbnails' slide back to the middle at 15 as section 5 has it, 35ms after Accessibility reports
-    /// them centred, over 631ms. Its desktops added and removed are hidden, on a stated guess, and its grow's start;
-    /// the thumbnails' close and every click and drag are followed, with why.
+    /// 24/s, released 18ms after 1508, late enough to keep the plates over the row's first frames; the close on the
+    /// five closes' pooled curve; a close turned back on the open's spring; the thumbnails' slide back to the middle at
+    /// 15 as section 5 has it, 35ms after Accessibility reports them centred, over 631ms. Its desktops added and
+    /// removed are hidden, on a stated guess, and its grow's start; the thumbnails' close and every click and drag are
+    /// followed, with why.
     func testWindowManagerReplaysItsOpenNamesCloseReverseAndShiftHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
-        XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.010)))
+        XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.018)))
         XCTAssertEqual(motion.close, .replay(timing(0.019, 0.261, 0.251, 0.010, 0.238, 1.025)))
         XCTAssertEqual(motion.reverse, motion.open)
         XCTAssertEqual(motion.shift, .replay(timing(0.035, 0.631, 0.358, 0.967, 0.159, 0.994)))
@@ -96,16 +97,16 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(BarSource.dock().swipe, SwipeMotion(opening: still, closing: still))
     }
 
-    /// WindowManager shows a swipe 44ms behind the fingers opening and 60ms closing, and finishes it on a critically
-    /// damped spring (section 7): opening, ω 24.25/s released at the lift, however fast the fingers lift. Closing, as
+    /// WindowManager shows a swipe 65ms behind the fingers opening and 60ms closing, and finishes it on a critically
+    /// damped spring (section 7): opening, ω 25/s released at the lift, however fast the fingers lift. Closing, as
     /// the owner's logged closes and the watch films fit it: ω 26/s released 8ms after the lift, 3/s stiffer for each
     /// bar height a second past 3 up to 40, from no less than 0.4 of the fingers' way. Those count from film27's tap
     /// getting each event, which the event's own timestamp, Spaceman's clock, leads by 7ms: so 7ms more on each.
     func testWindowManagerShowsASwipeBehindTheFingersAndFinishesItOnASpring() throws {
         let swipe = SpacesBarHost.windowManager.fakeSource().swipe
         XCTAssertEqual(WindowManagerMotion.eventLead, 0.007)
-        XCTAssertEqual(swipe.opening.lag, 0.051, accuracy: 1e-12)
-        XCTAssertEqual(swipe.opening.finish, SwipeFinish(omega: 24.25, delay: 0.007))
+        XCTAssertEqual(swipe.opening.lag, 0.072, accuracy: 1e-12)
+        XCTAssertEqual(swipe.opening.finish, SwipeFinish(omega: 25, delay: 0.007))
         XCTAssertEqual(swipe.closing.lag, 0.067, accuracy: 1e-12)
         let closing = try XCTUnwrap(swipe.closing.finish)
         XCTAssertEqual(closing.delay, 0.015, accuracy: 1e-12)
@@ -120,7 +121,7 @@ final class BarMotionTests: XCTestCase {
     func testWindowManagerSpringsBackACloseLetGoSlowerThanHalfABarASecond() {
         let swipe = SpacesBarHost.windowManager.fakeSource().swipe
         XCTAssertEqual(swipe.closing.springBack,
-                       SwipeSpringBack(speed: 0.5, reach: 0.5, timing: .spring(omega: 24.25, delay: 0.007)))
+                       SwipeSpringBack(speed: 0.5, reach: 0.5, timing: .spring(omega: 25, delay: 0.007)))
         XCTAssertNil(swipe.opening.springBack)
     }
 

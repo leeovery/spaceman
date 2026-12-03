@@ -84,7 +84,7 @@ final class WindowManagerTraceTests: XCTestCase {
     // MARK: Opening and closing
 
     /// Opened by the window server's event, as `open -a` and Ctrl+Up open it: tracking begins at it and the labels
-    /// slide in with the names row on its spring, from 44pt above, released 10ms after the event; the reader's first
+    /// slide in with the names row on its spring, from 44pt above, released 18ms after the event; the reader's first
     /// bar, 4ms after it, gives them their places.
     func testAnOpenTheWindowServerAnnouncesSlidesTheLabelsInOnTheNamesSpring() {
         let trace = harness(desktops: 15)
@@ -240,10 +240,10 @@ final class WindowManagerTraceTests: XCTestCase {
     }
 
     /// swipe1's swipe 3, opening: WindowManager reports the names row 27ms in and announces it 36ms in, and the
-    /// fingers lift 303ms in, a third of the way. Once WindowManager has the bar the labels follow the fingers 44ms
-    /// behind, as the row does on screen, 51ms by the events' own times; once they lift, slowly, they finish on the
-    /// spring, ω 24.25/s, released 7ms on, from where the row shows then, to rest.
-    func testASwipeOpenFollowsTheFingers44msBehindAndFinishesOnTheSpring() {
+    /// fingers lift 303ms in, a third of the way. Once WindowManager has the bar the labels follow the fingers 65ms
+    /// behind, as the row does on screen, 72ms by the events' own times; once they lift, slowly, they finish on the
+    /// spring, ω 25/s, released 7ms on, from where the row shows then, to rest.
+    func testASwipeOpenFollowsTheFingers65msBehindAndFinishesOnTheSpring() {
         let trace = harness(desktops: 16)
         swipe(trace, opening: true, at: 100, lift: 303, progress: 0.337, meanwhile: [
             (127, { trace.windowManagerShows([.names(16)], at: 127) }),
@@ -255,7 +255,7 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// b2-watch1's swipe 9, an open let go fast: WindowManager reports the names row 27ms in and announces it 33ms in,
     /// and the fingers lift 85ms in, 0.32 of the way, at 3.8 bar heights a second. The finish runs on the same spring
-    /// as a slow open's, ω 24.25/s, from where the row shows as it is released, 7ms after the lift.
+    /// as a slow open's, ω 25/s, from where the row shows as it is released, 7ms after the lift.
     func testAFastSwipeOpenFinishesOnTheSameSpringAsASlowOne() {
         let trace = harness(desktops: 16)
         swipe(trace, opening: true, at: 100, lift: 85, progress: 0.321, meanwhile: [

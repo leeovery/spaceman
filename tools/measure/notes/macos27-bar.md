@@ -966,6 +966,53 @@ is the events. 47 logged swipe closes, 12 keyboard closes, 38 filmed swipe close
   Opens alone favour a low bottom (6 squares at 34, 53 at 38); closes a high one. 36 leaves 4.5pt for the labels to
   trail and 7.5 to lead, and covers the pill at rest with 3.5 to spare.
 
+### Opens against the row, for the native look's plates (2026-12-03)
+
+The same replay on opens, the model rebuilt for each frame from its own inputs: the keyboard open's spring from 1508
+(AX's first open bar less 4ms where a film logs no 1508, as probe has it for `open -a`) on the 23 opens of section 8,
+360 frames; and the swipe opens from a closed bar, the fingers' trail then the finish, on the six watch films' 41
+(1022 frames, the events' times less `eventLead`) and the owner's 61 logged (781 frames, the trail rebuilt from the
+frames drawn before the lift, each the trail 51ms before). A film's frame with no row yet, the bar above the screen's
+reach, counts as the row at 38.5pt up: the labels below that are a square at least that deep. The logs' 63 keyboard
+`open`s are all stray events, none of them Mission Control.
+
+- **The keyboard open's labels ran ahead in its first frames.** Released 10ms after 1508, the spring had them 5–8pt
+  below the row as it first showed: 21 squares, all within 120ms of 1508, 8 with the row 30pt up or more.
+  Section 8's fit times the spring from AX, 4ms after 1508, and the plates spare 4.5pt for a trail against 7.5 for a
+  lead. Released 18ms after 1508, ω still 24/s: 2 squares, worst 5.0pt, no ink, worst lead 7.2; rms 2.04 → 2.02,
+  mean |err| 1.28 either way.
+- **A swipe open's squares all come after the lift.** With the fingers down, none: the labels followed a 44ms lag
+  about 1pt ahead of the row in its first 200ms on the screen (mean +1.2, +1.1, +0.8pt over its first 50, 50–100 and
+  100–200ms on the films; +1.0, +1.0, +1.2 on the logs). A lag of 65ms has them within half a point (+0.1, +0.4,
+  +0.5; +0.1, +0.4, +0.3); past 200ms any lag from 51 to 72ms fits alike (rms 1.60–1.66).
+- **The finish holds, then catches up, as a close's does.** WindowManager holds the row 1–3 refreshes from the lift,
+  then jumps as much as 30pt in one. The labels' spring from the lift ran ahead through the hold: 46 of the films' 62 squares
+  and 7 of the logs' 13 came in frames with the row still 30pt up or more, the rest with it 10–30pt up. The longer lag starts the
+  finish from further up, and ω 25/s, released at the lift, fits the rest of the way.
+- **What the app does:** the opening swipe follows the fingers 65ms behind, `eventLead` more by the events' times, and
+  finishes on ω 25/s released at the lift. At a plate bottom of 36, against the 44ms lag and ω 24.25/s:
+
+  | opens | squares | worst trail | ink | worst lead | rms | mean err |
+  |---|---|---|---|---|---|---|
+  | keyboard, films, 360 frames | 21 → 2 | 8.0 → 5.0 | 0 → 0 | 4.1 → 7.2 | 2.04 → 2.02 | 1.28 → 1.28 |
+  | swipe, films, 1022 frames | 62 → 30 | 16.3 → 14.6 | 13 → 27 | 11.3 → 12.0 | 2.52 → 2.42 | 1.45 → 1.26 |
+  | swipe, logs, 781 frames | 13 → 11 | 19.4 → 18.4 | 5 → 5 | 13.7 → 14.3 | 1.90 → 1.84 | 0.98 → 0.94 |
+
+  The squares left are holds: a frame or two where WindowManager keeps the row in place before its jump. A finish
+  released later halves them again, ω 28/s 25ms after the lift leaving 12 on the films and 4 on the logs, but puts
+  the labels behind the jump: rms on the logs 1.90 → 2.29, worse for the coloured look, which has no plates to hide
+  it. Squares and ink together: 114 frames of opens → 75.
+- **The plate's bottom stays 36.** Frames showing a square or ink, the closes as above and the opens as changed,
+  counted on the frames replayed here:
+
+  | plate bottom | closes | opens | both |
+  |---|---|---|---|
+  | 34 | 21 + 234 | 24 + 62 | 341 |
+  | 35 | 27 + 207 | 31 + 47 | 312 |
+  | 36 | 31 + 193 | 43 + 32 | 299 |
+  | 37 | 48 + 177 | 74 + 20 | 319 |
+  | 38 | 87 + 161 | 110 + 8 | 366 |
+
 ## 8. The open without a swipe
 
 Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16
