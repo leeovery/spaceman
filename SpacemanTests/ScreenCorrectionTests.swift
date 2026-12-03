@@ -5,7 +5,7 @@
 //  The rules that set what the screen shows of the names row against the motion model: the model is kept within
 //  reach of the row, closer above a row still at rest, the row gone past the captions' reach holds the labels up, and a
 //  stalled stream leaves the model alone. Closing, the row is where the latest sighting showed it; opening, where the
-//  model's own move since takes it, where the model can say.
+//  model's own move since takes it, where the model can say. A sighting jumping against the model's way is a misread.
 //
 
 import XCTest
@@ -174,18 +174,22 @@ final class ScreenCorrectionTests: XCTestCase {
 
     /// A frame the finder can't read with the row last read under 18pt up, as the pointer or a pill over the captions
     /// near rest leaves one, or with nothing read yet: the model stands. Over 18pt, it holds the labels up. Opening as
-    /// closing.
+    /// closing, the row read each the motion's own way.
     func testAFrameThatCantBeReadNearRestLeavesTheModel() {
+        let reads: [(points: CGFloat, holdsUp: Bool)] = [(10, false), (17.5, false), (18.5, true)]
         for closing in [true, false] {
             correction = ScreenCorrection(travel: travel)
             let unread = { (index: Int) in self.run(index, model: 12, screen: .some(nil), closing: closing) }
             XCTAssertEqual(run(0, model: 10, screen: .some(nil), closing: closing), .model, "nothing read")
-            run(1, model: 10, screen: 10, closing: closing)
-            XCTAssertEqual(unread(2), .model, "closing \(closing)")
-            run(3, model: 10, screen: 17.5, closing: closing)
-            XCTAssertEqual(unread(4), .model, "closing \(closing)")
-            run(5, model: 10, screen: 18.5, closing: closing)
-            assertLeashed(unread(6), to: 22, "closing \(closing)")
+            for (step, read) in (closing ? reads : reads.reversed()).enumerated() {
+                run(2 * step + 1, model: 10, screen: read.points, closing: closing)
+                let message = "read \(read.points), closing \(closing)"
+                if read.holdsUp {
+                    assertLeashed(unread(2 * step + 2), to: 22, message)
+                } else {
+                    XCTAssertEqual(unread(2 * step + 2), .model, message)
+                }
+            }
         }
         XCTAssertEqual(ScreenCorrection.pastReachFrom, NamesRowFinder.captionsReadTo - ScreenCorrection.closingStep)
     }
@@ -296,6 +300,83 @@ final class ScreenCorrectionTests: XCTestCase {
         let slide = { (time: TimeInterval) -> CGFloat in time > self.time(1) ? 1 : 3 }
         XCTAssertEqual(run(0, model: 1, screen: 0, closing: false, slide: slide), .model)
         assertLeashed(run(1, model: 1, screen: 0, closing: false, slide: slide), to: 0.5)
+    }
+
+    // MARK: Sightings not believed
+
+    /// The owner's slow trackpad close at 437424.35, the row about 22pt up, the model a little above it and rising
+    /// 0.12pt a refresh: the finder misread the row 15.4pt up, then 22pt again, then 15.3pt for six frames before it
+    /// could read nothing. Each misread jumps over 6pt toward rest and stands as unread, the row last believed past
+    /// 18pt up: the labels never drop below the model, 21.6pt up, and never jump.
+    func testASlowClosesMisreadsTowardRestLeaveTheLabelsUp() {
+        let screens: [CGFloat?] = [21.38, 21.47, 21.67, 21.81, 15.39, 22.03, 22.15, 22.22,
+                                   15.36, 15.30, 15.31, 15.32, 15.39, 15.25, nil, nil, nil, nil]
+        let fingers = { (time: TimeInterval) in 21.6 + 0.12 * CGFloat((time - self.time(0)) / self.frame) }
+        for (index, screen) in screens.enumerated() {
+            run(index, model: fingers(time(index)), screen: .some(screen), slide: fingers)
+        }
+
+        XCTAssertGreaterThanOrEqual(drawn.min() ?? 0, 21.6 - 1e-6)
+        let jumps = zip(drawn, drawn.dropFirst()).map { abs($1 - $0) }
+        XCTAssertLessThan(jumps.max() ?? 0, 0.5)
+    }
+
+    /// The owner's fast close at 437059.94, the row going up 6-8pt a refresh, the model 6pt behind it: every sighting
+    /// is believed, the labels held 4pt below each.
+    func testAFastClosesSightingsAreBelieved() {
+        for (index, screen) in [8.95, 15.69, 21.81, 27.94, 35.46].enumerated() {
+            assertLeashed(run(index, model: screen - 6, screen: screen), to: screen - 4, "frame \(index)")
+        }
+    }
+
+    /// The owner's fast open at 437062.00, the row coming in 4-6pt a refresh, the model 6pt ahead of it: jumps toward
+    /// rest go the open's way, and every sighting is believed, the labels held 4pt below each.
+    func testAFastOpensSightingsAreBelieved() {
+        for (index, screen) in [30.75, 24.90, 19.31, 15.02, 10.75].enumerated() {
+            let outcome = run(index, model: screen - 6, screen: screen, closing: false)
+            assertLeashed(outcome, to: screen - 4, "frame \(index)")
+        }
+    }
+
+    /// A close's fingers turning back 6pt a refresh, the row with them, each sighting a refresh old: the row jumps
+    /// toward rest as far as the model moved between the sightings, and is believed, the labels leashed to it.
+    /// Disbelieved, the row last read 24pt up would hold them at 22pt.
+    func testAClosesRowTurningBackWithTheFingersIsBelieved() {
+        let fingers = { (time: TimeInterval) -> CGFloat in
+            let refreshes = CGFloat((time - self.time(0)) / self.frame)
+            return refreshes <= 3 ? 18 + 2 * refreshes : 24 - 6 * (refreshes - 3)
+        }
+        for index in 0..<7 {
+            let model = fingers(time(index)), screen = fingers(time(index) - frame)
+            run(index, model: model, screen: screen, slide: fingers)
+            XCTAssertEqual(drawn[index], min(max(model, screen - 4), screen + 2), accuracy: 1e-6, "frame \(index)")
+        }
+    }
+
+    /// Opening, a sighting more than 4pt back up from the latest believed, the model not moving up, stands as unread:
+    /// the row last believed 20pt up holds the labels at 22pt. One 3pt back up is believed.
+    func testAnOpensSightingJumpingBackUpIsNotBelieved() {
+        for (index, screen) in [30, 25, 20].enumerated() {
+            run(index, model: CGFloat(screen) - 2, screen: CGFloat(screen), closing: false)
+        }
+
+        assertLeashed(run(3, model: 15, screen: 27, closing: false), to: 22, "7pt back up")
+        assertLeashed(run(4, model: 15, screen: 23, closing: false), to: 19, "3pt back up")
+    }
+
+    /// The correction says whether it believed a sighting, and judges by a model of a frame made within 50ms of the
+    /// sighting's showing: later, nothing says which way the row goes, and the sighting is believed.
+    func testOnlyAFreshModelJudgesTheSightings() {
+        let model = ScreenCorrection.Model(place: up(22), closing: true)
+        let sighting = { (points: CGFloat, shown: TimeInterval) in
+            BarSighting(offset: -points, shown: shown, delivered: shown + 0.004)
+        }
+        XCTAssertTrue(correction.note(sighting(22, 100)))
+        _ = correction.correct(model, now: 100.01)
+
+        XCTAssertFalse(correction.note(sighting(15, 100.059)), "made 49ms before")
+        XCTAssertTrue(correction.note(sighting(15, 100.061)), "made 51ms before")
+        XCTAssertTrue(correction.note(BarSighting(offset: nil, shown: 100.07, delivered: 100.074)), "unread")
     }
 
     // MARK: - The row at rest, for the native look's capture

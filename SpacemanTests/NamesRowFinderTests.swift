@@ -109,6 +109,52 @@ final class NamesRowFinderTests: XCTestCase {
         try assertOffset(around.find(in: frame("rest-cursor"), bandGreys: nil), -0.02)
     }
 
+    /// b3-watch3's close at 15 desktops, the row 24pt up, the film's band reading -24.06: the captions' last rows
+    /// show over a menu bar item fading in under the band, in the second and third windows. Taken for one caption's
+    /// ink, they read the row at -16.2; two things, they are no caption, and nothing is read without the band's grey.
+    func testTheCaptionsLastRowsOverAMenuBarItemAreNoCaption() throws {
+        let fifteen = NamesRowFinder(captionXs: [634.5, 1082, 1444, 1922])
+
+        XCTAssertNil(fifteen.find(in: try frame("closing-24-menu-bar"), bandGreys: nil))
+    }
+
+    /// The resting frame moved 22pt up, the captions' last 7 rows left at the top, with a menu bar item fading in
+    /// under each caption, its top rows over half as bright as the captions' ink and its lower rows under: no caption
+    /// is read, and the band's edge reads the row 22pt up, where captions and item read as one put it at -15.4.
+    func testTheRowPastTwentyPointsUpOverMenuBarItemsIsReadByTheBandsEdge() throws {
+        let rest = try frame("rest")
+        var image = Self.moved(rest, up: 22)
+        for middle in spread.captionXs {
+            image = Self.drawing(image, brighterBy: 90, rows: 8...12, around: middle)
+            image = Self.drawing(image, brighterBy: 40, rows: 13...21, around: middle)
+        }
+
+        XCTAssertNil(spread.find(in: image, bandGreys: nil))
+        try assertOffset(spread.find(in: image, bandGreys: restingGreys()), -22)
+    }
+
+    /// `image` moved `points` up, its last row repeated in the rows it leaves.
+    private static func moved(_ image: LumaImage, up points: Int) -> LumaImage {
+        let rows = (0..<image.height).map { min($0 + points, image.height - 1) }
+        let pixels = rows.flatMap { image.pixels[($0 * image.width)..<(($0 + 1) * image.width)] }
+        return LumaImage(width: image.width, height: image.height, pixels: pixels)
+    }
+
+    /// `image` with `rows` `levels` brighter in the 30 columns around `middle`, as a menu bar item's ink.
+    private static func drawing(
+        _ image: LumaImage, brighterBy levels: Int, rows: ClosedRange<Int>, around middle: CGFloat
+    ) -> LumaImage {
+        var pixels = image.pixels
+        let columns = Int(middle) - 15..<Int(middle) + 15
+        for row in rows {
+            for column in columns {
+                let index = row * image.width + column
+                pixels[index] = UInt8(min(Int(pixels[index]) + levels, 255))
+            }
+        }
+        return LumaImage(width: image.width, height: image.height, pixels: pixels)
+    }
+
     /// Captions that show but don't agree on where their ink ends, or too few of them, read as nothing.
     func testOneCaptionAloneIsNotEnough() throws {
         XCTAssertNil(NamesRowFinder(captionXs: [586.5]).find(in: try frame("rest"), bandGreys: nil))
