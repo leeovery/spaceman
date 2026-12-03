@@ -1704,7 +1704,8 @@ extension MissionControlTraceTests {
     }
 
     /// A look capture asked for in one session finishing in the next, after that session's own was asked for: it
-    /// is an earlier session's, and nothing it found is taken; the session's own capture then brings the looks.
+    /// is an earlier session's, shot at rest over what the screen still shows, so its looks are kept and worn; the
+    /// session's own capture then agrees with them.
     func testAnEarlierSessionsLookCaptureFinishingLate() throws {
         let trace = harness(desktops: 15, style: .nativeLook)
         open(trace, desktops: 15, at: 0)

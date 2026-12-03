@@ -255,18 +255,57 @@ final class NamesRowPlatesTests: XCTestCase {
         return (plateLeft + CGFloat(left) / scale)...(plateLeft + CGFloat(right) / scale)
     }
 
-    /// A long name is cut short: its ink stops 12 short of each neighbour's, here left native ("Desktop 12" ends at
-    /// 1669.5, "Desktop 14" starts at 1790.5), and its plate short of the neighbour's ink.
-    func testALongNameIsCutShortTwelveFromItsNeighbours() throws {
+    /// A long name is cut short: its ink stops room for two pills, 23.75, short of each neighbour's, here left native
+    /// ("Desktop 12" ends at 1669.5, "Desktop 14" starts at 1790.5), and its plate where their pills would start.
+    func testALongNameIsCutShortTwoPillsFromItsNeighbours() throws {
         let caption = caption(13, named: "A very long name for a desktop")
         let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain)
 
         let ink = try nameInk(on: plain, middle: caption.centre.x)
-        XCTAssertGreaterThanOrEqual(ink.lowerBound, 1669.5 + 12 - 0.5)
-        XCTAssertLessThanOrEqual(ink.upperBound, 1790.5 - 12 + 0.5)
-        XCTAssertGreaterThan(ink.upperBound - ink.lowerBound, 90)
-        XCTAssertLessThanOrEqual(caption.centre.x + plain.frame.maxX, 1790.5)
-        XCTAssertGreaterThanOrEqual(caption.centre.x + plain.frame.minX, 1669.5)
+        XCTAssertGreaterThanOrEqual(ink.lowerBound, 1669.5 + 23.75 - 0.5)
+        XCTAssertLessThanOrEqual(ink.upperBound, 1790.5 - 23.75 + 0.5)
+        XCTAssertGreaterThan(ink.upperBound - ink.lowerBound, 60)
+        XCTAssertLessThanOrEqual(caption.centre.x + plain.frame.maxX, 1790.5 - NamesRowPlates.pillLeft + 0.5)
+        XCTAssertGreaterThanOrEqual(caption.centre.x + plain.frame.minX, 1669.5 + NamesRowPlates.pillRight - 0.5)
+    }
+
+    /// Beside the current desktop, a plate carries none of its pill: "Desktop 15", named long, stops where Desktop
+    /// 14's pill ends, and its plain plate, nearest the pill, is the band unlifted.
+    func testAPlateBesideTheCurrentDesktopCarriesNoneOfItsPill() throws {
+        let caption = caption(15, named: "A very long name for a desktop")
+        let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain)
+        let plate = try pixels(plain.image), fixture = try pixels(image("captions"))
+        let bandRow = Int((36 - plain.top) * scale)
+
+        for y in Int((10 - plain.top) * scale)..<Int((30 - plain.top) * scale) {
+            for x in 0..<2 {
+                let band = luma(fixturePixel(under: x, bandRow, of: plain, middle: caption.centre.x, in: fixture))
+                XCTAssertEqual(luma(plate.color(x, y)), band, accuracy: 6, "at \(x),\(y)")
+            }
+        }
+    }
+
+    /// Any of a neighbour's pill that reaches a plate is filled in with the band, defensively: a plate cut across
+    /// Desktop 14's pill, right of its ink, carries none of the pill's lift.
+    func testAnyOfANeighboursPillInAPlateIsFilledIn() throws {
+        let row = try XCTUnwrap(NamesRowPlates.CapturedRow(
+            image("captions"), origin: CGPoint(x: captionsLeft, y: 0), scale: scale, along: caption(15, named: "Kit")))
+        let current = try XCTUnwrap(row.inks.first(where: row.sitsInPill))
+        let next = try XCTUnwrap(row.inks.first { $0.left > current.right })
+        let plate = NamesRowPlates.PixelRect(
+            left: current.right + Int(2 * scale), top: Int(NamesRowPlates.plateTop * scale), right: next.left,
+            bottom: Int(NamesRowPlates.plateBottom * scale))
+
+        let filled = try XCTUnwrap(row.filled(next, covering: "Desktop 15", inPill: false, plate: plate))
+
+        // Inside the pill, 2 short of its right edge, 10 to 30 below the bar's top.
+        let pillRight = current.right + Int((NamesRowPlates.pillRight - 2) * scale)
+        for y in Int(10 * scale)..<Int(30 * scale) {
+            for x in plate.left..<pillRight {
+                let value = SIMD3<Double>(filled.values[plate.index(x, y)])
+                XCTAssertEqual(luma(value), row.band[x], accuracy: 6, "at \(x),\(y)")
+            }
+        }
     }
 
     // MARK: - At rest
@@ -311,41 +350,61 @@ final class NamesRowPlatesTests: XCTestCase {
         XCTAssertEqual(NamesRowPlates.nameRoom(row, within: edges), [nil, 10, nil])
     }
 
-    /// Between captions left native, a long name stops 12 short of each one's ink.
-    func testALongNameStopsTwelveShortOfANativeNeighbour() {
+    /// Between captions left native, a long name stops short of each one's ink by room for both their pills, 23.75.
+    func testALongNameStopsTwoPillsShortOfANativeNeighbour() {
         let row = [fit(500), fit(595, name: 90), fit(700)]
-        XCTAssertEqual(NamesRowPlates.nameRoom(row, within: edges)[1], 95 - 35 - 12)
+        XCTAssertEqual(NamesRowPlates.nameGap, NamesRowPlates.pillLeft + NamesRowPlates.pillRight)
+        XCTAssertEqual(NamesRowPlates.nameRoom(row, within: edges)[1], 95 - 35 - 23.75)
     }
 
-    /// Two long names share the room between them, each stopping 6 short of halfway.
+    /// Two long names share the room between them, each stopping half the names' gap short of halfway.
     func testTwoLongNamesShareTheRoomBetweenThem() {
-        XCTAssertEqual(NamesRowPlates.nameRoom([fit(500, name: 90), fit(596, name: 90)], within: edges), [42, 42])
+        XCTAssertEqual(NamesRowPlates.nameRoom([fit(500, name: 90), fit(596, name: 90)], within: edges),
+                       [48 - 11.875, 48 - 11.875])
     }
 
     /// A long name beside a short one takes the room it leaves, the short one's native ink kept clear.
     func testALongNameTakesTheRoomAShortOneLeaves() {
         XCTAssertEqual(NamesRowPlates.nameRoom([fit(500, name: 90), fit(596, name: 10)], within: edges),
-                       [96 - 35 - 12, 10])
+                       [96 - 35 - 23.75, 10])
     }
 
     /// A name at the row's end has room to its edge, less a plate's side.
     func testANameAtTheRowsEndHasRoomToItsEdge() {
-        XCTAssertEqual(NamesRowPlates.nameRoom([fit(60, name: 90), fit(155)], within: edges), [60 - 14, nil])
+        XCTAssertEqual(NamesRowPlates.nameRoom([fit(60, name: 90), fit(175)], within: edges), [60 - 14, nil])
     }
 
-    /// A plate reaches 14 past what shows of its caption, but stops where a neighbour's pill would start, unless its
-    /// own pill needs the room; and at the row's edges.
+    /// A plate reaches 14 past what shows of its caption, but stops where a neighbour's pill would start; and at the
+    /// row's edges.
     func testAPlateStopsWhereANeighboursPillWouldStart() {
         // 30 clear before, so 14; 25 after, so 25 less the next pill's 12.
         XCTAssertEqual(NamesRowPlates.plateSpans([fit(500), fit(600, name: 10), fit(695, name: 5)], within: edges)[1],
                        551...648)
-        let spans = NamesRowPlates.plateSpans([fit(500), fit(595, name: 48), fit(690, name: 5)], within: edges)
-
-        // The long name's ink 547-643, 12 from what shows either side: its own pill's room, 12 and 11.75.
-        XCTAssertNil(spans[0])
-        XCTAssertEqual(spans[1], 535...654.75)
-        XCTAssertEqual(spans[2], 643...739)
         XCTAssertEqual(NamesRowPlates.plateSpans([fit(10, name: 5)], within: edges), [0...59])
+    }
+
+    /// However long the names, fitted to their room, no plate reaches into a neighbour's pill, should that desktop be
+    /// current, and each holds its own pill.
+    func testNoPlateReachesIntoANeighboursPill() {
+        let wanted = [fit(500), fit(595, name: 90), fit(690, name: 90), fit(785, name: 60), fit(880)]
+        let room = NamesRowPlates.nameRoom(wanted, within: edges)
+        let row = zip(wanted, room).map { caption, half in
+            Fitting(middle: caption.middle, nativeHalf: caption.nativeHalf, nameHalf: half)
+        }
+        let spans = NamesRowPlates.plateSpans(row, within: edges)
+        let pills = row.map { caption -> ClosedRange<CGFloat> in
+            let left = caption.middle - caption.drawnHalf - NamesRowPlates.pillLeft
+            return left...(caption.middle + caption.drawnHalf + NamesRowPlates.pillRight)
+        }
+
+        XCTAssertEqual(spans.compactMap { $0 }.count, 3)
+        for (index, span) in spans.enumerated() {
+            guard let span else { continue }
+            XCTAssertTrue(span.contains(pills[index].lowerBound) && span.contains(pills[index].upperBound),
+                          "\(index) holds its own pill")
+            XCTAssertLessThanOrEqual(pills[index - 1].upperBound, span.lowerBound, "\(index) clear of the left")
+            XCTAssertLessThanOrEqual(span.upperBound, pills[index + 1].lowerBound, "\(index) clear of the right")
+        }
     }
 
     /// A name cut short ends in an ellipsis, its ink within the room; one that fits is set whole.
@@ -367,30 +426,94 @@ final class NamesRowPlatesTests: XCTestCase {
 
     // MARK: - Keeping plates
 
-    /// Two plates' pixels are as far apart as most of them differ: the same none, one lifted 5 levels 5.
-    func testPlatesAreAsFarApartAsMostOfTheirPixels() throws {
+    /// Two plates' pixels part by levels as counted: the same by none, one lifted 5 levels by 5 throughout, one with a
+    /// sliver lit by none at the 95th percentile and by the sliver's lift at the 99th.
+    func testPlatesPartByTheirPixelsLevels() throws {
         let caption = caption(12, named: "Kit")
         let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain?.image)
-        XCTAssertEqual(PlatePixels.levelsApart(plain, plain), 0)
-        XCTAssertEqual(try XCTUnwrap(PlatePixels.levelsApart(plain, lifted(plain, by: 5))), 5, accuracy: 0.5)
-        XCTAssertNil(PlatePixels.levelsApart(plain, try XCTUnwrap(FakeCaptures.image(width: 4, height: 4))))
+        let same = try XCTUnwrap(PlatePixels.Differences(plain, plain))
+        XCTAssertEqual([same.percentile(0.95), same.percentile(0.99)], [0, 0])
+        let lifted = try XCTUnwrap(PlatePixels.Differences(plain, try lifted(plain, by: 5)))
+        XCTAssertEqual([lifted.percentile(0.95), lifted.percentile(0.99)], [5, 5])
+        let spotted = try XCTUnwrap(PlatePixels.Differences(plain, try spotted(plain, by: 40)))
+        XCTAssertEqual([spotted.percentile(0.95), spotted.percentile(0.99)], [0, 40])
+        XCTAssertNil(PlatePixels.Differences(plain, try XCTUnwrap(FakeCaptures.image(width: 4, height: 4))))
     }
 
-    /// A fresh plate within 3 levels of the one in use leaves it in use; one further apart replaces it. A look with no
-    /// refresh levels, the Dock's, gives way to each capture that agrees with it.
-    func testAFreshPlateReplacesTheOneInUseOnlyPastThreeLevels() throws {
+    /// A plate in use outlasts a fresh one within 3 levels of it, not one further apart. A look with no refresh
+    /// levels, the Dock's, outlasts none.
+    func testAPlateInUseOutlastsAFreshOneOnlyWithinThreeLevels() throws {
         let caption = caption(12, named: "Kit")
         let held = try XCTUnwrap(try plates([caption]).looks[caption.key])
-        let near = try relit(held, by: 2), far = try relit(held, by: 6)
 
-        XCTAssertTrue(NativeCaptionLook.settle(captured: near, held: held, waiting: nil).use?.plain?.image
-                      === held.plain?.image)
-        XCTAssertTrue(NativeCaptionLook.settle(captured: far, held: held, waiting: nil).use?.plain?.image
-                      === far.plain?.image)
+        XCTAssertTrue(held.outlasts(try relit(held, by: 2)))
+        XCTAssertFalse(held.outlasts(try relit(held, by: 6)))
         var dock = held
         dock.refreshLevels = nil
-        XCTAssertTrue(NativeCaptionLook.settle(captured: near, held: dock, waiting: nil).use?.plain?.image
-                      === near.plain?.image)
+        XCTAssertFalse(dock.outlasts(try relit(held, by: 2)))
+    }
+
+    /// A plate in use with a small bright fault, as a sliver of pill or a menu bar icon caught mid-fade, too small for
+    /// the 95th percentile to see, gives way to a clean capture.
+    func testAPlateInUseWithASmallBrightFaultGivesWayToACleanOne() throws {
+        let caption = caption(12, named: "Kit")
+        let clean = try XCTUnwrap(try plates([caption]).looks[caption.key])
+        let plain = try XCTUnwrap(clean.plain)
+        var faulty = NativeCaptionLook(
+            plain: NativeCaptionLook.Variant(frame: plain.frame, top: plain.top,
+                                             image: try spotted(plain.image, by: 40), baseline: plain.baseline),
+            current: clean.current, wasCurrent: clean.wasCurrent, summary: clean.summary)
+        faulty.capturedX = clean.capturedX
+        faulty.refreshLevels = clean.refreshLevels
+
+        XCTAssertFalse(faulty.outlasts(clean))
+    }
+
+    /// A capture that agrees with the look in use replaces it, unless the look in use outlasts it.
+    func testACaptureAgreeingWithAPlateItDoesntOutlastReplacesIt() throws {
+        let caption = caption(12, named: "Kit")
+        let held = try XCTUnwrap(try plates([caption]).looks[caption.key])
+        let fresh = try relit(held, by: 2)
+
+        XCTAssertTrue(NativeCaptionLook.settle(captured: fresh, held: held, outlasting: true, waiting: nil).use?.plain?
+            .image === held.plain?.image)
+        XCTAssertTrue(NativeCaptionLook.settle(captured: fresh, held: held, outlasting: false, waiting: nil).use?.plain?
+            .image === fresh.plain?.image)
+    }
+
+    /// The looks a capture is handed to compare are those in use that can outlast it, the plates; it hands back each
+    /// one's plain image that does outlast what it found.
+    func testACaptureComparesThePlatesInUseWithWhatItFinds() throws {
+        let caption = caption(12, named: "Kit")
+        let plate = try XCTUnwrap(try plates([caption]).looks[caption.key])
+        var looks = CaptionLooks()
+        let keys = ["Kit", "Mail"].map { name in
+            CaptionLooks.Keys(screen: "0,0", exact: "0,0|Desktop 12|\(name)|40", name: "0,0|\(name)|40")
+        }
+        var dock = plate
+        dock.refreshLevels = nil
+        let result = CaptionLooks.Result(found: [keys[0].exact: plate, keys[1].exact: dock])
+        _ = looks.finish(CaptionLooks.Capture(session: 0, attempt: 1, asked: keys), result, movedOn: [])
+
+        XCTAssertEqual(Array(looks.refreshable(keys).keys), [keys[0].exact])
+        let outlasting = CaptionLooks.outlasting(looks.refreshable(keys), by: [keys[0].exact: try relit(plate, by: 1)])
+        XCTAssertTrue(outlasting[keys[0].exact] === plate.plain?.image)
+        XCTAssertTrue(CaptionLooks.outlasting(looks.refreshable(keys), by: [keys[0].exact: try relit(plate, by: 9)])
+            .isEmpty)
+    }
+
+    /// A plate captured where the row has since moved its caption, as after a desktop is added, doesn't agree with
+    /// one captured there now, however alike their pixels: it waits for a second capture there to agree.
+    func testAPlateCapturedElsewhereOnTheRowDoesntAgreeWithOneCapturedHere() throws {
+        let caption = caption(12, named: "Kit")
+        let here = try XCTUnwrap(try plates([caption]).looks[caption.key])
+        var elsewhere = here
+        elsewhere.capturedX = here.capturedX.map { $0 + 46 }
+
+        XCTAssertFalse(elsewhere.agrees(with: here))
+        let settled = NativeCaptionLook.settle(captured: here, held: elsewhere, outlasting: true, waiting: nil)
+        XCTAssertNil(settled.use)
+        XCTAssertTrue(settled.waiting?.plain?.image === here.plain?.image)
     }
 
     /// A plate is worn only by a caption where it was captured: a point either side.
@@ -419,14 +542,23 @@ final class NamesRowPlatesTests: XCTestCase {
         return relit
     }
 
-    private func lifted(_ image: CGImage, by levels: Int) throws -> CGImage {
+    /// `image` with a sliver of it, its leftmost 2% of columns, lifted by `levels`.
+    private func spotted(_ image: CGImage, by levels: Int) throws -> CGImage {
+        let sliver = Int((Double(image.width) * 0.02).rounded(.up))
+        return try lifted(image, by: levels) { x in x < sliver }
+    }
+
+    /// `image` with the columns `lifting` says lifted by `levels`, all of them unless it says.
+    private func lifted(_ image: CGImage, by levels: Int, columns lifting: (Int) -> Bool = { _ in true }) throws
+        -> CGImage {
         let source = try pixels(image)
         var bytes = [UInt8](repeating: 255, count: source.width * source.height * 4)
         for y in 0..<source.height {
             for x in 0..<source.width {
                 let color = source.color(x, y)
+                let lift = lifting(x) ? Double(levels) : 0
                 for channel in 0..<3 {
-                    bytes[(y * source.width + x) * 4 + channel] = UInt8(min(color[channel] + Double(levels), 255))
+                    bytes[(y * source.width + x) * 4 + channel] = UInt8(min(color[channel] + lift, 255))
                 }
             }
         }

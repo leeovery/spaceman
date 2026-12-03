@@ -130,17 +130,10 @@
 2.1500 frame: request remeasure, render r0.0000, no labels
 2.1667 frame: request remeasure, render r0.0000, no labels
 2.1833 frame: request remeasure, render r0.0000, no labels
-2.2000 look capture 1 finds Code, Mail, Music
-2.2000 frame: request remeasure, render r0.0000, no labels
-2.2167 frame: request remeasure, render r0.0000, no labels
-2.2333 frame: request remeasure, render r0.0000, no labels
-2.2500 frame: request remeasure, render r0.0000, no labels
-2.2667 frame: request remeasure, render r0.0000, no labels
-2.2833 frame: request remeasure, render r0.0000, no labels
-2.3000 look capture 2 finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
+2.2000 look capture 1 finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
   kept:
     looks Desktop 1|Mail|40 Desktop 2|Code|40 Desktop 3|Music|40
-2.3000 frame: request remeasure
+2.2000 frame: request remeasure
   render r0.0000:
     101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 636.00,20.00 max 88.00 bar 40.00
       look -30.00,-12.50 60.00x25.00 top 7.50 base 17.50 from 606.00,7.50
@@ -149,6 +142,15 @@
     103 "Music" over "Desktop 3" on 0,0 2560x1440 at 820.00,20.00 max 88.00 bar 40.00
       look -46.00,-12.50 92.00x25.00 top 7.50 base 17.50 from 774.00,7.50
     drawn 101 606.00,7.50 102 696.00,7.50 103 774.00,7.50
+2.2167 frame: request remeasure, render r0.0000, same labels
+2.2333 frame: request remeasure, render r0.0000, same labels
+2.2500 frame: request remeasure, render r0.0000, same labels
+2.2667 frame: request remeasure, render r0.0000, same labels
+2.2833 frame: request remeasure, render r0.0000, same labels
+2.3000 look capture 2 finds Code, Mail, Music: keep 3 looks in FAKE-SCREEN-2560x1440 over hills
+  kept:
+    looks Desktop 1|Mail|40 Desktop 2|Code|40 Desktop 3|Music|40
+2.3000 frame: request remeasure, render r0.0000, same labels
 2.3167 frame: request remeasure, render r0.0000, same labels
 2.3333 frame: request remeasure, render r0.0000, same labels
 2.3500 frame: request remeasure, render r0.0000, same labels

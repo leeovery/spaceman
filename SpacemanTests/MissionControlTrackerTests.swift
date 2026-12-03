@@ -376,8 +376,9 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     /// A plate captured where its desktop's caption no longer is, as after a desktop is added and the row centres
-    /// anew, is not worn: that desktop is a box.
-    func testOnWindowManagerAPlateCapturedElsewhereOnTheRowIsNotWorn() throws {
+    /// anew, is not worn: that desktop is a box. Captured where the caption is now, twice to agree, the new plate
+    /// replaces it, however alike their pixels, and the session after wears it.
+    func testOnWindowManagerAPlateCapturedElsewhereOnTheRowIsNotWornUntilCapturedHere() throws {
         let labels = windowManagersNativeSession()
         let names = try windowManagersNames
         frames(for: 1, showing: names)
@@ -386,23 +387,38 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.endTracking()
         labels.missionControlBegan(at: system.now)
         frames(for: clock.frameDuration, showing: names)
-
         XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
+
+        frames(for: 1, showing: names)
+        try finish(try XCTUnwrap(system.lookCaptures.last))
+        frames(for: 1, showing: names)
+        XCTAssertEqual(system.lookCaptures.count, 3, "captured here again, to agree")
+        try finish(try XCTUnwrap(system.lookCaptures.last))
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
+
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": true, "2": true, "6": true])
     }
 
-    /// The row is captured once it has rested two frames, not the Dock's 0.3s.
-    func testOnWindowManagerTheRowIsCapturedOnceItHasRestedTwoFrames() throws {
+    /// Where nothing watches the row, it is captured once it has rested 0.35s, past the time the keyboard's open takes
+    /// to rest after Accessibility reports it there, not two frames.
+    func testOnWindowManagerARowNothingWatchesIsCapturedOnceTheOpenHasRested() throws {
         let labels = windowManagersNativeSession()
         let names = try windowManagersNames
 
-        labels.captureIfSettled([names], now: system.now)
+        for after in [0, clock.frameDuration, 0.34] {
+            labels.captureIfSettled([names], now: system.now + after)
+        }
         XCTAssertEqual(system.lookCaptures.count, 0)
-        labels.captureIfSettled([names], now: system.now + clock.frameDuration)
+        labels.captureIfSettled([names], now: system.now + 0.35)
         XCTAssertEqual(system.lookCaptures.count, 1)
     }
 
-    /// Where the screen is watched, the row is captured only once the watch, too, has seen it still at rest.
-    func testOnWindowManagerTheRowIsCapturedOnlyOnceTheWatchSeesItAtRest() throws {
+    /// Where the screen is watched, the row is captured only once the watch, too, has seen it still at rest, and then
+    /// once it has rested two frames.
+    func testOnWindowManagerAWatchedRowIsCapturedTwoFramesIntoTheWatchSeeingItAtRest() throws {
         let watcher = StillWatcher()
         let labels = windowManagersNativeSession(watchedBy: watcher)
         let names = try windowManagersNames
@@ -413,17 +429,65 @@ final class MissionControlTrackerTests: XCTestCase {
         for _ in 0..<2 {
             watcher.onSighting?(BarSighting(offset: 0, shown: system.now, delivered: system.now))
         }
-        frames(for: 2 * clock.frameDuration, showing: names)
+        labels.noteMotion()
+        labels.captureIfSettled([names], now: system.now)
+        XCTAssertEqual(system.lookCaptures.count, 0)
+        labels.captureIfSettled([names], now: system.now + clock.frameDuration)
 
         XCTAssertEqual(system.lookCaptures.count, 1)
         XCTAssertTrue(labels.isCapturing)
+    }
+
+    /// A capture landing after its session has ended, as plates can take longer to make than Mission Control stays
+    /// open, is kept for the sessions to come: it was shot at rest, over what the screen still shows. The session it
+    /// lands in keeps its boxes.
+    func testOnWindowManagerACaptureLandingAfterItsSessionIsKeptForTheNext() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        let late = try XCTUnwrap(system.lookCaptures.first)
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+
+        try finish(late)
+        frames(for: 1, showing: names)
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
+        XCTAssertEqual(system.savedLooks.map(\.looks.background), ["hills"])
+
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": true, "2": true, "6": true])
+    }
+
+    /// A capture landing after its session, over a background the screen no longer shows, is dropped.
+    func testOnWindowManagerACaptureLandingAfterTheWallpaperChangedIsDropped() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        let late = try XCTUnwrap(system.lookCaptures.first)
+        labels.endTracking()
+        system.backgrounds = [screenKey: "dunes"]
+        system.now += 2
+        labels.readBackgroundsIfDue()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+
+        try finish(late)
+        XCTAssertEqual(system.savedLooks.count, 0)
+
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
     }
 
     /// Under thumbnails the labels keep their boxes, a look kept for the names row or not, and nothing captures the
     /// thumbnails: not their captions at 15, nor a magnifying bar's strip at 16.
     func testOnWindowManagerTheThumbnailsKeepTheirBoxes() throws {
         let labels = windowManagersNativeSession()
-        try frames(for: 1, showing: try windowManagersNames)
+        frames(for: 1, showing: try windowManagersNames)
         try finish(try XCTUnwrap(system.lookCaptures.first))
         labels.endTracking()
         labels.missionControlBegan(at: system.now)

@@ -69,11 +69,10 @@ extension MissionControlLabels {
         record("bar watch looks at captions " + captionXs.map { String(format: "%.0f", $0) }.joined(separator: " "))
     }
 
-    /// Whether the screen lets the bars be captured as at rest: where the watch streams, its latest sightings show the
-    /// names row still at rest; where nothing watches the row, nothing says otherwise.
-    func screenShowsTheRowAtRest() -> Bool {
+    /// Whether the watch's latest sightings show the names row still at rest; nil where nothing watches the row.
+    func watchShowsTheRowAtRest() -> Bool? {
         guard barWatch.allowed, barWatcher?.isWatching == true, let correction = barWatch.correction
-        else { return true }
+        else { return nil }
         return correction.showsRowStillAtRest(now: environment.now())
     }
 

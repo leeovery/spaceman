@@ -63,11 +63,14 @@ final class BarSourceTests: XCTestCase {
     }
 
     /// Each host's native look: the Dock's captions found in the pixels once its bars rest 0.3s, a caption with none
-    /// yet leaving its own showing; WindowManager's plates once its row rests two frames, a caption with none a box.
+    /// yet leaving its own showing; WindowManager's plates once its row rests two frames the watch sees, or 0.35s
+    /// where nothing watches it, a caption with none a box.
     func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() {
         XCTAssertEqual(BarSource.dock().nativeLook.settle, .resting(0.3))
+        XCTAssertEqual(BarSource.dock().nativeLook.watchedSettle, .resting(0.3))
         XCTAssertTrue(BarSource.dock().nativeLook.awaitsLooks)
-        XCTAssertEqual(windowManager.nativeLook.settle, .frames(2))
+        XCTAssertEqual(windowManager.nativeLook.settle, .resting(0.35))
+        XCTAssertEqual(windowManager.nativeLook.watchedSettle, .frames(2))
         XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
     }
 

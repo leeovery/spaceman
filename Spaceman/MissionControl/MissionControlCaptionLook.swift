@@ -66,33 +66,43 @@ struct NativeCaptionLook {
     static let agreement: CGFloat = 1
 
     /// Whether `other` places the caption where this does. Two captures of a bar at rest do; one
-    /// taken as the bar moved puts it points away. Only variants both have are compared.
+    /// taken as the bar moved puts it points away. Only variants both have are compared, and where both were captured
+    /// across their caption, as plates are, where: a plate captured where the row has since moved it, as after a
+    /// desktop is added, never agrees with one captured there now.
     func agrees(with other: NativeCaptionLook) -> Bool {
-        [(plain, other.plain), (current, other.current)].allSatisfy { mine, theirs in
+        if let mine = capturedX, let theirs = other.capturedX, abs(mine - theirs) > Self.agreement { return false }
+        return [(plain, other.plain), (current, other.current)].allSatisfy { mine, theirs in
             guard let mine, let theirs else { return true }
             return mine.agrees(with: theirs)
         }
     }
 
-    /// Which look to use for a caption after a capture, given the look in use and an earlier capture
-    /// waiting for a second to agree with it. A capture that moves a caption is used only once
+    /// Which look to use for a caption after a capture, given the look in use, whether it `outlasts` the capture, and
+    /// an earlier capture waiting for a second to agree with it. A capture that moves a caption is used only once
     /// another agrees, so one caught as the bar moved never moves the labels; one that agrees replaces the look in use
     /// unless that outlasts it. `use` is nil to keep the look in use and capture again.
-    static func settle(captured: NativeCaptionLook, held: NativeCaptionLook?, waiting: NativeCaptionLook?)
-        -> (use: NativeCaptionLook?, waiting: NativeCaptionLook?) {
+    static func settle(
+        captured: NativeCaptionLook, held: NativeCaptionLook?, outlasting: Bool = false, waiting: NativeCaptionLook?
+    ) -> (use: NativeCaptionLook?, waiting: NativeCaptionLook?) {
         guard let held else { return (captured, nil) }
-        if held.agrees(with: captured) { return (held.outlasts(captured) ? held : captured, nil) }
+        if held.agrees(with: captured) { return (outlasting ? held : captured, nil) }
         if let waiting, waiting.agrees(with: captured) { return (captured, nil) }
         return (nil, captured)
     }
 
-    /// Whether this look stays in use over `captured`, which agrees with it: only one with `refreshLevels`, whose
-    /// plain pixels `captured`'s part from by no more.
+    /// How many times `refreshLevels` the plates' 99th percentile may part by: a fault over a sliver of the plate, as a
+    /// pill's edge or a menu bar icon caught mid-fade, too small for the 95th to see.
+    static let faultLevels: Double = 3
+
+    /// Whether this look stays in use over `captured`, should it agree with it: only one with `refreshLevels`, whose
+    /// plain pixels `captured`'s part from by no more, across most of them, nor by `faultLevels` times as much across
+    /// all but a few. Decodes and compares both plates: off the main thread.
     func outlasts(_ captured: NativeCaptionLook) -> Bool {
         guard let refreshLevels, let mine = plain?.image, let theirs = captured.plain?.image,
-              let apart = PlatePixels.levelsApart(mine, theirs)
+              let apart = PlatePixels.Differences(mine, theirs)
         else { return false }
-        return apart <= refreshLevels
+        return Double(apart.percentile(0.95)) <= refreshLevels
+            && Double(apart.percentile(0.99)) <= Self.faultLevels * refreshLevels
     }
 }
 

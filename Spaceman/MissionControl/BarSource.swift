@@ -151,7 +151,10 @@ struct NativeLookTuning {
     /// Captures each job's screen and matches its captions, off the main thread: the live environment's
     /// `captureLooks`.
     var capture: MissionControlLabels.LookCapturing
+    /// How long the bars rest where only the host's Accessibility reports them, and where the watch on the screen also
+    /// streams the row, its sightings showing it still at rest throughout.
     var settle: Settle
+    var watchedSettle: Settle
     /// Whether a caption with no look yet leaves its native caption showing while one may still arrive, for
     /// `CaptionLooks.lookWait` of the bars at rest. Otherwise it is drawn as a box until the session ends, so no label
     /// turns from a box into a look before the eye, and no "Desktop N" shows waiting for a capture.
@@ -161,12 +164,15 @@ struct NativeLookTuning {
     /// Dock reports where its timed animations end as they start, and they run up to about 0.27s (opening, thumbnails
     /// growing under the pointer), so a bar it reports at rest can still be moving.
     static let dock = NativeLookTuning(
-        capture: MissionControlLabels.captureLooks, settle: .resting(0.3), awaitsLooks: true)
-    /// WindowManager's on macOS 27: a plate for each caption on the names row, once the bars, and the watch on the
-    /// screen where it streams, have had the row at rest for two frames: its Accessibility reports only where each
-    /// motion ends, the watch where the row really is.
+        capture: MissionControlLabels.captureLooks, settle: .resting(0.3), watchedSettle: .resting(0.3),
+        awaitsLooks: true)
+    /// WindowManager's on macOS 27: a plate for each caption on the names row, once the row is at rest. Its
+    /// Accessibility reports only where each motion ends, as it starts: where the watch streams, the watch has the row
+    /// where it really is, and two frames of it at rest do; where nothing watches, 0.35s, past the 298-329ms the
+    /// keyboard's open takes to rest after Accessibility reports it (`macos27-bar.md`).
     static let windowManager = NativeLookTuning(
-        capture: MissionControlLabels.capturePlates, settle: .frames(2), awaitsLooks: false)
+        capture: MissionControlLabels.capturePlates, settle: .resting(0.35), watchedSettle: .frames(2),
+        awaitsLooks: false)
 }
 
 extension SpacesBarHost {

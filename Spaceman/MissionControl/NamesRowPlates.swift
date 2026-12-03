@@ -44,9 +44,10 @@ enum NamesRowPlates {
     /// How far, in levels, a fresh capture's plate must part from the one in use to replace it: kept plates held
     /// within 0.6 (p95) over six hours on one wallpaper.
     static let refreshLevels: Double = 3
-    /// How far a name's ink stops short of its neighbour's, native or another name: WindowManager leaves 25-26.5
-    /// between its own.
-    static let nameGap: CGFloat = 12
+    /// How far a name's ink stops short of its neighbour's, native or another name: room for both their pills, so
+    /// neither plate reaches into the other's pill, whichever desktop is current. WindowManager leaves 25-26.5 between
+    /// its own.
+    static let nameGap: CGFloat = pillLeft + pillRight
 
     // MARK: Reading the capture
 
@@ -78,10 +79,12 @@ enum NamesRowPlates {
         let region = CGRect(x: 0, y: 0, width: screen.width, height: min(captureDepth, screen.height))
         guard let shot = await MissionControlCaptionLook.shoot(displayID: displayID, screen: screen, sourceRect: region)
         else { return nil }
+        let building = ContinuousClock.now
         let matches = plates(in: shot.image, origin: shot.origin, scale: shot.scale, captions: captions)
+        let built = (ContinuousClock.now - building) / .milliseconds(1)
         log.log("""
             Made \(matches.looks.count, privacy: .public) of \(captions.count, privacy: .public) plates \
-            on display \(displayID, privacy: .public)
+            on display \(displayID, privacy: .public) in \(Int(built.rounded()), privacy: .public)ms
             """)
         if MissionControlCaptionLook.isDebugging { saveDebugImages(shot.image, matches: matches, display: displayID) }
         let report = MissionControlMotionRecorder.isEnabled
@@ -166,8 +169,8 @@ enum NamesRowPlates {
 
     /// Each plate's span across `row`, in points, nil where no name is drawn: what shows of its caption, and
     /// `plateSide` more either side, within the row's `edges`. Towards a neighbour it stops where the neighbour's pill
-    /// would start, should the current desktop be the neighbour's, unless its own pill needs the room: never short of
-    /// its own pill, nor over the neighbour's ink, which the names' `nameGap` keeps that far off.
+    /// would start, should the current desktop be the neighbour's, so no plate cuts a pill, ours or macOS's; the names'
+    /// `nameGap` leaves its own pill the room.
     static func plateSpans(_ row: [Fitting], within edges: ClosedRange<CGFloat>) -> [ClosedRange<CGFloat>?] {
         row.indices.map { index in
             let caption = row[index]
@@ -433,8 +436,9 @@ extension NamesRowPlates {
         }
 
         /// The band across `plate`, with `ink`, the caption reading `covers`, and, `inPill`, its pill filled in from
-        /// round them.
-        private func filled(_ ink: Ink, covering covers: String, inPill: Bool, plate: PixelRect) -> Patch? {
+        /// round them. So is any of another caption's pill that reaches the plate: the plates stop short of the pills,
+        /// but one caught in a plate would be worn, lit, whichever desktop is current.
+        func filled(_ ink: Ink, covering covers: String, inPill: Bool, plate: PixelRect) -> Patch? {
             let pill = inPill ? pillRect(round: ink.middle, inkHalf: ink.halfWidth) : nil
             let text = CGRect(x: Double(ink.left), y: Double(baselineRow - px(inkAbove)),
                               width: Double(ink.right - ink.left), height: Double(px(inkAbove + inkBelow)))
@@ -444,6 +448,9 @@ extension NamesRowPlates {
             else { return nil }
             var mask = Mask(region: region)
             if let pill { mask.mark(pill) }
+            for other in inks where other != ink && sitsInPill(other) {
+                mask.mark(pillRect(round: other.middle, inkHalf: other.halfWidth))
+            }
             mask.add(textMask(of: ink, covering: covers, in: region))
             mask.dilate(by: px(inkMargin))
             patch.fill(mask)
@@ -760,23 +767,36 @@ extension NamesRowPlates {
 /// How far apart two plates' pixels are.
 enum PlatePixels {
 
-    /// How far apart `first`'s and `second`'s pixels are, in levels: the 95th percentile, over their pixels, of the
-    /// largest difference in any channel, so a clock's digits changing behind a corner of the plate count for little;
-    /// nil where they differ in size or can't be read.
-    static func levelsApart(_ first: CGImage, _ second: CGImage) -> Double? {
-        guard first.width == second.width, first.height == second.height,
-              let mine = Pixels(first), let theirs = Pixels(second)
-        else { return nil }
-        var differences: [Double] = []
-        differences.reserveCapacity(first.width * first.height)
-        for y in 0..<mine.height {
-            for x in 0..<mine.width {
-                let apart = mine.color(x, y) - theirs.color(x, y)
-                differences.append(max(apart.max(), -apart.min()))
+    /// How many of two plates' pixels part by each level, 0-255: by the largest difference in any channel.
+    struct Differences {
+        let counts: [Int]
+        let total: Int
+
+        /// `first`'s and `second`'s; nil where they differ in size or can't be read.
+        init?(_ first: CGImage, _ second: CGImage) {
+            guard first.width == second.width, first.height == second.height, first.width * first.height > 0,
+                  let mine = Pixels(first), let theirs = Pixels(second)
+            else { return nil }
+            var counts = [Int](repeating: 0, count: 256)
+            for y in 0..<mine.height {
+                for x in 0..<mine.width {
+                    let apart = mine.color(x, y) - theirs.color(x, y)
+                    counts[Int(max(apart.max(), -apart.min()))] += 1
+                }
             }
+            self.counts = counts
+            total = mine.width * mine.height
         }
-        guard !differences.isEmpty else { return nil }
-        differences.sort()
-        return differences[min(Int(Double(differences.count) * 0.95), differences.count - 1)]
+
+        /// The least level that `fraction` of the pixels part by no more than.
+        func percentile(_ fraction: Double) -> Int {
+            let wanted = min(Int(Double(total) * fraction) + 1, total)
+            var reached = 0
+            for (level, count) in counts.enumerated() {
+                reached += count
+                if reached >= wanted { return level }
+            }
+            return counts.count - 1
+        }
     }
 }

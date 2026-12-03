@@ -46,6 +46,8 @@ final class FakeSystem {
     struct LookCapture {
         let jobs: [MissionControlLabels.LookJob]
         let backgrounds: [String: String]
+        /// The looks in use it was handed, to compare with what it finds.
+        let held: [String: NativeCaptionLook]
         let done: (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
         /// When the tracker asked for it.
         let asked: TimeInterval
@@ -54,7 +56,7 @@ final class FakeSystem {
         /// capture puts it together.
         func finish(with captured: [MissionControlCaptionLook.Captured?]) {
             let (result, reports) = MissionControlLabels.lookResult(
-                of: jobs, captured: captured, backgrounds: backgrounds)
+                of: jobs, captured: captured, backgrounds: backgrounds, held: held)
             done(result, reports)
         }
     }
@@ -186,9 +188,9 @@ final class FakeSystem {
                 self.backgroundReads += 1
                 return self.backgrounds
             },
-            captureLooks: { [unowned self] jobs, backgrounds, done in
+            captureLooks: { [unowned self] jobs, backgrounds, held, done in
                 self.lookCaptures.append(
-                    LookCapture(jobs: jobs, backgrounds: backgrounds, done: done, asked: self.now))
+                    LookCapture(jobs: jobs, backgrounds: backgrounds, held: held, done: done, asked: self.now))
             },
             captureStrip: { [unowned self] displayID, screen, hovered, background, done in
                 self.stripCaptures.append(StripCapture(

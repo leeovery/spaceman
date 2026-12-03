@@ -117,6 +117,7 @@ extension MissionControlLabels {
                     plain, from: source, current: inPill, style: drawing?.style, ceiling: ceiling)
                 else { continue }
                 label.travel = environment.source.geometry.travel(ofBar: bar.frame)
+                label.raised = inPill
                 label.shift = sliding
                 label.grow = dragged ?? reflowing ?? growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)

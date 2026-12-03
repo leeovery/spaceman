@@ -35,16 +35,18 @@ struct CaptionLooks {
     }
 
     /// What a capture brought back: looks by `Keys.exact`, the screens it failed to capture, and each
-    /// captured screen's background and when its shot came back (system uptime), by `Keys.screen`.
+    /// captured screen's background and when its shot came back (system uptime), by `Keys.screen`; and, by
+    /// `Keys.exact`, the plain image of each look in use as the capture was asked for that outlasts what it found.
     struct Result {
         var found: [String: NativeCaptionLook] = [:]
         var failed: Set<String> = []
         var backgrounds: [String: String] = [:]
         var taken: [String: TimeInterval] = [:]
+        var outlasting: [String: CGImage] = [:]
     }
 
     enum Outcome: Equatable {
-        /// From an earlier session: nothing taken.
+        /// From an earlier session: nothing taken, for `finishLate` to take.
         case stale
         /// The bars moved before any of its screens was shot: nothing taken, and the bars are captured again once
         /// at rest.
@@ -203,7 +205,7 @@ struct CaptionLooks {
             } else if result.failed.contains(keys.screen) {
                 if lastAttempt { spent.insert(keys.exact) } else { retry = true }
             } else if let captured = result.found[keys.exact] {
-                if !take(captured, for: keys) { retry = true }
+                if !take(captured, for: keys, in: result) { retry = true }
             } else {
                 spent.insert(keys.exact)
             }
@@ -214,11 +216,50 @@ struct CaptionLooks {
         return retry ? .retry : .kept
     }
 
+    /// Takes in what `capture`, from an earlier session, found, for the screens it shot at rest that show, as this
+    /// session began, the `current` background it was shot over. It leaves this session's captions be: none is
+    /// spent or asked about again. Returns the screens it took looks for.
+    mutating func finishLate(
+        _ capture: Capture, _ result: Result, movedOn moved: Set<String>, showing current: [String: String]
+    ) -> Set<String> {
+        let screens = Set(result.backgrounds.filter { screen, background in
+            !result.failed.contains(screen) && !moved.contains(screen) && current[screen] == background
+        }.keys)
+        for keys in capture.asked where screens.contains(keys.screen) {
+            if let captured = result.found[keys.exact] { take(captured, for: keys, in: result) }
+        }
+        backgrounds.merge(result.backgrounds.filter { screens.contains($0.key) }) { $1 }
+        return screens
+    }
+
+    /// The looks in use for `asked` that a capture can leave in use, by `Keys.exact`: those with `refreshLevels`, for
+    /// the capture to compare with what it finds.
+    func refreshable(_ asked: [Keys]) -> [String: NativeCaptionLook] {
+        Dictionary(asked.compactMap { keys in
+            exact[keys.exact].flatMap { $0.refreshLevels == nil ? nil : (keys.exact, $0) }
+        }) { first, _ in first }
+    }
+
+    /// The plain image of each of `held`, by `Keys.exact`, that outlasts the look `found` holds for its caption.
+    /// Compares plates: off the main thread.
+    static func outlasting(
+        _ held: [String: NativeCaptionLook], by found: [String: NativeCaptionLook]
+    ) -> [String: CGImage] {
+        held.reduce(into: [:]) { outlasting, entry in
+            guard let fresh = found[entry.key], entry.value.outlasts(fresh), let image = entry.value.plain?.image
+            else { return }
+            outlasting[entry.key] = image
+        }
+    }
+
     /// Uses a captured look, unless it moves the caption from the look in use and no earlier capture
-    /// agrees with it yet.
-    private mutating func take(_ captured: NativeCaptionLook, for keys: Keys) -> Bool {
+    /// agrees with it yet, or the look in use outlasts it, as `result` found.
+    @discardableResult
+    private mutating func take(_ captured: NativeCaptionLook, for keys: Keys, in result: Result) -> Bool {
+        let held = exact[keys.exact]
+        let outlasting = held?.plain.map { $0.image === result.outlasting[keys.exact] } ?? false
         let settled = NativeCaptionLook.settle(
-            captured: captured, held: exact[keys.exact], waiting: waiting[keys.exact])
+            captured: captured, held: held, outlasting: outlasting, waiting: waiting[keys.exact])
         waiting[keys.exact] = settled.waiting
         guard let use = settled.use else { return false }
         exact[keys.exact] = use

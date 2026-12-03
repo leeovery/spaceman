@@ -841,6 +841,30 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
+    /// The current desktop's label, raised, is drawn above its neighbours, so no neighbour's plate cuts its pill; once
+    /// another desktop is current, that one is.
+    func testTheCurrentDesktopsLabelIsDrawnAboveItsNeighbours() throws {
+        let overlay = MissionControlLabelOverlay()
+        defer { overlay.close() }
+        let labels = { (raised: String) in
+            ["1", "2", "3"].map { key -> MissionControlLabel in
+                var label = self.boxLabel
+                label.key = key
+                label.raised = key == raised
+                return label
+            }
+        }
+        // Each label's layer, in the labels' order, on the layer that slides them.
+        func heights() throws -> [CGFloat] {
+            try XCTUnwrap(overlay.rootLayers.first?.sublayers?.first?.sublayers).map(\.zPosition)
+        }
+
+        overlay.render(labels("2"), retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try heights(), [0, 1, 0])
+        overlay.render(labels("3"), retraction: 0, slide: nil, redrawing: false, held: [])
+        XCTAssertEqual(try heights(), [0, 0, 1])
+    }
+
     /// Asked to, the windows are redrawn every frame though nothing in them moves: the corner layer changes shade each
     /// frame. Not asked, with nothing running, it is left as it was.
     func testTheWindowsAreNudgedEveryFrameOnlyWhenAsked() throws {

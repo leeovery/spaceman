@@ -207,6 +207,9 @@ final class MissionControlLabels {
     /// Control is closed, and when.
     var closedBackgrounds: [String: String] = [:]
     var closedBackgroundsReadAt: TimeInterval?
+    /// What each screen showed behind its bar as the last session in the native look began, for a capture of an
+    /// earlier session, landing after it ended, to be kept by.
+    var sessionBackgrounds: [String: String] = [:]
     var requestedCaptureAccess = false
     /// Each display's current space, whose caption Mission Control puts in a pill.
     var currentSpaceIDs: Set<String> = []
