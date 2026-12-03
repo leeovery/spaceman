@@ -383,7 +383,7 @@ final class SpacesBarReaderTests: XCTestCase {
                 "TrackerEnvironment.swift", "FrameClock.swift", "WindowServerEvents.swift", "SpacesBarProbe.swift",
                 "MissionControlCaptionLook.swift", "MissionControlCaptionWatcher.swift",
                 "MissionControlLabelOverlay.swift", "MissionControlMotionRecorder.swift",
-                "MissionControlSwipeTracker.swift", "BarWatcher.swift",
+                "MissionControlSwipeTracker.swift",
             ]), [], "the time")
     }
 }

@@ -7,6 +7,10 @@ main display (2560x1440pt at 2x), and every AX position is a button's centre.
 Sections 7 and 8 were added on 2026-11-30 from `runs/swipe1` (a `film27 --watch` film of the owner's own trackpad
 swipes, 16 desktops, Spaceman 2.1.0 running) and from the opens in r1, r2, e2 and `runs/probe`.
 
+On 2026-12-03 the screen watch was removed from Spaceman at the owner's decision: he wants no stream of the screen,
+which had macOS show its recording indicator at every open and added load, and the labels look as good or better on
+the motion model alone. Section 7's watch notes are kept as history.
+
 The scripts are in `tools/measure/analysis/`; how to rerun them is at the end. "Measured" means read from pixels.
 "Inferred" is marked as such.
 

@@ -88,14 +88,8 @@ final class MissionControlLabels {
     var barGoneInGesture: Int?
     /// A swipe springing back, let go too slowly to close, while the reader has yet to have the bar back.
     var swipeSpringBack: TimedSlide?
-    /// What the motion model had the labels follow before the slide that carries it on took over.
-    var slideLeadIn: SlideLeadIn?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
-    /// Watches where the host has really drawn its names row, made the first time the bar is watched.
-    var barWatcher: BarWatching?
-    /// This session's watch on the bar, and the correction it brings the motion model.
-    var barWatch = BarWatch()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
     /// reader has it.
     var hides = Hides()
@@ -174,10 +168,9 @@ final class MissionControlLabels {
     // Native look: labels drawn to match the captions they cover, from a capture of the bar at rest.
     /// Looks by caption, kept across sessions so a label slides in matched from its first frame.
     var captionLooks = CaptionLooks()
-    /// The bars as last seen at rest, since when, and over how many frames, so a capture waits for them to settle.
+    /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
-    var restingFrames = 0
     /// The bars this session last captured, and whether a capture is under way.
     var capturedSignature: String?
     var isCapturing = false

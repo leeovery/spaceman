@@ -81,8 +81,6 @@ struct TrackerEnvironment {
     /// Whether the labels lack the Screen Recording their style needs, whatever the host allows:
     /// `needsScreenRecording()` gates it.
     var lacksScreenRecording: () -> Bool
-    /// Whether Screen Recording is granted, as macOS reports it to this run.
-    var screenRecordingGranted: () -> Bool
     /// Asks for Screen Recording.
     var requestScreenRecording: () -> Void
     /// Starts the debug motion recording, if it is on.
@@ -103,11 +101,6 @@ struct TrackerEnvironment {
         source.features.contains(.nativeLook)
     }
 
-    /// Whether the host's bar is watched on screen, which needs Screen Recording whatever the labels' style.
-    var watchesTheBar: Bool {
-        source.screenWatch != nil
-    }
-
     /// The style labels are drawn in now: the one chosen and granted, the native look only where the host allows it.
     func labelStyle() -> MissionControlLabelStyle {
         allowsNativeLook ? grantedStyle() : .spaceColors
@@ -125,23 +118,19 @@ struct TrackerEnvironment {
         allowsThumbnailLooks || !source.geometry.showsThumbnails(bar)
     }
 
-    /// Whether to ask for Screen Recording now: for the native look, only where the host allows it; for the watch on
-    /// the bar, while the labels are shown and it isn't granted.
+    /// Whether to ask for Screen Recording now: for the native look, only where the host allows it.
     func needsScreenRecording() -> Bool {
-        (allowsNativeLook && lacksScreenRecording())
-            || (watchesTheBar && defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
-                && !screenRecordingGranted())
+        allowsNativeLook && lacksScreenRecording()
     }
 
     /// Whether to ask for Screen Recording, with the labels shown or not as `namesShown` says, in the style `chosen`,
-    /// Screen Recording granted or not: for the native look only where the host allows it, and for the watch on the
-    /// bar whatever the style. For settings not yet read back, as Preferences holds them.
+    /// Screen Recording granted or not: for the native look, only where the host allows it. For settings not yet read
+    /// back, as Preferences holds them.
     func needsScreenRecording(
         namesShown: Bool, chosen: MissionControlLabelStyle, screenRecordingGranted: Bool
     ) -> Bool {
-        let nativeLookLacks = MissionControlLabelStyle.lacksScreenRecording(
+        allowsNativeLook && MissionControlLabelStyle.lacksScreenRecording(
             namesShown: namesShown, chosen: chosen, screenRecordingGranted: screenRecordingGranted)
-        return (allowsNativeLook && nativeLookLacks) || (watchesTheBar && namesShown && !screenRecordingGranted)
     }
 }
 
@@ -185,7 +174,6 @@ extension TrackerEnvironment {
             runOnce: MissionControlLabels.runOnce,
             observeWindowServer: { WindowServerEvents.observe($0, handler: $1) },
             lacksScreenRecording: { MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults) },
-            screenRecordingGranted: { CGPreflightScreenCaptureAccess() },
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
             stopRecorder: { MissionControlMotionRecorder.shared.stop() },

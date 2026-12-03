@@ -3,8 +3,7 @@
 //  Spaceman
 //
 //  What the Mission Control labels' tracker drives: the reader of the Spaces Bars, the labels' windows, the
-//  trackpad's swipes, the display's frames, and the watchers of Mission Control's own captions and of its bar on
-//  screen.
+//  trackpad's swipes, the display's frames, and the watcher of Mission Control's own captions.
 //
 
 import AppKit
@@ -48,8 +47,6 @@ protocol BarReader: AnyObject {
 protocol LabelDrawing: AnyObject {
     var isShowing: Bool { get }
     var debugState: String { get }
-    /// Whether every frame drawn has its windows redrawn, whatever is placed, not only while a motion runs.
-    var nudgesEveryFrame: Bool { get set }
     /// The windows the labels are drawn in, by window ID.
     var windowIDs: [CGWindowID] { get }
     /// Draws `labels`, the windows of the `held` screens, which a hidden motion keeps empty, kept in and on top.
@@ -131,82 +128,6 @@ protocol CaptionWatching: AnyObject {
     func stop()
     func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
         -> CaptionFrame?
-}
-
-/// What the screen showed of the names row in one frame: its offset from rest in points, negative above it, nil where
-/// the frame couldn't tell; when the frame was shown, and when it reached Spaceman (system uptime); and whether the
-/// frame was idle, the screen unchanged, the offset the last frame's.
-struct BarSighting: Equatable {
-    let offset: CGFloat?
-    let shown: TimeInterval
-    let delivered: TimeInterval
-    var idle = false
-}
-
-/// Watches where the host has really drawn its Spaces Bar's names row, frame by frame, off the main thread.
-protocol BarWatching: AnyObject {
-    /// Called on the main thread with each frame's sighting.
-    var onSighting: ((BarSighting) -> Void)? { get set }
-    /// Called on the main thread with what happened to the stream, for the debug recording.
-    var onNote: ((String) -> Void)? { get set }
-    /// Whether it is streaming, or starting to: started, not stopped, and no error since.
-    var isWatching: Bool { get }
-    /// Starts streaming the top of `screen`, in Accessibility's coordinates, from the display `displayID`, its names
-    /// row's captions `captionXs` across from the screen's left edge, as `options` has it. Main thread.
-    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat], options: BarStreamOptions)
-    /// Looks for the names row's captions at `captionXs` from the next frame on, the stream running on: the row's
-    /// captions moved, as a desktop added or removed or an app entering or leaving full screen moves them. Main thread.
-    func retarget(captionXs: [CGFloat])
-    /// Hands `onSighting` the sightings sent and not yet handed on, oldest first, having waited up to `wait` for one
-    /// shown at `expected` or later where none has come. Main thread.
-    func handOnSightings(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval)
-    /// Main thread.
-    func stop()
-}
-
-/// How a watcher streams the bar.
-struct BarStreamOptions: Equatable {
-    /// The windows left out of the stream, by window ID; nil leaves out the whole of Spaceman.
-    var excludedWindows: [CGWindowID]?
-    /// The most frames it sends a second.
-    var frameRate: Int
-}
-
-/// The switches the watch on the bar is filmed by, set in the defaults and read as a session's watch starts, so its
-/// variants can be filmed without a build: whether the labels' windows are redrawn every frame while it streams,
-/// whether it leaves out only their windows rather than the whole app, and its stream's frame rate. All on, 60 a
-/// second, unless set.
-struct BarWatchSwitches: Equatable {
-    static let nudgeAlwaysKey = "missionControlWatchNudgeAlways"
-    static let excludeWindowsKey = "missionControlWatchExcludeWindows"
-    static let frameRateKey = "missionControlWatchFrameRate"
-
-    var nudgeAlways = true
-    var excludeWindows = true
-    var frameRate = 60
-
-    init(nudgeAlways: Bool = true, excludeWindows: Bool = true, frameRate: Int = 60) {
-        self.nudgeAlways = nudgeAlways
-        self.excludeWindows = excludeWindows
-        self.frameRate = frameRate
-    }
-
-    init(in defaults: UserDefaults) {
-        nudgeAlways = defaults.object(forKey: Self.nudgeAlwaysKey) as? Bool ?? true
-        excludeWindows = defaults.object(forKey: Self.excludeWindowsKey) as? Bool ?? true
-        frameRate = (defaults.object(forKey: Self.frameRateKey) as? Int).flatMap { $0 > 0 ? $0 : nil } ?? 60
-    }
-
-    /// The switches as the debug recording notes them.
-    var noted: String {
-        "nudge always \(nudgeAlways ? "on" : "off"), exclude windows \(excludeWindows ? "on" : "off"), "
-            + "\(frameRate) frames a second"
-    }
-
-    /// How the stream goes with these switches, the labels drawn in the windows `windowIDs`.
-    func options(labelWindows windowIDs: [CGWindowID]) -> BarStreamOptions {
-        BarStreamOptions(excludedWindows: excludeWindows ? windowIDs : nil, frameRate: frameRate)
-    }
 }
 
 /// Where the fingers of the swipe under way have had the bar, as the trackpad reported it, for the moments the host's

@@ -150,7 +150,7 @@ struct WindowManagerBar: CustomStringConvertible {
     ) throws -> BarLayout {
         let accessibility = FakeWindowManagerAccessibility()
         accessibility.shown.bars = [self]
-        let source = BarSource.windowManager(tunedBy: defaults, through: accessibility, watchedBy: nil) {
+        let source = BarSource.windowManager(tunedBy: defaults, through: accessibility) {
             XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
         }
         var follower = BarFollower(

@@ -10,7 +10,7 @@ import os
 
 extension MissionControlLabels {
 
-    /// Asks, once per launch, for the Screen Recording permission the native look, or the watch on the bar, needs.
+    /// Asks, once per launch, for the Screen Recording permission the native look needs.
     func requestCaptureAccessIfNeeded() {
         guard !requestedCaptureAccess, environment.needsScreenRecording() else { return }
         requestedCaptureAccess = true
@@ -24,7 +24,6 @@ extension MissionControlLabels {
     func beginLookSession(screens: [ScreenInfo]) {
         labelStyle = environment.labelStyle()
         restingSignature = nil
-        restingFrames = 0
         capturedSignature = nil
         captureAttempts = [:]
         // A capture from the last session may still be running: when it lands, it is kept for the sessions to come,
@@ -81,10 +80,8 @@ extension MissionControlLabels {
             noteMotion()
             restingSignature = signature
             restingSince = now
-            restingFrames = 1
             return
         }
-        restingFrames += 1
         let attempts = captureAttempts[signature, default: 0]
         guard !isCapturing, signature != capturedSignature, attempts < CaptionLooks.attemptLimit,
               barsSettled(now: now), bars.contains(where: { !$0.captions.isEmpty })
@@ -111,17 +108,9 @@ extension MissionControlLabels {
         }
     }
 
-    /// Whether the bars have rested long enough to be captured, as the host's native look asks: where the watch
-    /// streams, as long as it asks of a watched row, the watch's latest sightings showing the row still at rest; where
-    /// nothing watches the row, as long as it asks of a row only Accessibility reports, which says where each motion
-    /// ends as it starts.
+    /// Whether the bars have rested as long as the host's native look asks before they are captured.
     private func barsSettled(now: TimeInterval) -> Bool {
-        let tuning = environment.source.nativeLook
-        let time = now - restingSince
-        guard let atRest = watchShowsTheRowAtRest() else {
-            return tuning.settle.isSettled(restingFor: time, frames: restingFrames)
-        }
-        return atRest && tuning.watchedSettle.isSettled(restingFor: time, frames: restingFrames)
+        now - restingSince >= environment.source.nativeLook.settle
     }
 
     /// A screen whose captions a capture matches: its display, its frame and the captions on it.
@@ -261,7 +250,6 @@ extension MissionControlLabels {
         guard outcome != .kept else { return }
         capturedSignature = nil
         restingSince = environment.now()
-        restingFrames = 1
         if environment.isDebuggingLooks() {
             let why = outcome == .moved ? "the bars moved while it ran" : "a screen failed or a caption moved"
             let next = capture.attempt < CaptionLooks.attemptLimit ? "capturing again after another rest"

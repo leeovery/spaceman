@@ -308,16 +308,13 @@ final class MissionControlTrackerTests: XCTestCase {
         }
     }
 
-    /// A session of WindowManager's labels in the native look, the screen showing the hills, its bar watched by
-    /// `watcher` where given.
-    private func windowManagersNativeSession(watchedBy watcher: BarWatching? = nil) -> MissionControlLabels {
+    /// A session of WindowManager's labels in the native look, the screen showing the hills.
+    private func windowManagersNativeSession() -> MissionControlLabels {
         system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         system.grantedStyle = .nativeLook
         system.backgrounds = [screenKey: "hills"]
         system.storedNames = named
-        let labels = makeLabels(host: .windowManager) { environment in
-            environment.source.screenWatch = watcher.map { watcher in ScreenWatch { watcher } }
-        }
+        let labels = makeLabels(host: .windowManager)
         labels.missionControlBegan(at: system.now)
         return labels
     }
@@ -408,9 +405,9 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(lastDrawnWearingLooks, ["1": true, "2": true, "6": true])
     }
 
-    /// Where nothing watches the row, it is captured once it has rested 0.35s, past the time the keyboard's open takes
-    /// to rest after Accessibility reports it there, not two frames.
-    func testOnWindowManagerARowNothingWatchesIsCapturedOnceTheOpenHasRested() throws {
+    /// The row is captured once it has rested 0.35s, past the time the keyboard's open takes to rest after
+    /// Accessibility reports it there.
+    func testOnWindowManagerTheRowIsCapturedOnceTheOpenHasRested() throws {
         let labels = windowManagersNativeSession()
         let names = try windowManagersNames
 
@@ -420,28 +417,6 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.lookCaptures.count, 0)
         labels.captureIfSettled([names], now: system.now + 0.35)
         XCTAssertEqual(system.lookCaptures.count, 1)
-    }
-
-    /// Where the screen is watched, the row is captured only once the watch, too, has seen it still at rest, and then
-    /// once it has rested two frames.
-    func testOnWindowManagerAWatchedRowIsCapturedTwoFramesIntoTheWatchSeeingItAtRest() throws {
-        let watcher = StillWatcher()
-        let labels = windowManagersNativeSession(watchedBy: watcher)
-        let names = try windowManagersNames
-        frames(for: 1, showing: names)
-        XCTAssertTrue(watcher.isWatching)
-        XCTAssertEqual(system.lookCaptures.count, 0)
-
-        for _ in 0..<2 {
-            watcher.onSighting?(BarSighting(offset: 0, shown: system.now, delivered: system.now))
-        }
-        labels.noteMotion()
-        labels.captureIfSettled([names], now: system.now)
-        XCTAssertEqual(system.lookCaptures.count, 0)
-        labels.captureIfSettled([names], now: system.now + clock.frameDuration)
-
-        XCTAssertEqual(system.lookCaptures.count, 1)
-        XCTAssertTrue(labels.isCapturing)
     }
 
     /// A capture landing after its session has ended, as plates can take longer to make than Mission Control stays
@@ -687,48 +662,6 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.start()
 
         XCTAssertEqual(system.screenRecordingRequests, 1)
-    }
-
-    /// Labels on a host whose bar is watched on screen, in the spaces' colors.
-    private func watchedLabels() -> MissionControlLabels {
-        makeLabels(host: .windowManager) {
-            $0.source.screenWatch = ScreenWatch(
-                makeWatcher: { TracingBarWatcher(log: TraceLog(origin: 0), main: FakeQueue()) })
-        }
-    }
-
-    /// The watch on the bar needs Screen Recording whatever the labels' style: running labels ask for it once.
-    func testRunningLabelsAskForScreenRecordingOnceWhenTheWatchOnTheBarNeedsIt() {
-        system.screenRecordingGranted = false
-        let labels = watchedLabels()
-
-        labels.start()
-        labels.stop()
-        labels.start()
-
-        XCTAssertEqual(system.screenRecordingRequests, 1)
-    }
-
-    func testRunningLabelsWithScreenRecordingOrNotShownNeverAskForItForTheWatch() {
-        let granted = watchedLabels()
-        granted.start()
-        XCTAssertEqual(system.screenRecordingRequests, 0, "granted")
-        granted.stop()
-
-        system.screenRecordingGranted = false
-        defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
-        watchedLabels().start()
-        XCTAssertEqual(system.screenRecordingRequests, 0, "labels off")
-    }
-
-    /// A host whose bar isn't watched asks for nothing, Screen Recording granted or not, in the spaces' colors.
-    func testWithoutAWatchOnTheBarTheSpacesColorsNeverAskForScreenRecording() {
-        system.screenRecordingGranted = false
-        let labels = makeLabels(host: .windowManager)
-
-        labels.start()
-
-        XCTAssertEqual(system.screenRecordingRequests, 0)
     }
 
     func testASwitchOfSpaceHasRunningLabelsReadWhatTheScreensShowOnceTheRunLoopTurns() {
@@ -1117,14 +1050,11 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
         XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)
-        // The native look on its names row alone. Nothing streams the screen on either host, so only the native look
-        // asks for Screen Recording.
+        // The native look on its names row alone, which alone asks for Screen Recording.
         let windowManager = TrackerEnvironment.live(on: .windowManager)
         XCTAssertTrue(windowManager.allowsNativeLook)
         XCTAssertFalse(windowManager.allowsThumbnailLooks)
         XCTAssertTrue(TrackerEnvironment.live(on: .dock).allowsThumbnailLooks)
-        XCTAssertFalse(windowManager.watchesTheBar)
-        XCTAssertFalse(TrackerEnvironment.live(on: .dock).watchesTheBar)
         for chosen in [MissionControlLabelStyle.nativeLook, .spaceColors] {
             let needs = { (shown: Bool, granted: Bool) in
                 windowManager.needsScreenRecording(namesShown: shown, chosen: chosen, screenRecordingGranted: granted)
@@ -1341,24 +1271,5 @@ final class MissionControlTrackerTests: XCTestCase {
 
         XCTAssertTrue(noted("windows over the bar (tracking began): 20 Dock 0,0,2560,146; +0 at layer 0"))
         XCTAssertTrue(noted("overlay level 21 would be: above the Dock's layer 20, below the menu bar's 24"))
-    }
-}
-
-/// A watch on the names row that streams once started and sends only what a test hands its `onSighting`.
-private final class StillWatcher: BarWatching {
-    var onSighting: ((BarSighting) -> Void)?
-    var onNote: ((String) -> Void)?
-    private(set) var isWatching = false
-
-    func start(displayID: CGDirectDisplayID, screen: CGRect, captionXs: [CGFloat], options: BarStreamOptions) {
-        isWatching = true
-    }
-
-    func retarget(captionXs: [CGFloat]) {}
-
-    func handOnSightings(shownFrom expected: TimeInterval, waitingUpTo wait: TimeInterval) {}
-
-    func stop() {
-        isWatching = false
     }
 }
