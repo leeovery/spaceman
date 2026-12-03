@@ -885,6 +885,32 @@ readings after.
    close from where they are.
 3. A close let go faster that AX has back after the lift turns back, as any close does.
 
+### The screen watch's misread past 20pt up (the owner's `motion.log`, 2026-12-03)
+
+On slow closes held about halfway, the watch read the row at −15.3 while it was at about −22, and the leash pulled
+the labels down to 17.3pt, then let them pop back to 23pt once the stream read nothing.
+
+- **The cause:** past about 20pt up only the captions' last rows show, at rows 0–6 of the band, and a menu bar item
+  fading in under the band sits at rows 8–22. Its top rows (8–12) are over half the clipped captions' ink, its
+  lower rows under. The finder took both as one caption 13 rows tall, inside its 15, and read its bottom at 12.7:
+  −15.3 wherever the row was. Two windows over items agree on it. The log has 548 such sightings, −15.25 to −15.45,
+  all closes, one held for 4s. Over the five watch films (b2-watch1/2, b3-watch1/2/3) windows read 11–12.8 with
+  the row at −22 to −26, and two frames read wrong overall: b3-watch3's 490 and 890, −16.3 and −16.2 where the band
+  reads −24.4 and −24.2. 890 taught a wrong band grey, which blinded the 3 frames after it and 3 of the next open's.
+- **The fix, in the finder:** a caption's rows over half its ink must be one run. Two runs are two things, and the
+  window reads nothing. Over the five films no window from −19.5 to −27 reads past 10.5 any more; the two frames
+  read the band, within 0.1pt of the film, and the frames after them read again. Elsewhere the captions' readings
+  move 0.05–0.4pt, where a window's caption crosses the menu bar's bright row 7 and drops out.
+- **The guard, in the leash:** a sighting that jumps against the model's way, toward rest closing or away from it
+  opening, more than 4pt from the latest believed, beyond the model's own move that way between them, stands as
+  unread. The misreads jumped 5.2–8.5pt. Replayed over the log, the guard rejects the 548 misreads and nothing else,
+  at 2pt as at 5pt. It can't catch the same misread on opens, which jumps the open's way (437310.37, 437316.55 and
+  437422.20 look like it); the finder's fix does. It judges only by the model of a frame made within 50ms.
+- **Not a misread:** at 15 desktops the grow's first frame throws every caption 11pt up (section 2), and the watch
+  reads it (b3-watch1 frames 1103–1106, −10.9 to −11.4, the band's edge still at rest). The layout has thumbnails
+  from that frame and the labels hide behind the grow, so nothing is corrected: thumbs1's 4 grows read −11 to −12
+  and leashed nothing.
+
 ## 8. The open without a swipe
 
 Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16
