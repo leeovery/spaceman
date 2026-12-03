@@ -69,6 +69,13 @@ extension MissionControlLabels {
         record("bar watch looks at captions " + captionXs.map { String(format: "%.0f", $0) }.joined(separator: " "))
     }
 
+    /// Whether the watch's latest sightings show the names row still at rest; nil where nothing watches the row.
+    func watchShowsTheRowAtRest() -> Bool? {
+        guard barWatch.allowed, barWatcher?.isWatching == true, let correction = barWatch.correction
+        else { return nil }
+        return correction.showsRowStillAtRest(now: environment.now())
+    }
+
     /// Whether the labels' windows are to be redrawn every frame: while the watch streams, its switch on.
     var watchNudgesEveryFrame: Bool {
         barWatch.switches?.nudgeAlways == true && barWatcher?.isWatching == true

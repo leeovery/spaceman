@@ -41,11 +41,8 @@ struct TrackerEnvironment {
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
     var backgrounds: () -> [String: String]
     /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over
-    /// the backgrounds given, to the completion on the main thread.
-    var captureLooks: (
-        [MissionControlLabels.LookJob], [String: String],
-        @escaping @Sendable (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
-    ) -> Void
+    /// the backgrounds given, to the completion on the main thread: live, as the host's native look has it.
+    var captureLooks: MissionControlLabels.LookCapturing
     /// Captures a magnifying bar's caption row on a display and screen, at the depth of its hovered caption, over a
     /// background, off the main thread, then hands the shot to the completion on the main thread.
     var captureStrip: (
@@ -116,6 +113,18 @@ struct TrackerEnvironment {
         allowsNativeLook ? grantedStyle() : .spaceColors
     }
 
+    /// Whether the host lets the labels take the native look under thumbnails too, not only on a names row.
+    var allowsThumbnailLooks: Bool {
+        allowsNativeLook && source.features.contains(.thumbnailLooks)
+    }
+
+    /// Whether `bar`'s labels take the native look in a session drawn in it: under thumbnails only where the host
+    /// allows it there too, otherwise on a names row alone. Thumbnails keep their boxes, and the names row's labels
+    /// are hidden at every grow into them, so a label changes from one to the other behind a hide.
+    func looksNative(_ bar: BarLayout) -> Bool {
+        allowsThumbnailLooks || !source.geometry.showsThumbnails(bar)
+    }
+
     /// Whether to ask for Screen Recording now: for the native look, only where the host allows it; for the watch on
     /// the bar, while the labels are shown and it isn't granted.
     func needsScreenRecording() -> Bool {
@@ -159,7 +168,7 @@ extension TrackerEnvironment {
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
             backgrounds: CaptionLooks.currentBackgrounds,
-            captureLooks: MissionControlLabels.captureLooks,
+            captureLooks: source.nativeLook.capture,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
             kept: .live(in: source.keptFolders),

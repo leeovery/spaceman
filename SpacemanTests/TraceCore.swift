@@ -445,10 +445,10 @@ extension TrackerEnvironment {
     /// asks for, the debug recorder it starts and stops, the backgrounds it reads and the caption watchers it makes.
     func tracing(to log: TraceLog, format: TraceFormat) -> TrackerEnvironment {
         var traced = self
-        traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
+        traced.captureLooks = { [captureLooks] jobs, backgrounds, held, done in
             log.call("capture looks of " + jobs.flatMap(\.captions).map(\.name).joined(separator: ", "))
             log.block("asked:", format.lookJobs(jobs) + [TraceLog.backgrounds(backgrounds)])
-            captureLooks(jobs, backgrounds, done)
+            captureLooks(jobs, backgrounds, held, done)
         }
         traced.captureStrip = { [captureStrip] displayID, screen, hovered, background, done in
             log.call("capture strip under \(hovered.covers) over \(background)")

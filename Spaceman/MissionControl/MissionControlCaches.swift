@@ -146,7 +146,8 @@ extension NativeCaptionLook {
     /// Whether `other` would be written as this is.
     func holdsSame(as other: Self) -> Bool {
         wasCurrent == other.wasCurrent && summary == other.summary && textColor == other.textColor
-            && barColor == other.barColor && Variant.same(plain, other.plain) && Variant.same(current, other.current)
+            && barColor == other.barColor && capturedX == other.capturedX && refreshLevels == other.refreshLevels
+            && Variant.same(plain, other.plain) && Variant.same(current, other.current)
     }
 }
 
@@ -165,7 +166,8 @@ enum CaptionLookStore {
 
     private static let version = 2
 
-    /// A look as written: its images as PNG, its colours as sRGB components.
+    /// A look as written: its images as PNG, its colours as sRGB components. A file written before plates has no
+    /// place captured or refresh levels, and reads as none.
     private struct Stored: Codable {
         struct Variant: Codable {
             let frame: CGRect
@@ -183,6 +185,8 @@ enum CaptionLookStore {
             let summary: String
             let textColor: [CGFloat]?
             let barColor: [CGFloat]?
+            let capturedX: CGFloat?
+            let refreshLevels: Double?
         }
 
         let version: Int
@@ -222,7 +226,8 @@ enum CaptionLookStore {
             return Stored.Look(
                 exact: entry.exact, name: entry.name, plain: variant(look.plain), current: variant(look.current),
                 wasCurrent: look.wasCurrent, summary: look.summary, textColor: look.textColor.flatMap(components),
-                barColor: look.barColor.flatMap(components))
+                barColor: look.barColor.flatMap(components), capturedX: look.capturedX,
+                refreshLevels: look.refreshLevels)
         })
         return try? PropertyListEncoder().encode(stored)
     }
@@ -245,6 +250,8 @@ enum CaptionLookStore {
                                          summary: kept.summary)
             look.textColor = kept.textColor.flatMap(color)
             look.barColor = kept.barColor.flatMap(color)
+            look.capturedX = kept.capturedX
+            look.refreshLevels = kept.refreshLevels
             return CaptionLooks.ScreenLooks.Entry(exact: kept.exact, name: kept.name, look: look)
         })
     }

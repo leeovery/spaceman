@@ -49,15 +49,36 @@ final class BarSourceTests: XCTestCase {
 
     func testTheDockHasEveryFeatureOn() {
         XCTAssertEqual(BarSource.dock().features, .all)
-        for feature in [BarFeatures.perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook] {
+        for feature in [BarFeatures.perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook,
+                        .thumbnailLooks] {
             XCTAssertTrue(BarSource.dock().features.contains(feature), "\(feature.rawValue) is off on the Dock")
         }
     }
 
-    /// WindowManager is tracked every frame, listened for and swiped, as `runs/swipe1` filmed; its clicks, drags and
-    /// native look wait for their films.
-    func testWindowManagerHasTrackingItsEventsAndSwipesOnUntilTheRestIsFilmed() {
-        XCTAssertEqual(windowManager.features, [.perFrameTracking, .swipes, .windowServerEvents])
+    /// WindowManager is tracked every frame, listened for and swiped, as `runs/swipe1` filmed, and its names row takes
+    /// the native look, as stage 0 measured it; its clicks, drags and the native look under thumbnails wait for their
+    /// films.
+    func testWindowManagerHasTrackingItsEventsSwipesAndNamesRowsLookOnUntilTheRestIsFilmed() {
+        XCTAssertEqual(windowManager.features, [.perFrameTracking, .swipes, .windowServerEvents, .nativeLook])
+    }
+
+    /// Each host's native look: the Dock's captions found in the pixels once its bars rest 0.3s, a caption with none
+    /// yet leaving its own showing; WindowManager's plates once its row rests two frames the watch sees, or 0.35s
+    /// where nothing watches it, a caption with none a box.
+    func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() {
+        XCTAssertEqual(BarSource.dock().nativeLook.settle, .resting(0.3))
+        XCTAssertEqual(BarSource.dock().nativeLook.watchedSettle, .resting(0.3))
+        XCTAssertTrue(BarSource.dock().nativeLook.awaitsLooks)
+        XCTAssertEqual(windowManager.nativeLook.settle, .resting(0.35))
+        XCTAssertEqual(windowManager.nativeLook.watchedSettle, .frames(2))
+        XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
+    }
+
+    func testARestIsLongEnoughByTimeOrByFramesAsItsHostCountsIt() {
+        XCTAssertFalse(NativeLookTuning.Settle.resting(0.3).isSettled(restingFor: 0.29, frames: 30))
+        XCTAssertTrue(NativeLookTuning.Settle.resting(0.3).isSettled(restingFor: 0.3, frames: 1))
+        XCTAssertFalse(NativeLookTuning.Settle.frames(2).isSettled(restingFor: 5, frames: 1))
+        XCTAssertTrue(NativeLookTuning.Settle.frames(2).isSettled(restingFor: 0, frames: 2))
     }
 
     /// The swipe tracker's tap listens for swipes, clicks or both.

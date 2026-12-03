@@ -30,7 +30,7 @@ struct PreferencesView: View {
     @AppStorage("hudShowNumber") private var hudShowNumber = true
     @AppStorage("hudShowName") private var hudShowName = false
     @AppStorage(MissionControlLabelStyle.namesShownKey) private var showMissionControlLabels = false
-    @AppStorage(MissionControlLabelStyle.defaultsKey) private var labelStyle = MissionControlLabelStyle.nativeLook
+    @AppStorage(MissionControlLabelStyle.defaultsKey) private var labelStyle = MissionControlLabelStyle.spaceColors
 
     @AppStorage("visibleSpacesMode") private var visibleSpacesMode = VisibleSpacesMode.all
     @AppStorage("neighborRadius") private var neighborRadius = 1
@@ -471,8 +471,8 @@ struct PreferencesView: View {
             labelStylePicker
                 .padding(.leading, subItemIndent)
                 .disabled(!showMissionControlLabels)
-            if nativeLookIsUnavailable {
-                nativeLookUnavailableNote
+            if nativeLookCoversNamesOnly {
+                namesRowOnlyNote
                     .padding(.leading, subItemIndent)
             }
             if needsScreenRecording {
@@ -501,24 +501,29 @@ struct PreferencesView: View {
     }
 
     /// macOS reports a new Screen Recording grant only to a relaunched app: until then the labels are drawn
-    /// in the spaces' colors on macOS 26, and the Spaces Bar isn't watched on 27, and this says why.
+    /// in the spaces' colors, and the Spaces Bar isn't watched on 27, and this says why.
     private var needsScreenRecording: Bool {
         TrackerEnvironment.live.needsScreenRecording(
             namesShown: showMissionControlLabels, chosen: labelStyle,
             screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }
 
-    /// macOS 27 moved the Spaces Bar out of the Dock, where the native look captures it.
-    private var nativeLookIsUnavailable: Bool {
-        showMissionControlLabels && labelStyle == .nativeLook && !TrackerEnvironment.live.allowsNativeLook
+    /// On macOS 27 the native look covers the row of names alone, so far.
+    private var nativeLookCoversNamesOnly: Bool {
+        let live = TrackerEnvironment.live
+        return showMissionControlLabels && labelStyle == .nativeLook && live.allowsNativeLook
+            && !live.allowsThumbnailLooks
     }
 
     private func requestScreenRecordingIfNeeded() {
         if needsScreenRecording { CGRequestScreenCaptureAccess() }
     }
 
-    private var nativeLookUnavailableNote: some View {
-        noteText("The native look works only on macOS 26. Labels use space colors on this version.")
+    private var namesRowOnlyNote: some View {
+        noteText("""
+            The native look covers the row of names. Thumbnails, and the first opening after a change of \
+            wallpaper, use space colors.
+            """)
     }
 
     private func noteText(_ text: LocalizedStringKey) -> some View {
@@ -528,10 +533,10 @@ struct PreferencesView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// The native look needs Screen Recording on macOS 26; on 27 the watch on the Spaces Bar does.
+    /// The native look needs Screen Recording; on 27 the watch on the Spaces Bar does too, whatever the style.
     private var screenRecordingNote: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if TrackerEnvironment.live.allowsNativeLook {
+            if labelStyle == .nativeLook && TrackerEnvironment.live.allowsNativeLook {
                 noteText("The native look needs Screen Recording permission. Restart Spaceman after allowing it.")
             } else {
                 noteText("""

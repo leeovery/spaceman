@@ -57,6 +57,9 @@ struct MissionControlLabel {
     var shift: TimedShift?
     /// The label moving to where it is placed on its own, as the bar of names grows into thumbnails.
     var grow: TimedMove?
+    /// Whether it is drawn above the others on its screen: the current desktop's, in its pill, which no neighbour's
+    /// plate may cut.
+    var raised = false
     /// Which label this is, its space's, for the debug recording.
     var key = ""
 }
@@ -457,6 +460,7 @@ private final class OverlayWindow: NSWindow {
             }
             let label = labels[index]
             layer.key = label.key
+            layer.zPosition = label.raised ? 1 : 0
             layer.configure(label, style: style, scale: scale)
             let size = layer.bounds.size
             // The label's top-left in AX coordinates: a matched look is placed for it; a box is centred.

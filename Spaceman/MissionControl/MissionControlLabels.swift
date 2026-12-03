@@ -174,15 +174,19 @@ final class MissionControlLabels {
     // Native look: labels drawn to match the captions they cover, from a capture of the bar at rest.
     /// Looks by caption, kept across sessions so a label slides in matched from its first frame.
     var captionLooks = CaptionLooks()
-    /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
+    /// The bars as last seen at rest, since when, and over how many frames, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
+    var restingFrames = 0
     /// The bars this session last captured, and whether a capture is under way.
     var capturedSignature: String?
     var isCapturing = false
     /// When a frame first found the bars moving, or not fully in, while a capture ran, if one did: screens shot
     /// after then may have caught them moving.
     var movedAt: TimeInterval?
+    /// When the bars began to move, or else the session ended, for each earlier session whose capture was still
+    /// running as it ended, by `CaptionLooks.session`: its screens shot after then may have caught them moving.
+    var lateMovedAt: [Int: TimeInterval] = [:]
     /// Captures this session by the bars' signature, so captures that never agree stop retrying.
     var captureAttempts: [String: Int] = [:]
     /// Magnifying bars' caption strips, which their labels are drawn from, whether a capture of one is under way, and
@@ -206,6 +210,9 @@ final class MissionControlLabels {
     /// Control is closed, and when.
     var closedBackgrounds: [String: String] = [:]
     var closedBackgroundsReadAt: TimeInterval?
+    /// What each screen showed behind its bar as the last session in the native look began, for a capture of an
+    /// earlier session, landing after it ended, to be kept by.
+    var sessionBackgrounds: [String: String] = [:]
     var requestedCaptureAccess = false
     /// Each display's current space, whose caption Mission Control puts in a pill.
     var currentSpaceIDs: Set<String> = []
@@ -328,10 +335,12 @@ final class MissionControlLabels {
     enum Kept: CaseIterable {
         case strips, magnification, looks
 
-        /// The feature that uses it: the native look's strips and looks; which bars magnify, learned while tracking.
+        /// The features that use it: the native look's strips, on magnifying bars, and its looks; which bars magnify,
+        /// learned while tracking.
         var feature: BarFeatures {
             switch self {
-            case .strips, .looks: return .nativeLook
+            case .strips: return [.nativeLook, .thumbnailLooks]
+            case .looks: return .nativeLook
             case .magnification: return .perFrameTracking
             }
         }

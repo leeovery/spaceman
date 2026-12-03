@@ -70,9 +70,9 @@ final class MissionControlLabelStyleTests: XCTestCase {
     func testLackingScreenRecordingNowReadsTheNamesShownAndStyleSettings() {
         XCTAssertFalse(lacksScreenRecordingNow(), "names are off until turned on")
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
-        XCTAssertTrue(lacksScreenRecordingNow(), "the style defaults to the native look")
-        defaults.set(MissionControlLabelStyle.spaceColors.rawValue, forKey: MissionControlLabelStyle.defaultsKey)
-        XCTAssertFalse(lacksScreenRecordingNow())
+        XCTAssertFalse(lacksScreenRecordingNow(), "the style defaults to the spaces' colours")
+        defaults.set(MissionControlLabelStyle.nativeLook.rawValue, forKey: MissionControlLabelStyle.defaultsKey)
+        XCTAssertTrue(lacksScreenRecordingNow())
     }
 
     func testOnlyTheNativeLookWithoutScreenRecordingLacksIt() {
@@ -92,8 +92,9 @@ final class MissionControlLabelStyleTests: XCTestCase {
 
     // MARK: - Chosen style
 
-    func testChosenStyleDefaultsToNativeLook() {
-        XCTAssertEqual(MissionControlLabelStyle.chosen(in: defaults), .nativeLook)
+    /// Space colours are the default: the native look is the owner's to choose.
+    func testChosenStyleDefaultsToSpaceColors() {
+        XCTAssertEqual(MissionControlLabelStyle.chosen(in: defaults), .spaceColors)
     }
 
     func testChosenStyleReadsTheStoredStyle() {
@@ -101,9 +102,9 @@ final class MissionControlLabelStyleTests: XCTestCase {
         XCTAssertEqual(MissionControlLabelStyle.chosen(in: defaults), .spaceColors)
     }
 
-    func testUnknownStoredStyleReadsAsNativeLook() {
+    func testUnknownStoredStyleReadsAsSpaceColors() {
         defaults.set("plaid", forKey: MissionControlLabelStyle.defaultsKey)
-        XCTAssertEqual(MissionControlLabelStyle.chosen(in: defaults), .nativeLook)
+        XCTAssertEqual(MissionControlLabelStyle.chosen(in: defaults), .spaceColors)
     }
 
     // MARK: - Migration
@@ -120,9 +121,9 @@ final class MissionControlLabelStyleTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: MissionControlLabelStyle.defaultsKey), "nativeLook")
     }
 
-    func testNativeLookNeverSetStartsAsNativeLook() {
+    func testNativeLookNeverSetStartsAsSpaceColors() {
         MissionControlLabelStyle.migrate(defaults)
-        XCTAssertEqual(defaults.string(forKey: MissionControlLabelStyle.defaultsKey), "nativeLook")
+        XCTAssertEqual(defaults.string(forKey: MissionControlLabelStyle.defaultsKey), "spaceColors")
     }
 
     func testMigrationDropsTheOldKeys() {
