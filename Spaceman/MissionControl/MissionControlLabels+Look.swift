@@ -27,7 +27,9 @@ extension MissionControlLabels {
         restingFrames = 0
         capturedSignature = nil
         captureAttempts = [:]
-        // A capture from the last session may still be running: when it lands, it is kept for the sessions to come.
+        // A capture from the last session may still be running: when it lands, it is kept for the sessions to come,
+        // but for screens shot after the bars began to move, or the session ended, whichever came first.
+        if isCapturing { lateMovedAt[captionLooks.session] = movedAt ?? environment.now() }
         isCapturing = false
         isCapturingStrip = false
         shotStrip = nil
@@ -148,16 +150,17 @@ extension MissionControlLabels {
         }, then: done)
     }
 
-    /// Captures each of `jobs`' screens off the main thread and makes each caption's plate on its names row, as
-    /// WindowManager's are made, then hands what was made, over `backgrounds`, and which of the plates `held` outlast
-    /// it, to `done` on the main thread.
-    static func capturePlates(
-        _ jobs: [LookJob], backgrounds: [String: String], held: [String: NativeCaptionLook],
-        then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
-    ) {
-        capture(jobs, backgrounds: backgrounds, held: held, by: {
-            await NamesRowPlates.capture(displayID: $0, screen: $1, captions: $2)
-        }, then: done)
+    /// Captures each job's screen off the main thread and makes each caption's plate on its names row, as
+    /// WindowManager's are made, its name's baseline `baselineBelowCentre` below the caption's centre, as the host's
+    /// geometry places it; then hands what was made, over the backgrounds given, and which of the plates held outlast
+    /// it, to the completion on the main thread.
+    static func capturePlates(baselineBelowCentre: CGFloat) -> LookCapturing {
+        { jobs, backgrounds, held, done in
+            capture(jobs, backgrounds: backgrounds, held: held, by: {
+                await NamesRowPlates.capture(
+                    displayID: $0, screen: $1, captions: $2, baselineBelowCentre: baselineBelowCentre)
+            }, then: done)
+        }
     }
 
     private static func capture(
@@ -229,13 +232,15 @@ extension MissionControlLabels {
 
     /// Keeps a capture's looks, but for the screens shot after the bars began to move. The bars are captured again
     /// after another rest when a screen was shot moving or failed, or a caption wasn't matched. A capture from an
-    /// earlier session, landing after it ended, is kept for the screens still showing what they were shot over, and
-    /// never retried: it was shot at rest, and its looks are for the sessions to come.
+    /// earlier session, landing after it ended, is kept for the screens shot before its session's bars moved, or it
+    /// ended, that still show what they were shot over; never retried: its looks are for the sessions to come.
     fileprivate func finishCapture(
         _ capture: CaptionLooks.Capture, _ result: CaptionLooks.Result,
         reports: [(screen: String, report: CaptureReport)]
     ) {
-        let moved = CaptionLooks.screensShotMoving(result, movedAt: movedAt)
+        let late = capture.session != captionLooks.session
+        let moved = CaptionLooks.screensShotMoving(
+            result, movedAt: late ? lateMovedAt.removeValue(forKey: capture.session) : movedAt)
         let outcome = captionLooks.finish(capture, result, movedOn: moved)
         for (screen, report) in reports {
             record(report.line(attempt: capture.attempt, outcome: outcome, moved: moved.contains(screen)),

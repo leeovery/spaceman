@@ -322,15 +322,21 @@ final class MissionControlTrackerTests: XCTestCase {
         return labels
     }
 
-    /// Hands `capture` a plate for each caption it asks about, captured `off` from where the caption is.
-    private func finish(_ capture: FakeSystem.LookCapture, off: CGFloat = 0) throws {
+    /// Hands `capture` a plate for each caption it asks about, captured `off` from where the caption is, its screen
+    /// shot `taken`, or now: the plates, by caption.
+    @discardableResult
+    private func finish(
+        _ capture: FakeSystem.LookCapture, off: CGFloat = 0, taken: TimeInterval? = nil
+    ) throws -> [String: NativeCaptionLook] {
         let plates = try capture.jobs.flatMap(\.captions).map { caption -> (String, NativeCaptionLook) in
             var plate = try XCTUnwrap(FakeCaptures.look())
             plate.capturedX = caption.centre.x + off
             plate.refreshLevels = NamesRowPlates.refreshLevels
             return (caption.key, plate)
         }
-        capture.finish(with: [(looks: Dictionary(uniqueKeysWithValues: plates), report: nil, taken: system.now)])
+        let looks = Dictionary(uniqueKeysWithValues: plates)
+        capture.finish(with: [(looks: looks, report: nil, taken: taken ?? system.now)])
+        return looks
     }
 
     /// The labels last drawn, by space, each true where it wears a look and false where it is a box.
@@ -450,7 +456,7 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.missionControlBegan(at: system.now)
         frames(for: clock.frameDuration, showing: names)
 
-        try finish(late)
+        try finish(late, taken: late.asked)
         frames(for: 1, showing: names)
         XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
         XCTAssertEqual(system.savedLooks.map(\.looks.background), ["hills"])
@@ -459,6 +465,52 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.missionControlBegan(at: system.now)
         frames(for: clock.frameDuration, showing: names)
         XCTAssertEqual(lastDrawnWearingLooks, ["1": true, "2": true, "6": true])
+    }
+
+    /// A capture still running as its session's bars began to move, as Mission Control closed, is judged by when they
+    /// did, though the next session's own capture has begun since: shot after, it is not kept.
+    func testOnWindowManagerALateCaptureShotAsItsSessionClosedIsNotKept() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        let late = try XCTUnwrap(system.lookCaptures.first)
+        let closing = system.now
+        labels.noteMotion()
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: 1, showing: names)
+        XCTAssertEqual(system.lookCaptures.count, 2, "the next session's own capture has begun")
+
+        try finish(late, taken: closing + 0.01)
+        XCTAssertEqual(system.savedLooks.count, 0)
+
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: clock.frameDuration, showing: names)
+        XCTAssertEqual(lastDrawnWearingLooks, ["1": false, "2": false, "6": false])
+    }
+
+    /// A capture landing late, after the session it lands in has taken plates of its own for the same captions,
+    /// leaves those, the newer, in use.
+    func testOnWindowManagerALateCaptureNeverReplacesThisSessionsOwnPlates() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        let late = try XCTUnwrap(system.lookCaptures.first)
+        labels.endTracking()
+        labels.missionControlBegan(at: system.now)
+        frames(for: 1, showing: names)
+        let own = try finish(try XCTUnwrap(system.lookCaptures.last))
+
+        try finish(late, taken: late.asked)
+
+        let rest = names.atRest()
+        XCTAssertEqual(rest.captions.count, 3)
+        for caption in rest.captions {
+            let key = CaptionLooks.keys(bar: rest, caption: caption).exact
+            XCTAssertTrue(labels.captionLooks.look(for: caption, on: rest)?.look.plain?.image
+                          === own[key]?.plain?.image, caption.name)
+        }
     }
 
     /// A capture landing after its session, over a background the screen no longer shows, is dropped.
@@ -474,7 +526,7 @@ final class MissionControlTrackerTests: XCTestCase {
         labels.missionControlBegan(at: system.now)
         frames(for: clock.frameDuration, showing: names)
 
-        try finish(late)
+        try finish(late, taken: late.asked)
         XCTAssertEqual(system.savedLooks.count, 0)
 
         labels.endTracking()

@@ -184,6 +184,9 @@ final class MissionControlLabels {
     /// When a frame first found the bars moving, or not fully in, while a capture ran, if one did: screens shot
     /// after then may have caught them moving.
     var movedAt: TimeInterval?
+    /// When the bars began to move, or else the session ended, for each earlier session whose capture was still
+    /// running as it ended, by `CaptionLooks.session`: its screens shot after then may have caught them moving.
+    var lateMovedAt: [Int: TimeInterval] = [:]
     /// Captures this session by the bars' signature, so captures that never agree stop retrying.
     var captureAttempts: [String: Int] = [:]
     /// Magnifying bars' caption strips, which their labels are drawn from, whether a capture of one is under way, and

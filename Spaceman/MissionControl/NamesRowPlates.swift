@@ -70,17 +70,19 @@ enum NamesRowPlates {
 
     // MARK: - Capture
 
-    /// Captures the names row of `screen`, leaving out Spaceman's own windows, and makes each of `captions`' plates.
+    /// Captures the names row of `screen`, leaving out Spaceman's own windows, and makes each of `captions`' plates,
+    /// their names' baseline `baselineBelowCentre` below each caption's centre, as the host's geometry places them.
     /// Nil when the capture fails, as it does without Screen Recording.
     static func capture(
-        displayID: CGDirectDisplayID, screen: CGRect, captions: [CaptionToMatch]
+        displayID: CGDirectDisplayID, screen: CGRect, captions: [CaptionToMatch], baselineBelowCentre: CGFloat
     ) async -> MissionControlCaptionLook.Captured? {
         guard !captions.isEmpty else { return ([:], nil, nil) }
         let region = CGRect(x: 0, y: 0, width: screen.width, height: min(captureDepth, screen.height))
         guard let shot = await MissionControlCaptionLook.shoot(displayID: displayID, screen: screen, sourceRect: region)
         else { return nil }
         let building = ContinuousClock.now
-        let matches = plates(in: shot.image, origin: shot.origin, scale: shot.scale, captions: captions)
+        let matches = plates(in: shot.image, origin: shot.origin, scale: shot.scale, captions: captions,
+                             baselineBelowCentre: baselineBelowCentre)
         let built = (ContinuousClock.now - building) / .milliseconds(1)
         log.log("""
             Made \(matches.looks.count, privacy: .public) of \(captions.count, privacy: .public) plates \
@@ -95,13 +97,16 @@ enum NamesRowPlates {
     }
 
     /// Each of `captions`' looks, a plate, made from `image` of the names row at rest, whose top-left pixel sits at
-    /// `origin` (AX coordinates) with `scale` pixels to the point, with why each caption it made none for missed. The
-    /// image must span the row's screen, for each name to know its neighbours.
+    /// `origin` (AX coordinates) with `scale` pixels to the point, with why each caption it made none for missed; the
+    /// names' baseline `baselineBelowCentre` below each caption's centre. The image must span the row's screen, for
+    /// each name to know its neighbours.
     static func plates(
-        in image: CGImage, origin: CGPoint, scale: CGFloat, captions: [CaptionToMatch]
+        in image: CGImage, origin: CGPoint, scale: CGFloat, captions: [CaptionToMatch], baselineBelowCentre: CGFloat
     ) -> MissionControlCaptionLook.Matches {
         var matches = MissionControlCaptionLook.Matches()
-        guard let any = captions.first, let row = CapturedRow(image, origin: origin, scale: scale, along: any) else {
+        guard let any = captions.first, let row = CapturedRow(
+            image, origin: origin, scale: scale, along: any, baselineBelowCentre: baselineBelowCentre)
+        else {
             for caption in captions { matches.misses[caption.key] = "capture unreadable" }
             return matches
         }
@@ -123,12 +128,6 @@ enum NamesRowPlates {
             matches.looks[caption.key] = look
         }
         return matches
-    }
-
-    /// The baseline of `caption`'s name, below the screen's top: where WindowManager's geometry placed the caption by,
-    /// 6pt above its button's bottom.
-    static func baseline(of caption: CaptionToMatch) -> CGFloat {
-        caption.centre.y + WindowManagerGeometry.labelAboveBaseline
     }
 
     // MARK: - Fitting the names
@@ -260,13 +259,16 @@ extension NamesRowPlates {
         let inks: [Ink]
 
         /// The row in `image`, whose top-left pixel sits at `origin` with `scale` pixels to the point, as it lies
-        /// along `caption`, one of its captions.
-        init?(_ image: CGImage, origin: CGPoint, scale: CGFloat, along caption: CaptionToMatch) {
+        /// along `caption`, one of its captions, its baseline `baselineBelowCentre` below the caption's centre.
+        init?(
+            _ image: CGImage, origin: CGPoint, scale: CGFloat, along caption: CaptionToMatch,
+            baselineBelowCentre: CGFloat
+        ) {
             guard let pixels = Pixels(image) else { return nil }
             self.pixels = pixels
             self.origin = origin
             self.scale = scale
-            baseline = NamesRowPlates.baseline(of: caption)
+            baseline = caption.centre.y + baselineBelowCentre
             let bottom = min(Self.pixel(caption.barTop + plateBottom, from: origin.y, scale: scale), pixels.height)
             let bandTop = max(bottom - Int((bandRows * scale).rounded()), 0)
             guard bottom > bandTop else { return nil }

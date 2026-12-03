@@ -86,6 +86,9 @@ struct CaptionLooks {
     private var spent: Set<String> = []
     /// This session's captions drawn as boxes for want of a look, by `Keys.exact`, where the host never awaits one.
     private var boxed: Set<String> = []
+    /// This session's captions its own captures have given a look, by `Keys.exact`: newer than any an earlier
+    /// session's capture, landing late, brings.
+    private var takenThisSession: Set<String> = []
     /// How long the bars have rested this session, and since when they have been resting, if they are.
     private var restTime: TimeInterval = 0
     private var restingAt: TimeInterval?
@@ -166,6 +169,7 @@ struct CaptionLooks {
         session += 1
         spent = []
         boxed = []
+        takenThisSession = []
         restTime = 0
         restingAt = nil
         lookless = [:]
@@ -205,7 +209,7 @@ struct CaptionLooks {
             } else if result.failed.contains(keys.screen) {
                 if lastAttempt { spent.insert(keys.exact) } else { retry = true }
             } else if let captured = result.found[keys.exact] {
-                if !take(captured, for: keys, in: result) { retry = true }
+                if take(captured, for: keys, in: result) { takenThisSession.insert(keys.exact) } else { retry = true }
             } else {
                 spent.insert(keys.exact)
             }
@@ -218,14 +222,15 @@ struct CaptionLooks {
 
     /// Takes in what `capture`, from an earlier session, found, for the screens it shot at rest that show, as this
     /// session began, the `current` background it was shot over. It leaves this session's captions be: none is
-    /// spent or asked about again. Returns the screens it took looks for.
+    /// spent or asked about again, and none this session's own captures have given a look is given its older one.
+    /// Returns the screens it took looks for.
     mutating func finishLate(
         _ capture: Capture, _ result: Result, movedOn moved: Set<String>, showing current: [String: String]
     ) -> Set<String> {
         let screens = Set(result.backgrounds.filter { screen, background in
             !result.failed.contains(screen) && !moved.contains(screen) && current[screen] == background
         }.keys)
-        for keys in capture.asked where screens.contains(keys.screen) {
+        for keys in capture.asked where screens.contains(keys.screen) && !takenThisSession.contains(keys.exact) {
             if let captured = result.found[keys.exact] { take(captured, for: keys, in: result) }
         }
         backgrounds.merge(result.backgrounds.filter { screens.contains($0.key) }) { $1 }

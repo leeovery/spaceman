@@ -47,7 +47,14 @@ final class NamesRowPlatesTests: XCTestCase {
 
     private func plates(_ captions: [CaptionToMatch]) throws -> MissionControlCaptionLook.Matches {
         NamesRowPlates.plates(in: try image("captions"), origin: CGPoint(x: captionsLeft, y: 0), scale: scale,
-                              captions: captions)
+                              captions: captions, baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline)
+    }
+
+    /// The fixture's row, as it lies along `caption`.
+    private func capturedRow(along caption: CaptionToMatch) throws -> NamesRowPlates.CapturedRow {
+        try XCTUnwrap(NamesRowPlates.CapturedRow(
+            image("captions"), origin: CGPoint(x: captionsLeft, y: 0), scale: scale, along: caption,
+            baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline))
     }
 
     /// The pixels of `image`, as `Pixels` reads a capture.
@@ -176,8 +183,7 @@ final class NamesRowPlatesTests: XCTestCase {
 
     /// The pill is read where it is, round "Desktop 14": the band under it lifted by 35 levels in every channel.
     func testThePillsLiftIsReadFromTheCapture() throws {
-        let row = try XCTUnwrap(NamesRowPlates.CapturedRow(
-            image("captions"), origin: CGPoint(x: captionsLeft, y: 0), scale: scale, along: caption(12, named: "Kit")))
+        let row = try capturedRow(along: caption(12, named: "Kit"))
         let lift = try XCTUnwrap(row.pillLift())
 
         for channel in [lift.x, lift.y, lift.z] { XCTAssertEqual(channel, 35, accuracy: 1.5) }
@@ -288,8 +294,7 @@ final class NamesRowPlatesTests: XCTestCase {
     /// Any of a neighbour's pill that reaches a plate is filled in with the band, defensively: a plate cut across
     /// Desktop 14's pill, right of its ink, carries none of the pill's lift.
     func testAnyOfANeighboursPillInAPlateIsFilledIn() throws {
-        let row = try XCTUnwrap(NamesRowPlates.CapturedRow(
-            image("captions"), origin: CGPoint(x: captionsLeft, y: 0), scale: scale, along: caption(15, named: "Kit")))
+        let row = try capturedRow(along: caption(15, named: "Kit"))
         let current = try XCTUnwrap(row.inks.first(where: row.sitsInPill))
         let next = try XCTUnwrap(row.inks.first { $0.left > current.right })
         let plate = NamesRowPlates.PixelRect(

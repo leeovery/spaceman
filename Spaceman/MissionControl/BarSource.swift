@@ -169,10 +169,11 @@ struct NativeLookTuning {
     /// WindowManager's on macOS 27: a plate for each caption on the names row, once the row is at rest. Its
     /// Accessibility reports only where each motion ends, as it starts: where the watch streams, the watch has the row
     /// where it really is, and two frames of it at rest do; where nothing watches, 0.35s, past the 298-329ms the
-    /// keyboard's open takes to rest after Accessibility reports it (`macos27-bar.md`).
+    /// keyboard's open takes to rest after Accessibility reports it (`macos27-bar.md`). Each name sits on the baseline
+    /// its geometry places the caption by.
     static let windowManager = NativeLookTuning(
-        capture: MissionControlLabels.capturePlates, settle: .resting(0.35), watchedSettle: .frames(2),
-        awaitsLooks: false)
+        capture: MissionControlLabels.capturePlates(baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline),
+        settle: .resting(0.35), watchedSettle: .frames(2), awaitsLooks: false)
 }
 
 extension SpacesBarHost {
