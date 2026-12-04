@@ -32,8 +32,8 @@
 0.3000 frame: request, render r0.0078, same slide, no labels
 0.3030 poll
 0.3167 frame: window manager measures no bar, request
-  render r0.0534, slide 0.0078>1.0000 at 0.2843 [0.019+0.261 c0.251,0.010,0.238,1.025], no labels
-0.3333 frame: window manager measures no bar, request, render r0.1540, same slide, no labels
-0.3500 frame: window manager measures no bar, request, render r0.2968, same slide, no labels
+  render r0.0083, slide 0.0078>1.0000 at 0.2843 [0.039+0.241 c0.251,0.010,0.238,1.025], no labels
+0.3333 frame: window manager measures no bar, request, render r0.0460, same slide, no labels
+0.3500 frame: window manager measures no bar, request, render r0.1507, same slide, no labels
 0.3530 poll
-0.3667 frame: window manager measures no bar, request, render r0.4452, same slide, no labels
+0.3667 frame: window manager measures no bar, request, render r0.3055, same slide, no labels

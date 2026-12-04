@@ -116,13 +116,43 @@ final class WindowManagerTraceTests: XCTestCase {
 
     /// Escape from the names row: the reading that has the bar gone starts the close, replayed on its curve from
     /// about when the reader noticed, the close's event coming 2ms after WindowManager reported it, as in B0's probe,
-    /// and opening nothing.
+    /// and opening nothing. The labels in the spaces' colours, as every trace here draws them unless it says, start
+    /// it 20ms later than the native look does, ending as it does.
     func testAnEscapeFromTheNamesReplaysTheCloseAndItsEventOpensNothing() {
         let trace = harness(desktops: 15)
         open(trace, onto: [.names(15)], at: 110)
         trace.windowManagerShowsNoBar(at: 600)
         trace.windowServerAnnounces(at: 602)
         trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("[0.039+0.241 c0.251,0.010,0.238,1.025]"))
+        XCTAssertFalse(trace.log.text.contains("[0.019+0.261"))
+        assertTrace(trace)
+    }
+
+    /// That Escape in the native look: its close keeps WindowManager's timing.
+    func testAnEscapeInTheNativeLookClosesOnWindowManagersTiming() {
+        let trace = harness(desktops: 15)
+        trace.system.grantedStyle = .nativeLook
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowManagerShowsNoBar(at: 600)
+        trace.windowServerAnnounces(at: 602)
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("[0.019+0.261 c0.251,0.010,0.238,1.025]"))
+        XCTAssertFalse(trace.log.text.contains("[0.039+0.241"))
+        assertTrace(trace)
+    }
+
+    /// A click on a window in the spaces' colours: WindowManager announces the close 25ms after it and reports the bar
+    /// gone 1ms later, and the close is replayed from the event, 20ms later than the native look's.
+    func testAClickOnAWindowInTheSpacesColoursClosesTwentyMillisecondsLater() {
+        let trace = harness(desktops: 15)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.movePointer(to: offTheBar, at: 500)
+        trace.click(at: 600)
+        trace.windowServerAnnounces(at: 625)
+        trace.windowManagerShowsNoBar(at: 626)
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("[0.039+0.241 c0.251,0.010,0.238,1.025]"))
         assertTrace(trace)
     }
 

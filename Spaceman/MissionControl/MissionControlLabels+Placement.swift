@@ -412,12 +412,19 @@ extension MissionControlLabels {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
         if !expanded, let held = holdUntakenClose(startingAt: reference) { return held }
         let motion = environment.source.motion
-        guard let timing = (expanded ? motion.closeExpanded : motion.close)?.timing else { return nil }
+        guard let timing = expanded ? motion.closeExpanded?.timing : namesClose(in: motion) else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
         slide = close
         record(expanded ? "close expanded" : "close", at: reference)
         noteWindowsOverBars(at: "closing")
         return .slide(close)
+    }
+
+    /// The names row's close as this session's labels replay it: in the spaces' colours, the host's close for them
+    /// where it has one; nil where the close isn't replayed.
+    private func namesClose(in motion: BarMotion) -> MotionTiming? {
+        guard let close = motion.close?.timing else { return nil }
+        return labelStyle == .spaceColors ? environment.source.closeInColours ?? close : close
     }
 
     /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close

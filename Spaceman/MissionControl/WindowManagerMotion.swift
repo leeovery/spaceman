@@ -27,6 +27,13 @@ enum WindowManagerMotion {
     /// reading that had the bar and the one without: five closes, Escape and a click, pooled, travel 44pt, rms 1.35pt
     /// (section 4). 1508 is that report on the window server's clock, within 2ms of it.
     static let close = MotionTiming(delay: 0.019, duration: 0.261, curve: CubicBezier(0.251, 0.010, 0.238, 1.025))
+    /// That close as labels in the spaces' colours replay it: 20ms later, ending as it does. WindowManager starts a
+    /// key's or a click's close up to 93ms late, or holds the row and then jumps it onto the curve, and nothing the
+    /// app can see without Screen Recording says which (2026-12-03). Replayed on 24 such closes, logged and filmed,
+    /// the later start cuts the labels' lead on the row for some trail: rms 10.28 to 9.99pt on clicks, 8.84 to 8.04 on
+    /// keys. The native look keeps `close`: its plates would trade the native captions' ink showing for frames
+    /// squared off below the band, about one for one.
+    static let closeInColours = MotionTiming(delay: 0.039, duration: 0.241, curve: close.curve)
 
     /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
     /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'

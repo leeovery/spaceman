@@ -661,6 +661,15 @@ class TraceRun {
         }
     }
 
+    /// A press and release where the pointer is.
+    func click(at ms: Double) {
+        wait(until: ms)
+        step("click") {
+            swipe.fake.press(at: pointer)
+            swipe.fake.release(at: pointer)
+        }
+    }
+
     // MARK: The trackpad
 
     func fingersDown(at ms: Double) {

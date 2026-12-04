@@ -115,15 +115,6 @@ final class DockTraceHarness: TraceRun {
         step("window server \(type), Mission Control \(name)") { system.post(type) }
     }
 
-    /// A press and release where the pointer is.
-    func click(at ms: Double) {
-        wait(until: ms)
-        step("click") {
-            swipe.fake.press(at: pointer)
-            swipe.fake.release(at: pointer)
-        }
-    }
-
     /// A press where the pointer is `ms` in, let go `hold` milliseconds later.
     func click(at ms: Double, holding hold: Double) {
         press(at: ms)
