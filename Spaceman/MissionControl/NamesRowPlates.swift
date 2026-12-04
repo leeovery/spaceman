@@ -23,20 +23,24 @@ enum NamesRowPlates {
 
     /// How far down the screen the row is captured: past the band's edge, 40.5 down.
     static let captureDepth: CGFloat = 44
-    /// A plate's top, which leaves the pill, 8 down, 2 to spare.
+    /// Where a plate is opaque from at its top, which leaves the pill, 8 down, 2 to spare. It fades in over the
+    /// `edgeFade` above.
     static let plateTop: CGFloat = 6
     /// A plate's bottom, 2 below the 34 the pill needs at rest: room for the model to trail the row by 4.5 before the
     /// plate shows past the band's edge, a square of band over the desktop, and to lead it by 7.5 before the native ink
     /// shows below it. Replayed on the model alone over the owner's 2026-12-03 logs and the six watch films, 2639
     /// frames of closes and opens, it shows either in the fewest of 34-38: 239, where 38 and the swipe's old finish
     /// showed 298, 134 of them squares, now 45. Most of the 194 frames still showing ink are WindowManager holding the
-    /// row at rest while the labels close, which no plate covers.
+    /// row at rest while the labels close, which no plate covers. Its last `edgeFade` fade out, half opaque at 35: the
+    /// same replay, a square or the ink showing once past that, has 35 squares and 208 frames of ink, 243. The fade
+    /// below 36 instead, half opaque at 37, has 81 squares for 178 of ink.
     static let plateBottom: CGFloat = 36
     /// How far a plate reaches either side of the wider of the native ink and the name's.
     static let plateSide: CGFloat = 14
     /// How far in from each of its edges a plate fades in from clear, so the band it was captured from meets the band
     /// live round it with no seam: the band drifts a level or two from its capture, which a straight step shows as a
-    /// thin line. Less where the ink, or the pill, lies nearer the edge, for neither ever lets the band through.
+    /// thin line. Less where the ink, or a pill, lies nearer the edge, for none ever lets the band through. Above
+    /// `plateTop`, which leaves room; within `plateBottom` and the sides, which don't.
     static let edgeFade: CGFloat = 2
     /// The names' text, as WindowManager's: SF Pro, the system font, Regular 14, opaque white, with no shadow.
     static let fontSize: CGFloat = 14
@@ -407,13 +411,15 @@ extension NamesRowPlates {
 
         /// `caption`'s look: its plate across `fit`'s span, its ink, at `place` among the row's, and the pill if it
         /// sits in one filled in, with its name on it, and in the current desktop's pill lifting the band by `lift`.
+        /// The current one stays opaque across the native pill, which shows round the native ink while its desktop is
+        /// current, wider than ours round a shorter name.
         func look(
             for caption: CaptionToMatch, ink place: Int, fit: (line: CTLine, span: ClosedRange<Double>),
             lift: SIMD3<Double>
         ) -> NativeCaptionLook? {
             let ink = inks[place]
             let inPill = sitsInPill(ink)
-            let top = Self.pixel(caption.barTop + plateTop, from: origin.y, scale: scale)
+            let top = Self.pixel(caption.barTop + plateTop - edgeFade, from: origin.y, scale: scale)
             let bottom = min(Self.pixel(caption.barTop + plateBottom, from: origin.y, scale: scale), pixels.height)
             let plate = PixelRect(left: max(Int(fit.span.lowerBound.rounded(.down)), 0), top: max(top, 0),
                                   right: min(Int(fit.span.upperBound.rounded(.up)), pixels.width), bottom: bottom)
@@ -422,9 +428,12 @@ extension NamesRowPlates {
             else { return nil }
             let name = NameOnPlate(line: fit.line, middle: ink.middle - Double(plate.left),
                                    baseline: Double(baselineRow - plate.top), scale: scale)
+            let nativePill = pillRect(round: ink.middle, inkHalf: ink.halfWidth)
+                .offsetBy(dx: -Double(plate.left), dy: -Double(plate.top))
             guard let plain = name.image(on: fill.patch, pill: nil, keeping: fill.covered, space: pixels.colorSpace),
                   let current = name.image(on: fill.patch, pill: (pillRect(for: name, on: plate), lift),
-                                           keeping: fill.covered, space: pixels.colorSpace)
+                                           keeping: fill.covered.map { $0.union(nativePill) } ?? nativePill,
+                                           space: pixels.colorSpace)
             else { return nil }
             let variant = { (image: CGImage) in
                 NativeCaptionLook.Variant(
