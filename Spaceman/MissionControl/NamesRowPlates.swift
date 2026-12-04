@@ -34,6 +34,10 @@ enum NamesRowPlates {
     static let plateBottom: CGFloat = 36
     /// How far a plate reaches either side of the wider of the native ink and the name's.
     static let plateSide: CGFloat = 14
+    /// How far in from each of its edges a plate fades in from clear, so the band it was captured from meets the band
+    /// live round it with no seam: the band drifts a level or two from its capture, which a straight step shows as a
+    /// thin line. Less where the ink, or the pill, lies nearer the edge, for neither ever lets the band through.
+    static let edgeFade: CGFloat = 2
     /// The names' text, as WindowManager's: SF Pro, the system font, Regular 14, opaque white, with no shadow.
     static let fontSize: CGFloat = 14
     /// The current desktop's pill: 18 above the baseline to 6 below, 12 left of the ink and 11.75 right of it, its
@@ -418,9 +422,9 @@ extension NamesRowPlates {
             else { return nil }
             let name = NameOnPlate(line: fit.line, middle: ink.middle - Double(plate.left),
                                    baseline: Double(baselineRow - plate.top), scale: scale)
-            guard let plain = name.image(on: fill, pill: nil, space: pixels.colorSpace),
-                  let current = name.image(on: fill, pill: (pillRect(for: name, on: plate), lift),
-                                           space: pixels.colorSpace)
+            guard let plain = name.image(on: fill.patch, pill: nil, keeping: fill.covered, space: pixels.colorSpace),
+                  let current = name.image(on: fill.patch, pill: (pillRect(for: name, on: plate), lift),
+                                           keeping: fill.covered, space: pixels.colorSpace)
             else { return nil }
             let variant = { (image: CGImage) in
                 NativeCaptionLook.Variant(
@@ -441,9 +445,12 @@ extension NamesRowPlates {
         }
 
         /// The band across `plate`, with `ink`, the caption reading `covers`, and, `inPill`, its pill filled in from
-        /// round them. So is any of another caption's pill that reaches the plate: the plates stop short of the pills,
-        /// but one caught in a plate would be worn, lit, whichever desktop is current.
-        func filled(_ ink: Ink, covering covers: String, inPill: Bool, plate: PixelRect) -> Patch? {
+        /// round them, and the bounds, in the plate's pixels, of what they cover: the ink and the pills, short of the
+        /// antialiased edges filled in round them. So is any of another caption's pill that reaches the plate: the
+        /// plates stop short of the pills, but one caught in a plate would be worn, lit, whichever desktop is current.
+        func filled(
+            _ ink: Ink, covering covers: String, inPill: Bool, plate: PixelRect
+        ) -> (patch: Patch, covered: CGRect?)? {
             let pill = inPill ? pillRect(round: ink.middle, inkHalf: ink.halfWidth) : nil
             let text = CGRect(x: Double(ink.left), y: Double(baselineRow - px(inkAbove)),
                               width: Double(ink.right - ink.left), height: Double(px(inkAbove + inkBelow)))
@@ -457,9 +464,10 @@ extension NamesRowPlates {
                 mask.mark(pillRect(round: other.middle, inkHalf: other.halfWidth))
             }
             mask.add(textMask(of: ink, covering: covers, in: region))
+            let covered = mask.bounds(within: plate)
             mask.dilate(by: px(inkMargin))
             patch.fill(mask)
-            return patch.cropped(to: plate, from: region)
+            return (patch.cropped(to: plate, from: region), covered)
         }
 
         /// The ink of the caption whose ink is `ink`, in `region`: its pixels over the band, and where the text it
@@ -515,6 +523,20 @@ extension NamesRowPlates {
 // MARK: - Pixels of a plate
 
 extension NamesRowPlates {
+
+    /// How opaque each pixel of a `width` by `height` plate is, row by row from the top-left: rising from each edge
+    /// over `fade` pixels, or over as many as lie between that edge and `kept`, so every pixel touching `kept` is
+    /// opaque. Each pixel is as opaque as its far side is far into the fade; at the corners, the less of the two.
+    static func edgeOpacity(width: Int, height: Int, keeping kept: CGRect, fade: Double) -> [Float] {
+        let fades = (left: min(fade, kept.minX), right: min(fade, Double(width) - kept.maxX),
+                     top: min(fade, kept.minY), bottom: min(fade, Double(height) - kept.maxY))
+        func rise(_ pixelsIn: Int, over fade: Double) -> Float {
+            fade < 1 ? 1 : Float(min(1, Double(pixelsIn + 1) / fade))
+        }
+        let across = (0..<width).map { min(rise($0, over: fades.left), rise(width - 1 - $0, over: fades.right)) }
+        let down = (0..<height).map { min(rise($0, over: fades.top), rise(height - 1 - $0, over: fades.bottom)) }
+        return down.flatMap { row in across.map { min(row, $0) } }
+    }
 
     /// A rect of whole pixels of a capture, right and bottom exclusive.
     struct PixelRect: Equatable {
@@ -574,6 +596,17 @@ extension NamesRowPlates {
                     bits[region.index(x, y)] = true
                 }
             }
+        }
+
+        /// The pixels marked within `rect`, which lies within this mask's, as a rect of `rect`'s pixels from its
+        /// top-left; nil where none is.
+        func bounds(within rect: PixelRect) -> CGRect? {
+            let marked = indices.map { (x: $0 % region.width + region.left, y: $0 / region.width + region.top) }
+                .filter { rect.left <= $0.x && $0.x < rect.right && rect.top <= $0.y && $0.y < rect.bottom }
+            guard let left = marked.map(\.x).min(), let right = marked.map(\.x).max(),
+                  let top = marked.map(\.y).min(), let bottom = marked.map(\.y).max()
+            else { return nil }
+            return CGRect(x: left - rect.left, y: top - rect.top, width: right + 1 - left, height: bottom + 1 - top)
         }
 
         /// Marks every pixel `other`, of the same rect, marks.
@@ -688,15 +721,18 @@ extension NamesRowPlates {
             return Patch(width: rect.width, height: rect.height, values: values)
         }
 
-        /// These pixels as opaque RGBA bytes, lifted by `lift` levels in each channel as far as `coverage` covers each.
-        func bytes(lifting lift: SIMD3<Float>, by coverage: [Float]?) -> [UInt8] {
+        /// These pixels as premultiplied RGBA bytes, lifted by `lift` levels in each channel as far as `coverage`
+        /// covers each, and as opaque as `opacity` has each.
+        func bytes(lifting lift: SIMD3<Float>, by coverage: [Float]?, opacity: [Float]) -> [UInt8] {
             var bytes = [UInt8](repeating: 255, count: values.count * 4)
             for (index, value) in values.enumerated() {
                 let lifted = value + lift * (coverage?[index] ?? 0)
                 let clamped = lifted.clamped(lowerBound: SIMD3(repeating: 0), upperBound: SIMD3(repeating: 255))
-                bytes[index * 4] = UInt8(clamped.x.rounded())
-                bytes[index * 4 + 1] = UInt8(clamped.y.rounded())
-                bytes[index * 4 + 2] = UInt8(clamped.z.rounded())
+                let alpha = opacity[index], shown = clamped * alpha
+                bytes[index * 4] = UInt8(shown.x.rounded())
+                bytes[index * 4 + 1] = UInt8(shown.y.rounded())
+                bytes[index * 4 + 2] = UInt8(shown.z.rounded())
+                bytes[index * 4 + 3] = UInt8((alpha * 255).rounded())
             }
             return bytes
         }
@@ -710,8 +746,15 @@ extension NamesRowPlates {
         let baseline: Double
         let scale: CGFloat
 
-        /// The name drawn white on `fill`, in `space`, within a pill lifting the band, where one is given.
-        func image(on fill: Patch, pill: (rect: CGRect, lift: SIMD3<Double>)?, space: CGColorSpace) -> CGImage? {
+        /// The name drawn white on `fill`, in `space`, within a pill lifting the band, where one is given: the plate
+        /// fading in from its edges by `edgeFade`, opaque across what it `covered`, the name's ink and the pill.
+        func image(
+            on fill: Patch, pill: (rect: CGRect, lift: SIMD3<Double>)?, keeping covered: CGRect?,
+            space: CGColorSpace
+        ) -> CGImage? {
+            let kept = [covered, pill?.rect].compactMap { $0 }.reduce(inkBounds) { $0.union($1) }
+            let opacity = NamesRowPlates.edgeOpacity(width: fill.width, height: fill.height, keeping: kept,
+                                                     fade: Double(edgeFade * scale))
             let coverage = pill.map { pill in
                 Self.coverage(width: fill.width, height: fill.height) { context in
                     let flipped = CGRect(x: pill.rect.minX, y: Double(fill.height) - pill.rect.maxY,
@@ -722,7 +765,7 @@ extension NamesRowPlates {
                     context.fillPath()
                 }
             }
-            var bytes = fill.bytes(lifting: SIMD3<Float>(pill?.lift ?? .zero), by: coverage)
+            var bytes = fill.bytes(lifting: SIMD3<Float>(pill?.lift ?? .zero), by: coverage, opacity: opacity)
             return bytes.withUnsafeMutableBytes { buffer -> CGImage? in
                 guard let context = CGContext(
                     data: buffer.baseAddress, width: fill.width, height: fill.height, bitsPerComponent: 8,
@@ -731,6 +774,14 @@ extension NamesRowPlates {
                 draw(in: context, height: fill.height)
                 return context.makeImage()
             }
+        }
+
+        /// The name's ink, in the plate's pixels from its top-left.
+        var inkBounds: CGRect {
+            let ink = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+            let scale = Double(scale)
+            return CGRect(x: middle - Double(ink.width) * scale / 2, y: baseline - Double(ink.maxY) * scale,
+                          width: Double(ink.width) * scale, height: Double(ink.height) * scale)
         }
 
         /// How much of each pixel of a `width` by `height` plate the name's glyphs cover, row by row from the top.
