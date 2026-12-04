@@ -9,6 +9,7 @@ its code. Findings live in `notes/`.
 |------|--------------|---------------------|
 | `film27` | Films the top of the main display while driving Mission Control, with a 10ms AX sampler of the bar and the window server's events, all on one clock | Every mode but `--selftest` and `--watch` takes over the pointer and Mission Control |
 | `look27` | A first look at Mission Control's AX tree: opens it, dumps the tree, sweeps the pointer over the bar | Takes over the pointer and Mission Control |
+| `closesignal` | Listens to and polls every candidate for a close's start that needs no Screen Recording, logging each change on film27's clock | Read-only |
 | `wmtree` | Prints WindowManager's and the Dock's accessibility trees | Read-only |
 | `displays` | Lists the displays Core Graphics, AppKit and ScreenCaptureKit each report | Read-only |
 | `screenstate` | Says whether the display is asleep and the screen locked | Read-only |
@@ -180,6 +181,30 @@ The pointer goes back where it was. Each record is a set of `probe <layout>: ...
 Spaceman's state and windows are also recorded once before the first open, as `probe before opening: ...`, with no
 bar to set them against. Together they tell apart two reasons the shown films have never held a label: Spaceman has
 no label window over the bar, or another window is in front of it. The window-server events come in the same log.
+
+## closesignal
+
+```bash
+tools/measure/bin/closesignal --log tools/measure/runs/<run>/signal.txt
+```
+
+Run beside `film27 --watch`, which gives the bar's real start, it looks for something the app could see at that
+moment without Screen Recording. Read-only: no window, no event posted, no capture. It runs until Ctrl+C or `SIGTERM`
+(`--seconds` sets a time), writing every line to stdout unbuffered and to `--log`, each stamped with systemUptime,
+film27's clock. Its header lists every candidate and the kind of line each logs:
+
+- **Window-server notifications:** every type the server takes for the process (about 1600 of 0 to 65535) and 0 to
+  3999 for the connection, with the per-window ones asked for on WindowManager's, MenuBarAgent's, the Dock's and the
+  Window Server's windows. 1320 carries SkyLight's coordinated distributed notifications, which it also logs by name.
+- **Darwin and distributed notifications:** the names WindowManager, the Dock, MenuBarAgent and SkyLight carry, and
+  every distributed name.
+- **Polled every 2ms:** each display's current and system spaces' (WindowManager's `window-manager-<display>`, the
+  menu bar's `menubar-<display>`, the Dock's) alpha, transform and menu-bar reveal, whether the display is animating,
+  its revealed menu bar, the on-screen windows' transform and alpha, the screen update count, and CPU bursts of
+  WindowManager, its main thread, MenuBarAgent and the Dock. Every other space and window is read over 100ms.
+
+Only changes are logged; `state` lines give each value at the start. At rest it logs only `upd` (about 40 a second)
+and `cpu` (about 35, WindowManager's and the Dock's timers). The polls make about 24,000 window-server calls a second.
 
 ## Analysis
 
