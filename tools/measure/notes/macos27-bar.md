@@ -1028,6 +1028,15 @@ without.
 No click landed on the bar. Clicks start the row 33-89ms after 1508, the close's curve shifted -30 to +28ms from
 section 4's 19ms (mean 0): no click timing of their own.
 
+**Keyboard and click closes in the spaces' colours start 20ms later** (`WindowManagerMotion.closeInColours`: 39ms,
+241ms, the same curve and end); the native look keeps section 4's 19ms, 261ms. WindowManager starts these closes up
+to 93ms late, or holds the row and jumps it onto the curve, and nothing the app can see without Screen Recording
+says which: `film27 --watch`'s run `close2` found no window or AX change within a frame of the row's start but the
+screen-recording indicator's, and button up to 1508 doesn't sort them. Replayed on 24 such closes (the sighted logs,
+the b3 films and `close2`), rms 10.28 → 9.99pt on 14 clicks and 8.84 → 8.04 on 10 keys. At a plate
+bottom of 36 the later start would trade ink for squares about one for one (clicks 30 → 18 ink, 10 → 25 squares;
+keys 19 → 12, 6 → 16), which is why the native look keeps its timing.
+
 **The 150-190ms holds are swipes WindowManager held**, the row at rest while the fingers moved; 6 more were swipes
 the labels took (`rp.UNTRACKED`). By the fingers' own times WindowManager announces each close at the lift (42ms
 before to 49ms after) and again 61-174ms after it; the row moves 37-70ms after the second, jumping 34-37pt in a

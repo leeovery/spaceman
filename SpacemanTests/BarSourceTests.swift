@@ -71,6 +71,17 @@ final class BarSourceTests: XCTestCase {
         XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
     }
 
+    /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does;
+    /// the Dock's closes alike in every look.
+    func testWindowManagersCloseInTheSpacesColoursStartsTwentyMillisecondsLaterAndEndsTheSame() throws {
+        let close = WindowManagerMotion.close, coloured = try XCTUnwrap(windowManager.closeInColours)
+        XCTAssertEqual(coloured.delay, close.delay + 0.02, accuracy: 1e-9)
+        XCTAssertEqual(coloured.end(from: 0), close.end(from: 0), accuracy: 1e-9)
+        XCTAssertEqual(coloured.curve, close.curve)
+        XCTAssertEqual(windowManager.motion.close?.timing, close)
+        XCTAssertNil(BarSource.dock().closeInColours)
+    }
+
     /// The swipe tracker's tap listens for swipes, clicks or both.
     func testTheTrackpadIsListenedToForSwipesOrClicks() {
         XCTAssertTrue(BarFeatures.swipes.listensToTheTrackpad)
