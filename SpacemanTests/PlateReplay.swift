@@ -23,10 +23,13 @@ enum PlateReplay {
     typealias Frame = (ms: Double, row: CGFloat)
     typealias Report = (ms: Double, at: CGFloat)
 
+    /// The plate's bottom as it shows: half way down the fade it ends in.
+    static let plateBottom = NamesRowPlates.plateBottom - NamesRowPlates.edgeFade / 2
+
     /// The frames of `rows` whose plates show a square or native ink, the labels at `model`.
     static func uncovered(_ rows: [Frame], model: [CGFloat]) -> [Double] {
-        let trailing = bandEdge - NamesRowPlates.plateBottom
-        let leading = NamesRowPlates.plateBottom - inkBottom
+        let trailing = bandEdge - plateBottom
+        let leading = plateBottom - inkBottom
         return zip(rows, model).filter { frame, labels in
             frame.row - labels > trailing || labels - frame.row > leading
         }.map(\.0.ms)

@@ -57,6 +57,41 @@ final class NamesRowPlatesTests: XCTestCase {
             baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline))
     }
 
+    /// The native pill round `ink`, a caption's in the fixture, in the pixels of `variant`, the plate of the caption at
+    /// `middle`: its left and top inclusive, its right and bottom exclusive.
+    private func nativePill(
+        round ink: NamesRowPlates.Ink, on variant: NativeCaptionLook.Variant, middle: CGFloat
+    ) -> (left: Int, right: Int, top: Int, bottom: Int) {
+        let plateLeft = Int(((middle + variant.frame.minX - captionsLeft) * scale).rounded())
+        return (left: ink.left - plateLeft - Int(NamesRowPlates.pillLeft * scale),
+                right: ink.right - plateLeft + Int((NamesRowPlates.pillRight * scale).rounded(.down)),
+                top: Int(((baseline - NamesRowPlates.pillAbove - variant.top) * scale).rounded()),
+                bottom: Int(((baseline + NamesRowPlates.pillBelow - variant.top) * scale).rounded()))
+    }
+
+    /// The opacities of `image`'s pixels across `rect`, as much of it as lies on the image.
+    private func opacity(across rect: (left: Int, right: Int, top: Int, bottom: Int), of image: CGImage) throws
+        -> Set<UInt8> {
+        let opacity = try alphas(image), width = image.width
+        return Set((max(rect.top, 0)..<min(rect.bottom, image.height)).flatMap { y in
+            (max(rect.left, 0)..<min(rect.right, width)).map { opacity[y * width + $0] }
+        })
+    }
+
+    /// How opaque each pixel of `image` is, 0-255, row by row from the top-left.
+    private func alphas(_ image: CGImage?, file: StaticString = #filePath, line: UInt = #line) throws -> [UInt8] {
+        let image = try XCTUnwrap(image, file: file, line: line)
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        try bytes.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue), file: file, line: line)
+            context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }
+    }
+
     /// The pixels of `image`, as `Pixels` reads a capture.
     private func pixels(_ image: CGImage?, file: StaticString = #filePath, line: UInt = #line) throws -> Pixels {
         try XCTUnwrap(image.flatMap(Pixels.init), file: file, line: line)
@@ -77,35 +112,135 @@ final class NamesRowPlatesTests: XCTestCase {
 
     // MARK: - The plate
 
-    /// A plate runs from 6 to 36 below the bar's top, and across, 14 past the wider of the native ink and the name's:
-    /// "Desktop 12"'s ink runs 1599 to 1669.5, wider than "Kit". "Desktop 13" starts 25 past it, so the plate stops 13
-    /// past it on that side, where Desktop 13's pill would start.
-    func testAPlateRunsFrom6To36AndFourteenPastTheInk() throws {
+    /// A plate runs from 4 to 36 below the bar's top, opaque from 6, its fade above it, and across, 14 past the wider
+    /// of the native ink and the name's: "Desktop 12"'s ink runs 1599 to 1669.5, wider than "Kit". "Desktop 13" starts
+    /// 25 past it, so the plate stops 13 past it on that side, where Desktop 13's pill would start.
+    func testAPlateRunsFrom4To36AndFourteenPastTheInk() throws {
         let caption = caption(12, named: "Kit")
         let look = try XCTUnwrap(try plates([caption]).looks[caption.key])
         let plain = try XCTUnwrap(look.plain)
 
-        XCTAssertEqual(plain.top, NamesRowPlates.plateTop)
-        XCTAssertEqual(plain.frame.height, NamesRowPlates.plateBottom - NamesRowPlates.plateTop)
+        XCTAssertEqual(NamesRowPlates.plateTop, 6)
         XCTAssertEqual(NamesRowPlates.plateBottom, 36)
+        XCTAssertEqual(plain.top, NamesRowPlates.plateTop - NamesRowPlates.edgeFade)
+        XCTAssertEqual(plain.frame.height, NamesRowPlates.plateBottom - plain.top)
         XCTAssertEqual(caption.centre.x + plain.frame.minX, 1599 - 14, accuracy: 0.5)
         XCTAssertEqual(caption.centre.x + plain.frame.maxX, 1669.5 + 13, accuracy: 0.5)
         XCTAssertEqual(plain.frame.minY + caption.centre.y, plain.top, "placed from the caption's middle")
         XCTAssertEqual(look.current?.frame, plain.frame)
     }
 
-    /// Outside the ink a plate is the band as captured, pixel for pixel: at rest it can't be told from it.
+    /// Outside the ink a plate is the band as captured, pixel for pixel, and in its fading edges the band as captured
+    /// as far as it is opaque: at rest it can't be told from it.
     func testOutsideTheInkAPlateIsTheBandAsCaptured() throws {
         let caption = caption(13, named: "Kit")
         let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain)
         let plate = try pixels(plain.image), fixture = try pixels(image("captions"))
+        let opacity = try alphas(plain.image)
 
         for y in 0..<plate.height {
-            for x in [0, 1, 2, plate.width - 3, plate.width - 2, plate.width - 1] {
-                XCTAssertEqual(plate.color(x, y), fixturePixel(under: x, y, of: plain, middle: caption.centre.x,
-                                                               in: fixture), "at \(x),\(y)")
+            for x in [0, 1, 2, 3, 4, 5, plate.width - 6, plate.width - 5, plate.width - 4, plate.width - 3,
+                      plate.width - 2, plate.width - 1] {
+                let band = fixturePixel(under: x, y, of: plain, middle: caption.centre.x, in: fixture)
+                let shown = band * Double(opacity[y * plate.width + x]) / 255
+                for channel in 0..<3 {
+                    XCTAssertEqual(plate.color(x, y)[channel], shown[channel], accuracy: 1, "at \(x),\(y)")
+                }
             }
         }
+    }
+
+    // MARK: - The edges
+
+    /// A plate fades in from clear over its outermost 2pt, 4 pixels at 2x, on every side, a quarter more opaque each
+    /// pixel in, its corners as faint as the fainter of their two sides: the band it was captured from meets the band
+    /// round it with no seam.
+    func testAPlateFadesInOverTwoPointsFromEachEdge() {
+        XCTAssertEqual(NamesRowPlates.edgeFade, 2)
+        let width = 20, height = 12
+        let opacity = NamesRowPlates.edgeOpacity(
+            width: width, height: height, keeping: CGRect(x: 8, y: 5, width: 4, height: 2), fade: 4)
+        let ramp: [Float] = [0.25, 0.5, 0.75]
+
+        XCTAssertEqual(Array(opacity[6 * width..<7 * width]),
+                       ramp + Array(repeating: 1, count: width - 6) + ramp.reversed())
+        XCTAssertEqual((0..<height).map { opacity[$0 * width + 10] },
+                       ramp + Array(repeating: 1, count: height - 6) + ramp.reversed())
+        XCTAssertEqual([opacity[0], opacity[width], opacity[width + 1], opacity[width * height - 1]],
+                       [0.25, 0.25, 0.5, 0.25])
+    }
+
+    /// Where the ink or the pill lies nearer an edge than the fade, the fade there is shortened to end on it: opaque
+    /// from the first pixel touching it, and where it reaches the edge, no fade at all.
+    func testAFadeIsShortenedWhereTheInkOrPillLiesNearerTheEdge() {
+        let near = NamesRowPlates.edgeOpacity(
+            width: 8, height: 1, keeping: CGRect(x: 2.5, y: 0, width: 5.5, height: 1), fade: 4)
+        XCTAssertEqual(near, [0.4, 0.8, 1, 1, 1, 1, 1, 1])
+
+        let touching = NamesRowPlates.edgeOpacity(
+            width: 8, height: 1, keeping: CGRect(x: 0, y: 0, width: 4, height: 1), fade: 4)
+        XCTAssertEqual(touching, [1, 1, 1, 1, 1, 0.75, 0.5, 0.25])
+    }
+
+    /// "Desktop 12"'s plain plate fades in from every side over 2pt, its ink and middle opaque: opaque from 6 below the
+    /// bar's top, as before it faded, and to 34, its ink 10 below its top and 14 in from its left.
+    func testAPlatesEdgesFadeAndItsMiddleStaysOpaque() throws {
+        let caption = caption(12, named: "Kit")
+        let image = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain?.image)
+        let opacity = try alphas(image), width = image.width, height = image.height
+        let ramp: [UInt8] = [64, 128, 191, 255]
+
+        let middle = height / 2
+        XCTAssertEqual(Array(opacity[middle * width..<middle * width + 4]), ramp)
+        XCTAssertEqual(Array(opacity[(middle + 1) * width - 4..<(middle + 1) * width]), ramp.reversed())
+        XCTAssertEqual((0..<4).map { opacity[$0 * width + width / 2] }, ramp)
+        XCTAssertEqual((height - 4..<height).map { opacity[$0 * width + width / 2] }, ramp.reversed())
+        let inside = (4..<height - 4).flatMap { y in (4..<width - 4).map { opacity[y * width + $0] } }
+        XCTAssertEqual(Set(inside), [255])
+    }
+
+    /// The current plate of a caption captured plain stays opaque across the native pill, which shows round its ink
+    /// while its desktop is current: "Kit" over "Desktop 12", its pill narrower than the native one, on a plate whose
+    /// sides lie on the native pill's edges, as `plateSpans` puts them where the neighbours' names come as near as
+    /// they may. The plain plate, under which no pill shows, still fades there.
+    func testACurrentPlateStaysOpaqueAcrossTheNativePillRoundAShorterName() throws {
+        let kit = caption(12, named: "Kit")
+        let row = try capturedRow(along: kit)
+        guard case .found(let place) = row.ink(of: kit) else { return XCTFail("no ink under Desktop 12") }
+        let ink = row.inks[place]
+        let line = try XCTUnwrap(NamesRowPlates.line(for: "Kit", inkWithin: 100, color: CGColor(gray: 1, alpha: 1)))
+        let span = Double(ink.left) - Double(NamesRowPlates.pillLeft * scale)
+            ... Double(ink.right) + Double(NamesRowPlates.pillRight * scale)
+        let lift = SIMD3<Double>(repeating: NamesRowPlates.filmedPillLift)
+        let look = try XCTUnwrap(row.look(for: kit, ink: place, fit: (line, span), lift: lift))
+        XCTAssertFalse(look.wasCurrent)
+        let current = try XCTUnwrap(look.current), plain = try XCTUnwrap(look.plain)
+        let pill = nativePill(round: ink, on: current, middle: kit.centre.x)
+        XCTAssertEqual(pill.left, 0)
+        XCTAssertGreaterThanOrEqual(pill.right, current.image.width - 1)
+
+        XCTAssertEqual(try opacity(across: pill, of: current.image), [255])
+        let middle = (pill.top + pill.bottom) / 2
+        XCTAssertEqual(try alphas(plain.image)[middle * plain.image.width], 64)
+    }
+
+    /// "Desktop 14", in the pill when captured, has the pill under its plain plate filled in, and the plate stops
+    /// short of its neighbour's pill, under 2pt past its own: the fade there ends on the pill, all of which is opaque.
+    func testAPillNearerAPlatesSideThanTheFadeStaysOpaque() throws {
+        let caption = caption(14, named: "Kit")
+        let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain)
+        let row = try capturedRow(along: caption)
+        let ink = try XCTUnwrap(row.inks.first(where: row.sitsInPill))
+        let pill = nativePill(round: ink, on: plain, middle: caption.centre.x)
+        let opacity = try alphas(plain.image), width = plain.image.width
+        XCTAssertGreaterThan(pill.left, 0)
+        XCTAssertLessThan(pill.left, 4, "the pill nearer the plate's side than the fade")
+
+        XCTAssertEqual(try self.opacity(across: pill, of: plain.image), [255])
+        let middle = (pill.top + pill.bottom) / 2
+        XCTAssertEqual((0..<pill.left).map { opacity[middle * width + $0] },
+                       (1...pill.left).map { UInt8((Double($0) / Double(pill.left) * 255).rounded()) },
+                       "rising over the \(pill.left) pixels to the pill")
     }
 
     /// Under "Desktop 13" the plate is the band filled in from round it: no native ink left, within 3 levels of the
@@ -201,9 +336,9 @@ final class NamesRowPlatesTests: XCTestCase {
         let fixture = try pixels(image("captions"))
         // 10 below the bar's top, 8 left of the name's ink: in the native pill and in ours.
         let kitHalf = NamesRowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Kit", size: 14, color: nil)) / 2
-        let plateLeft = try XCTUnwrap(look.plain).frame.minX + caption.centre.x
+        let plate = try XCTUnwrap(look.plain), plateLeft = plate.frame.minX + caption.centre.x
         let x = Int(((inkMiddles[2] - kitHalf - 8 - plateLeft) * scale).rounded())
-        let y = Int(((10 - NamesRowPlates.plateTop) * scale).rounded())
+        let y = Int(((10 - plate.top) * scale).rounded())
         let band = luma(fixture.color(Int((inkMiddles[2] - captionsLeft) * scale), Int(5 * scale)))
         let pill = luma(fixture.color(Int((inkMiddles[2] - 30 - captionsLeft) * scale), Int(10 * scale)))
         XCTAssertGreaterThan(pill - band, 30, "the fixture's pill")
@@ -219,7 +354,8 @@ final class NamesRowPlatesTests: XCTestCase {
         let look = try XCTUnwrap(try plates([caption]).looks[caption.key])
         XCTAssertFalse(look.wasCurrent)
         let plain = try pixels(look.plain?.image), current = try pixels(look.current?.image)
-        let x = plain.width / 2 - Int((12 * scale).rounded()), y = Int(((10 - NamesRowPlates.plateTop) * scale))
+        let top = try XCTUnwrap(look.plain).top
+        let x = plain.width / 2 - Int((12 * scale).rounded()), y = Int(((10 - top) * scale))
 
         let apart = current.color(x, y) - plain.color(x, y)
         for channel in [apart.x, apart.y, apart.z] { XCTAssertEqual(channel, 35, accuracy: 1.5) }
@@ -276,15 +412,16 @@ final class NamesRowPlatesTests: XCTestCase {
     }
 
     /// Beside the current desktop, a plate carries none of its pill: "Desktop 15", named long, stops where Desktop
-    /// 14's pill ends, and its plain plate, nearest the pill, is the band unlifted.
+    /// 14's pill ends, and its plain plate, nearest the pill where it's opaque, is the band unlifted.
     func testAPlateBesideTheCurrentDesktopCarriesNoneOfItsPill() throws {
         let caption = caption(15, named: "A very long name for a desktop")
         let plain = try XCTUnwrap(try plates([caption]).looks[caption.key]?.plain)
         let plate = try pixels(plain.image), fixture = try pixels(image("captions"))
         let bandRow = Int((36 - plain.top) * scale)
 
+        let opaque = Int(NamesRowPlates.edgeFade * scale)
         for y in Int((10 - plain.top) * scale)..<Int((30 - plain.top) * scale) {
-            for x in 0..<2 {
+            for x in opaque..<opaque + 2 {
                 let band = luma(fixturePixel(under: x, bandRow, of: plain, middle: caption.centre.x, in: fixture))
                 XCTAssertEqual(luma(plate.color(x, y)), band, accuracy: 6, "at \(x),\(y)")
             }
@@ -301,7 +438,7 @@ final class NamesRowPlatesTests: XCTestCase {
             left: current.right + Int(2 * scale), top: Int(NamesRowPlates.plateTop * scale), right: next.left,
             bottom: Int(NamesRowPlates.plateBottom * scale))
 
-        let filled = try XCTUnwrap(row.filled(next, covering: "Desktop 15", inPill: false, plate: plate))
+        let filled = try XCTUnwrap(row.filled(next, covering: "Desktop 15", inPill: false, plate: plate)?.patch)
 
         // Inside the pill, 2 short of its right edge, 10 to 30 below the bar's top.
         let pillRight = current.right + Int((NamesRowPlates.pillRight - 2) * scale)
