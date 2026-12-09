@@ -152,6 +152,7 @@ extension MissionControlLabels {
         latestReadingTime = 0
         previousReadingTime = 0
         latestReadingTaken = 0
+        previousReadingTaken = 0
         currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0
@@ -197,6 +198,7 @@ extension MissionControlLabels {
         openAwaitsEvent = false
         closeTurnedBackAt = nil
         heldClose = nil
+        stopCloseWatch()
         closingSwipeLift = nil
         hides = Hides()
         shift = nil
@@ -253,10 +255,12 @@ extension MissionControlLabels {
         recordBars()
         followPointer(at: now)
         pointerPace.note(pointer?.point, at: now)
-        // Re-measure only while nothing moves, so a measurement never holds up a slide. The reader follows the
-        // policy as it is now, a copy its queue asks while this thread goes on learning.
+        // Re-measure only while nothing moves, so a measurement never holds up a slide, nor while the watch on the
+        // host's main thread runs, as a measurement works that thread. The reader follows the policy as it is now, a
+        // copy its queue asks while this thread goes on learning.
         let policy = magnification
-        reader.request(remeasure: retraction <= 0 && swipe.state == .idle && slide == nil) { policy.follows($0) }
+        let remeasure = retraction <= 0 && swipe.state == .idle && slide == nil && !closeWatchRuns(at: now)
+        reader.request(remeasure: remeasure) { policy.follows($0) }
         // A reading usually takes about a millisecond: wait briefly for this frame's, so the labels
         // stay in step with the host, but draw with the last one rather than wait on a busy host.
         // A replayed slide doesn't need it, so it never waits.
@@ -304,6 +308,7 @@ extension MissionControlLabels {
             hides.endAllScreen()
         }
         recordSwipe()
+        takeCloseStartWatch()
 
         switch placement(reading: reading, reported: reported, now: now, frameTime: frameTime) {
         case .hidden:

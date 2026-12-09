@@ -354,6 +354,7 @@ extension MissionControlLabels {
         guard let held = heldClose else { return nil }
         if let reported, reported <= Self.restSlack, reading.time > held.since {
             heldClose = nil
+            if held.watched { stopCloseWatch() }
             let asked = reopenEvent(after: held.lift) ?? readingChangedAt
             turnBack(from: held.retraction(at: asked), at: asked)
             return slide.map(Placement.slide) ?? .at(retraction)
@@ -361,12 +362,16 @@ extension MissionControlLabels {
         return heldCloseRunning(now: now, frameTime: frameTime)
     }
 
-    /// Where the close held has the labels: where they were, until its close, replayed from its second event or, none
-    /// come by `now`, from the hold's latest, catches them up; then on that close. Nil with no close held.
+    /// Where the close held has the labels: where they were, until its close catches them up; then on that close. A
+    /// swipe's is replayed from its second event or, none come by `now`, from the hold's latest; a key's or a click's
+    /// is let go as the watch on the host sees it start, or at its cap (`watchedCloseLetGo`). Nil with no close held.
     private func heldCloseRunning(now: TimeInterval, frameTime: TimeInterval) -> Placement? {
         guard var held = heldClose else { return nil }
-        if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
-           now >= held.lift + latest {
+        if held.close == nil, held.watched {
+            held.close = watchedCloseLetGo(held, frameTime: frameTime)
+            heldClose = held
+        } else if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
+                  now >= held.lift + latest {
             held.close = hostClose(from: held.lift + latest)
             heldClose = held
             record("held close replayed with no second event", at: held.lift + latest)
@@ -395,11 +400,12 @@ extension MissionControlLabels {
         return .at(retraction)
     }
 
-    /// The host's event at `time`, taken for a close's: the second it announces for a held close, which it closes on
-    /// its keyboard close from then, for the labels to follow. One during a later swipe may be that swipe's own.
+    /// The host's event at `time`, taken for a close's: the second it announces for a close held after a swipe, which
+    /// it closes on its keyboard close from then, for the labels to follow. One during a later swipe may be that
+    /// swipe's own, and one during a key's or a click's close held for its start lets nothing go.
     func noteHeldCloseEvent(at time: TimeInterval) {
         guard !swipe.isGestureActive, swipe.state == .idle,
-              var held = heldClose, held.close == nil, let hold = environment.source.swipe.closing.hold,
+              var held = heldClose, !held.watched, held.close == nil, let hold = environment.source.swipe.closing.hold,
               time - held.since >= hold.eventGap, let close = hostClose(from: time)
         else { return }
         held.close = close
@@ -408,9 +414,13 @@ extension MissionControlLabels {
     }
 
     /// Starts replaying the close the host has just begun, timed from `reference`; nil when its close isn't replayed.
+    /// The names row's, from a swipe the host never took or from a key or a click where the host's start is watched,
+    /// is held first.
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
-        if !expanded, let held = holdUntakenClose(startingAt: reference) { return held }
+        if !expanded, let held = holdUntakenClose(startingAt: reference) ?? holdForItsStart(startingAt: reference) {
+            return held
+        }
         let motion = environment.source.motion
         guard let timing = expanded ? motion.closeExpanded?.timing : namesClose(in: motion) else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)

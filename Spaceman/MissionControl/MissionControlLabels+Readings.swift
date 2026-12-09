@@ -55,6 +55,7 @@ extension MissionControlLabels {
         guard reading.answered != latestReadingTime else { return }
         previousReadingTime = latestReadingTime
         latestReadingTime = reading.answered
+        previousReadingTaken = latestReadingTaken
         latestReadingTaken = reading.time
         record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
                + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)

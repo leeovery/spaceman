@@ -90,8 +90,17 @@ final class MissionControlLabels {
     var swipeSpringBack: TimedSlide?
     /// When the latest closing swipe's fingers lifted, taken or not.
     var closingSwipeLift: TimeInterval?
-    /// A close the host holds, the bar where it was, after a swipe.
+    /// A close the host holds, the bar where it was, after a swipe or for a watch to see it start.
     var heldClose: HeldClose?
+    /// The watch on the host's main thread for a key's or a click's close's start, made when first needed, where the
+    /// host's close is watched.
+    lazy var closeStartWatch: CloseStartWatching? = environment.source.watchedClose.map {
+        environment.makeCloseStartWatch($0.rule)
+    }
+    /// The event the watch running, or last run, watches from, until tracking ends.
+    var closeWatchedFrom: TimeInterval?
+    /// When that watch saw the close start, once it has.
+    var closeStartSeen: TimeInterval?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
@@ -107,8 +116,9 @@ final class MissionControlLabels {
     /// When the reader's latest reading, and the one before it, were answered.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
-    /// When the latest reading was taken, which a hide waits to pass its trigger.
+    /// When the latest reading was taken, which a hide waits to pass its trigger, and the one before it.
     var latestReadingTaken: TimeInterval = 0
+    var previousReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
     /// The layouts last drawn, as the reader last reported them, to notice the hover-expanded thumbnails sliding

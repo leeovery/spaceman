@@ -1,0 +1,143 @@
+0.0000 labels on: listens to the window server, polls every 0.050s, prepare 0.00,0.00 2560.00x1440.00, swipes start
+  recorder starts
+0.0530 poll: swipes start, asks for com.apple.WindowManager, reads backgrounds
+0.1030 poll: swipes start
+0.1100 window server 1508, Mission Control opening or closing: prepare 0.00,0.00 2560.00x1440.00, reads backgrounds
+  reader begins, request, following no thumbnails, latest waits 0, hide
+0.1140 window manager shows names row of 15 in 0.00,0.00 2560.00x40.00: window manager measures no bar
+  window manager answers in 1ms
+0.1167 frame: request, hide
+0.1333 frame: window manager measures, request
+  render r0.9012, slide 1.0000>0.0000 at 0.1017 [0.018+0.385 spring w24.00]:
+    101 "Mail" over "Desktop 1" on 0,0 2560x1440 at 634.50,20.50 max 87.96 bar 44.00 fallback E5484D
+    102 "Code" over "Desktop 2" on 0,0 2560x1440 at 726.46,20.50 max 87.96 bar 44.00 fallback 3E63DD
+    103 "Music" over "Desktop 3" on 0,0 2560x1440 at 818.43,20.50 max 87.96 bar 44.00 fallback 30A46C
+    drawn 101 634.50,-16.21 102 726.46,-16.21 103 818.43,-16.21
+0.1500 frame: request
+  render r0.7622, same slide, same labels:
+    drawn 101 634.50,-9.81 102 726.46,-9.81 103 818.43,-9.81
+0.1530 poll
+0.1667 frame: request
+  render r0.6169, same slide, same labels:
+    drawn 101 634.50,-3.63 102 726.46,-3.63 103 818.43,-3.63
+0.1833 frame: request
+  render r0.4846, same slide, same labels:
+    drawn 101 634.50,1.76 102 726.46,1.76 103 818.43,1.76
+0.2000 frame: request
+  render r0.3725, same slide, same labels:
+    drawn 101 634.50,6.22 102 726.46,6.22 103 818.43,6.22
+0.2030 poll
+0.2167 frame: request
+  render r0.2816, same slide, same labels:
+    drawn 101 634.50,9.78 102 726.46,9.78 103 818.43,9.78
+0.2333 frame: request
+  render r0.2102, same slide, same labels:
+    drawn 101 634.50,12.54 102 726.46,12.54 103 818.43,12.54
+0.2500 frame: request
+  render r0.1552, same slide, same labels:
+    drawn 101 634.50,14.65 102 726.46,14.65 103 818.43,14.65
+0.2530 poll
+0.2667 frame: request
+  render r0.1137, same slide, same labels:
+    drawn 101 634.50,16.23 102 726.46,16.23 103 818.43,16.23
+0.2833 frame: request
+  render r0.0826, same slide, same labels:
+    drawn 101 634.50,17.41 102 726.46,17.41 103 818.43,17.41
+0.3000 frame: request
+  render r0.0597, same slide, same labels:
+    drawn 101 634.50,18.27 102 726.46,18.27 103 818.43,18.27
+0.3030 poll
+0.3167 frame: request
+  render r0.0429, same slide, same labels:
+    drawn 101 634.50,18.90 102 726.46,18.90 103 818.43,18.90
+0.3333 frame: request
+  render r0.0307, same slide, same labels:
+    drawn 101 634.50,19.36 102 726.46,19.36 103 818.43,19.36
+0.3500 frame: request
+  render r0.0219, same slide, same labels:
+    drawn 101 634.50,19.69 102 726.46,19.69 103 818.43,19.69
+0.3530 poll
+0.3667 frame: request
+  render r0.0155, same slide, same labels:
+    drawn 101 634.50,19.92 102 726.46,19.92 103 818.43,19.92
+0.3833 frame: request
+  render r0.0110, same slide, same labels:
+    drawn 101 634.50,20.09 102 726.46,20.09 103 818.43,20.09
+0.4000 frame: request
+  render r0.0078, same slide, same labels:
+    drawn 101 634.50,20.21 102 726.46,20.21 103 818.43,20.21
+0.4030 poll
+0.4167 frame: request
+  render r0.0055, same slide, same labels:
+    drawn 101 634.50,20.30 102 726.46,20.30 103 818.43,20.30
+0.4333 frame: request
+  render r0.0038, same slide, same labels:
+    drawn 101 634.50,20.36 102 726.46,20.36 103 818.43,20.36
+0.4500 frame: request
+  render r0.0027, same slide, same labels:
+    drawn 101 634.50,20.40 102 726.46,20.40 103 818.43,20.40
+0.4530 poll
+0.4667 frame: request
+  render r0.0019, same slide, same labels:
+    drawn 101 634.50,20.43 102 726.46,20.43 103 818.43,20.43
+0.4833 frame: request
+  render r0.0013, same slide, same labels:
+    drawn 101 634.50,20.45 102 726.46,20.45 103 818.43,20.45
+0.5000 frame: request
+  render r0.0000, same labels:
+    drawn 101 634.50,20.50 102 726.46,20.50 103 818.43,20.50
+  on this desktop only
+0.5030 poll
+0.5167 frame: request remeasure, latest waits 4ms, render r0.0000, same labels
+0.5333 frame: request remeasure, render r0.0000, same labels
+0.5500 frame: request remeasure, render r0.0000, same labels
+0.5530 poll
+0.5667 frame: request remeasure, render r0.0000, same labels
+0.5833 frame: request remeasure, render r0.0000, same labels
+0.6000 frame: request remeasure, render r0.0000, same labels
+0.6030 poll
+0.6050 window server 1508, Mission Control opening or closing: watches process 4343's main thread from 0.6050
+0.6060 window manager shows no bar
+0.6167 frame: request, window manager measures no bar, render r0.0000, same labels
+0.6333 frame: request, window manager measures no bar, render r0.0000, same labels
+0.6500 frame: request, window manager measures no bar, render r0.0000, same labels
+0.6530 poll
+0.6650 window server 1508, Mission Control opening or closing
+0.6667 frame: request, window manager measures no bar, render r0.0000, same labels
+0.6833 frame: request, window manager measures no bar, render r0.0000, same labels
+0.7000 frame: request, window manager measures no bar, watch stops
+  render r0.6882, slide 0.0000>1.0000 at 0.5967 [0.005+0.261 c0.251,0.010,0.238,1.025], same labels:
+    drawn 101 634.50,-11.72 102 726.46,-11.72 103 818.43,-11.72
+0.7030 poll
+0.7167 frame: request, latest waits 0
+  render r0.7716, same slide, same labels:
+    drawn 101 634.50,-14.98 102 726.46,-14.98 103 818.43,-14.98
+0.7333 frame: window manager measures no bar, request
+  render r0.8372, same slide, same labels:
+    drawn 101 634.50,-17.54 102 726.46,-17.54 103 818.43,-17.54
+0.7500 frame: window manager measures no bar, request
+  render r0.8885, same slide, same labels:
+    drawn 101 634.50,-19.52 102 726.46,-19.52 103 818.43,-19.52
+0.7530 poll
+0.7667 frame: window manager measures no bar, request
+  render r0.9278, same slide, same labels:
+    drawn 101 634.50,-21.02 102 726.46,-21.02 103 818.43,-21.02
+0.7833 frame: window manager measures no bar, request
+  render r0.9570, same slide, same labels:
+    drawn 101 634.50,-22.11 102 726.46,-22.11 103 818.43,-22.11
+0.8000 frame: window manager measures no bar, request
+  render r0.9779, same slide, same labels:
+    drawn 101 634.50,-22.86 102 726.46,-22.86 103 818.43,-22.86
+0.8030 poll
+0.8167 frame: window manager measures no bar, request
+  render r0.9914, same slide, same labels:
+    drawn 101 634.50,-23.31 102 726.46,-23.31 103 818.43,-23.31
+0.8333 frame: window manager measures no bar, request
+  render r0.9987, same slide, same labels:
+    drawn 101 634.50,-23.51 102 726.46,-23.51 103 818.43,-23.51
+0.8500 frame: window manager measures no bar, request
+  render r1.0004, same slide, same labels:
+    drawn 101 634.50,-23.50 102 726.46,-23.50 103 818.43,-23.50
+0.8530 poll
+0.8667 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
+0.9030 poll: swipes start

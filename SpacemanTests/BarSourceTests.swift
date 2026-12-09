@@ -82,6 +82,17 @@ final class BarSourceTests: XCTestCase {
         XCTAssertNil(BarSource.dock().closeInColours)
     }
 
+    /// WindowManager's key and click closes are watched for their start, and let go onto its close's curve from 5ms
+    /// after the event, at the latest 100ms after it; the Dock's are replayed from their reports as before.
+    func testWindowManagersCloseIsWatchedForItsStartAndTheDocksIsNot() throws {
+        let watched = try XCTUnwrap(windowManager.watchedClose)
+        XCTAssertEqual(watched.close.delay, 0.005, accuracy: 1e-9)
+        XCTAssertEqual(watched.close.duration, WindowManagerMotion.close.duration, accuracy: 1e-9)
+        XCTAssertEqual(watched.close.curve, WindowManagerMotion.close.curve)
+        XCTAssertEqual(watched.rule.cap, 0.1, accuracy: 1e-9)
+        XCTAssertNil(BarSource.dock().watchedClose)
+    }
+
     /// The swipe tracker's tap listens for swipes, clicks or both.
     func testTheTrackpadIsListenedToForSwipesOrClicks() {
         XCTAssertTrue(BarFeatures.swipes.listensToTheTrackpad)

@@ -34,6 +34,22 @@ enum WindowManagerMotion {
     /// keys. The native look keeps `close`: its plates would trade the native captions' ink showing for frames
     /// squared off below the band, about one for one.
     static let closeInColours = MotionTiming(delay: 0.039, duration: 0.241, curve: close.curve)
+    /// A key's or a click's close of the names row in either look, held at rest from its event (1508) until
+    /// WindowManager's main thread starts the row's per-frame work: its first burst of 0.8-5ms of CPU begun after the
+    /// event, over once the thread has rested 5ms, sampled every millisecond; with none, until 100ms after the event.
+    /// Then on `close`'s curve from 5ms after the event (section 7, close3). In close3's 9 closes (4 keys, 3 of them
+    /// stalls, and 5 clicks) that burst began within 2ms of the row's first moved frame in 5 and a frame before it in
+    /// 3; in the ninth, a stall, the thread stayed busy and the row moved 92ms in, a frame before the cap lets it go.
+    /// Once moving, the row sits on the curve begun 5-19ms after the event, stalls and all, so the labels join it
+    /// there: from the burst, they would trail the stalls by 49-67ms of curve. The burst comes with the row's first
+    /// frame, not before it, so the labels show the row moving from their next frame or the one after. On close3 no
+    /// frame leads the row by more than 0.9pt, where `close` from the event led the stalls by up to 13.4pt; 12 frames,
+    /// the first one or two of each close but one, trail it by more than 7.5pt, by up to 27.7pt at the stalls' jumps,
+    /// against 16 frames and 10.8pt on `close` and 43 and 16.7pt on `closeInColours`. Rms 6.95pt, against 5.96 and
+    /// 9.50.
+    static let watchedClose = WatchedClose(
+        rule: CloseStartRule(least: 0.0008, most: 0.005, quiet: 0.005, period: 0.001, cap: 0.1),
+        close: MotionTiming(delay: 0.005, duration: close.duration, curve: close.curve))
 
     /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
     /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'

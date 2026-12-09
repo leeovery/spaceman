@@ -51,6 +51,8 @@ struct TrackerEnvironment {
     ) -> Void
     /// A watcher of Mission Control's own captions, for a dragged thumbnail.
     var makeCaptionWatcher: () -> CaptionWatching
+    /// A watch on the host's main thread for a close's start, by the rule given.
+    var makeCloseStartWatch: (CloseStartRule) -> CloseStartWatching
     /// What earlier runs kept, and keeps it for later ones.
     var kept: KeptStore
     /// Has the space names keep the places a dragged thumbnail left them in.
@@ -160,6 +162,7 @@ extension TrackerEnvironment {
             captureLooks: source.nativeLook.capture,
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
+            makeCloseStartWatch: { CloseStartWatch(rule: $0) },
             kept: .live(in: source.keptFolders),
             spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
