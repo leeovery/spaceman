@@ -10,28 +10,48 @@ import AppKit
 
 extension MissionControlLabels {
 
+    /// How long before the host's event its Accessibility may already report the bar gone: WindowManager reports it
+    /// within 2ms of its 1508.
+    private static let barGoneBeforeEvent: TimeInterval = 0.002
+
     /// The host's event at `time` with the names row at rest and nothing moving it, as a key's or a click's close
-    /// starts, a frame or so before the reader has the bar gone: the watch for the close's start begins from it, so
-    /// it sees the row's first burst even where that comes before the close is replayed.
+    /// starts, a frame or so before the reader has the bar gone: a fresh watch for the close's start begins from it,
+    /// so it sees the row's first burst even where that comes before the close is replayed. One that isn't a close's
+    /// leaves its watch to run out.
     func noteEventAtRest(at time: TimeInterval) {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
         guard environment.source.watchedClose != nil, isTracking, sawBar, !expanded, heldClose == nil, slide == nil,
               retraction <= Self.restSlack, swipe.state == .idle, !swipe.isGestureActive, drag == nil
         else { return }
-        watchForCloseStart(from: time)
+        startCloseWatch(from: time)
     }
 
-    /// Holds the close of the names row starting at `start`, a key's or a click's from rest, where the labels are
-    /// until the watch on the host sees it start; nil where the host's close isn't watched, or its main thread can't
-    /// be read, when the close is replayed from its event as before.
+    /// Holds the close of the names row the reader reports starting at `start`, a key's or a click's from rest, where
+    /// the labels are until the watch on the host sees it start; nil where the host's close isn't watched, or its main
+    /// thread can't be read, when the close is replayed from its event as before. The watch begun at this close's own
+    /// event carries on, the hold and its close timed from that event, though the reader reported the bar gone later;
+    /// with none, a watch begins from `start`.
     func holdForItsStart(startingAt start: TimeInterval) -> Placement? {
-        guard environment.source.watchedClose != nil, retraction <= Self.restSlack, watchForCloseStart(from: start)
-        else { return nil }
-        heldClose = HeldClose(at: retraction, lift: start, since: start, watched: true)
-        closeBegan = start
-        record("close held for its start", at: start)
+        guard environment.source.watchedClose != nil, retraction <= Self.restSlack else { return nil }
+        let event: TimeInterval
+        if let from = closeWatchedFrom, isThisClosesEvent(from, reportedAt: start) {
+            event = from
+        } else {
+            guard startCloseWatch(from: start) else { return nil }
+            event = start
+        }
+        heldClose = HeldClose(at: retraction, lift: event, since: event, watched: true)
+        closeBegan = event
+        record("close held for its start", at: event)
         noteWindowsOverBars(at: "closing")
         return .at(retraction)
+    }
+
+    /// Whether the event at `time` is the own of the close the reader reports starting at `start`: no later than that,
+    /// and after the reading before the one without the bar was taken, as that reading still had the bar. An event
+    /// before that reading, the bar still at rest after it, wasn't this close's.
+    private func isThisClosesEvent(_ time: TimeInterval, reportedAt start: TimeInterval) -> Bool {
+        time <= start && time >= previousReadingTaken - Self.barGoneBeforeEvent
     }
 
     /// The close of `held`, a key's or a click's held for its start, once let go for the frame reaching the screen at
@@ -42,6 +62,7 @@ extension MissionControlLabels {
         let close = TimedSlide(timing: watched.close, reference: held.since, from: 0, to: 1)
         if let seen = closeStartSeen {
             record(String(format: "close let go, %.1fms after its event", (seen - held.since) * 1000), at: seen)
+            stopCloseWatch()
             return close
         }
         let cap = held.since + watched.rule.cap
@@ -51,14 +72,13 @@ extension MissionControlLabels {
         return close
     }
 
-    /// Starts the watch on the host's main thread from the event at `time`, unless one runs from this close's event
-    /// already: whether one does.
+    /// Starts a fresh watch on the host's main thread from the event at `time`, ending any before and forgetting what
+    /// it saw: whether one runs.
     @discardableResult
-    func watchForCloseStart(from time: TimeInterval) -> Bool {
-        guard let rule = environment.source.watchedClose?.rule, let watch = closeStartWatch,
+    func startCloseWatch(from time: TimeInterval) -> Bool {
+        guard environment.source.watchedClose != nil, let watch = closeStartWatch,
               let pid = apps.keptPID(of: environment.source.bundleID)
         else { return false }
-        if let from = closeWatchedFrom, from > time - rule.cap, from <= time { return true }
         closeStartSeen = nil
         guard watch.start(watching: pid, from: time) else {
             closeWatchedFrom = nil

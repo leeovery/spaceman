@@ -597,6 +597,49 @@ final class WindowManagerTraceTests: XCTestCase {
         assertHeldThenLetGo(trace, event: 605, letGo: 666.667)
     }
 
+    /// An event 540ms in with the names row at rest that isn't a close (invented), a small burst of the main thread's
+    /// 15ms on firing its watch, then close3's key close 3 from 605ms, 65ms later. That close's own event starts a
+    /// fresh watch, so it holds until its own row's first frame, as it would alone, and isn't let go by the stray
+    /// event's burst.
+    func testAStrayEventsWatchLetsNoLaterCloseGo() {
+        let trace = harness(desktops: 15)
+        trace.windowManagersMainThread(bursts: [(555, 1.4)] + [
+            (-26.3, 37.85), (81.6, 1.39), (99.2, 1.34), (115.9, 2.73), (148.9, 1.34), (165.3, 1.33), (182.6, 1.32),
+        ].map { (605 + $0.0, $0.1) })
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowServerAnnounces(at: 540)
+        trace.windowServerAnnounces(at: 605)
+        trace.windowManagerShowsNoBar(at: 606)
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("the watch sees the close start at 0.5560"))
+        assertTrace(trace)
+        assertHeldThenLetGo(trace, event: 605, letGo: 716.667)
+    }
+
+    /// A close the reader reports a frame after its event, as when WindowManager, busy setting the close up, answers
+    /// the read asked just before its 1508 only after it, with the bar still in: busy until 612ms, the event 605ms
+    /// in, the bar gone at 613ms and each read answered 6ms after it is asked from then (invented). The reader has the
+    /// bar gone only at the read answered 623ms in, so the close is reported between that read and the one before,
+    /// 617ms in. The hold carries on the watch begun at the event and is timed from it: with close3's key close 1,
+    /// its main thread busy throughout, it is let go at the cap 100ms after the event, onto the close timed from it.
+    func testACloseReportedAfterItsEventIsTimedFromTheEvent() {
+        let trace = harness(desktops: 15)
+        mainThread(trace, [(37.6, 54.99), (124.1, 45.29)], event: 605)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.wait(until: 590)
+        trace.step("window manager busy until 0.6120") { trace.windowManager.busy(until: trace.start + 0.612) }
+        trace.windowServerAnnounces(at: 605)
+        trace.wait(until: 613)
+        trace.step("window manager answers in 6ms, and shows no bar") {
+            trace.windowManager.answer(after: 0.006)
+            trace.windowManager.show { $0.bars = [] }
+        }
+        trace.wait(until: 950)
+        XCTAssertEqual(trace.log.text.components(separatedBy: "watches process").count, 2, "one watch, from the event")
+        assertTrace(trace)
+        assertHeldThenLetGo(trace, event: 605, letGo: 716.667)
+    }
+
     // MARK: The thumbnails
 
     /// Each frame `trace` rendered, its time in ms from the trace's start as it reaches the screen, with where it drew

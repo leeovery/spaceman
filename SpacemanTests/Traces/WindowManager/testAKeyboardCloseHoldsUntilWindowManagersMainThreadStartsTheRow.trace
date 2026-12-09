@@ -106,7 +106,7 @@
 0.6667 frame: request, window manager measures no bar, render r0.0000, same labels
 0.6833 frame: request, window manager measures no bar, render r0.0000, same labels
 0.7000 frame: request, window manager measures no bar, main thread burst at 0.6870, 1.39ms CPU over 1ms
-  the watch sees the close start at 0.6870
+  the watch sees the close start at 0.6870, watch stops
   render r0.6882, slide 0.0000>1.0000 at 0.5967 [0.005+0.261 c0.251,0.010,0.238,1.025], same labels:
     drawn 101 634.50,-11.72 102 726.46,-11.72 103 818.43,-11.72
 0.7030 poll
@@ -140,6 +140,5 @@
   render r1.0004, same slide, same labels:
     drawn 101 634.50,-23.50 102 726.46,-23.50 103 818.43,-23.50
 0.8530 poll
-0.8667 frame: window manager measures no bar, request, watch stops, reader ends, hide, on every desktop
-  swipes settle
+0.8667 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
 0.9030 poll: swipes start

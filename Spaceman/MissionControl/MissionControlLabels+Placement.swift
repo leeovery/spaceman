@@ -354,6 +354,7 @@ extension MissionControlLabels {
         guard let held = heldClose else { return nil }
         if let reported, reported <= Self.restSlack, reading.time > held.since {
             heldClose = nil
+            if held.watched { stopCloseWatch() }
             let asked = reopenEvent(after: held.lift) ?? readingChangedAt
             turnBack(from: held.retraction(at: asked), at: asked)
             return slide.map(Placement.slide) ?? .at(retraction)

@@ -116,8 +116,9 @@ final class MissionControlLabels {
     /// When the reader's latest reading, and the one before it, were answered.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
-    /// When the latest reading was taken, which a hide waits to pass its trigger.
+    /// When the latest reading was taken, which a hide waits to pass its trigger, and the one before it.
     var latestReadingTaken: TimeInterval = 0
+    var previousReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
     /// The layouts last drawn, as the reader last reported them, to notice the hover-expanded thumbnails sliding

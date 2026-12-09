@@ -162,7 +162,7 @@
 0.6333 frame: request, window manager measures no bar
   main thread burst at 0.6060, 8.68ms CPU over 8ms, running as the watch began, render r0.0000, same labels
 0.6500 frame: request, window manager measures no bar, main thread burst at 0.6330, 1.28ms CPU over 1ms
-  the watch sees the close start at 0.6330
+  the watch sees the close start at 0.6330, watch stops
   render r0.3066, slide 0.0000>1.0000 at 0.5967 [0.005+0.261 c0.251,0.010,0.238,1.025], same labels:
     drawn 101 634.50,3.67 102 726.46,3.67 103 818.43,3.67 104 910.39,3.67 105 1002.36,3.67 106 1094.32,3.67
       107 1186.29,3.67 108 1278.25,3.67 109 1370.21,3.67 110 1462.18,3.67 111 1554.14,3.67 112 1646.11,3.67
@@ -232,6 +232,5 @@
       106 1094.32,-23.50 107 1186.29,-23.50 108 1278.25,-23.50 109 1370.21,-23.50 110 1462.18,-23.50
       111 1554.14,-23.50 112 1646.11,-23.50 113 1738.07,-23.50 114 1830.04,-23.50 115 1922.00,-23.50
 0.8530 poll
-0.8667 frame: window manager measures no bar, request, watch stops, reader ends, hide, on every desktop
-  swipes settle
+0.8667 frame: window manager measures no bar, request, reader ends, hide, on every desktop, swipes settle
 0.9030 poll: swipes start
