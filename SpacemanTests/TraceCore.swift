@@ -503,7 +503,47 @@ extension TrackerEnvironment {
             log.call("makes a caption watcher")
             return makeCaptionWatcher()
         }
+        traced.makeCloseStartWatch = { [makeCloseStartWatch] rule in
+            TracingCloseStartWatch(makeCloseStartWatch(rule), log: log)
+        }
         return traced
+    }
+}
+
+/// A watch on the host's main thread whose watches, what they see and their ends are written to the trace; one that
+/// can't read the thread writes nothing, as every trace that scripts no thread has it.
+final class TracingCloseStartWatch: CloseStartWatching {
+    private let inner: CloseStartWatching
+    private let log: TraceLog
+
+    init(_ inner: CloseStartWatching, log: TraceLog) {
+        self.inner = inner
+        self.log = log
+    }
+
+    func start(watching pid: pid_t, from time: TimeInterval) -> Bool {
+        let watching = inner.start(watching: pid, from: time)
+        if watching { log.call("watches process \(pid)'s main thread from \(log.seconds(time))") }
+        return watching
+    }
+
+    func take() -> [CloseStartEvent] {
+        let seen = inner.take()
+        for event in seen {
+            switch event {
+            case let .burst(start, cpu, span, running):
+                log.call("main thread burst at \(log.seconds(start)), \(TraceLog.number(cpu * 1000, 2))ms CPU over "
+                         + "\(TraceLog.number(span * 1000, 0))ms" + (running ? ", running as the watch began" : ""))
+            case .fired(let time):
+                log.call("the watch sees the close start at \(log.seconds(time))")
+            }
+        }
+        return seen
+    }
+
+    func stop() {
+        inner.stop()
+        log.call("watch stops")
     }
 }
 

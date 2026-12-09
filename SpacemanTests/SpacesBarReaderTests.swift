@@ -368,8 +368,8 @@ final class SpacesBarReaderTests: XCTestCase {
 
     /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from
     /// the environment, so a test's stand in for the window server's, the store's and the uptime: nowhere in the app
-    /// but where the live environment is made, and the few that keep the time of what they draw or record, are they
-    /// asked of the system.
+    /// but where the live environment is made, and the few that keep the time of what they draw, record or sample, are
+    /// they asked of the system.
     func testNoReaderAsksTheSystemForTheSpacesTheNamesOrTheTime() throws {
         XCTAssertEqual(try AppSources.lines(
             matching: [#"SpaceOrder\.orderedSpaceIDs\b"#], outside: ["TrackerEnvironment.swift", "SpaceOrder.swift"]),
@@ -383,7 +383,7 @@ final class SpacesBarReaderTests: XCTestCase {
                 "TrackerEnvironment.swift", "FrameClock.swift", "WindowServerEvents.swift", "SpacesBarProbe.swift",
                 "MissionControlCaptionLook.swift", "MissionControlCaptionWatcher.swift",
                 "MissionControlLabelOverlay.swift", "MissionControlMotionRecorder.swift",
-                "MissionControlSwipeTracker.swift",
+                "MissionControlSwipeTracker.swift", "CloseStartWatch.swift",
             ]), [], "the time")
     }
 }

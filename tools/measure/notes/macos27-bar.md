@@ -1060,6 +1060,43 @@ the frames ahead of the row only from 39 to 37 (worst 38.5 to 32.0) and left 4 a
 16.8pt. An event 45-170ms after a lift isn't always that one, either: Ctrl+Up reopening 90ms after a lift falls in the
 same window. Nothing earlier tells these swipes from the ones WindowManager follows.
 
+### Keyboard and click closes, watched for their start (close3, 2026-12-09)
+
+`closesignal` (`tools/measure/closesignal.swift`, on the `tools/close-signal` branch) logged everything the app could
+read without Screen Recording through `close3`: 9 closes from a resting names row, 4 by the keyboard (3 of them
+stalls, the row jumping 14-22pt in its first moved frame) and 5 by a click. Nothing the window server reports moves
+with the row: no window's alpha, transform or order, no display or menu bar state, no event but 1508 and the
+per-desktop windows torn down after it. WindowManager's main thread does move with it.
+
+- **The setup:** one burst of 27-55ms of CPU, beginning 23-32ms before the 1508 in 8 closes and ending 2ms before to
+  66ms after it.
+- **The row's frames:** once the row moves, about 1.4ms of CPU every refresh. The first of those began within 2ms of
+  the row's first moved frame in 5 closes (3 keys, 2 clicks) and a frame before it in 3 clicks. In the ninth, a stall,
+  the thread stayed busy through the row's start, 92ms after the 1508, and past 100ms.
+- **The curve, once the row moves,** is the close's from 5-19ms after the 1508, stalls and all: a stall holds the row
+  and then jumps it onto that curve. From the first frame's burst instead, the stalls trail it by 49-67ms.
+- **MenuBarAgent's reveal** (its first burst of 20ms or more) lands within a frame of the start in 8 closes too, but
+  spread over 42ms, and 71ms early in one. In the close the main thread misses it would let the labels go no
+  sooner than the cap, as it takes 20ms of CPU to know.
+
+**What the app does** (`WindowManagerMotion.watchedClose`): from a key's or a click's 1508 with the names row at rest,
+a thread samples WindowManager's main thread every millisecond (`CloseStartWatch`). The labels hold at rest until the
+first burst begun after the watch, over once the thread has rested 5ms, that took 0.8-5ms of CPU, or until 100ms
+after the 1508. The next frame lets them go where the close's curve, from 5ms after the 1508 over 261ms, has the
+row, in either look. The burst comes with the row's first frame, not before it, so the labels show the row moving
+a frame or two late. Against close3's 77 frames from the 1508 to 37.5pt (`close_start.py`, on the same branch):
+
+| replay | rms | frames ahead > 4.5 / 7.5pt, worst | frames behind > 4.5 / 7.5pt, worst |
+|---|---|---|---|
+| `close`, 19ms after the 1508 (native look before) | 5.96 | 2 / 1, 13.4 | 42 / 16, 10.8 |
+| `closeInColours`, 39ms (spaces' colours before) | 9.50 | 1 / 0, 6.9 | 52 / 43, 16.7 |
+| watched, curve 5ms after the 1508 | 6.95 | 0 / 0, 0.9 | 15 / 12, 27.7 |
+| watched, curve from the rule's burst | 13.65 | 0 / 0, 0 | 51 / 44, 32.7 |
+
+The 12 frames behind by more than 7.5pt are the first one or two of every close but one: 22-28pt for two frames at
+each stall's jump, 3-16pt for a frame on the clicks. The watch costs about 1ms of CPU for each close that runs to its
+cap, its samples 1.3ms apart; a read of the thread is 0.2µs.
+
 ## 8. The open without a swipe
 
 Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16

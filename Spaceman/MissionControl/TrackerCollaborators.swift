@@ -115,6 +115,18 @@ protocol FrameTicking: AnyObject {
     func stop()
 }
 
+/// Watches the host's main thread, off the main thread, for the moment a close it announced starts to move, as
+/// `CloseStartRule` reads it.
+protocol CloseStartWatching: AnyObject {
+    /// Watches the main thread of process `pid` from `time`, the close's event (system uptime), until the rule fires
+    /// or its cap passes, ending any watch before: whether it can read the thread.
+    func start(watching pid: pid_t, from time: TimeInterval) -> Bool
+    /// What the watch has seen since it was last asked, in order.
+    func take() -> [CloseStartEvent]
+    /// Ends the watch, dropping what it saw that wasn't taken.
+    func stop()
+}
+
 /// A frame of Mission Control's captions: their middles, in Accessibility's x, left to right, and when it was shown
 /// (system uptime).
 typealias CaptionFrame = (middles: [CGFloat], shown: TimeInterval)

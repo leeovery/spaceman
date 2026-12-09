@@ -242,6 +242,7 @@ extension MissionControlLabels {
         }
         missionControlEndedAt = time
         if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
+        noteEventAtRest(at: time)
         noteHeldCloseEvent(at: time)
         guard isTracking, drag != nil else { return }
         // The dragged thumbnail has settled in its new place.

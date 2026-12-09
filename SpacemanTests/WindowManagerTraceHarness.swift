@@ -74,6 +74,13 @@ final class WindowManagerTraceHarness: TraceRun {
         }
     }
 
+    /// WindowManager's main thread, read by the watch for a close's start: a burst of CPU at each of `bursts`, `ms`
+    /// into the trace, using `cpu` milliseconds flat out. Scripted before the trace runs, as the thread does whatever
+    /// the watch's time; without it the thread can't be read, and no close is watched.
+    func windowManagersMainThread(bursts: [(ms: Double, cpu: Double)]) {
+        system.mainThreadBursts = bursts.map { (start + $0.ms / 1000, $0.cpu / 1000) }
+    }
+
     /// WindowManager with Mission Control gone from it.
     func windowManagerShowsNoBar(at ms: Double) {
         wait(until: ms)

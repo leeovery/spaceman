@@ -112,6 +112,7 @@
 		070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */; };
 		d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */; };
 		0365fb9c528bd698306297ac /* SwipeFinishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */; };
+		5dec35d4899577441a889536 /* CloseStartRuleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36bb73ba6dedadfc8b9728a1 /* CloseStartRuleTests.swift */; };
 		b7fb312e3b5ce1e8639a0d41 /* OpenReplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */; };
 		064dc5f5de94487a339b7aa7 /* PlateReplay.swift in Sources */ = {isa = PBXBuildFile; fileRef = a46171470558509739b42332 /* PlateReplay.swift */; };
 		b74654016ad424f4aa14ccd0 /* MotionHiddenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = f97781f9d45e08325893b658 /* MotionHiddenTests.swift */; };
@@ -123,6 +124,8 @@
 		15cc4bc231ebe2a26fd3370e /* SpacesBarReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20adbf871bf662268b1dbc64 /* SpacesBarReaderTests.swift */; };
 		0426682db3ce0f6338865deb /* SpyGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = d4873cca795644bf508ee653 /* SpyGeometry.swift */; };
 		3374DD948BCCB55BD5FFC846 /* MissionControlLabels+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */; };
+		807cfde9c83404faaac710bc /* MissionControlLabels+CloseStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3508a480115d5a065c24348f /* MissionControlLabels+CloseStart.swift */; };
+		1dd8f5fd8646087f2ca623d6 /* CloseStartWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = d9626849cedbc0a68260c3b2 /* CloseStartWatch.swift */; };
 		B28DC59C92BA38005333D9CB /* MissionControlLabels+Drag.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */; };
 		37D280E148DF8E983F1FB829 /* MissionControlLabels+Drawing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C520D7E38433849412C48B3 /* MissionControlLabels+Drawing.swift */; };
 		9BEA12E613EA55D6951213C5 /* MissionControlLabels+Look.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F9A38B686C3C3EDF936A570 /* MissionControlLabels+Look.swift */; };
@@ -200,6 +203,7 @@
 		3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarGeometryTests.swift; path = SpacemanTests/BarGeometryTests.swift; sourceTree = "<group>"; };
 		68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = BarMotionTests.swift; path = SpacemanTests/BarMotionTests.swift; sourceTree = "<group>"; };
 		c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SwipeFinishTests.swift; path = SpacemanTests/SwipeFinishTests.swift; sourceTree = "<group>"; };
+		36bb73ba6dedadfc8b9728a1 /* CloseStartRuleTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CloseStartRuleTests.swift; path = SpacemanTests/CloseStartRuleTests.swift; sourceTree = "<group>"; };
 		c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OpenReplayTests.swift; path = SpacemanTests/OpenReplayTests.swift; sourceTree = "<group>"; };
 		a46171470558509739b42332 /* PlateReplay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = PlateReplay.swift; path = SpacemanTests/PlateReplay.swift; sourceTree = "<group>"; };
 		f97781f9d45e08325893b658 /* MotionHiddenTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MotionHiddenTests.swift; path = SpacemanTests/MotionHiddenTests.swift; sourceTree = "<group>"; };
@@ -293,6 +297,8 @@
 		E8EBF090257739ED001BA74F /* PreferencesWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindow.swift; sourceTree = "<group>"; };
 		ED480E85F666F5E94CCE8DB1 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Events.swift"; sourceTree = "<group>"; };
+		3508a480115d5a065c24348f /* MissionControlLabels+CloseStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+CloseStart.swift"; sourceTree = "<group>"; };
+		d9626849cedbc0a68260c3b2 /* CloseStartWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CloseStartWatch.swift"; sourceTree = "<group>"; };
 		22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Drag.swift"; sourceTree = "<group>"; };
 		3C520D7E38433849412C48B3 /* MissionControlLabels+Drawing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Drawing.swift"; sourceTree = "<group>"; };
 		9F9A38B686C3C3EDF936A570 /* MissionControlLabels+Look.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MissionControlLabels+Look.swift"; sourceTree = "<group>"; };
@@ -387,6 +393,7 @@
 				3cd5760b4ee18bfc49f541af /* BarGeometryTests.swift */,
 				68deb3f577dce1ee7a2b0db4 /* BarMotionTests.swift */,
 				c068cb562a51d21ed0c9591a /* SwipeFinishTests.swift */,
+				36bb73ba6dedadfc8b9728a1 /* CloseStartRuleTests.swift */,
 				c22a255cd8c5f1f4b8a32677 /* OpenReplayTests.swift */,
 				a46171470558509739b42332 /* PlateReplay.swift */,
 				f97781f9d45e08325893b658 /* MotionHiddenTests.swift */,
@@ -542,6 +549,8 @@
 				22CF2A675BFAE0BD203B8691 /* MissionControlLabels+Drag.swift */,
 				3C520D7E38433849412C48B3 /* MissionControlLabels+Drawing.swift */,
 				3DB295D8922006E3CB46B4FE /* MissionControlLabels+Events.swift */,
+				3508a480115d5a065c24348f /* MissionControlLabels+CloseStart.swift */,
+				d9626849cedbc0a68260c3b2 /* CloseStartWatch.swift */,
 				9F9A38B686C3C3EDF936A570 /* MissionControlLabels+Look.swift */,
 				5D2B8F3CAE4061B7C9D2E3F4 /* CaptionLooks.swift */,
 				E70AA6BF3098C3A600195354 /* MissionControlLabels.swift */,
@@ -778,6 +787,7 @@
 				070313f41bbaa081e44218ec /* BarGeometryTests.swift in Sources */,
 				d0bfb901cf4dcb6d362b18b2 /* BarMotionTests.swift in Sources */,
 				0365fb9c528bd698306297ac /* SwipeFinishTests.swift in Sources */,
+				5dec35d4899577441a889536 /* CloseStartRuleTests.swift in Sources */,
 				b7fb312e3b5ce1e8639a0d41 /* OpenReplayTests.swift in Sources */,
 				064dc5f5de94487a339b7aa7 /* PlateReplay.swift in Sources */,
 				b74654016ad424f4aa14ccd0 /* MotionHiddenTests.swift in Sources */,
@@ -857,6 +867,8 @@
 				db7ecf9e00cbae0e436081d7 /* MissionControlLabelStyle.swift in Sources */,
 				c74c4e017dd7cac7afc1cb99 /* MissionControlCaptionWatcher.swift in Sources */,
 				3374DD948BCCB55BD5FFC846 /* MissionControlLabels+Events.swift in Sources */,
+				807cfde9c83404faaac710bc /* MissionControlLabels+CloseStart.swift in Sources */,
+				1dd8f5fd8646087f2ca623d6 /* CloseStartWatch.swift in Sources */,
 				B28DC59C92BA38005333D9CB /* MissionControlLabels+Drag.swift in Sources */,
 				37D280E148DF8E983F1FB829 /* MissionControlLabels+Drawing.swift in Sources */,
 				9BEA12E613EA55D6951213C5 /* MissionControlLabels+Look.swift in Sources */,

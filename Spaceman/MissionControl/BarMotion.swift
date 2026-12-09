@@ -236,13 +236,17 @@ struct SwipeHold: Equatable {
     }
 }
 
-/// A close the host holds: the labels stay `at` where they were, from `since`, until `close`, the host's close
-/// replayed from its second event, catches them up. The swipe it follows lifted at `lift`.
+/// A close the host holds: the labels stay `at` where they were, from `since`, until `close` catches them up. After a
+/// swipe the host never took, lifted at `lift`, that is the host's close replayed from its second event. For a key's
+/// or a click's close (`watched`), `lift` and `since` are both its event, and `close` is the close timed from it, set
+/// once the watch on the host's main thread sees the row start, or at the cap.
 struct HeldClose: Equatable {
     let at: CGFloat
     let lift: TimeInterval
     let since: TimeInterval
     var close: TimedSlide?
+    /// Whether a watch on the host's main thread lets the close go, not a second event.
+    var watched = false
 
     /// Where the labels go at `time`: where they are held, or on the close once past it.
     func retraction(at time: TimeInterval) -> CGFloat {
@@ -253,6 +257,16 @@ struct HeldClose: Equatable {
     func caughtUp(at time: TimeInterval) -> Bool {
         close.map { $0.retraction(at: time) >= at } ?? false
     }
+}
+
+/// A key's or a click's close of the names row from rest, which the host announces as it starts and then starts late,
+/// or holds while the window server stalls and then jumps onto its curve: the labels hold where they are from its
+/// event until a watch on the host's main thread sees the row start, as `rule` reads it, or until `rule.cap` after the
+/// event, then go where `close`, timed from the event, has the row, and on with it, never back. Let go once the row
+/// is moving, they show it from their next frame.
+struct WatchedClose: Equatable {
+    var rule: CloseStartRule
+    var close: MotionTiming
 }
 
 /// A swipe the host springs back to where it started once the fingers lift: let go slower than `speed` bar heights a

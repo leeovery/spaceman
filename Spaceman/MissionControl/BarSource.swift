@@ -30,6 +30,10 @@ struct BarSource {
     /// The names row's close as labels in the spaces' colours replay it, started by a key or a click, where that
     /// differs from `motion.close`; nil where every look replays `motion.close`.
     var closeInColours: MotionTiming? = nil
+    /// A key's or a click's close of the names row from rest, held until the host's main thread shows it starting, in
+    /// every look; nil where it is replayed from its event as `motion.close` and `closeInColours` have it, as it is too
+    /// where the thread can't be read.
+    var watchedClose: WatchedClose? = nil
     /// How the host moves the bar under a trackpad swipe, and as it finishes one, for the labels to follow.
     var swipe: SwipeMotion
     /// The Accessibility the host's bars are read through: by the poll's look for Mission Control and by the reader
@@ -107,6 +111,7 @@ extension BarSource {
             geometry: WindowManagerGeometry(tuning: defaults, reportUnmeasured: report),
             motion: WindowManagerMotion.motion,
             closeInColours: WindowManagerMotion.closeInColours,
+            watchedClose: WindowManagerMotion.watchedClose,
             swipe: WindowManagerMotion.swipe,
             ax: ax,
             finding: windowManager.finding,

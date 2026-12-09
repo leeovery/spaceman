@@ -99,6 +99,9 @@ final class FakeSystem {
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
+    /// The host's main thread's bursts of CPU time, as a watch on it samples them: each from its start (the fake's
+    /// time), using its CPU flat out. Nil where the thread can't be read, so no close is watched.
+    var mainThreadBursts: [(start: TimeInterval, cpu: TimeInterval)]?
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
     var lacksScreenRecording = false
@@ -200,6 +203,7 @@ final class FakeSystem {
                 self.watchers.append(watcher)
                 return watcher
             },
+            makeCloseStartWatch: { [unowned self] rule in FakeCloseStartWatch(rule: rule, system: self) },
             kept: kept,
             spacesReordered: { [unowned self] in self.reorders += 1 },
             isRecording: { [unowned self] in self.isRecording },
@@ -675,6 +679,66 @@ enum FakeCaptures {
             text: CaptionStrip.TextStyle(fontSize: 12, color: color), background: background)
         strips.append(strip)
         return strip
+    }
+}
+
+/// A watch on the host's main thread, whose CPU time `FakeSystem.mainThreadBursts` scripts: sampled every period of
+/// its rule from when it started up to the fake's time, as each `take` asks, through the rule's own detector, until
+/// the rule fires or its cap passes, as the live watch samples it on a thread of its own.
+final class FakeCloseStartWatch: CloseStartWatching {
+    let rule: CloseStartRule
+    private unowned let system: FakeSystem
+    private var detector: CloseStartDetector?
+    private var started: TimeInterval = 0
+    private var deadline: TimeInterval = 0
+    private var samples = 0
+
+    init(rule: CloseStartRule, system: FakeSystem) {
+        self.rule = rule
+        self.system = system
+    }
+
+    func start(watching pid: pid_t, from time: TimeInterval) -> Bool {
+        guard system.mainThreadBursts != nil else { return false }
+        detector = CloseStartDetector(rule: rule)
+        started = system.now
+        deadline = time + rule.cap
+        samples = 0
+        return true
+    }
+
+    func take() -> [CloseStartEvent] {
+        guard var watching = detector, let bursts = system.mainThreadBursts else { return [] }
+        var seen: [CloseStartEvent] = []
+        while true {
+            let time = started + Double(samples) * rule.period
+            guard time <= system.now + 1e-9 else { break }
+            guard time < deadline else {
+                detector = nil
+                return seen + watching.finish()
+            }
+            samples += 1
+            seen += watching.feed(at: time, cpu: Self.cpu(of: bursts, at: time))
+            if watching.fired != nil {
+                detector = nil
+                return seen
+            }
+        }
+        detector = watching
+        return seen
+    }
+
+    func stop() {
+        detector = nil
+    }
+
+    /// The CPU time `bursts` have used by `time`, each using its own flat out from its start: a burst starting at a
+    /// sample's very time is first seen at the next, whichever way the sums round.
+    static func cpu(of bursts: [(start: TimeInterval, cpu: TimeInterval)], at time: TimeInterval) -> TimeInterval {
+        bursts.reduce(0) { used, burst in
+            let since = time - burst.start
+            return used + (since < 1e-9 ? 0 : min(since, burst.cpu))
+        }
     }
 }
 

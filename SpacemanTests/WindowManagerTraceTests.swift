@@ -506,6 +506,97 @@ final class WindowManagerTraceTests: XCTestCase {
         }
     }
 
+    // MARK: A close watched for its start
+
+    /// WindowManager's main thread as one of close3's closes had it: each burst's start, in ms from the close's
+    /// 1508, which comes `event` ms into `trace`, and its CPU in ms (`Fixtures/CloseStart/close3.json`).
+    private func mainThread(_ trace: WindowManagerTraceHarness, _ bursts: [(Double, Double)], event: Double) {
+        trace.windowManagersMainThread(bursts: bursts.map { (event + $0.0, $0.1) })
+    }
+
+    /// Checks a key's or a click's close watched for its start, announced `event` ms into `trace`: the labels at rest
+    /// in every frame until the one reaching the screen `letGo` ms in, then, from that one on, where the watched close
+    /// timed from the event has the row, until it is gone.
+    private func assertHeldThenLetGo(
+        _ trace: WindowManagerTraceHarness, event: Double, letGo: Double, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let close = TimedSlide(
+            timing: WindowManagerMotion.watchedClose.close, reference: trace.start + event / 1000, from: 0, to: 1)
+        let letGoAt = trace.start + letGo / 1000
+        let held = trace.placedByFrame.filter { $0.time > close.reference && $0.time < letGoAt - 0.001 }
+        XCTAssertGreaterThan(held.count, 2, file: file, line: line)
+        XCTAssertTrue(held.allSatisfy { $0.retraction == 0 }, "held at rest", file: file, line: line)
+        let going = trace.placedByFrame.filter { $0.time > letGoAt - 0.001 }
+        XCTAssertGreaterThan(going.count, 5, file: file, line: line)
+        XCTAssertEqual(going.first?.time ?? 0, letGoAt, accuracy: 0.0005, "the first frame let go", file: file,
+                       line: line)
+        XCTAssertGreaterThan(going.first?.retraction ?? 0, 0, "moving from the first frame let go", file: file,
+                             line: line)
+        for frame in going {
+            XCTAssertEqual(frame.retraction, close.retraction(at: frame.time), accuracy: 0.001,
+                           "on the close at \(frame.time - trace.start)s", file: file, line: line)
+        }
+    }
+
+    /// close3's key close 3, a stall, in the native look: Ctrl+Up's event 605ms in, WindowManager reporting the bar
+    /// gone 1ms later. Its main thread set the close up from 26ms before the event, and did the row's first frame's
+    /// work 82ms after it, as the row jumped 22pt onto its curve. The watch begins at the event, and the labels hold
+    /// at rest from the reading without the bar. The watch knows the 1.4ms burst is over once the thread has rested
+    /// 5ms, 693ms in, and the next frame, reaching the screen 717ms in, lets the labels go where the close timed from
+    /// the event has the row, 5ms on over 261ms, and on with it.
+    func testAKeyboardCloseHoldsUntilWindowManagersMainThreadStartsTheRow() {
+        let trace = harness(desktops: 15)
+        trace.system.grantedStyle = .nativeLook
+        mainThread(trace, [(-26.3, 37.85), (81.6, 1.39), (99.2, 1.34), (115.9, 2.73), (148.9, 1.34), (165.3, 1.33),
+                           (182.6, 1.32), (199.0, 1.32)], event: 605)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowServerAnnounces(at: 605)
+        trace.windowManagerShowsNoBar(at: 606)
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("[0.005+0.261 c0.251,0.010,0.238,1.025]"))
+        assertTrace(trace)
+        assertHeldThenLetGo(trace, event: 605, letGo: 716.667)
+    }
+
+    /// close3's key close 1, a stall its main thread stays busy through, in the native look: 55ms of CPU from 38ms
+    /// after the event, through the row's first moved frame 92ms in, then 45ms more from 124ms. No burst is the row's,
+    /// and the frame reaching the screen at the cap, 100ms after the event, or the first after it, lets the labels go
+    /// onto the close timed from the event. A second event 60ms after the first, as a keyboard close can announce,
+    /// lets nothing go.
+    func testAKeyboardCloseWhoseMainThreadStaysBusyIsLetGoAtTheCap() {
+        let trace = harness(desktops: 15)
+        trace.system.grantedStyle = .nativeLook
+        mainThread(trace, [(37.6, 54.99), (124.1, 45.29)], event: 605)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.windowServerAnnounces(at: 605)
+        trace.windowManagerShowsNoBar(at: 606)
+        trace.windowServerAnnounces(at: 665)
+        trace.wait(until: 950)
+        assertTrace(trace)
+        assertHeldThenLetGo(trace, event: 605, letGo: 716.667)
+    }
+
+    /// close3's click 6 in the spaces' colours: a click on a window 25ms before the event, at 605ms, WindowManager
+    /// reporting the bar gone 1ms after it. The row's first frame's burst comes 27ms after the event, a frame before
+    /// the row moves, and the watch knows it 34ms after; the frame reaching the screen 667ms in lets the labels go
+    /// onto the close timed from the event, the native look's, not the colours' later one.
+    func testAClickCloseInTheSpacesColoursHoldsUntilItsStart() {
+        let trace = harness(desktops: 15)
+        mainThread(trace, [(-23.0, 31.68), (27.0, 1.28), (43.0, 1.33), (60.5, 2.69), (93.7, 1.38), (110.7, 1.31),
+                           (125.7, 1.45), (144.2, 1.33), (161.1, 1.97), (177.6, 2.84), (191.4, 8.08)], event: 605)
+        open(trace, onto: [.names(15)], at: 110)
+        trace.movePointer(to: offTheBar, at: 500)
+        trace.click(at: 580)
+        trace.windowServerAnnounces(at: 605)
+        trace.windowManagerShowsNoBar(at: 606)
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("[0.005+0.261 c0.251,0.010,0.238,1.025]"))
+        XCTAssertFalse(trace.log.text.contains("[0.039+0.241"))
+        assertTrace(trace)
+        assertHeldThenLetGo(trace, event: 605, letGo: 666.667)
+    }
+
     // MARK: The thumbnails
 
     /// Each frame `trace` rendered, its time in ms from the trace's start as it reaches the screen, with where it drew
