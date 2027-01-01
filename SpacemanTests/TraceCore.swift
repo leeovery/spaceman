@@ -661,14 +661,6 @@ class TraceRun {
         }
     }
 
-    func labelsOff(at ms: Double) {
-        wait(until: ms)
-        step("labels off") {
-            system.defaults.set(false, forKey: MissionControlLabelStyle.namesShownKey)
-            labels.stop()
-        }
-    }
-
     /// The screens changing, to `screens` where given, as macOS announces it.
     func screensChanged(to screens: [ScreenInfo]? = nil, at ms: Double) {
         wait(until: ms)

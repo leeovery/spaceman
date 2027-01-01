@@ -261,7 +261,6 @@ extension CaptionBand {
         let top: Int
 
         var middle: Double { Double(left + right) / 2 }
-        var halfWidth: Double { Double(right - left) / 2 }
     }
 
     /// The band of `row` in `image`, which spans its screen, its first row `top` points below the bar's top and `scale`

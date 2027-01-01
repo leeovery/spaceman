@@ -165,15 +165,6 @@ struct Mask {
         bits.indices.filter { bits[$0] }
     }
 
-    /// Marks every pixel whose middle lies in `rect`, in pixels of the capture.
-    mutating func mark(_ rect: CGRect) {
-        for y in region.top..<region.bottom where rect.minY <= Double(y) + 0.5 && Double(y) + 0.5 < rect.maxY {
-            for x in region.left..<region.right where rect.minX <= Double(x) + 0.5 && Double(x) + 0.5 < rect.maxX {
-                bits[region.index(x, y)] = true
-            }
-        }
-    }
-
     /// Marks every pixel within `radius` pixels of one marked.
     mutating func dilate(by radius: Int) {
         let marked = indices, width = region.width, height = region.height
