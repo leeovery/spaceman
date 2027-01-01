@@ -390,8 +390,10 @@ dropped. A caption drawn once as a box stayed one until Mission Control closed. 
   in: each pixel 15 levels or more off its column's own colour in any channel, with 1.5pt round it. That takes the
   captions (150 off), the pill (35) and the ring, and leaves the menu bar's ghost (6 at most). The bar is fixed to the
   screen, so a plate for any name is cut from the band wherever its caption sits.
-- **Never of anything else.** A capture whose captions sit over 1pt up or down from their rest, or that shows fewer
-  than half of them, makes no band, and is tried again, 4 times at most. A row sliding along makes as good a band: the
+- **Never of anything else.** A capture whose captions, in the middle, sit over 1pt up or down from their rest, or that
+  shows fewer than half of them, makes no band, and is tried again, 4 times at most. Titles taller than "Desktop N",
+  with an emoji or an accented capital, are left out. A switch, with Mission Control open, to a space with another
+  wallpaper drops a capture under way and waits 1s before the next: how long the bar takes to change isn't filmed. A row sliding along makes as good a band: the
   bar doesn't slide with it. `motion.log` notes how far along the captions sat from where they were laid out, which at
   other than 15 thumbnails nothing has filmed (`WindowManagerRow.filmShift`).
 - **Kept past a change.** Each row of each display keeps its last 4 bands, each over its own background. Over a background never
