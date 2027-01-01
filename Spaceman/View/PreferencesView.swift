@@ -503,7 +503,7 @@ struct PreferencesView: View {
     /// macOS reports a new Screen Recording grant only to a relaunched app: until then the labels are drawn
     /// in the spaces' colors, and this says why.
     private var needsScreenRecording: Bool {
-        TrackerEnvironment.live.needsScreenRecording(
+        MissionControlLabelStyle.needsScreenRecording(
             namesShown: showMissionControlLabels, chosen: labelStyle,
             screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }

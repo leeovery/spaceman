@@ -63,7 +63,7 @@ protocol FakeHostAccessibility: AXClient, AnyObject {
     var shown: Shown { get set }
     /// The calls of the read under way, or of the poll's look for Mission Control.
     var calls: HostCalls { get set }
-    /// How a trace names the host, as in "dock answers in 1ms".
+    /// How a trace names the host, as in "window manager answers in 1ms".
     static var traceName: String { get }
 }
 
@@ -89,8 +89,8 @@ final class FakeSpacesBarReader<Accessibility: FakeHostAccessibility>: BarReader
     var shown: Accessibility.Shown { accessibility.shown }
     /// How long the host takes to answer a read once it isn't busy.
     var latency: TimeInterval = 0.001
-    /// Until when the host is slow, as while the Dock animates Mission Control open: each call answered within the AX
-    /// timeout, but no read finished before then.
+    /// Until when the host is slow: each call answered within the AX timeout, but no read finished before
+    /// then.
     private(set) var busyUntil: TimeInterval = 0
     /// Until when the host answers no call, as when hung.
     private(set) var hungUntil: TimeInterval = 0

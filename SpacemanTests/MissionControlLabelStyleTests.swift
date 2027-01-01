@@ -2,9 +2,8 @@
 //  MissionControlLabelStyleTests.swift
 //  SpacemanTests
 //
-//  Tests which style the Mission Control labels are drawn in, as Screen Recording grants it, when they lack it,
-//  and the one-time start of the style from the hidden default it replaced. Whether the host allows the native look
-//  is the environment's, which `MissionControlTrackerTests` covers.
+//  Tests which style the Mission Control labels are drawn in, as Screen Recording grants it, when they lack it, and the
+//  one-time start of the style from the hidden default it replaced.
 //
 
 import XCTest
@@ -56,36 +55,36 @@ final class MissionControlLabelStyleTests: XCTestCase {
 
     // MARK: - Lacking Screen Recording
 
-    private func lacksScreenRecording(
+    private func needsScreenRecording(
         namesShown: Bool = true, chosen: MissionControlLabelStyle, granted: Bool
     ) -> Bool {
-        MissionControlLabelStyle.lacksScreenRecording(
+        MissionControlLabelStyle.needsScreenRecording(
             namesShown: namesShown, chosen: chosen, screenRecordingGranted: granted)
     }
 
-    private func lacksScreenRecordingNow() -> Bool {
-        MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults, screenRecordingGranted: false)
+    private func needsScreenRecordingNow() -> Bool {
+        MissionControlLabelStyle.needsScreenRecordingNow(in: defaults, screenRecordingGranted: false)
     }
 
     func testLackingScreenRecordingNowReadsTheNamesShownAndStyleSettings() {
-        XCTAssertFalse(lacksScreenRecordingNow(), "names are off until turned on")
+        XCTAssertFalse(needsScreenRecordingNow(), "names are off until turned on")
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
-        XCTAssertFalse(lacksScreenRecordingNow(), "the style defaults to the spaces' colours")
+        XCTAssertFalse(needsScreenRecordingNow(), "the style defaults to the spaces' colours")
         defaults.set(MissionControlLabelStyle.nativeLook.rawValue, forKey: MissionControlLabelStyle.defaultsKey)
-        XCTAssertTrue(lacksScreenRecordingNow())
+        XCTAssertTrue(needsScreenRecordingNow())
     }
 
     func testOnlyTheNativeLookWithoutScreenRecordingLacksIt() {
-        XCTAssertTrue(lacksScreenRecording(chosen: .nativeLook, granted: false))
-        XCTAssertFalse(lacksScreenRecording(chosen: .nativeLook, granted: true))
-        XCTAssertFalse(lacksScreenRecording(chosen: .spaceColors, granted: false))
-        XCTAssertFalse(lacksScreenRecording(chosen: .spaceColors, granted: true))
+        XCTAssertTrue(needsScreenRecording(chosen: .nativeLook, granted: false))
+        XCTAssertFalse(needsScreenRecording(chosen: .nativeLook, granted: true))
+        XCTAssertFalse(needsScreenRecording(chosen: .spaceColors, granted: false))
+        XCTAssertFalse(needsScreenRecording(chosen: .spaceColors, granted: true))
     }
 
     func testLabelsTurnedOffNeverLackScreenRecording() {
         for chosen in MissionControlLabelStyle.allCases {
             for granted in [true, false] {
-                XCTAssertFalse(lacksScreenRecording(namesShown: false, chosen: chosen, granted: granted))
+                XCTAssertFalse(needsScreenRecording(namesShown: false, chosen: chosen, granted: granted))
             }
         }
     }

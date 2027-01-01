@@ -57,7 +57,8 @@ struct PlateLooks {
     /// Starts a session on `screens`, showing `backgrounds`, by their `ScreenBackgrounds.key`: each row is captured
     /// once more.
     mutating func beginSession(on screens: [ScreenInfo], showing backgrounds: [String: String]) {
-        displays = Dictionary(screens.map { ($0.displayID, Self.name(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        displays = Dictionary(
+            screens.map { ($0.displayID, Self.name(of: $0)) }, uniquingKeysWith: { first, _ in first })
         showing = Self.byDisplay(backgrounds, on: screens)
         captured = []
         attempts = [:]

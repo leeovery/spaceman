@@ -2,7 +2,7 @@
 //  CGRect.swift
 //  Spaceman
 //
-//  Frames compared within a tolerance, as frames read from the Dock are, and frames whose origins are centres.
+//  Frames compared within a tolerance, as frames read through Accessibility are, and frames whose origins are centres.
 //
 
 import CoreGraphics

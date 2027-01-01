@@ -2,18 +2,17 @@
 //  BarMotion.swift
 //  Spaceman
 //
-//  How the labels answer each motion of Mission Control's Spaces Bar, as its host runs it: replayed where the host
-//  reports only where the bar ends up, hidden while it moves, or left to the reader.
+//  How the labels answer each motion of Mission Control's Spaces Bar: replayed where its host, WindowManager, reports
+//  only where the bar ends up, hidden while it moves, or left to the reader.
 //
 
 import Foundation
 
-/// How the labels answer one motion of the bar. They replay it on its timing, measured from the event the tracker
-/// sees it start by. Or they follow the reader's end state as it comes, safe only where that trails the screen, as
-/// the Dock's does, with why. Or, where the reader leads the screen, as WindowManager's does, they hide for `span`
-/// from what starts the motion, cut at once and never faded, on the moving bar's screen or, for the open and the
-/// reverse, on all of them; then, once a reading taken since is in hand, they are drawn again from it. A close starting
-/// while they are hidden keeps them hidden until it ends.
+/// How the labels answer one motion of the bar. They replay it on its timing, measured from the event the tracker sees
+/// it start by. Or they follow the reader's end state as it comes, with why: the reader leads the screen, so only where
+/// their going early covers nothing wrongly. Or they hide for `span` from what starts the motion, cut at once and never
+/// faded, on the moving bar's screen or, for the open and the reverse, on all of them; then, once a reading taken since
+/// is in hand, they are drawn again from it. A close starting while they are hidden keeps them hidden until it ends.
 enum Disposition<Timing: Equatable>: Equatable {
     case replay(Timing)
     case follow(String)
@@ -32,73 +31,58 @@ enum Disposition<Timing: Equatable>: Equatable {
     }
 }
 
-/// The motions of the Spaces Bar, as its host runs them, each with the labels' answer to it, or nil where the host has
-/// none yet, which the tracker follows. Every one happens on screen whenever the tracker follows the bar per frame, as
-/// the user causes them. The tracker asks these of the environment's motion and of nothing else.
+/// The motions of the Spaces Bar, each with the labels' answer to it. Every one happens on screen whenever the tracker
+/// follows the bar per frame, as the user causes them. The tracker asks these of the environment's motion and of
+/// nothing else.
 struct BarMotion: Equatable {
 
     // MARK: Opening and closing
 
     /// Opening, replayed from the window server's "Mission Control began" event, or hidden from tracking's start.
     /// Followed, the labels wait for the reader's first bar.
-    var open: Disposition<MotionTiming>?
+    var open: Disposition<MotionTiming>
     /// Closing the bar of names, timed from the reader reporting the bar gone or fully up. Followed, the labels go with
     /// the bar as the reader reports it, and once it is gone, go.
-    var close: Disposition<MotionTiming>?
+    var close: Disposition<MotionTiming>
     /// Closing the bar of thumbnails, timed the same way, and followed the same way.
-    var closeExpanded: Disposition<MotionTiming>?
+    var closeExpanded: Disposition<MotionTiming>
     /// Mission Control asked back while a replayed close runs, the bar turned around from where it is, timed from the
     /// window server's event or the reader reporting the bar coming back in. Followed, the labels follow the reader.
-    var reverse: Disposition<MotionTiming>?
+    var reverse: Disposition<MotionTiming>
 
     // MARK: The thumbnails moving
 
     /// The thumbnails of a bar sliding sideways, timed from the reader reporting them at their new places. Followed,
     /// the labels go straight there.
-    var shift: Disposition<MotionTiming>?
+    var shift: Disposition<MotionTiming>
     /// The bar of names growing into thumbnails, timed from the pointer entering it, its start hidden where it can't
     /// be replayed, or hidden from the reader reporting the thumbnails. Followed, the labels stay on the names until
     /// the reader reports the thumbnails.
-    var grow: Disposition<GrowMotion>?
+    var grow: Disposition<GrowMotion>
     /// A desktop added, the thumbnails gliding to make room, timed from the reader reporting them. Followed, the labels
     /// go straight to where the reader reports the thumbnails.
-    var add: Disposition<MotionTiming>?
+    var add: Disposition<MotionTiming>
     /// A desktop removed, the others closing the gap, timed the same way, and followed the same way.
-    var remove: Disposition<MotionTiming>?
-
-    /// Each of the motions above, by name.
-    enum Kind: String, CaseIterable {
-        case open, close, closeExpanded, reverse
-        case shift, grow, add, remove
-    }
+    var remove: Disposition<MotionTiming>
 }
 
 /// The bar of names growing into thumbnails, timed from the pointer entering it.
 struct GrowMotion: Equatable {
-    /// The thumbnails growing: when they start and are grown, and the labels' move with them onto a bar that doesn't
-    /// magnify.
+    /// The thumbnails growing, the labels moving with their captions: when they start and are grown, and the move down
+    /// from the names to under the thumbnails.
     var thumbnails: MoveTiming
-    /// The captions riding the grow onto a bar that magnifies, from the names down to under the thumbnails.
-    var captions: MoveTiming
-    /// How long after the pointer enters the names the host's captions under a magnifying bar's thumbnails not hovered
-    /// are gone, every label staying until then.
-    var captionsGone: TimeInterval
-    /// How far down its ride the current space's label riding onto a magnifying bar loses its pill.
-    var pillGone: CGFloat
-    /// How far, as a share of its travel, a label riding onto a magnifying bar reaches past its look either side.
-    var rideSpread: CGFloat
-    /// How far up the host's captions jump in the grow's first frame, before they move: the move down is timed from
-    /// there, so a label's starts that far up too.
-    var jump: CGFloat = 0
-    /// Where the grow's start can't be replayed, how long it is hidden; nil where it is replayed from the start.
-    var hidden: GrowHide? = nil
+    /// How far up the captions jump in the grow's first frame, before they move: the move down is timed from there, so
+    /// a label's starts that far up too.
+    var jump: CGFloat
+    /// How long the grow's start is hidden, which can't be replayed.
+    var hidden: GrowHide
 }
 
-/// A grow whose start can't be replayed, as the host starts it late or stalls it. The labels are hidden, as for a
-/// hidden motion, from the reading that reports the thumbnails until `shown` after the pointer entered the names,
-/// then drawn where the replay has them by then, riding the rest of the way. Where it isn't replayed, they are hidden
-/// from that reading for `magnifyingSpan` onto thumbnails that magnify, and for `span` onto any others, the pointer's
-/// entry unknown.
+/// How a grow is hidden whose start can't be replayed, as the host starts it late or stalls it. The labels are hidden,
+/// as for a hidden motion, from the reading that reports the thumbnails until `shown` after the pointer entered the
+/// names, then drawn where the replay has them by then, riding the rest of the way. Where it isn't replayed, they are
+/// hidden from that reading for `magnifyingSpan` onto thumbnails that magnify, and for `span` onto any others, the
+/// pointer's entry unknown.
 struct GrowHide: Equatable {
     var shown: TimeInterval
     var span: TimeInterval
@@ -112,7 +96,7 @@ struct GrowHide: Equatable {
 
 /// How the host moves the bar under a trackpad swipe that opens or closes Mission Control, which isn't among its
 /// motions: the fingers drive it. While they are down the bar trails their progress on screen by a lag; once they lift,
-/// the host finishes the swipe from where its bar shows then, as the labels replay it or as its reader reports it.
+/// the host finishes the swipe from where its bar shows then, as the labels replay it.
 struct SwipeMotion: Equatable {
 
     /// One way of swiping.
@@ -121,8 +105,8 @@ struct SwipeMotion: Equatable {
         /// the swipe as it was this long before their frame reaches the screen.
         var lag: TimeInterval
         /// The bar finishing the swipe once the fingers lift, timed from the lift, from where it shows as it starts to
-        /// where the swipe was taking it; nil where the labels follow the reader instead.
-        var finish: SwipeFinish?
+        /// where the swipe was taking it.
+        var finish: SwipeFinish
         /// The swipe let go too slowly to finish, which the host springs back to where it started instead; nil where
         /// every swipe let go finishes, as far as is known.
         var springBack: SwipeSpringBack? = nil

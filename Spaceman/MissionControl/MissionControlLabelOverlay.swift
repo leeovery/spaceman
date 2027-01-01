@@ -15,20 +15,18 @@
 //  In Mission Control the window server redraws the window only when Spaceman changes something in
 //  it, not for the animation alone, which then never shows. So while a slide runs, a 2x2-point layer
 //  in the corner flips between two all-but-transparent shades every frame. The window server then
-//  draws the slide as at the frame's time or one frame before, depending on when the change reaches
-//  it (measured in Mission Control on macOS 26.7).
+//  draws the slide as at the frame's time or one frame before, depending on when the change reaches it.
 //
 //  The windows are ordered in once, as the labels are turned on, and stay in, empty while no label shows, until the
-//  labels are turned off or the screens change. A window ordered in while Mission Control opens on macOS 27 stays
-//  off the screen until Mission Control has settled, then fades in over about 250ms: filmed in `runs/swipe1`, where
-//  the labels of Spaceman 2.1.0, ordered in at 1508 as a swipe opened Mission Control, first showed 61ms after the
-//  fingers lifted, 22% opaque, and were opaque only 250ms later. Ordered out, a window goes in one frame. No layer
-//  of theirs takes an implicit action either, so nothing in them fades, slides or crossfades unless Spaceman
-//  animates it.
+//  labels are turned off or the screens change. A window ordered in while Mission Control opens stays off the screen
+//  until Mission Control has settled, then fades in over about 250ms: filmed in `runs/swipe1`, where the labels of
+//  Spaceman 2.1.0, ordered in at 1508 as a swipe opened Mission Control, first showed 61ms after the fingers lifted,
+//  22% opaque, and were opaque only 250ms later. Ordered out, a window goes in one frame. No layer of theirs takes an
+//  implicit action either, so nothing in them fades, slides or crossfades unless Spaceman animates it.
 //
-//  A window with no label to show is also made clear at the window server, not only emptied: on macOS 27, labels
-//  Spaceman had emptied as Mission Control closed were seen on the desktop for up to 0.4s after. A window's opacity is
-//  the window server's own, not its layers', so it hides whatever frame of them the screen still holds.
+//  A window with no label to show is also made clear at the window server, not only emptied: labels Spaceman had
+//  emptied as Mission Control closed were seen on the desktop for up to 0.4s after. A window's opacity is the window
+//  server's own, not its layers', so it hides whatever frame of them the screen still holds.
 //
 
 import AppKit
@@ -67,8 +65,6 @@ struct DrawnLabel: Equatable {
 
 final class MissionControlLabelOverlay: LabelDrawing {
 
-    /// Height of one label, which the caption positions are worked out from.
-    static var labelHeight: CGFloat { LabelLayer.height }
     /// How far down each screen the label windows reach: far enough for hover-expanded thumbnails.
     static let stripHeight: CGFloat = 400
 
@@ -131,11 +127,9 @@ final class MissionControlLabelOverlay: LabelDrawing {
         CATransaction.flush()
     }
 
-    /// Puts an empty window on each of `screens` ahead of the labels: a window ordered in reaches the screen
-    /// about three frames after (filmed on macOS 26.7), one made afresh about six, while the labels it then shows
-    /// would be on time; on macOS 27 one ordered in as Mission Control opens fades in once it has settled (see the
-    /// header). Each stays in until `close`, empty and clear while its screen has no labels. One already in is left
-    /// where it is: ordered again, macOS 27 may fade it in afresh.
+    /// Puts an empty window on each of `screens` ahead of the labels: one ordered in as Mission Control opens fades in
+    /// once it has settled (see the header). Each stays in until `close`, empty and clear while its screen has no
+    /// labels. One already in is left where it is: ordered again, macOS may fade it in afresh.
     func prepare(screens: [CGRect]) {
         let prepared = screens.map(window(for:))
         conceal(prepared)
@@ -251,18 +245,18 @@ extension MissionControlLabelOverlay {
     /// How far down a screen's top windows lie entirely to count as the menu bar's: the bar and its status items.
     static let menuBarDepth: CGFloat = 50
 
-    /// The level the label windows would take, noted in the debug recording only, from the `windows` on screen and
-    /// the bars' `areas`: just above the highest window there of the host, the process `pid`, as the Dock's holds the
-    /// Spaces Bar and what Mission Control draws, and below the menu bar's windows, or the main menu's level where
-    /// none shows. As Mission Control closes, macOS brings the menu bar back over its captions; there, it would cover
-    /// the labels too. `defaultLevel` with no list, no host window there or no room.
+    /// The level the label windows would take, noted in the debug recording only, from the `windows` on screen and the
+    /// bars' `areas`: just above the highest window there of the host, the process `pid`, and below the menu bar's
+    /// windows, or the main menu's level where none shows. As Mission Control closes, macOS brings the menu bar back
+    /// over its captions; there, it would cover the labels too. `defaultLevel` with no list, no host window there or no
+    /// room.
     static func level(
         windows: [ListedWindow]?, over areas: [CGRect], pid: pid_t
     ) -> (level: Int, reason: String) {
         guard let windows else { return (defaultLevel, "kept: no window list") }
         let over = windows.filter { window in areas.contains { $0.intersects(window.bounds) } }
         guard let host = over.filter({ $0.pid == pid }).map(\.layer).max() else {
-            return (defaultLevel, "kept: no Dock window over the bar")
+            return (defaultLevel, "kept: no host window over the bar")
         }
         let menuBar = over.filter { window in
             window.pid != pid && window.layer > 0 && areas.contains {
@@ -272,9 +266,9 @@ extension MissionControlLabelOverlay {
         }
         let ceiling = (menuBar.map(\.layer) + [Int(CGWindowLevelForKey(.mainMenuWindow))]).min() ?? host
         guard host + 1 < ceiling else {
-            return (defaultLevel, "kept: no room between the Dock's layer \(host) and the menu bar's \(ceiling)")
+            return (defaultLevel, "kept: no room between the host's layer \(host) and the menu bar's \(ceiling)")
         }
-        return (host + 1, "above the Dock's layer \(host), below the menu bar's \(ceiling)")
+        return (host + 1, "above the host's layer \(host), below the menu bar's \(ceiling)")
     }
 
     /// `windows` over the bars' `areas`, for the debug recording: each one off the normal layer as "layer owner

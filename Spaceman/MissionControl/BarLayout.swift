@@ -8,8 +8,8 @@
 import AppKit
 import ApplicationServices
 
-/// One Spaces Bar's captions, measured once and then moved with the bar. Its frames are rects on screen whatever
-/// the host: the bar's its group's, never the union of its buttons, and each thumbnail's or name's its own.
+/// One Spaces Bar's captions, measured once and then moved with the bar. Its frames are rects on screen: the bar's its
+/// group's, never the union of its buttons, and each thumbnail's or name's its own.
 struct BarLayout {
     /// The bar and its first thumbnail; nil when carried over from an earlier session.
     let bar: AXUIElement?
@@ -66,31 +66,12 @@ struct BarLayout {
             spaceIDs: spaceIDs)
     }
 
-    /// `bar`'s labels at the places of this layout's thumbnails, for a bar with as many, placed by `geometry`, a label
-    /// being `labelHeight` tall: each space's label goes to its thumbnail's place in `bar`, which may have been
-    /// reordered since this was seen.
-    func placing(_ bar: BarLayout, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout {
-        var placed = self
-        placed.spaceIDs = bar.spaceIDs
-        let centres = geometry.captionCentres(below: buttons.map(\.frame), on: frame, labelHeight: labelHeight)
-        placed.captions = bar.captions.compactMap { caption in
-            guard centres.indices.contains(caption.index) else { return nil }
-            var moved = caption
-            moved.centre = centres[caption.index]
-            moved.maxWidth = CaptionMatcher.labelWidth(
-                at: caption.index, centres: centres, fallbackWidth: buttons.first?.frame.width ?? 0)
-            return moved
-        }
-        return placed
-    }
-
-    /// This layout with its thumbnails where Accessibility now has them, `raw`, re-read as magnified thumbnails
-    /// resize, made rects by `normaliser`, and their captions, placed by `geometry` for a label `labelHeight` tall,
-    /// moved under them, each as wide as its neighbours now leave room for. Nil, to measure everything, when the frames
-    /// couldn't be read or the bar's list now holds `count` thumbnails, other than it did.
+    /// This layout with its thumbnails where Accessibility now has them, `raw`, re-read as magnified thumbnails resize,
+    /// made rects by `normaliser`, and their captions, placed by `geometry`, moved under them, each as wide as its
+    /// neighbours now leave room for. Nil, to measure everything, when the frames couldn't be read or the bar's list
+    /// now holds `count` thumbnails, other than it did.
     func following(
-        count: Int?, frames raw: [CGRect]?, normalisedBy normaliser: RowNormaliser, geometry: BarGeometry,
-        labelHeight: CGFloat
+        count: Int?, frames raw: [CGRect]?, normalisedBy normaliser: RowNormaliser, geometry: WindowManagerGeometry
     ) -> BarLayout? {
         guard count == buttons.count, let raw, raw.count == buttons.count else { return nil }
         let frames = normaliser.rects(of: raw, on: frame)
@@ -98,7 +79,7 @@ struct BarLayout {
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = raw.first?.minX
         followed.lastButtonX = raw.last?.minX
-        let centres = geometry.captionCentres(below: frames, on: frame, labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: frames, on: frame)
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
@@ -147,15 +128,14 @@ struct BarLayout {
     }
 
     /// This layout with its captions matched afresh from its thumbnails, with the names stored now and
-    /// unnamed spaces labelled or not, as a session's style has it, placed by `geometry` for a label `labelHeight`
-    /// tall.
+    /// unnamed spaces labelled or not, as a session's style has it, placed by `geometry`.
     func rematched(
-        labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: BarGeometry, labelHeight: CGFloat
+        labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: WindowManagerGeometry
     ) -> BarLayout {
         var layout = self
         layout.captions = CaptionMatcher.captions(
             buttons.map { ($0.element, $0.frame, $0.title) }, in: frame, spaceIDs: spaceIDs,
-            labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
+            labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry
         ).captions
         return layout
     }

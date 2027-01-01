@@ -2,17 +2,17 @@
 //  WindowManagerMotion.swift
 //  Spaceman
 //
-//  How the labels answer WindowManager's motions of its Spaces Bar on macOS 27.
+//  How the labels answer WindowManager's motions of its Spaces Bar.
 //
 
 import Foundation
 
-/// WindowManager's Spaces Bar on macOS 27, each motion answered from `tools/measure/notes/macos27-bar.md`. Its
-/// Accessibility leads the screen, jumping to each motion's end as it starts, so a motion left to the reader puts
-/// labels over nothing, save those whose end state is the bar gone. The open and the names row's close are replayed, a
-/// close turned back on the open's spring, the grow from its tail, its start hidden, the thumbnails' slide back to the
-/// middle, and the swipe followed on its measured lag and finish; the rest are hidden, on spans from film, until each
-/// is filmed well enough to replay.
+/// WindowManager's Spaces Bar, each motion answered from `tools/measure/notes/macos27-bar.md`. Its Accessibility leads
+/// the screen, jumping to each motion's end as it starts, so a motion left to the reader puts labels over nothing, save
+/// those whose end state is the bar gone. The open and the names row's close are replayed, a close turned back on the
+/// open's spring, the grow from its tail, its start hidden, the thumbnails' slide back to the middle, and the swipe
+/// followed on its measured lag and finish; the rest are hidden, on spans from film, until each is filmed well enough
+/// to replay.
 enum WindowManagerMotion {
 
     /// Opening, from the window server's event: the bar drops from 44pt above the screen's top on a critically damped
@@ -45,10 +45,9 @@ enum WindowManagerMotion {
     /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
     /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'
     /// jump. At 16 the names cut out and the hovered caption's ride is unfitted, so the grow is hidden whole, for less
-    /// time than where the pointer's entry isn't known, and the parts of a ride onto a magnifying bar go unused.
+    /// time than where the pointer's entry isn't known.
     static let grow = GrowMotion(
-        thumbnails: .perAxis(x: growAcross, y: growDown), captions: .perAxis(x: growAcross, y: growDown),
-        captionsGone: 0, pillGone: 0, rideSpread: 0, jump: growJump,
+        thumbnails: MoveTiming(x: growAcross, y: growDown), jump: growJump,
         hidden: GrowHide(shown: growShown, span: growSpan, magnifyingSpan: growMagnifyingSpan))
     /// The captions' left edge across, from rest: rms 0.60pt, worst 2.78, on 924 of 1189 samples.
     static let growAcross = MotionTiming(
@@ -79,8 +78,8 @@ enum WindowManagerMotion {
     /// Fitted on one slide; timed from the pointer leaving, it fits thumbs1's two big slides, of 258 and 417pt, within
     /// 13.7pt, mostly under 7, against about 11.5pt of plate margin.
     static let shift = MotionTiming(delay: 0.035, duration: 0.631, curve: CubicBezier(0.358, 0.967, 0.159, 0.994))
-    /// A desktop added or removed, hidden from the reading that shows it: unfilmed on 27 (E), so a guess at the longest
-    /// such glide.
+    /// A desktop added or removed, hidden from the reading that shows it: unfilmed (E), so a guess at the longest such
+    /// glide.
     static let desktopsSpan: TimeInterval = 1
 
     static let motion = BarMotion(

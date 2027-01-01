@@ -10,24 +10,28 @@ import AppKit
 
 extension MissionControlLabels {
 
-    /// The window server posts each event twice, this close together.
+    /// An open's event this soon after the last one's is the same open's.
     private static let repeatedEventWindow: TimeInterval = 0.1
 
-    /// How long after a close began an event announcing Mission Control's start and end alike is still its own:
-    /// WindowManager's comes within 2ms of reporting the bar closed, but has come 434ms after (B0's probe), and a
-    /// keyboard close's up to 0.8s after; a swipe's comes again 13ms after its lift.
+    /// How long after an open's event WindowManager's Accessibility has reported the bar: a reading without one taken
+    /// sooner says nothing of whether Mission Control is opening. It reports its bar within about 5ms of the event.
+    static let barReportedWithin: TimeInterval = 0.03
+
+    /// How long after a close began an event is still its own: WindowManager's comes within 2ms of reporting the bar
+    /// closed, but has come 434ms after (B0's probe), and a keyboard close's up to 0.8s after; a swipe's comes again
+    /// 13ms after its lift.
     private static let closeEventWindow: TimeInterval = 1
     /// How soon after an event taken for a close's the poll finding Mission Control open makes it that open's, and how
     /// soon after the poll found it open with no event one is still the open's: the poll's 50ms and its timer's
     /// leeway, WindowManager reporting the bar within 5ms of its event, either side.
     private static let openEventReach: TimeInterval = 0.1
 
-    /// Listens for the host's Mission Control events, once per launch.
+    /// Listens for the window server's Mission Control event, once per launch.
     func observeWindowServer() {
         guard !registeredWindowServerEvents else { return }
         registeredWindowServerEvents = true
-        let types = environment.source.events.types
-        seesMissionControlBegin = environment.observeWindowServer(types) { [weak self] type, time, payload in
+        let event = WindowServerEvents.missionControlOpenedOrClosed
+        environment.observeWindowServer([event]) { [weak self] type, time, payload in
             self?.windowServerEvent(type, at: time, payload: payload)
         }
     }
@@ -42,7 +46,7 @@ extension MissionControlLabels {
 
     /// What a click at `point` hit among `bars`, as `geometry` tells them: a desktop's thumbnail or its name in a row
     /// of names; a bar between its desktops; or off every bar, a window or the desktop behind them.
-    static func hit(at point: CGPoint, bars: [BarLayout], geometry: BarGeometry) -> String {
+    static func hit(at point: CGPoint, bars: [BarLayout], geometry: WindowManagerGeometry) -> String {
         guard let bar = bars.first(where: { $0.frame.contains(point) }) else { return "a window or the desktop" }
         guard let button = bar.buttons.first(where: { $0.frame.contains(point) }) else {
             return "the bar, off its desktops"
@@ -62,21 +66,17 @@ extension MissionControlLabels {
         let added = after.buttons.count > before.buttons.count
         let answer = added ? environment.source.motion.add : environment.source.motion.remove
         shift = nil
-        hides.add(for: answer?.span, from: time, on: after.screen)
+        hides.add(for: answer.span, from: time, on: after.screen)
         record(Self.noted(added ? "desktop added" : "desktop removed", answer), at: time)
         return true
     }
 
     func windowServerEvent(_ type: Int32, at time: TimeInterval, payload: [UInt8]) {
         record("window server \(type) " + payload.map { String(format: "%02x", $0) }.joined(), at: time)
-        switch environment.source.events.announced(by: type, showing: missionControlShows(at: time)) {
-        case .began?: missionControlBegan(at: time)
-        case .ended?: missionControlEnded(at: time)
-        case nil: break
-        }
+        if missionControlShows(at: time) { missionControlEnded(at: time) } else { missionControlBegan(at: time) }
     }
 
-    /// Whether Mission Control shows at `time`, for an event announcing its start and its end alike: while it is
+    /// Whether Mission Control shows at `time`, to tell which the event announces, its start or its end: while it is
     /// tracked; while a swipe moves it or is let go, as the window server announces a swipe's start, and a closing
     /// one's lift; and for `closeEventWindow` after a close began, as its own event may come once tracking has ended.
     /// An open that soon after is the poll's to find (`pollFoundMissionControl`).
@@ -85,8 +85,8 @@ extension MissionControlLabels {
             || closeBegan.map { time - $0 < Self.closeEventWindow } ?? false
     }
 
-    /// The window server says Mission Control has finished closing, or, where one event announces its start and end
-    /// alike, that it is closing.
+    /// The window server says Mission Control is closing, as it shows; or is opening, where the poll had found it
+    /// first.
     private func missionControlEnded(at time: TimeInterval) {
         if isAwaitedOpenEvent(at: time) {
             openAwaitsEvent = false
@@ -95,43 +95,26 @@ extension MissionControlLabels {
             return
         }
         missionControlEndedAt = time
-        if !isTracking, environment.source.events.announcesBothAlike { closeEventAfterTracking = time }
+        if !isTracking { closeEventAfterTracking = time }
         noteHeldCloseEvent(at: time)
     }
 
-    /// The window server says Mission Control is starting: 12-19ms after the key that opens it, while
-    /// the Dock won't answer Accessibility requests until the bar has landed. Slide the labels in on
-    /// the host's timing, from the last session's layout.
+    /// The window server says Mission Control is opening. Slide the labels in on the host's timing, from the last
+    /// session's layout or the reader's first bar, as WindowManager reports it as the open starts.
     func missionControlBegan(at time: TimeInterval) {
-        // It comes twice for each start.
         if let last = missionControlBeganAt, time - last < Self.repeatedEventWindow { return }
         missionControlBeganAt = time
-        guard isEnabled, environment.source.features.contains(.windowServerEvents) else { return }
-        // A swipe opening Mission Control confirms itself with this time (see `hostTookSwipe`).
+        guard isEnabled else { return }
+        // A swipe opening Mission Control confirms itself with the bar (see `hostTookSwipe`).
         if swipe.isGestureActive || swipe.state != .idle { return }
-        if isTracking, let timed = slide, timed.to > timed.from,
-           let ended = missionControlEndedAt, ended >= timed.reference {
-            // The host has finished closing, though the labels are still on their way out: a fresh open.
-            endTracking()
-        }
-        if isTracking {
-            // Asked back while closing: the Dock turns the bar around from where it is.
-            if let timed = slide, timed.to > timed.from {
-                turnBack(timed, at: time)
-            }
-            return
-        }
-        // Slid in on the host's timing, from the last session's layout, or from the reader's first bar where the host
-        // reports it as the open starts; with neither there is nothing to slide in: wait for the host.
-        let barComing = environment.source.events.barReportedWithin != nil
-        if !restingLayouts.isEmpty || barComing { replayOpen(from: time) }
+        replayOpen(from: time)
         beginTracking(announcedAt: time)
         if !isTracking { slide = nil }
     }
 
     /// Replays the host's open, where it is replayed, from its event at `time`.
     private func replayOpen(from time: TimeInterval) {
-        guard let open = environment.source.motion.open?.timing else { return }
+        guard let open = environment.source.motion.open.timing else { return }
         slide = TimedSlide(timing: open, reference: time, from: 1, to: 0)
         record("open", at: time)
     }

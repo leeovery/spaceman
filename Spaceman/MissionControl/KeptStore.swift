@@ -2,23 +2,20 @@
 //  KeptStore.swift
 //  Spaceman
 //
-//  What the Mission Control labels keep from one run to the next, read back at launch and written as it changes,
-//  behind one seam, and filed apart for each host.
+//  What the Mission Control labels keep from one run to the next, read back at launch and written as it changes, behind
+//  one seam.
 //
 
 import Foundation
 
-/// The folders of Spaceman's caches folder a host's kept files go in, one for each kind.
+/// The folders of Spaceman's caches folder the kept files go in, one for each kind.
 struct KeptFolders: Equatable {
     /// The bands the labels' plates are cut from, a file a screen.
     var bands: String
     /// Which bars magnify, in one file.
     var magnification: String
 
-    /// The Dock's: the folders every run filed in before the host was known.
-    static let dock = KeptFolders(bands: "CaptionLooks", magnification: "Bars")
-    /// WindowManager's, under a folder of its own, so a Mac upgraded to 27 never reads what 26 kept of bars it no
-    /// longer has.
+    /// The folders of WindowManager's bars.
     static let windowManager = KeptFolders(
         bands: "WindowManager/CaptionLooks", magnification: "WindowManager/Bars")
 }

@@ -31,15 +31,11 @@ final class MissionControlTrackerTests: XCTestCase {
         super.tearDown()
     }
 
-    /// A tracker on `host`, the Dock unless given, with `features` on, all of the host's unless given, in the fake
-    /// system's world as `adjust` changes it.
+    /// A tracker in the fake system's world as `adjust` changes it.
     private func makeLabels(
-        host: SpacesBarHost? = nil, features: BarFeatures? = nil,
         adjusting adjust: (inout TrackerEnvironment) -> Void = { _ in }
     ) -> MissionControlLabels {
-        if let host { system.host = host }
         var environment = system.environment()
-        if let features { environment.source.features = features }
         adjust(&environment)
         return MissionControlLabels(
             environment: environment, overlay: overlay, swipe: swipe, reader: reader, clock: clock)
@@ -60,9 +56,9 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     /// The labels' windows go on the screens as the labels are turned on, and again as a reset closes them, so none is
-    /// ordered in as Mission Control opens: on macOS 27 such a window shows late and fades in. Turned off, they go.
+    /// ordered in as Mission Control opens: such a window shows late and fades in. Turned off, they go.
     func testTheLabelsWindowsAreOnTheScreensBeforeMissionControlOpens() {
-        let labels = makeLabels(host: .windowManager)
+        let labels = makeLabels()
 
         labels.start()
         XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
@@ -76,34 +72,25 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertFalse(overlay.isShowing)
     }
 
-    /// Without per-frame tracking nothing is drawn, so no window is put up.
-    func testWithoutPerFrameTrackingNoWindowGoesUp() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.perFrameTracking))
-
-        labels.start()
-        labels.reset(reason: "wake")
-        XCTAssertEqual(overlay.prepared, [])
-    }
-
     func testATrackerOnFakesTracksMissionControlAndTicksOnThemAlone() {
         let labels = makeLabels()
 
         labels.missionControlBegan(at: system.now)
 
         XCTAssertTrue(labels.isTracking)
-        XCTAssertEqual(reader.begins.map(\.pid), [FakeSystem.dockPID])
+        XCTAssertEqual(reader.begins.map(\.pid), [FakeSystem.hostPID])
         XCTAssertEqual(overlay.prepared, [[FakeSystem.screen.frame]])
         XCTAssertTrue(clock.isRunning)
 
         system.now += clock.frameDuration
         clock.frame(target: system.now + clock.frameDuration)
 
-        // Beginning ticks once; the Dock has answered neither, so the labels wait hidden.
+        // Beginning ticks once; WindowManager has answered neither, so the labels wait hidden.
         XCTAssertEqual(reader.requests.count, 2)
         XCTAssertEqual(overlay.hides, 2)
         XCTAssertEqual(overlay.renders.count, 0)
-        // With the recording off, nothing but the Dock is looked for and nothing is noted.
-        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+        // With the recording off, nothing but WindowManager is looked for and nothing is noted.
+        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager"])
         XCTAssertEqual(system.notes, [])
     }
 
@@ -121,12 +108,13 @@ final class MissionControlTrackerTests: XCTestCase {
     // MARK: - Readings
 
     private func namesRow(_ count: Int) throws -> BarLayout {
-        try DockBar.names(count).layout(spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
+        try WindowManagerBar.names(count).layout(
+            spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
     }
 
     func testTheFakeReaderStampsItsAnswersAsTheReaderDoes() throws {
         let bar = try namesRow(3)
-        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true))
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.hostPID, screens: system.screens, labelsUnnamed: true))
 
         reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 5, latency: 0.001, measured: true)
         XCTAssertEqual(reader.reading.session, 1)
@@ -144,7 +132,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
         // A session counts its measurements afresh.
         reader.end()
-        reader.begin(ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: system.screens, labelsUnnamed: true))
+        reader.begin(ReadingQueue.Subject(pid: FakeSystem.hostPID, screens: system.screens, labelsUnnamed: true))
         reader.answer(layouts: [bar], barFrame: bar.frame, selected: [0], at: 6, measured: true)
         XCTAssertEqual(reader.reading.session, 3)
         XCTAssertEqual(reader.reading.layoutsVersion, 1)
@@ -165,22 +153,17 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Closes turned back
 
-    private func thumbnails(_ count: Int) throws -> BarLayout {
-        try DockBar.thumbnails(count).layout(
-            spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
-    }
-
-    /// A close from the keyboard turns back as the Dock reports the bar coming back in.
-    func testAKeyboardCloseTurnsBackAsTheDockReportsTheBarComingBackIn() throws {
+    /// A close reported as the bar fully up, not gone, is replayed as any is, and turns back as the bar is reported
+    /// coming back in.
+    func testACloseReportedAsTheBarFullyUpIsReplayedAndTurnsBackAsItComesBackIn() throws {
         let labels = makeLabels()
-        let bar = try thumbnails(3)
+        let bar = try namesRow(3)
         labels.missionControlBegan(at: system.now)
-        frames(for: 0.4, showing: bar)
+        frames(for: 0.5, showing: bar)
 
-        let up = try DockBar.thumbnails(3).layout(
-            spaces: ["1", "2", "3"], retraction: 1, labelsUnnamed: true, storedNames: [:])
+        let up = bar.frame.offsetBy(dx: 0, dy: -WindowManagerGeometry.namesTravel)
         system.now += clock.frameDuration
-        reader.answer(layouts: [up], barFrame: up.frame, selected: [0], at: system.now, measured: false)
+        reader.answer(layouts: [bar], barFrame: up, selected: [0], at: system.now, measured: false)
         clock.frame(target: system.now + clock.frameDuration)
         XCTAssertEqual(labels.slide?.to, 1)
 
@@ -197,7 +180,7 @@ final class MissionControlTrackerTests: XCTestCase {
         "6": SpaceNameInfo(spaceNum: 6, spaceName: "Music", spaceLabel: "6"),
     ]
 
-    /// Frames for `seconds`, the Dock answering `bar` each one, as measured in the first.
+    /// Frames for `seconds`, the reader answering `bar` each one, as measured in the first.
     private func frames(for seconds: TimeInterval, showing bar: BarLayout) {
         let end = system.now + seconds
         var measured = reader.reading.layouts.isEmpty
@@ -209,7 +192,7 @@ final class MissionControlTrackerTests: XCTestCase {
         }
     }
 
-    // MARK: - The native look on WindowManager
+    // MARK: - The native look
 
     private let desktops = (1...15).map(String.init)
 
@@ -217,17 +200,16 @@ final class MissionControlTrackerTests: XCTestCase {
     private var windowManagersNames: BarLayout {
         get throws {
             try WindowManagerBar.names(15).layout(
-                spaces: desktops, labelsUnnamed: false, storedNames: named, tunedBy: defaults)
+                spaces: desktops, labelsUnnamed: false, storedNames: named)
         }
     }
 
     /// A session of WindowManager's labels in the native look, the screen showing the hills.
     private func windowManagersNativeSession() -> MissionControlLabels {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        system.grantedStyle = .nativeLook
+        system.labelStyle = .nativeLook
         system.backgrounds = [screenKey: "hills"]
         system.storedNames = named
-        let labels = makeLabels(host: .windowManager)
+        let labels = makeLabels()
         labels.missionControlBegan(at: system.now)
         return labels
     }
@@ -237,23 +219,10 @@ final class MissionControlTrackerTests: XCTestCase {
         Dictionary(uniqueKeysWithValues: (overlay.renders.last?.labels ?? []).map { ($0.key, $0.look != nil) })
     }
 
-    /// On 27 the native look is the chosen style, as on 26: offered, granted by Screen Recording, and asked for.
-    func testOnWindowManagerASessionTakesTheNativeLookWhereChosen() {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        system.grantedStyle = .nativeLook
-        system.lacksScreenRecording = true
-        let labels = makeLabels(host: .windowManager)
-
-        labels.missionControlBegan(at: system.now)
-
-        XCTAssertEqual(labels.labelStyle, .nativeLook)
-        XCTAssertTrue(system.environment().needsScreenRecording())
-    }
-
     /// WindowManager's thumbnails, `count` of them, named as the names row is.
     private func windowManagersThumbnails(_ count: Int = 15) throws -> BarLayout {
         try WindowManagerBar.thumbnails(count).layout(
-            spaces: (1...count).map(String.init), labelsUnnamed: false, storedNames: named, tunedBy: defaults)
+            spaces: (1...count).map(String.init), labelsUnnamed: false, storedNames: named)
     }
 
     /// Ends the session and begins another straight after, its first frame showing `bar`.
@@ -304,7 +273,7 @@ final class MissionControlTrackerTests: XCTestCase {
         try XCTUnwrap(system.bandCaptures.first).finish(taken: system.now)
 
         let more = try WindowManagerBar.names(16).layout(
-            spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named, tunedBy: defaults)
+            spaces: (1...16).map(String.init), labelsUnnamed: false, storedNames: named)
         reopen(labels, showing: more)
         XCTAssertEqual(lastDrawnWearingLooks, allPlates)
         let before = try XCTUnwrap(overlay.renders.last?.labels.first?.look?.image)
@@ -381,7 +350,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
     /// The row is captured once it has rested 0.35s, past the time the keyboard's open takes to rest after
     /// Accessibility reports it there.
-    func testOnWindowManagerTheRowIsCapturedOnceTheOpenHasRested() throws {
+    func testTheRowIsCapturedOnceTheOpenHasRested() throws {
         let labels = windowManagersNativeSession()
         let names = try windowManagersNames
 
@@ -603,8 +572,9 @@ final class MissionControlTrackerTests: XCTestCase {
 
         XCTAssertTrue(labels.isRunning)
         XCTAssertNotNil(system.windowServerHandler)
-        // The window server's events catch every open: the poll is only a safety net.
-        XCTAssertEqual(system.polls.map(\.interval), [1])
+        XCTAssertEqual(system.windowServerTypes, [1508])
+        // The event is filmed for some opens only, so the poll keeps its pace.
+        XCTAssertEqual(system.polls.map(\.interval), [0.05])
         XCTAssertEqual(swipe.starts, 1)
         XCTAssertEqual(system.recorderStarts, 1)
 
@@ -618,26 +588,17 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(overlay.closes, 1)
     }
 
-    func testWithoutTheWindowServersEventsTheLabelsPollEvery50ms() {
-        system.takesWindowServerEvents = false
-        let labels = makeLabels()
-
-        labels.start()
-
-        XCTAssertEqual(system.polls.map(\.interval), [0.05])
-    }
-
     func testTheWindowServersEventsReachRunningLabels() {
         let labels = makeLabels()
         labels.start()
 
-        system.post(WindowServerEvents.missionControlBegan)
+        system.post(openedOrClosed)
 
         XCTAssertTrue(labels.isTracking)
     }
 
     func testRunningLabelsAskForScreenRecordingOnceWhenTheNativeLookNeedsIt() {
-        system.lacksScreenRecording = true
+        system.needsScreenRecording = true
         let labels = makeLabels()
 
         labels.start()
@@ -648,7 +609,7 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     func testASwitchOfSpaceHasRunningLabelsReadWhatTheScreensShowOnceTheRunLoopTurns() {
-        system.grantedStyle = .nativeLook
+        system.labelStyle = .nativeLook
         let labels = makeLabels()
         labels.start()
         XCTAssertEqual(system.backgroundReads, 1)
@@ -663,7 +624,7 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     func testASwitchOfSpaceHasLabelsThatAreOffReadNothing() {
-        system.grantedStyle = .nativeLook
+        system.labelStyle = .nativeLook
         let labels = makeLabels()
 
         labels.activeSpaceChanged()
@@ -672,82 +633,11 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.backgroundReads, 0)
     }
 
-    // MARK: - Host and features
-
-    func testWithSwipesOffTheTrackpadIsntListenedToAsTheLabelsStartPollOrReset() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.swipes))
-
-        labels.start()
-        system.polls.first?.poll()
-        labels.reset(reason: "wake")
-
-        XCTAssertEqual(swipe.starts, 0)
-        XCTAssertEqual(swipe.stops, 0)
-    }
-
-    func testWithTheWindowServersEventsOffNoneAreListenedForAndTheLabelsPollEvery50ms() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.windowServerEvents))
-
-        labels.start()
-
-        XCTAssertNil(system.windowServerHandler)
-        XCTAssertEqual(system.polls.map(\.interval), [0.05])
-    }
-
-    func testWithTheWindowServersEventsOffMissionControlStartingTracksNothing() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.windowServerEvents))
-
-        labels.missionControlBegan(at: system.now)
-
-        XCTAssertFalse(labels.isTracking)
-    }
-
-    func testWithPerFrameTrackingOffNeitherASwipeNorTheWindowServerStartsTracking() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.perFrameTracking))
-
-        swipe.onSwipe?()
-        labels.missionControlBegan(at: system.now)
-
-        XCTAssertFalse(labels.isTracking)
-        XCTAssertEqual(reader.begins.count, 0)
-        XCTAssertFalse(clock.isRunning)
-    }
-
-    func testWithPerFrameTrackingOffTheWindowServersEventsLeaveThePollAt50ms() {
-        let labels = makeLabels(features: .windowServerEvents)
-
-        labels.start()
-
-        XCTAssertNotNil(system.windowServerHandler)
-        XCTAssertEqual(system.polls.map(\.interval), [0.05])
-    }
-
     // MARK: - The window server's events
-
-    func testEachHostListensForItsOwnMissionControlEvents() {
-        makeLabels().start()
-        XCTAssertEqual(system.windowServerTypes, [1327, 1328])
-
-        system = FakeSystem(defaults: defaults)
-        makeLabels(host: .windowManager).start()
-        XCTAssertEqual(system.windowServerTypes, [1508])
-    }
-
-    /// WindowManager's event is filmed only for `open -a` and Ctrl+Up: a swipe's open may come unannounced, so the
-    /// poll keeps its pace.
-    func testWithEventsThatMayMissAnOpenThePollKeepsItsPace() {
-        let labels = makeLabels(host: .windowManager)
-
-        labels.start()
-
-        XCTAssertNotNil(system.windowServerHandler)
-        XCTAssertEqual(system.polls.map(\.interval), [0.05])
-    }
 
     /// WindowManager's labels, running, tracked every frame and listening for its event, its open hidden for 0.2s.
     private func windowManagersLabels() -> MissionControlLabels {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let labels = makeLabels(host: .windowManager) { $0.source.motion.open = .hide(for: 0.2, "the test hides it") }
+        let labels = makeLabels { $0.source.motion.open = .hide(for: 0.2, "the test hides it") }
         labels.start()
         return labels
     }
@@ -835,8 +725,7 @@ final class MissionControlTrackerTests: XCTestCase {
     /// An open whose event came within the close's second was taken for the close's: the poll finding Mission Control
     /// open under 0.1s after it tracks it from that event, replaying the open from there.
     func testThePollTracksAnOpenTakenForACloseFromItsEvent() throws {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let labels = makeLabels(host: .windowManager) { environment in
+        let labels = makeLabels { environment in
             environment.source.finding.showsMissionControl = { _, _ in true }
         }
         labels.start()
@@ -857,8 +746,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
     /// Found later than that, the open is tracked from the poll, as any the window server doesn't announce.
     func testThePollTracksAnOpenTooLongAfterAnEventFromItself() throws {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let labels = makeLabels(host: .windowManager) { environment in
+        let labels = makeLabels { environment in
             environment.source.finding.showsMissionControl = { _, _ in true }
         }
         labels.start()
@@ -899,8 +787,7 @@ final class MissionControlTrackerTests: XCTestCase {
 
     /// WindowManager's tracker, Mission Control found open by its poll with no event.
     private func polledWindowManagersLabels() throws -> MissionControlLabels {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let labels = makeLabels(host: .windowManager) { environment in
+        let labels = makeLabels { environment in
             environment.source.finding.showsMissionControl = { _, _ in true }
         }
         labels.start()
@@ -946,7 +833,7 @@ final class MissionControlTrackerTests: XCTestCase {
             screen: screen, displayID: 1, captions: [],
             buttons: frames.enumerated().map { (AXUIElementCreateApplication(getpid()), "Desktop \($0.offset + 1)",
                                                 $0.element) })
-        let geometry = SpacesBarHost.windowManager.fakeSource().geometry
+        let geometry = BarSource.fake().geometry
         XCTAssertFalse(geometry.showsThumbnails(names))
         XCTAssertEqual(MissionControlLabels.hit(at: CGPoint(x: 640, y: 20), bars: [names], geometry: geometry),
                        "names row \"Desktop 1\"")
@@ -958,49 +845,8 @@ final class MissionControlTrackerTests: XCTestCase {
                        "a window or the desktop")
     }
 
-    func testWithTheNativeLookOffItsChosenStyleReadsNoBackgroundsAndASessionIsInTheSpacesColours() {
-        system.grantedStyle = .nativeLook
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
-
-        labels.start()
-        labels.activeSpaceChanged()
-        system.main.drain()
-        XCTAssertEqual(system.backgroundReads, 0)
-
-        labels.missionControlBegan(at: system.now)
-        XCTAssertTrue(labels.isTracking)
-        XCTAssertEqual(labels.labelStyle, .spaceColors)
-        XCTAssertEqual(system.backgroundReads, 0)
-    }
-
-    /// The environment's features alone decide whether the native look is allowed, for the labels' style and the
-    /// Screen Recording they ask for together.
-    func testTheEnvironmentsFeaturesDecideWhetherTheNativeLookIsAllowed() {
-        system.grantedStyle = .nativeLook
-        system.lacksScreenRecording = true
-        var environment = system.environment()
-        XCTAssertTrue(environment.allowsNativeLook)
-        XCTAssertEqual(environment.labelStyle(), .nativeLook)
-        XCTAssertTrue(environment.needsScreenRecording())
-
-        environment.source.features.remove(.nativeLook)
-
-        XCTAssertFalse(environment.allowsNativeLook)
-        XCTAssertEqual(environment.labelStyle(), .spaceColors)
-        XCTAssertFalse(environment.needsScreenRecording())
-    }
-
-    func testWithTheNativeLookOffRunningLabelsNeverAskForScreenRecording() {
-        system.lacksScreenRecording = true
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.nativeLook))
-
-        labels.start()
-
-        XCTAssertEqual(system.screenRecordingRequests, 0)
-    }
-
-    func testWithTheNativeLookOnASessionIsInTheChosenStyle() {
-        system.grantedStyle = .nativeLook
+    func testASessionIsInTheChosenStyle() {
+        system.labelStyle = .nativeLook
         let labels = makeLabels()
 
         labels.missionControlBegan(at: system.now)
@@ -1018,64 +864,16 @@ final class MissionControlTrackerTests: XCTestCase {
 
         XCTAssertEqual(system.loads, [.magnification, .bands])
         labels.magnification.know(system.screens)
-        let bar = try DockBar.thumbnails(16, magnified: 5)
+        let bar = try WindowManagerBar.thumbnails(16)
             .layout(spaces: (1...16).map(String.init), labelsUnnamed: true, storedNames: [:])
         XCTAssertTrue(labels.magnification.magnifies(bar))
     }
 
-    func testTheLiveWorldFollowsItsHost() {
-        for host in [SpacesBarHost.dock, .windowManager] {
-            XCTAssertEqual(TrackerEnvironment.live(on: host).source.bundleID, host.bundleID)
-        }
-        XCTAssertEqual(TrackerEnvironment.live(on: .dock).source.features, .all)
-        XCTAssertEqual(TrackerEnvironment.live(on: .windowManager).source.features,
-                       [.perFrameTracking, .swipes, .windowServerEvents, .nativeLook])
-        XCTAssertEqual(TrackerEnvironment.live.source.bundleID, SpacesBarHost.current.bundleID)
-        XCTAssertTrue(TrackerEnvironment.live(on: .dock).source.geometry is DockGeometry)
-        XCTAssertTrue(TrackerEnvironment.live(on: .windowManager).source.geometry is WindowManagerGeometry)
-        // The native look, which alone asks for Screen Recording, and none on bars that magnify.
-        let windowManager = TrackerEnvironment.live(on: .windowManager)
-        XCTAssertTrue(windowManager.allowsNativeLook)
-        XCTAssertFalse(windowManager.allowsThumbnailLooks)
-        XCTAssertTrue(TrackerEnvironment.live(on: .dock).allowsThumbnailLooks)
-        for chosen in [MissionControlLabelStyle.nativeLook, .spaceColors] {
-            let needs = { (shown: Bool, granted: Bool) in
-                windowManager.needsScreenRecording(namesShown: shown, chosen: chosen, screenRecordingGranted: granted)
-            }
-            XCTAssertEqual(needs(true, false), chosen == .nativeLook)
-            XCTAssertFalse(needs(true, true))
-            XCTAssertFalse(needs(false, false))
-        }
-    }
-
-    /// Tracking reads the bars every frame, so never begins without a reader, as on a host with none yet.
-    func testTrackingNeverBeginsWithoutAReader() {
-        let labels = MissionControlLabels(
-            environment: system.environment(), overlay: overlay, swipe: swipe, reader: nil, clock: clock)
-
-        swipe.onSwipe?()
-        labels.missionControlBegan(at: system.now)
-
-        XCTAssertFalse(labels.isTracking)
-        XCTAssertFalse(clock.isRunning)
-        XCTAssertEqual(overlay.prepared, [])
-    }
-
-    func testTrackingLooksForTheHostsApp() {
-        let labels = makeLabels(host: .windowManager, features: .all)
-
-        labels.missionControlBegan(at: system.now)
-
-        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager"])
-        XCTAssertFalse(labels.isTracking)
-    }
-
     /// The poll asks the host, through the environment's Accessibility, whether it shows Mission Control, and starts
-    /// tracking once it does: WindowManager once it shows a bar.
+    /// tracking once it does.
     func testAPollStartsTrackingOnceTheHostShowsMissionControl() {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         let accessibility = FakeWindowManagerAccessibility()
-        let labels = makeLabels(host: .windowManager) { $0.source.ax = accessibility }
+        let labels = makeLabels { $0.source.ax = accessibility }
         labels.start()
 
         system.polls.first?.poll()
@@ -1083,36 +881,14 @@ final class MissionControlTrackerTests: XCTestCase {
         accessibility.shown.bars = [.names(2)]
         system.polls.first?.poll()
         XCTAssertTrue(labels.isTracking)
-        XCTAssertEqual(system.appsAsked, [SpacesBarHost.windowManager.bundleID])
-    }
-
-    /// Without per-frame tracking no label is drawn: a poll finding the host's bar neither tracks it nor draws it.
-    func testWithPerFrameTrackingOffAPollDrawsNothing() {
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
-        let accessibility = FakeWindowManagerAccessibility()
-        accessibility.shown.bars = [.names(2)]
-        let labels = makeLabels(host: .windowManager, features: .windowServerEvents) { $0.source.ax = accessibility }
-        labels.start()
-
-        system.polls.first?.poll()
-
-        XCTAssertFalse(labels.isTracking)
-        XCTAssertEqual(overlay.renders.count, 0)
-    }
-
-    /// Which bars magnify is learned of bars of thumbnails as the environment's geometry tells them: the very one
-    /// the environment hands the tracker, not its host's.
-    func testTheTrackersMagnificationTellsBarsByTheEnvironmentsGeometry() {
-        let geometry = SpyGeometry()
-        let labels = makeLabels { $0.source.geometry = geometry }
-        XCTAssertIdentical((labels.magnification as? BarMagnification)?.geometry as? SpyGeometry, geometry)
+        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager"])
     }
 
     /// A request hands the reader the policy as it was when asked: a bar the tracker learns afterwards not to magnify
     /// is still followed by the reading under way, whose queue asks it later.
     func testARequestFollowsThePolicyAsItWasWhenAsked() throws {
         let labels = makeLabels()
-        let bar = try DockBar.thumbnails(16, magnified: 5)
+        let bar = try WindowManagerBar.thumbnails(16)
             .layout(spaces: (1...16).map(String.init), labelsUnnamed: true, storedNames: [:])
         labels.missionControlBegan(at: system.now)
         let asked = try XCTUnwrap(reader.requests.last)
@@ -1124,19 +900,19 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertTrue(asked.follows(bar))
     }
 
-    func testAnEndedDockIsLookedForAfresh() {
+    func testAnEndedHostIsLookedForAfresh() {
         let labels = makeLabels()
         labels.start()
         labels.missionControlBegan(at: system.now)
         labels.endTracking()
         labels.missionControlBegan(at: system.now + 1)
         labels.endTracking()
-        XCTAssertEqual(system.appsAsked, ["com.apple.dock"])
+        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager"])
 
-        labels.appTerminated(FakeSystem.dockPID)
+        labels.appTerminated(FakeSystem.hostPID)
         labels.missionControlBegan(at: system.now + 2)
 
-        XCTAssertEqual(system.appsAsked, ["com.apple.dock", "com.apple.dock"])
+        XCTAssertEqual(system.appsAsked, ["com.apple.WindowManager", "com.apple.WindowManager"])
     }
 
     // MARK: - Labels taken off at the close's end
@@ -1210,7 +986,7 @@ final class MissionControlTrackerTests: XCTestCase {
     }
 
     func testResettingRunningLabelsEndsTrackingClosesTheWindowsAndListensForSwipesAfresh() {
-        system.grantedStyle = .nativeLook
+        system.labelStyle = .nativeLook
         system.backgrounds = [ScreenBackgrounds.key(of: FakeSystem.screen.frame): "hills"]
         let labels = makeLabels()
         labels.start()
@@ -1232,7 +1008,8 @@ final class MissionControlTrackerTests: XCTestCase {
     func testTheWindowsOverTheBarsAreListedOffTheMainThreadAndNotedOnIt() {
         system.isRecording = true
         system.windows = [ListedWindow(
-            layer: 20, owner: "Dock", pid: FakeSystem.dockPID, bounds: CGRect(x: 0, y: 0, width: 2560, height: 146),
+            layer: 20, owner: "WindowManager", pid: FakeSystem.hostPID,
+            bounds: CGRect(x: 0, y: 0, width: 2560, height: 146),
             name: nil)]
         let labels = makeLabels()
         let noted = { (prefix: String) in self.system.notes.contains { $0.text.hasPrefix(prefix) } }
@@ -1243,7 +1020,7 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertFalse(noted("windows over the bar"))
         system.main.drain()
 
-        XCTAssertTrue(noted("windows over the bar (tracking began): 20 Dock 0,0,2560,146; +0 at layer 0"))
-        XCTAssertTrue(noted("overlay level 21 would be: above the Dock's layer 20, below the menu bar's 24"))
+        XCTAssertTrue(noted("windows over the bar (tracking began): 20 WindowManager 0,0,2560,146; +0 at layer 0"))
+        XCTAssertTrue(noted("overlay level 21 would be: above the host's layer 20, below the menu bar's 24"))
     }
 }

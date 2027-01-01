@@ -10,16 +10,14 @@ import AppKit
 import ApplicationServices
 
 /// Matches a Spaces Bar's thumbnails to the spaces they show, and those to the names and colours stored for them, each
-/// caption placed by `geometry` below its thumbnail for a label `labelHeight` tall. A reader matches each bar as it
-/// measures it, on its own queue: it asks `spaceOrder` for the bar's display's spaces, then `storedNames` for their
-/// names. Safe off the main thread.
+/// caption placed by `geometry` below its thumbnail. A reader matches each bar as it measures it, on its own queue: it
+/// asks `spaceOrder` for the bar's display's spaces, then `storedNames` for their names. Safe off the main thread.
 struct CaptionMatcher {
 
     /// Gap between neighbouring labels.
     static let labelGap: CGFloat = 4
 
-    let geometry: BarGeometry
-    let labelHeight: CGFloat
+    let geometry: WindowManagerGeometry
     /// A display's spaces, by its UUID, in the order Mission Control shows them.
     let spaceOrder: (String?) -> [String]
     /// The names and colours given to spaces, by ManagedSpaceID.
@@ -33,22 +31,21 @@ struct CaptionMatcher {
         let spaceIDs = spaceOrder(screen.uuid)
         let result = Self.captions(
             found, in: bar, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames(),
-            geometry: geometry, labelHeight: labelHeight)
+            geometry: geometry)
         return (result.captions, spaceIDs.count == found.count ? spaceIDs : [], result.mismatch)
     }
 
     /// The captions of thumbnails `found` in a bar whose frame is `bar`, showing the spaces `spaceIDs`, placed by
-    /// `geometry`, a label being `labelHeight` tall.
+    /// `geometry`.
     static func captions(
         _ found: [AXButton],
         in bar: CGRect,
         spaceIDs: [String],
         labelsUnnamed: Bool,
         storedNames: [String: SpaceNameInfo],
-        geometry: BarGeometry,
-        labelHeight: CGFloat
+        geometry: WindowManagerGeometry
     ) -> (captions: [Caption], mismatch: String?) {
-        let centres = geometry.captionCentres(below: found.map(\.frame), on: bar, labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: found.map(\.frame), on: bar)
         return match(found, centres: centres, fallbackWidth: found.first?.frame.width ?? 0, spaceIDs: spaceIDs,
                      labelsUnnamed: labelsUnnamed, storedNames: storedNames)
     }
@@ -104,9 +101,9 @@ struct CaptionMatcher {
 
 extension CaptionMatcher {
 
-    /// The environment's: its geometry, its label height, its order of the spaces and the names stored for them.
+    /// The environment's: its geometry, its order of the spaces and the names stored for them.
     init(environment: TrackerEnvironment) {
-        self.init(geometry: environment.source.geometry, labelHeight: environment.textMetrics.labelHeight,
-                  spaceOrder: environment.spaceOrder, storedNames: environment.storedNames)
+        self.init(geometry: environment.source.geometry, spaceOrder: environment.spaceOrder,
+                  storedNames: environment.storedNames)
     }
 }

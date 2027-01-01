@@ -4,14 +4,12 @@
 //
 //  Follows the trackpad's vertical three-finger swipe, which opens and closes Mission Control.
 //
-//  The Dock receives the swipe as dock-control events (CGEvent type 30, IOHID type 23, "dock
-//  swipe"), whose undocumented fields carry its motion, phase and progress; GestureSwitcher posts
-//  events with the same fields. Progress runs from 0 towards -1 as a swipe up opens Mission
-//  Control and from 0 towards 1 as a swipe down closes it, and the Dock moves the Spaces Bar in
-//  proportion: at progress 0.5 the bar is halfway off its screen (measured on macOS 26.7). The
-//  trackpad reports progress about 60 times a second as a fraction, while the Dock reports the
-//  bar's position less often and in whole points, so following the progress moves the labels
-//  smoothly while the fingers are down.
+//  macOS sends the swipe as dock-control events (CGEvent type 30, IOHID type 23, "dock swipe"), whose
+//  undocumented fields carry its motion, phase and progress; GestureSwitcher posts events with the same
+//  fields. Progress runs from 0 towards -1 as a swipe up opens Mission Control and from 0 towards 1 as a
+//  swipe down closes it, and WindowManager moves the Spaces Bar in proportion, a little behind. Its
+//  Accessibility never reports the bar on the way, so following the progress is what moves the labels with
+//  the bar while the fingers are down.
 //
 
 import AppKit
@@ -80,16 +78,16 @@ final class MissionControlSwipeTracker: SwipeSource {
         min(max(start + progress, 0), 1)
     }
 
-    /// Whether a swipe that started at retraction `start` and first moved to `progress` moves the
-    /// bar. The Dock settles what a swipe does by its first movement: up while Mission Control is open
-    /// only pushes the windows back, and down while it is closed is App Exposé, so pulling the other
-    /// way later in the same swipe moves no bar either.
+    /// Whether a swipe that started at retraction `start` and first moved to `progress` moves the bar. macOS
+    /// settles what a swipe does by its first movement: up while Mission Control is open only pushes the
+    /// windows back, and down while it is closed is App Exposé, so pulling the other way later in the same
+    /// swipe moves no bar either.
     static func drivesBar(start: CGFloat, progress: CGFloat) -> Bool {
         start < 0.5 ? progress > 0 : progress < 0
     }
 
-    /// Listens for swipes. Needs the Accessibility permission Spaceman already has; without it the
-    /// tap cannot be created and the labels follow the host's reports alone.
+    /// Listens for swipes. Needs the Accessibility permission Spaceman already has; without it the tap cannot
+    /// be created and no swipe is followed.
     func start() {
         guard tap == nil else { return }
         let mask = CGEventMask(1) << CGEventMask(Self.dockControlType)

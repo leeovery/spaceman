@@ -129,10 +129,7 @@ struct TraceFormat {
     }
 
     func timing(_ timing: MoveTiming) -> String {
-        switch timing {
-        case .both(let both): return self.timing(both)
-        case .perAxis(let x, let y): return "x" + self.timing(x) + " y" + self.timing(y)
-        }
+        "x" + self.timing(timing.x) + " y" + self.timing(timing.y)
     }
 
     func slide(_ slide: TimedSlide) -> String {
@@ -413,9 +410,8 @@ extension TrackerEnvironment {
             }
         }
         traced.observeWindowServer = { [observeWindowServer] types, handler in
-            let taken = observeWindowServer(types, handler)
-            log.call("listens to the window server" + (taken ? "" : ", which won't tell"))
-            return taken
+            observeWindowServer(types, handler)
+            log.call("listens to the window server")
         }
         traced.requestScreenRecording = { [requestScreenRecording] in
             log.call("asks for Screen Recording")

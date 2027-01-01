@@ -2,21 +2,20 @@
 //  WindowManagerTraceTests.swift
 //  SpacemanTests
 //
-//  Golden traces of the Mission Control labels on macOS 27: scripted sessions driven through the tracker on fakes, a
-//  frame at a time, with everything it draws and asks of the world written down and compared with the golden kept
-//  for each script in `Traces/WindowManager`, as `GoldenTraces.windowManager` keeps them and records them afresh.
+//  Golden traces of the Mission Control labels: scripted sessions driven through the tracker on fakes, a frame at a
+//  time, with everything it draws and asks of the world written down and compared with the golden kept for each script
+//  in `Traces/WindowManager`, as `GoldenTraces.windowManager` keeps them and records them afresh.
 //
 //  WindowManager's bars and timings follow `tools/measure/notes/macos27-bar.md` and B0's probe (see
-//  `WindowManagerBar`); where one is invented, its comment says so. Text is measured by `FakeText`'s fixed metrics,
-//  never the system's fonts.
+//  `WindowManagerBar`); where one is invented, its comment says so.
 //
 
 import AppKit
 import XCTest
 @testable import Spaceman
 
-/// Mission Control's labels on macOS 27, traced frame by frame through scripted sessions: what they draw, and what
-/// they ask of the overlay, the reader and the world, must not change unless meant to.
+/// Mission Control's labels, traced frame by frame through scripted sessions: what they draw, and what they
+/// ask of the overlay, the reader and the world, must not change unless meant to.
 final class WindowManagerTraceTests: XCTestCase {
 
     private var throwaway: ThrowawayDefaults!
@@ -29,7 +28,6 @@ final class WindowManagerTraceTests: XCTestCase {
         // Each key the tracker reads, set here, so no value in the app's or the global domain reaches it.
         defaults.set(true, forKey: MissionControlLabelStyle.namesShownKey)
         defaults.set(50, forKey: "missionControlPollMs")
-        defaults.set(false, forKey: "missionControlMotionDockButtons")
         defaults.set(53.0, forKey: "missionControlCaptionOffset")
     }
 
@@ -144,7 +142,7 @@ final class WindowManagerTraceTests: XCTestCase {
     /// That Escape in the native look: its plates start the close 12ms sooner than WindowManager's own fit does.
     func testAnEscapeInTheNativeLookStartsTheCloseForItsPlates() {
         let trace = harness(desktops: 15)
-        trace.system.grantedStyle = .nativeLook
+        trace.system.labelStyle = .nativeLook
         open(trace, onto: [.names(15)], at: 110)
         trace.windowManagerShowsNoBar(at: 600)
         trace.windowServerAnnounces(at: 602)
@@ -162,7 +160,7 @@ final class WindowManagerTraceTests: XCTestCase {
     /// from the event all the same, half a frame early as every slide is.
     func testACloseReportedAfterItsEventIsTimedFromTheEvent() {
         let trace = harness(desktops: 15)
-        trace.system.grantedStyle = .nativeLook
+        trace.system.labelStyle = .nativeLook
         open(trace, onto: [.names(15)], at: 110)
         trace.wait(until: 590)
         trace.step("window manager busy until 0.6120") { trace.windowManager.busy(until: trace.start + 0.612) }

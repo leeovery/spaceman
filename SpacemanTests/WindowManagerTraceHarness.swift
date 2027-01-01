@@ -2,21 +2,20 @@
 //  WindowManagerTraceHarness.swift
 //  SpacemanTests
 //
-//  The Mission Control labels' tracker on fakes as on macOS 27, where WindowManager draws the Spaces Bars, driven
-//  through a script of what the window server, the pointer and WindowManager do, a frame at a time, for a golden
-//  trace.
+//  The Mission Control labels' tracker on fakes, WindowManager drawing the Spaces Bars, driven through a script of what
+//  the window server, the pointer and WindowManager do, a frame at a time, for a golden trace.
 //
 
 import AppKit
 import XCTest
 @testable import Spaceman
 
-/// The tracker on fakes, turned on as on macOS 27, driven as `TraceRun` drives it. WindowManager is read by
-/// `FakeWindowManagerReader`, through the reader's own logic, its bar source's Accessibility the fake WindowManager's,
-/// which the poll's look for Mission Control asks too. The trace also shows which app the tracker asks for.
+/// The tracker on fakes, turned on, driven as `TraceRun` drives it. WindowManager is read by `FakeWindowManagerReader`,
+/// through the reader's own logic, its bar source's Accessibility the fake WindowManager's, which the poll's look for
+/// Mission Control asks too. The trace also shows which app the tracker asks for.
 ///
 /// While a frame waits on the reader the main thread is blocked, so no step may fall inside a read the wait landed
-/// ahead of the time; one that does fails its test, as the Dock's harness has it.
+/// ahead of the time; one that does fails its test.
 final class WindowManagerTraceHarness: TraceRun {
 
     private(set) var windowManager: FakeWindowManagerReader!
@@ -29,8 +28,6 @@ final class WindowManagerTraceHarness: TraceRun {
         on: Bool = true, frameRate: Double = 60
     ) {
         let system = FakeSystem(defaults: defaults, screens: screens)
-        system.host = .windowManager
-        system.runningApps[SpacesBarHost.windowManager.bundleID] = FakeWindowManagerAccessibility.pid
         system.storedNames = Self.storedNames
         let spaces = Self.spaces(desktops: desktops, on: screens, otherDesktops: otherDesktops)
         for screen in screens {
@@ -82,6 +79,6 @@ final class WindowManagerTraceHarness: TraceRun {
 }
 
 extension GoldenTraces {
-    /// The macOS 27 harness's goldens, apart from any other harness's.
+    /// WindowManager's harness's goldens, apart from any other harness's.
     static let windowManager = GoldenTraces(folder: "WindowManager")
 }

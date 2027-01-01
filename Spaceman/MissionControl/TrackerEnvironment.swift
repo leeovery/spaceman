@@ -33,9 +33,8 @@ struct TrackerEnvironment {
     var source: BarSource
     /// Where the tracker's own settings are read: whether the labels show, and its hidden tuning and debug keys.
     var defaults: UserDefaults
-    /// The style chosen for the labels, as Screen Recording grants it, whatever the host allows: `labelStyle()`
-    /// gates it.
-    var grantedStyle: () -> MissionControlLabelStyle
+    /// The style labels are drawn in now: the one chosen, as Screen Recording grants it.
+    var labelStyle: () -> MissionControlLabelStyle
     /// The names and colours given to spaces, by ManagedSpaceID. Any thread, as `spaceOrder`.
     var storedNames: () -> [String: SpaceNameInfo]
     /// What each screen shows behind its bar, as `ScreenBackgrounds.current()` has it.
@@ -65,40 +64,20 @@ struct TrackerEnvironment {
     var schedulePoll: (TimeInterval, @escaping () -> Void) -> () -> Void
     /// Runs work once on the main thread, the interval given from now.
     var runOnce: (TimeInterval, @escaping () -> Void) -> Void
-    /// Hands the window server's events of the types given, those announcing Mission Control, to the handler from now
-    /// on; whether the window server took them.
-    var observeWindowServer: ([Int32], @escaping WindowServerEvents.Handler) -> Bool
-    /// Whether the labels lack the Screen Recording their style needs, whatever the host allows:
-    /// `needsScreenRecording()` gates it.
-    var lacksScreenRecording: () -> Bool
+    /// Hands the window server's events of the types given to the handler from now on.
+    var observeWindowServer: ([Int32], @escaping WindowServerEvents.Handler) -> Void
+    /// Whether the labels lack the Screen Recording their style needs.
+    var needsScreenRecording: () -> Bool
     /// Asks for Screen Recording.
     var requestScreenRecording: () -> Void
     /// Starts the debug motion recording, if it is on.
     var startRecorder: () -> Void
     /// Stops the debug motion recording.
     var stopRecorder: () -> Void
-    /// How the labels measure text.
-    var textMetrics: TextMetrics
 
     /// The pointer in Accessibility's coordinates.
     func axMouseLocation() -> CGPoint {
         axPoint(mouseLocation())
-    }
-
-    /// Whether the host lets the labels take the native look: decided here alone, for both the labels' style and the
-    /// Screen Recording they ask for.
-    var allowsNativeLook: Bool {
-        source.features.contains(.nativeLook)
-    }
-
-    /// The style labels are drawn in now: the one chosen and granted, the native look only where the host allows it.
-    func labelStyle() -> MissionControlLabelStyle {
-        allowsNativeLook ? grantedStyle() : .spaceColors
-    }
-
-    /// Whether the host lets the labels take the native look under thumbnails too, not only on a names row.
-    var allowsThumbnailLooks: Bool {
-        allowsNativeLook && source.features.contains(.thumbnailLooks)
     }
 
     /// Whether `bar`'s labels take the native look in a session drawn in it: only on a row plates have a shape for.
@@ -107,32 +86,14 @@ struct TrackerEnvironment {
     func looksNative(_ bar: BarLayout) -> Bool {
         source.nativeLook.shape(bar) != nil
     }
-
-    /// Whether to ask for Screen Recording now: for the native look, only where the host allows it.
-    func needsScreenRecording() -> Bool {
-        allowsNativeLook && lacksScreenRecording()
-    }
-
-    /// Whether to ask for Screen Recording, with the labels shown or not as `namesShown` says, in the style `chosen`,
-    /// Screen Recording granted or not: for the native look, only where the host allows it. For settings not yet read
-    /// back, as Preferences holds them.
-    func needsScreenRecording(
-        namesShown: Bool, chosen: MissionControlLabelStyle, screenRecordingGranted: Bool
-    ) -> Bool {
-        allowsNativeLook && MissionControlLabelStyle.lacksScreenRecording(
-            namesShown: namesShown, chosen: chosen, screenRecordingGranted: screenRecordingGranted)
-    }
 }
 
 extension TrackerEnvironment {
 
-    static let live = live()
-
-    /// The system's, its Spaces Bar drawn by `host`, with the host's features on, keeping what it keeps in the host's
-    /// folders.
-    static func live(on host: SpacesBarHost = .current) -> TrackerEnvironment {
+    /// The system's.
+    static let live: TrackerEnvironment = {
         let defaults = UserDefaults.standard
-        let source = host.source(tunedBy: defaults)
+        let source = BarSource.windowManager(tunedBy: defaults)
         return TrackerEnvironment(
             now: { ProcessInfo.processInfo.systemUptime },
             mouseLocation: { NSEvent.mouseLocation },
@@ -144,7 +105,7 @@ extension TrackerEnvironment {
             spaceOrder: SpaceOrder.orderedSpaceIDs,
             source: source,
             defaults: defaults,
-            grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
+            labelStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
             backgrounds: ScreenBackgrounds.current,
             captureBands: { MissionControlLabels.captureBands($0, then: $1) },
@@ -160,24 +121,9 @@ extension TrackerEnvironment {
             schedulePoll: MissionControlLabels.schedulePoll,
             runOnce: MissionControlLabels.runOnce,
             observeWindowServer: { WindowServerEvents.observe($0, handler: $1) },
-            lacksScreenRecording: { MissionControlLabelStyle.lacksScreenRecordingNow(in: defaults) },
+            needsScreenRecording: { MissionControlLabelStyle.needsScreenRecordingNow(in: defaults) },
             requestScreenRecording: { _ = CGRequestScreenCaptureAccess() },
             startRecorder: { MissionControlMotionRecorder.shared.start() },
-            stopRecorder: { MissionControlMotionRecorder.shared.stop() },
-            textMetrics: .system)
-    }
-}
-
-/// How the labels measure text: the height of a label in its box, which places a caption's centre below its thumbnail.
-/// `system` measures the system's fonts; a test hands in fixed metrics, so a font revision moves nothing it checks.
-struct TextMetrics {
-
-    /// The height of one label.
-    var labelHeight: CGFloat
-
-    /// The system's fonts, measured on the main thread.
-    static var system: TextMetrics {
-        TextMetrics(
-            labelHeight: MissionControlLabelOverlay.labelHeight)
-    }
+            stopRecorder: { MissionControlMotionRecorder.shared.stop() })
+    }()
 }

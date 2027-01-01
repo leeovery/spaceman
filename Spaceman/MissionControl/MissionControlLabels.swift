@@ -6,11 +6,11 @@
 //  captions.
 //
 //  Adapted from ActiveSpace (github.com/PerpetualBeta/ActiveSpace) with permission.
-//  ActiveSpace itself credits MacSpaceLabeler (github.com/JohnSparham/MacSpaceLabeler)
-//  for showing this approach on macOS 26.
+//  ActiveSpace itself credits MacSpaceLabeler (github.com/JohnSparham/MacSpaceLabeler) for showing this
+//  approach.
 //
-//  The Spaces Bar's host, the app that draws it, is the Dock up to macOS 26 and WindowManager
-//  (com.apple.WindowManager) from macOS 27, each described to the tracker by its `BarSource`. WindowManager's:
+//  The Spaces Bar's host, the app that draws it, is WindowManager (com.apple.WindowManager), described to the tracker
+//  by its `BarSource`. Its Accessibility:
 //
 //      AXApplication "WindowManager"
 //        AXGroup id=mc.display              one per display
@@ -18,10 +18,9 @@
 //            AXList id=mc.spaces.list
 //              AXButton "Desktop 1" desc="exit to Desktop 1"   one per space
 //
-//  Where the host's features track the bar per frame, the labels follow the Spaces Bar as it slides. On the Dock
-//  that is the trackpad's swipe progress while the fingers are down, then the Dock's own reports of the bar's
-//  position, as its reader has them. The host is read on a background queue, so drawing, once per display frame,
-//  never waits on it, even when it answers slowly, as a busy Dock does.
+//  Its Accessibility reports where the bar ends up, never where it is on the way, so the labels move on motions
+//  measured from film (`WindowManagerMotion`): with the trackpad's swipe while the fingers are down, then on springs.
+//  The host is read on a background queue, so drawing, once per display frame, never waits on it.
 //
 
 import AppKit
@@ -40,8 +39,8 @@ final class MissionControlLabels {
     let environment: TrackerEnvironment
     let overlay: LabelDrawing
     let swipe: SwipeSource
-    /// Reads the host's bars while tracking, which never begins without one.
-    let reader: BarReader?
+    /// Reads the host's bars while tracking.
+    let reader: BarReader
     let clock: FrameTicking
 
     var lastMismatch: String?
@@ -51,13 +50,13 @@ final class MissionControlLabels {
     // display frame, moved with the Spaces Bar.
     var isTracking = false
     var trackingStarted: TimeInterval = 0
-    /// When the last close began: as its replay starts, or as tracking ends where the close ending it wasn't
-    /// replayed. An event announcing Mission Control's start and end alike is told apart by it.
+    /// When the last close began: as its replay starts, or as tracking ends where the close ending it wasn't replayed.
+    /// Whether the window server's event is an open's or a close's is told by it.
     var closeBegan: TimeInterval?
-    /// Whether the session, which the poll found open with no event, may yet have its open's event: on a host that
-    /// reports its bar as an open starts, the poll can find the bar just before the event comes.
+    /// Whether the session, which the poll found open with no event, may yet have its open's event: the poll can find
+    /// the bar just before the event comes.
     var openAwaitsEvent = false
-    /// When such an event, taken for a close's, came after tracking had ended: it may yet have been an open's.
+    /// When an event, taken for a close's, came after tracking had ended: it may yet have been an open's.
     var closeEventAfterTracking: TimeInterval?
     /// The last session's bars, moved to rest, for a swipe that starts before the reader reports
     /// the bar.
@@ -99,8 +98,6 @@ final class MissionControlLabels {
     var hides = Hides()
     /// When the window server last said Mission Control was starting (system uptime).
     var missionControlBeganAt: TimeInterval?
-    /// Whether the window server's Mission Control events reach Spaceman.
-    var seesMissionControlBegin = false
     var registeredWindowServerEvents = false
     /// Whether the host has reported a bar this session.
     var sawBar = false
@@ -118,16 +115,16 @@ final class MissionControlLabels {
     var shownLayouts: [BarLayout] = []
     /// A bar's thumbnails sliding sideways on its screen, which the host reports only the end of.
     var shift: (screen: CGRect, slide: TimedShift)?
-    /// The bar of names growing into thumbnails, which the Dock reports only once it is well under way:
-    /// replayed from the pointer entering the bar, `from` its names `to` the thumbnails' places, on `motion`.
+    /// The bar of names growing into thumbnails, replayed from the pointer entering the bar, `from` its names `to` the
+    /// thumbnails' places, on `motion`.
     var grow: (screen: CGRect, reference: TimeInterval, from: BarLayout, to: BarLayout, motion: GrowMotion)?
     /// The pointer has entered a bar of names, and the host is about to grow it, on `motion`.
     var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
-    /// Each display's thumbnails as the host last laid them out, moved to the middle of the screen, by
-    /// display and number of thumbnails: where they go as the bar grows.
+    /// Each display's thumbnails as the host last laid them out, by display and number of thumbnails: whether as many
+    /// magnify is known from them before the host reports the next grow.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
-    var magnification: MagnificationPolicy
+    var magnification: BarMagnification
     /// For the debug recording: how many hides have been probed, the latest probe's samples the only ones still taken.
     var hideProbes = 0
     /// Whether the labels have been kept to the desktop Mission Control opened on. macOS draws the windows of
@@ -136,11 +133,9 @@ final class MissionControlLabels {
     var keptToThisDesktop = false
     /// The pointer's last place, in Accessibility coordinates, and when it moved there.
     var pointer: (time: TimeInterval, point: CGPoint)?
-    /// How fast the pointer moves across the bars, noted each frame.
-    var pointerPace = PointerPace()
     /// Each magnifying bar's hover as last drawn, for the label the hover just left.
     var hoverTrails: [BarKey.Hover: HoverTrail] = [:]
-    /// When the window server last said Mission Control had finished closing (system uptime).
+    /// When the window server last said Mission Control was closing (system uptime).
     var missionControlEndedAt: TimeInterval?
 
     // Native look: labels drawn to match the captions they cover, on plates cut from a capture of the bar at rest.
@@ -164,9 +159,6 @@ final class MissionControlLabels {
     var lastTrace: String?
     /// For the debug recording: which labels each bar last showed, to note only changes.
     var lastShownRecord: String?
-    /// For the debug recording: what WindowManager and the Dock report of their Spaces Bars' buttons.
-    lazy var windowManagerProbe = SpacesBarProbe.windowManager()
-    lazy var dockProbe = SpacesBarProbe.dock()
 
     var isEnabled: Bool {
         environment.defaults.bool(forKey: MissionControlLabelStyle.namesShownKey)
@@ -176,11 +168,11 @@ final class MissionControlLabels {
     static let restSlack: CGFloat = 0.05
 
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
-    /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
-    /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
-    /// kept through `magnification.adopt` and `adoptBands`.
+    /// readings, once a frame of `clock`. Starts nothing and listens for nothing, and reads nothing kept: `init()` does
+    /// all three, so a test drives the events and frames itself, and seeds what was kept through `magnification.adopt`
+    /// and `adoptBands`.
     init(
-        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
+        environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader,
         clock: FrameTicking
     ) {
         self.environment = environment
@@ -189,7 +181,7 @@ final class MissionControlLabels {
         self.swipe = swipe
         self.reader = reader
         self.clock = clock
-        magnification = environment.source.makeMagnification(environment.source.geometry)
+        magnification = BarMagnification(geometry: environment.source.geometry)
 
         clock.onFrame = { [weak self] in self?.tick() }
         swipe.currentRetraction = { [weak self] in
@@ -204,7 +196,7 @@ final class MissionControlLabels {
         let environment = TrackerEnvironment.live
         self.init(
             environment: environment, overlay: MissionControlLabelOverlay(), swipe: MissionControlSwipeTracker(),
-            reader: environment.source.makeReader?(environment), clock: FrameClock())
+            reader: SpacesBarReader(environment: environment), clock: FrameClock())
 
         // Listen for app terminations to clear cached AX elements
         NSWorkspace.shared.notificationCenter.addObserver(

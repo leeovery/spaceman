@@ -13,8 +13,7 @@ struct BarReading {
     var session = 0
     /// System uptime when read; 0 before the first reading of a session.
     var time: TimeInterval = 0
-    /// When the host answered, which can be long after `time` while it is busy, as the Dock is while it
-    /// animates Mission Control open.
+    /// When the host answered, which can be long after `time` while it is busy.
     var answered: TimeInterval = 0
     /// When the reading was asked for, for the debug recorder.
     var requested: TimeInterval = 0

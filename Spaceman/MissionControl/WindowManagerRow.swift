@@ -2,13 +2,13 @@
 //  WindowManagerRow.swift
 //  Spaceman
 //
-//  The rows WindowManager's Spaces Bar shows on macOS 27, told apart from its Accessibility, and where each shows its
+//  The rows WindowManager's Spaces Bar shows, told apart from its Accessibility, and where each shows its
 //  pictures and captions against the cells Accessibility gives.
 //
 
 import CoreGraphics
 
-/// A row of WindowManager's Spaces Bar on macOS 27, as filmed at 15 and 16 desktops on a 2560x1440 primary
+/// A row of WindowManager's Spaces Bar, as filmed at 15 and 16 desktops on a 2560x1440 primary
 /// (`tools/measure/notes/macos27-bar.md`), told from the bar's frame and its cells' widths, which a cell's rect keeps
 /// from its Accessibility frame. Its cells are the buttons' rects on screen, as the normaliser makes them.
 enum WindowManagerRow: Equatable {

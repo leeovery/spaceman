@@ -2,13 +2,13 @@
 //  CaptionBand.swift
 //  Spaceman
 //
-//  The native look on macOS 27. WindowManager draws its captions inside the Spaces Bar's own window, under
-//  Spaceman's, so a label can only hide one by covering it: each label is a plate, a patch of the bar with the name
-//  drawn on it as WindowManager draws its own. The plates are cut from a clean band: the stretch of the bar behind a
-//  row's captions, captured at rest, with every caption, and the pill or ring of the current desktop's, filled in from
-//  the bar round them. The bar is the wallpaper behind it blurred, fixed to the screen, so one band makes a plate for
-//  any name at any place along it: a desktop added, moved or renamed needs no new capture.
-//  `tools/measure/notes/native-look-27.md` holds the measurements.
+//  The native look. WindowManager draws its captions inside the Spaces Bar's own window, under Spaceman's, so a label
+//  can only hide one by covering it: each label is a plate, a patch of the bar with the name drawn on it as
+//  WindowManager draws its own. The plates are cut from a clean band: the stretch of the bar behind a row's captions,
+//  captured at rest, with every caption, and the pill or ring of the current desktop's, filled in from the bar round
+//  them. The bar is the wallpaper behind it blurred, fixed to the screen, so one band makes a plate for any name at any
+//  place along it: a desktop added, moved or renamed needs no new capture. `tools/measure/notes/native-look-27.md`
+//  holds the measurements.
 //
 
 import AppKit

@@ -23,9 +23,9 @@ extension MissionControlLabels {
 
     /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it: the fits of
     /// the host's motions are read from these recordings.
-    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>?) -> String {
-        if answer?.span != nil { return text + " (hidden)" }
-        return answer?.timing == nil ? text + " (not replayed)" : text
+    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>) -> String {
+        if answer.span != nil { return text + " (hidden)" }
+        return answer.timing == nil ? text + " (not replayed)" : text
     }
 
     /// The display frames after a hide that took labels off at which the label windows are read from the window
@@ -34,7 +34,7 @@ extension MissionControlLabels {
 
     /// Takes every label off the screens. While the debug recording is on, a hide that took labels off has the label
     /// windows read from the window server at each of `hideProbeFrames` after it, to tell when it took them off: as
-    /// Mission Control closed on macOS 27, labels emptied from their windows were seen on the desktop for up to 0.4s.
+    /// Mission Control closed, labels emptied from their windows were seen on the desktop for up to 0.4s.
     func hideLabels() {
         let tookLabelsOff = overlay.hide()
         guard tookLabelsOff, environment.isRecording() else { return }
@@ -108,18 +108,6 @@ extension MissionControlLabels {
         "display \(bar.displayID) thumbnails " + bar.buttons.map {
             String(format: "%.1f,%.1f", $0.frame.minX, $0.frame.width)
         }.joined(separator: " ")
-    }
-
-    /// Has WindowManager's Spaces Bar buttons read for the debug recording, when it is on, and the Dock's
-    /// with `missionControlMotionDockButtons` too: each probe reads off the main thread, as often as its app
-    /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
-    func recordBars() {
-        guard environment.isRecording() else { return }
-        if let pid = apps.pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
-        if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
-           let pid = apps.pid(of: SpacesBarHost.dock.bundleID) {
-            dockProbe.request(pid: pid)
-        }
     }
 
     func recordPointer() {

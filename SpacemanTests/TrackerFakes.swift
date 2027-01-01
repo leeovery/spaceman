@@ -26,11 +26,11 @@ final class FakeQueue {
     }
 }
 
-/// The system as a tracker test has it: its screens, the Dock running and hosting the Spaces Bar, Accessibility
-/// granted, nothing named or kept, the debug recording off, text measured by `FakeText`, and the main and background
-/// queues, the poll and the window server's events driven by the test.
+/// The system as a tracker test has it: its screens, WindowManager running, Accessibility granted, nothing named or
+/// kept, the debug recording off, and the main and background queues, the poll and the window server's events driven by
+/// the test.
 final class FakeSystem {
-    static let dockPID: pid_t = 4242
+    static let hostPID = FakeWindowManagerAccessibility.pid
     /// The owner's displays: a 2560x1440 primary, and a 1728x1117 built-in to its right, its top 904pt below the
     /// primary's, as `MissionControlLabelsTests` has them.
     static let screen = ScreenInfo(
@@ -83,16 +83,14 @@ final class FakeSystem {
     }
 
     var now: TimeInterval = 1000
-    /// The app drawing the Spaces Bar, whose features are on.
-    var host = SpacesBarHost.dock
     /// The apps running, by bundle ID, with their processes.
-    var runningApps = [SpacesBarHost.dock.bundleID: dockPID]
+    var runningApps = ["com.apple.WindowManager": hostPID]
     var mouseLocation = NSPoint(x: 1280, y: 720)
     var screens: [ScreenInfo]
     var currentSpaceIDs: Set<String> = []
     var spaceOrder: [String: [String]] = [:]
-    /// The style chosen and granted, which the host may not allow.
-    var grantedStyle = MissionControlLabelStyle.spaceColors
+    /// The style chosen and granted.
+    var labelStyle = MissionControlLabelStyle.spaceColors
     var storedNames: [String: SpaceNameInfo] = [:]
     var backgrounds: [String: String] = [:]
     var windows: [ListedWindow]? = []
@@ -100,11 +98,8 @@ final class FakeSystem {
     var windowStates: [CGWindowID: WindowServerState] = [:]
     var isRecording = false
     var isDebuggingLooks = false
-    /// Whether the window server takes the Mission Control events the labels listen for.
-    var takesWindowServerEvents = true
-    let text = FakeText()
-    /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
-    var lacksScreenRecording = false
+    /// Whether the labels lack the Screen Recording their style needs.
+    var needsScreenRecording = false
     let main = FakeQueue()
     let background = FakeQueue()
 
@@ -175,9 +170,9 @@ final class FakeSystem {
             screens: { [unowned self] in self.screens },
             currentSpaceIDs: { [unowned self] in self.currentSpaceIDs },
             spaceOrder: { [unowned self] uuid in uuid.flatMap { self.spaceOrder[$0] } ?? [] },
-            source: source,
+            source: .fake(tunedBy: defaults),
             defaults: defaults,
-            grantedStyle: { [unowned self] in self.grantedStyle },
+            labelStyle: { [unowned self] in self.labelStyle },
             storedNames: { [unowned self] in self.storedNames },
             backgrounds: { [unowned self] in
                 self.backgroundReads += 1
@@ -204,13 +199,11 @@ final class FakeSystem {
             observeWindowServer: { [unowned self] types, handler in
                 self.windowServerTypes = types
                 self.windowServerHandler = handler
-                return self.takesWindowServerEvents
             },
-            lacksScreenRecording: { [unowned self] in self.lacksScreenRecording },
+            needsScreenRecording: { [unowned self] in self.needsScreenRecording },
             requestScreenRecording: { [unowned self] in self.screenRecordingRequests += 1 },
             startRecorder: { [unowned self] in self.recorderStarts += 1 },
-            stopRecorder: { [unowned self] in self.recorderStops += 1 },
-            textMetrics: text.metrics)
+            stopRecorder: { [unowned self] in self.recorderStops += 1 })
     }
 
     /// What earlier runs kept, as `keptMagnification` and `keptBands` hold it, each load noted and answered
@@ -229,12 +222,6 @@ final class FakeSystem {
             saveBands: { [unowned self] in self.savedBands.append(($0, $1)) })
     }
 
-    /// The host's bar source as `fakeSource` makes it, read through Accessibility that answers nothing: no bar found,
-    /// and Mission Control never shown to a poll.
-    private var source: BarSource {
-        host.fakeSource(tunedBy: defaults)
-    }
-
     /// An Accessibility element of the process `pid`, which nothing a test drives messages: no process has the fakes'
     /// pids, and the timeout only bounds a stray call.
     static func element(_ pid: pid_t) -> AXUIElement {
@@ -244,19 +231,13 @@ final class FakeSystem {
     }
 }
 
-extension SpacesBarHost {
+extension BarSource {
 
-    /// The host's bar source as the fakes make it: read through Accessibility that answers nothing, its geometry tuned
-    /// by `defaults`, the standard ones unless given, which only its answers read, and failing the test that asks one
-    /// not yet measured.
-    func fakeSource(tunedBy defaults: UserDefaults = .standard) -> BarSource {
-        switch self {
-        case .dock: return .dock(through: SilentAccessibility())
-        case .windowManager:
-            return .windowManager(tunedBy: defaults, through: SilentAccessibility()) {
-                XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-            }
-        }
+    /// WindowManager's bar source as the fakes make it: read through Accessibility that answers nothing, so no bar is
+    /// found, and Mission Control never shown to a poll; its geometry tuned by `defaults`, the standard ones unless
+    /// given.
+    static func fake(tunedBy defaults: UserDefaults = .standard) -> BarSource {
+        .windowManager(tunedBy: defaults, through: SilentAccessibility())
     }
 }
 
@@ -516,19 +497,9 @@ enum FakeCaptures {
 
 }
 
-/// Text measured with fixed metrics, invented, so a revision of macOS's fonts moves nothing a test checks: a label as
-/// tall as the system's 13pt semibold measured when the traces were first recorded.
-final class FakeText {
-    static let labelHeight: CGFloat = 20
-
-    var metrics: TextMetrics {
-        TextMetrics(labelHeight: Self.labelHeight)
-    }
-}
-
-/// A test of the tracker on fakes, on the Dock but for its motion, answered as each test has it: a tracker, the
-/// frames it is drawn on, the reader answering each with the bars given, and the pointer, all as the test drives them,
-/// with the debug recording on.
+/// A test of the tracker on fakes, the bar's motions answered as each test has them: a tracker, the frames it is drawn
+/// on, the reader answering each with the bars given, and the pointer, all as the test drives them, with the debug
+/// recording on.
 class MotionOnFakesTestCase: XCTestCase {
 
     private var throwaway: ThrowawayDefaults!
@@ -558,7 +529,7 @@ class MotionOnFakesTestCase: XCTestCase {
         system.notes.contains { $0.text == text }
     }
 
-    /// A tracker on the Dock, its motion as `adjust` leaves it.
+    /// A tracker, the host's motion as `adjust` leaves it.
     func makeLabels(_ adjust: (inout BarMotion) -> Void) -> MissionControlLabels {
         var environment = system.environment()
         adjust(&environment.source.motion)
@@ -567,7 +538,7 @@ class MotionOnFakesTestCase: XCTestCase {
     }
 
     /// `bar` showing spaces 1 on, `retraction` of the way off its screen.
-    func layout(_ bar: DockBar, retraction: CGFloat = 0) throws -> BarLayout {
+    func layout(_ bar: WindowManagerBar, retraction: CGFloat = 0) throws -> BarLayout {
         try bar.layout(
             spaces: (1...bar.count).map(String.init), retraction: retraction, labelsUnnamed: true, storedNames: [:])
     }
@@ -587,7 +558,7 @@ class MotionOnFakesTestCase: XCTestCase {
     ) {
         labels.missionControlBegan(at: system.now)
         frame(showing: [bar], measured: true)
-        for _ in 0..<20 { frame(showing: [bar]) }
+        for _ in 0..<50 { frame(showing: [bar]) }
         XCTAssertEqual(overlay.renders.last?.retraction, 0, file: file, line: line)
     }
 
@@ -599,16 +570,5 @@ class MotionOnFakesTestCase: XCTestCase {
     /// Where the labels drawn last sit.
     var drawnCentres: [CGPoint]? {
         overlay.renders.last?.labels.map(\.centre)
-    }
-}
-
-extension Disposition {
-    /// The same answer, a replay's timing as `transform` makes it, for a test to change a host's.
-    func map<Other>(_ transform: (Timing) -> Other) -> Disposition<Other> {
-        switch self {
-        case .replay(let timing): return .replay(transform(timing))
-        case .follow(let why): return .follow(why)
-        case .hide(let span, let why): return .hide(for: span, why)
-        }
     }
 }

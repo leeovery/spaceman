@@ -2,14 +2,13 @@
 //  MissionControlMotionRecorder.swift
 //  Spaceman
 //
-//  Debug only, behind the missionControlMotionRecord default: logs the events Spaceman times its
-//  slides from beside where it draws its labels, frame by frame, so the timings in DockMotion can be
-//  checked and fitted on this Mac. Everything goes to ~/Library/Caches/<bundle id>/motion.log, stamped
-//  with system uptime. For each frame the labels draw it writes an "ours" line: every label shown, as
-//  its space's ID at its frame in AX points, where Spaceman placed it for the frame reaching the screen
-//  at the stamped time, the slides and moves it hands the window server worked out for that time. The
-//  window server sometimes shows a slide as it was a frame earlier, which only the film below can show.
-//  When the labels are hidden it writes "ours" alone.
+//  Debug only, behind the missionControlMotionRecord default: logs the events Spaceman times its slides from beside
+//  where it draws its labels, frame by frame, so the timings in WindowManagerMotion can be checked and fitted on this
+//  Mac. Everything goes to ~/Library/Caches/<bundle id>/motion.log, stamped with system uptime. For each frame the
+//  labels draw it writes an "ours" line: every label shown, as its space's ID at its frame in AX points, where Spaceman
+//  placed it for the frame reaching the screen at the stamped time, the slides and moves it hands the window server
+//  worked out for that time. The window server sometimes shows a slide as it was a frame earlier, which only the film
+//  below can show. When the labels are hidden it writes "ours" alone.
 //
 //  With the missionControlMotionVideo default as well, it also films Mission Control's own captions:
 //  it streams the top of the main display with ScreenCaptureKit, without Spaceman, and saves

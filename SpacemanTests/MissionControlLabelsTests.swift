@@ -8,26 +8,18 @@ import CoreText
 import XCTest
 @testable import Spaceman
 
-/// Frames measured on macOS 26.7 with a 2560x1440 primary display and a 1728x1117 built-in display
-/// to its right, its top 904pt below the primary's top. All frames are in AX coordinates.
+/// On a 2560x1440 primary display and a 1728x1117 built-in display to its right, its top 904pt below the primary's top.
+/// All frames are in AX coordinates.
 final class MissionControlLabelsTests: XCTestCase {
 
     private let primary = CGRect(x: 0, y: 0, width: 2560, height: 1440)
-    private let labelHeight = MissionControlLabelOverlay.labelHeight
+    private let geometry = BarSource.fake().geometry
 
-    private let geometry = DockGeometry()
-    /// The Dock's grow, on one timing across and down alike.
-    private let dockGrow = BarSource.dock().motion.grow!.timing!
-
-    private func captionCentre(_ frame: CGRect) -> CGPoint {
-        geometry.captionCentre(below: frame, labelHeight: labelHeight)
-    }
     private let builtIn = CGRect(x: 2560, y: 904, width: 1728, height: 1117)
 
     // MARK: - Swipe progress
 
     func testSwipeUpFromClosedSlidesTheBarOn() {
-        // Measured: progress -0.489 with the 40pt bar at y = -20.
         XCTAssertEqual(MissionControlSwipeTracker.retraction(start: 1, progress: -0.5), 0.5)
         XCTAssertEqual(MissionControlSwipeTracker.retraction(start: 1, progress: -1.08), 0)
     }
@@ -120,21 +112,6 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertNil(MissionControlSwipeTracker.uptime(ofTimestamp: UInt64((now - 1.5) * ticksPerSecond), now: now))
     }
 
-    // MARK: - Hand-off from trackpad to Dock
-
-    func testHandOffHoldsTheReleasedPositionAgainstTheSwipe() {
-        // Released closing at 0.5; the Dock still reports 0.45.
-        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.45, released: 0.5, direction: 1), 0.5)
-        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.6, released: 0.5, direction: 1), 0.6)
-        // Released opening at 0.3; the Dock still reports 0.35.
-        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.35, released: 0.3, direction: -1), 0.3)
-        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.1, released: 0.3, direction: -1), 0.1)
-    }
-
-    func testHandOffWithoutDirectionFollowsTheDock() {
-        XCTAssertEqual(MissionControlLabels.handOff(reportedRetraction: 0.2, released: 0.5, direction: 0), 0.2)
-    }
-
     // MARK: - What the screens show
 
     private func caption(_ number: Int, _ name: String) -> Caption {
@@ -167,13 +144,12 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(first, "0.200 0.400 0.600 1.000")
     }
 
-    // MARK: - Dock motion
+    // MARK: - Motion
 
-    /// Each motion runs from 0 to 1 without turning back on the way, though some overshoot a little
-    /// and settle back, as the Dock's do.
+    /// Each motion runs from 0 to 1 without turning back on the way, though some overshoot a little and settle back.
     func testTimedMotionsRunFromStartToEnd() {
-        for timing in [DockMotion.open, DockMotion.close, DockMotion.closeExpanded,
-                       DockMotion.reverse] {
+        for timing in [WindowManagerMotion.open, WindowManagerMotion.close, WindowManagerMotion.closeInColours,
+                       WindowManagerMotion.closeInPlates, WindowManagerMotion.shift] {
             XCTAssertEqual(timing.progress(at: 10, from: 10), 0)
             XCTAssertEqual(timing.progress(at: timing.end(from: 10) + 0.001, from: 10), 1)
             var last: CGFloat = 0
@@ -188,38 +164,38 @@ final class MissionControlLabelsTests: XCTestCase {
         }
     }
 
-    /// As Mission Control closes, macOS brings the menu bar back over its captions: the label windows sit just above
-    /// the Dock's windows over the bar, below the menu bar's, so it covers them too.
-    func testTheLabelWindowsSitAboveTheDocksWindowsAndBelowTheMenuBar() {
+    /// As Mission Control closes, macOS brings the menu bar back over its captions: the label windows would sit just
+    /// above the host's windows over the bar, below the menu bar's, so it covers them too.
+    func testTheLabelWindowsWouldSitAboveTheHostsWindowsAndBelowTheMenuBar() {
         let area = CGRect(x: 0, y: 0, width: 2560, height: 400)
         func window(_ layer: Int, _ pid: pid_t, _ bounds: CGRect, owner: String = "App") -> ListedWindow {
             ListedWindow(layer: layer, owner: owner, pid: pid, bounds: bounds, name: nil)
         }
-        let dock: pid_t = 50
-        let bar = window(20, dock, CGRect(x: 0, y: 0, width: 2560, height: 146), owner: "Dock")
-        let wallpaper = window(-2147483624, dock, CGRect(x: 0, y: 0, width: 2560, height: 1440), owner: "Dock")
-        let dockAtBottom = window(30, dock, CGRect(x: 0, y: 1360, width: 2560, height: 80), owner: "Dock")
+        let host: pid_t = 50
+        let bar = window(20, host, CGRect(x: 0, y: 0, width: 2560, height: 146), owner: "WindowManager")
+        let wallpaper = window(-2147483624, host, CGRect(x: 0, y: 0, width: 2560, height: 1440), owner: "WindowManager")
+        let atBottom = window(30, host, CGRect(x: 0, y: 1360, width: 2560, height: 80), owner: "WindowManager")
         let menuBar = window(24, 70, CGRect(x: 0, y: 0, width: 2560, height: 33), owner: "Window Server")
         let status = window(25, 80, CGRect(x: 2400, y: 0, width: 40, height: 33))
         let labels = window(MissionControlLabelOverlay.defaultLevel, 60, area, owner: "Spaceman")
         let app = window(0, 90, CGRect(x: 300, y: 200, width: 900, height: 700))
         func level(_ windows: [ListedWindow]?) -> Int {
-            MissionControlLabelOverlay.level(windows: windows, over: [area], pid: dock).level
+            MissionControlLabelOverlay.level(windows: windows, over: [area], pid: host).level
         }
-        XCTAssertEqual(level([labels, status, menuBar, bar, app, wallpaper, dockAtBottom]), 21)
+        XCTAssertEqual(level([labels, status, menuBar, bar, app, wallpaper, atBottom]), 21)
         // With the menu bar hidden while Mission Control is open, below the main menu's level.
         XCTAssertEqual(level([labels, bar, wallpaper]), 21)
         XCTAssertEqual(level([window(22, 70, CGRect(x: 0, y: 0, width: 2560, height: 33)), bar]), 21)
-        // No room between them, no Dock window over the bar, or no list: over everything, as before.
+        // No room between them, no host window over the bar, or no list: over everything, as before.
         let defaultLevel = MissionControlLabelOverlay.defaultLevel
-        XCTAssertEqual(level([window(23, dock, bar.bounds), menuBar]), defaultLevel)
-        XCTAssertEqual(level([window(23, dock, bar.bounds)]), defaultLevel)
-        XCTAssertEqual(level([window(1000, dock, bar.bounds), menuBar]), defaultLevel)
-        XCTAssertEqual(level([menuBar, app, dockAtBottom]), defaultLevel)
+        XCTAssertEqual(level([window(23, host, bar.bounds), menuBar]), defaultLevel)
+        XCTAssertEqual(level([window(23, host, bar.bounds)]), defaultLevel)
+        XCTAssertEqual(level([window(1000, host, bar.bounds), menuBar]), defaultLevel)
+        XCTAssertEqual(level([menuBar, app, atBottom]), defaultLevel)
         XCTAssertEqual(level(nil), defaultLevel)
         // Each window off the normal layer, and a count of the rest.
-        XCTAssertEqual(MissionControlLabelOverlay.describe([menuBar, bar, app, dockAtBottom], over: [area]),
-                       "24 Window Server 0,0,2560,33; 20 Dock 0,0,2560,146; +1 at layer 0")
+        XCTAssertEqual(MissionControlLabelOverlay.describe([menuBar, bar, app, atBottom], over: [area]),
+                       "24 Window Server 0,0,2560,33; 20 WindowManager 0,0,2560,146; +1 at layer 0")
     }
 
     // MARK: - Labels never fade
@@ -315,7 +291,7 @@ final class MissionControlLabelsTests: XCTestCase {
         defer { overlay.close() }
         var label = boxLabel
         label.travel = 10.3
-        let slide = TimedSlide(timing: DockMotion.close, reference: 50, from: 0, to: 0.5)
+        let slide = TimedSlide(timing: WindowManagerMotion.close, reference: 50, from: 0, to: 0.5)
         overlay.render([label], retraction: 0, slide: slide, held: [])
         let slider = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.first)
         XCTAssertEqual(slider.position.y, 5.15, accuracy: 1e-9)
@@ -428,7 +404,7 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testASlidesKeyframesFollowItsCurve() {
-        let slide = TimedSlide(timing: DockMotion.close, reference: 50, from: 0.2, to: 1)
+        let slide = TimedSlide(timing: WindowManagerMotion.close, reference: 50, from: 0.2, to: 1)
         let frames = slide.keyframes(steps: 60)
         XCTAssertEqual(frames.count, 61)
         XCTAssertEqual(frames[0], 0.2, accuracy: 1e-9)
@@ -450,25 +426,26 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testASidewaysShiftSlidesFromWhereTheLabelsWereToTheirNewPlaces() {
-        let shift = TimedShift(timing: DockMotion.shift, reference: 10, from: 8)
+        let shift = TimedShift(timing: WindowManagerMotion.shift, reference: 10, from: 8)
         XCTAssertEqual(shift.offset(at: 10), 8)
-        XCTAssertEqual(shift.offset(at: DockMotion.shift.end(from: 10)), 0, accuracy: 1e-9)
+        XCTAssertEqual(shift.offset(at: WindowManagerMotion.shift.end(from: 10)), 0, accuracy: 1e-9)
         let frames = shift.keyframes(steps: 20)
         XCTAssertEqual(frames.first, 8)
         XCTAssertEqual(frames.last ?? 1, 0, accuracy: 1e-9)
-        // The Dock's slide overshoots a little and settles back.
-        XCTAssertGreaterThan(frames.min() ?? 0, -8 * 0.06)
+        XCTAssertGreaterThan(frames.min() ?? -8, -8 * 0.06, "overshoots")
     }
 
     func testALabelsMoveRunsFromItsOffsetToWhereItIsPlaced() {
-        let move = TimedMove(timing: DockMotion.expand, reference: 10, from: CGVector(dx: -40, dy: -112))
+        let timing = MoveTiming(x: WindowManagerMotion.growAcross, y: WindowManagerMotion.growDown)
+        let move = TimedMove(timing: timing, reference: 10, from: CGVector(dx: -40, dy: -112))
         let frames = move.keyframes(steps: 20)
-        XCTAssertEqual(frames.first, CGVector(dx: -40, dy: -112))
+        XCTAssertEqual(frames.first?.dx ?? 0, -40, accuracy: 1e-6)
+        XCTAssertEqual(frames.first?.dy ?? 0, -112, accuracy: 1e-6)
         XCTAssertEqual(frames.last?.dx ?? 1, 0, accuracy: 1e-9)
         XCTAssertEqual(frames.last?.dy ?? 1, 0, accuracy: 1e-9)
-        XCTAssertEqual(move.start, 10 + DockMotion.expand.delay, accuracy: 1e-9)
+        XCTAssertEqual(move.start, 10 + timing.delay, accuracy: 1e-9)
         XCTAssertFalse(move.isFinished(at: move.start))
-        XCTAssertTrue(move.isFinished(at: DockMotion.expand.end(from: 10)))
+        XCTAssertTrue(move.isFinished(at: timing.end(from: 10)))
     }
 
     func testCubicBezierMatchesKnownCurves() {
@@ -482,14 +459,14 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testAReplayedOpenSlidesTheBarIn() {
-        let open = TimedSlide(timing: DockMotion.open, reference: 100, from: 1, to: 0)
+        let open = TimedSlide(timing: WindowManagerMotion.open, reference: 100, from: 1, to: 0)
         XCTAssertEqual(open.retraction(at: 100), 1)
-        XCTAssertEqual(open.retraction(at: DockMotion.open.end(from: 100)), 0, accuracy: 1e-9)
+        XCTAssertEqual(open.retraction(at: WindowManagerMotion.open.end(from: 100)), 0, accuracy: 1e-9)
         XCTAssertFalse(open.isFinished(at: 100.1))
-        XCTAssertTrue(open.isFinished(at: DockMotion.open.end(from: 100)))
-        let halfway = open.retraction(at: 100 + DockMotion.open.delay + DockMotion.open.duration / 2)
-        XCTAssertGreaterThan(halfway, 0.1)
-        XCTAssertLessThan(halfway, 0.9)
+        XCTAssertTrue(open.isFinished(at: WindowManagerMotion.open.end(from: 100)))
+        let onItsWay = open.retraction(at: 100 + WindowManagerMotion.open.delay + 0.05)
+        XCTAssertGreaterThan(onItsWay, 0.1)
+        XCTAssertLessThan(onItsWay, 0.9)
     }
 
     func testTheLiftingSpeedIsMeasuredOverTheLastFewFrames() {
@@ -534,7 +511,7 @@ final class MissionControlLabelsTests: XCTestCase {
     ) -> [Caption] {
         CaptionMatcher.captions(
             thumbnails(titles), in: namesBar, spaceIDs: ["11", "12", "13"], labelsUnnamed: labelsUnnamed,
-            storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
+            storedNames: storedNames, geometry: geometry
         ).captions
     }
 
@@ -561,7 +538,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let match = { (labelsUnnamed: Bool) in
             CaptionMatcher.captions(
                 self.thumbnails(["Desktop 1"]), in: self.namesBar, spaceIDs: ["1"], labelsUnnamed: labelsUnnamed,
-                storedNames: named, geometry: self.geometry, labelHeight: self.labelHeight
+                storedNames: named, geometry: self.geometry
             ).captions
         }
         XCTAssertEqual(match(true).map(\.name), ["Desktop 1"])
@@ -586,7 +563,7 @@ final class MissionControlLabelsTests: XCTestCase {
     func testAReaderMatchesABarWithItsDisplaysSpacesThenTheNamesStored() {
         var asked: [String] = []
         let matcher = CaptionMatcher(
-            geometry: geometry, labelHeight: labelHeight,
+            geometry: geometry,
             spaceOrder: { uuid in
                 asked.append("spaces of \(uuid ?? "none")")
                 return ["11", "12", "13"]
@@ -617,8 +594,8 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(captions.map(\.spaceID), ["11", "12", "13"])
     }
 
-    /// A Dock bar of `titles` showing `spaceIDs`, its captions matched in the native look.
-    private func dockBar(
+    /// A names row of `titles` showing `spaceIDs`, its captions matched in the native look.
+    private func measuredBar(
         _ titles: [String], spaceIDs: [String], labelsUnnamed: Bool = false, spacing: CGFloat = 100
     ) -> BarLayout {
         let found = thumbnails(titles, spacing: spacing)
@@ -627,29 +604,29 @@ final class MissionControlLabelsTests: XCTestCase {
             screen: primary, displayID: 1,
             captions: CaptionMatcher.captions(
                 found, in: namesBar, spaceIDs: spaceIDs, labelsUnnamed: labelsUnnamed, storedNames: storedNames,
-                geometry: geometry, labelHeight: labelHeight).captions,
+                geometry: geometry).captions,
             buttons: found.map { ($0.element, $0.title, $0.frame) }, spaceIDs: spaceIDs)
     }
 
     func testAKeptLayoutIsRematchedInTheNewSessionsStyle() {
-        let native = dockBar(["Desktop 1", "Desktop 2", "Desktop 3"], spaceIDs: ["11", "12", "13"])
+        let native = measuredBar(["Desktop 1", "Desktop 2", "Desktop 3"], spaceIDs: ["11", "12", "13"])
         XCTAssertEqual(native.captions.map(\.spaceID), ["11"])
         let colours = native.rematched(
-            labelsUnnamed: true, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight)
+            labelsUnnamed: true, storedNames: storedNames, geometry: geometry)
         XCTAssertEqual(colours.captions.map(\.name), ["Mail", "Desktop 2", "Desktop 3"])
         XCTAssertEqual(colours.captions.map(\.centre), matchedCaptions(labelsUnnamed: true).map(\.centre))
         XCTAssertEqual(
             colours.rematched(
-                labelsUnnamed: false, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
+                labelsUnnamed: false, storedNames: storedNames, geometry: geometry
             ).captions.map(\.spaceID),
             ["11"])
     }
 
     // MARK: - The current desktop's pill
 
-    /// The Dock selects the third thumbnail; drawn as the first is removed, its label is renumbered second.
+    /// The host selects the third thumbnail; drawn as the first is removed, its label is renumbered second.
     func testTheCurrentDesktopIsToldBySpaceNotPlace() {
-        let measured = dockBar(["Desktop 1", "Desktop 2", "Desktop 3"], spaceIDs: ["1", "2", "3"])
+        let measured = measuredBar(["Desktop 1", "Desktop 2", "Desktop 3"], spaceIDs: ["1", "2", "3"])
         var third = caption(3, "Notes")
         third.index = 1
         var second = caption(2, "Code")
@@ -662,41 +639,23 @@ final class MissionControlLabelsTests: XCTestCase {
     }
 
     func testASelectionWhoseSpaceIsUnknownHasNoPill() {
-        let unknown = dockBar(["Desktop 1", "Desktop 2"], spaceIDs: [])
+        let unknown = measuredBar(["Desktop 1", "Desktop 2"], spaceIDs: [])
         XCTAssertFalse(MissionControlLabels.isCurrent(caption(1, "Mail"), selected: 0, on: unknown,
                                                       currentSpaceIDs: ["1"]))
     }
 
     func testWithoutASelectionMacOSsCurrentSpaceHasThePill() {
-        let measured = dockBar(["Desktop 1", "Desktop 2"], spaceIDs: ["1", "2"])
+        let measured = measuredBar(["Desktop 1", "Desktop 2"], spaceIDs: ["1", "2"])
         XCTAssertTrue(MissionControlLabels.isCurrent(caption(2, "Code"), selected: nil, on: measured,
                                                      currentSpaceIDs: ["2"]))
         XCTAssertFalse(MissionControlLabels.isCurrent(caption(1, "Mail"), selected: nil, on: measured,
                                                       currentSpaceIDs: ["2"]))
     }
 
-    // MARK: - Growing into thumbnails
-
-    /// Thumbnails grown last time with other spaces in their places: each label goes to its space's
-    /// place now, at the grown thumbnails' spacing.
-    func testAGrowthPlacesEachLabelAtItsThumbnailsPlaceNow() {
-        let titles = ["Desktop 1", "Desktop 2", "Desktop 3"]
-        let grown = dockBar(titles, spaceIDs: ["12", "13", "11"], spacing: 300)
-        let now = dockBar(titles, spaceIDs: ["13", "11", "12"], labelsUnnamed: true)
-        let placed = grown.placing(now, geometry: geometry, labelHeight: labelHeight)
-        XCTAssertEqual(placed.spaceIDs, now.spaceIDs)
-        XCTAssertEqual(placed.captions.map(\.spaceID), ["13", "11", "12"])
-        XCTAssertEqual(placed.captions.map(\.name), ["Desktop 1", "Mail", "Desktop 3"])
-        XCTAssertEqual(placed.captions.map(\.centre), grown.buttons.map {
-            captionCentre($0.frame)
-        })
-        XCTAssertEqual(placed.captions.map(\.maxWidth), [300, 300, 300].map { $0 - CaptionMatcher.labelGap })
-    }
-
     // MARK: - Magnification
 
-    /// An expanded bar of `count` thumbnails as the Dock reports 16 desktops on a 2560-point screen: 127pt
-    /// wide at a 152pt pitch, those in `widths` resized about their middles, each labelled.
+    /// An expanded bar of `count` thumbnails too many to show at their full size, 127pt wide at a 152pt pitch, those in
+    /// `widths` resized about their middles, each labelled.
     private func thumbnailBar(
         count: Int = 16, height: CGFloat = 146, widths: [Int: CGFloat] = [:], on screen: CGRect? = nil
     ) -> BarLayout {
@@ -705,19 +664,20 @@ final class MissionControlLabelsTests: XCTestCase {
         let buttons = (0..<count).map { index -> (element: AXUIElement, title: String, frame: CGRect) in
             let width = widths[index] ?? 127
             let midX = screen.minX + 100 + CGFloat(index) * 152
-            let thumbnailHeight: CGFloat = height > DockGeometry.expandedBarHeight ? 77 : 24
+            let thumbnailHeight: CGFloat = height > WindowManagerRow.namesHeightLimit ? 77 : 24
             return (element, "Desktop \(index + 1)",
                     CGRect(x: midX - width / 2, y: screen.minY + 8, width: width, height: thumbnailHeight))
         }
+        let frame = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: height)
+        let centres = geometry.captionCentres(below: buttons.map(\.frame), on: frame)
         let captions = buttons.indices.map { index in
-            Caption(centre: captionCentre(buttons[index].frame), maxWidth: 148,
+            Caption(centre: centres[index], maxWidth: 148,
                     index: index, covers: buttons[index].title, name: "Space \(index + 1)", colorHex: nil,
                     spaceID: "\(index + 1)")
         }
         return BarLayout(
-            bar: nil, firstButton: nil, frame: CGRect(x: screen.minX, y: screen.minY, width: screen.width,
-                                                      height: height),
-            firstButtonX: nil, screen: screen, displayID: screen == primary ? 1 : 2, captions: captions,
+            bar: nil, firstButton: nil, frame: frame, firstButtonX: nil, screen: screen,
+            displayID: screen == primary ? 1 : 2, captions: captions,
             buttons: buttons, spaceIDs: captions.map(\.spaceID))
     }
 
@@ -725,7 +685,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// display's resolution changes, it would replay a grow, or a desktop coming or going, off the thumbnails.
     func testThumbnailsPlacesSeenBeforeAreTakenOnlyWhileTheirScreenIsWhereItWas() {
         let seen = thumbnailBar(on: builtIn)
-        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): geometry.centred(seen.atRest())]
+        let layouts = [BarKey.Layout(display: seen.displayID, count: 16): seen.atRest()]
         func known(_ count: Int, on screen: CGRect) -> BarLayout? {
             MissionControlLabels.knownLayout(of: count, on: thumbnailBar(height: 40, on: screen), in: layouts)
         }
@@ -735,16 +695,16 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertNil(known(16, on: CGRect(x: builtIn.minX, y: builtIn.minY, width: 1512, height: 982)))
     }
 
-    /// The sixth thumbnail hovered and grown, its neighbours shrunk, as measured.
+    /// The sixth thumbnail hovered and grown, its neighbours resized.
     private let magnifiedWidths: [Int: CGFloat] = [4: 104, 5: 164, 6: 104]
     private var magnifiedBar: BarLayout { thumbnailBar(widths: magnifiedWidths) }
     private func middle(of place: Int, on bar: BarLayout) -> CGFloat { bar.buttons[place].frame.midX }
 
-    /// `bar`'s labels shown, as `ShownLabels.on` has them on the Dock.
+    /// `bar`'s labels shown, as `ShownLabels.on` has them.
     private func shownLabels(
-        on bar: BarLayout, magnifies: Bool, pointer: CGPoint?, reach: CGFloat = 0, keeping kept: Int? = nil
+        on bar: BarLayout, magnifies: Bool, pointer: CGPoint?, keeping kept: Int? = nil
     ) -> ShownLabels {
-        ShownLabels.on(bar, geometry: geometry, magnifies: magnifies, pointer: pointer, reach: reach, keeping: kept)
+        ShownLabels.on(bar, geometry: geometry, magnifies: magnifies, pointer: pointer, keeping: kept)
     }
 
     /// A session that ended with a bar grown into thumbnails, as when one is clicked, opens the next on its bar of
@@ -759,7 +719,7 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(opening.map(\.buttons.count), [16, 16, 3])
     }
 
-    /// Whether `bar` shows thumbnails differing in width, as `BarMagnification` tells it on the Dock.
+    /// Whether `bar` shows thumbnails differing in width, as `BarMagnification` tells it.
     private func showsMagnification(_ bar: BarLayout) -> Bool {
         BarMagnification(geometry: geometry).showsMagnification(bar)
     }
@@ -824,8 +784,8 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertTrue(magnification.follows(even))
     }
 
-    /// A Dock slow to answer leaves a reading from before the pointer came onto the thumbnail: only a
-    /// reading taken long enough after tells.
+    /// A host slow to answer leaves a reading from before the pointer came onto the thumbnail: only a reading
+    /// taken long enough after tells.
     func testEvenWidthsCountOnlyInReadingsTakenAfterThePointerArrived() {
         var magnification = BarMagnification(geometry: geometry)
         let even = thumbnailBar()
@@ -923,7 +883,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let followed = try XCTUnwrap(
             bar.following(count: 16, frames: frames))
         XCTAssertEqual(followed.buttons.map(\.frame), frames)
-        XCTAssertEqual(followed.captions.map(\.centre), frames.map(captionCentre))
+        XCTAssertEqual(followed.captions.map(\.centre), geometry.captionCentres(below: frames, on: bar.frame))
         XCTAssertEqual(followed.captions.map(\.spaceID), bar.captions.map(\.spaceID))
         let centres = frames.map(\.midX)
         XCTAssertEqual(followed.captions[5].maxWidth, min(centres[5] - centres[4], centres[6] - centres[5])
@@ -939,7 +899,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let followed = try XCTUnwrap(
             bar.following(count: 16, frames: frames))
         XCTAssertEqual(followed.captions.map(\.centre),
-                       [frames[2], frames[9]].map(captionCentre))
+                       [2, 9].map { geometry.captionCentres(below: frames, on: bar.frame)[$0] })
     }
 
     func testThumbnailsThatCannotBeReReadOrChangedInNumberAreMeasuredAgain() {
@@ -970,11 +930,11 @@ final class MissionControlLabelsTests: XCTestCase {
             return frames.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
         })
         let followed = try XCTUnwrap(bar.following(
-            count: 16, frames: raw, normalisedBy: normaliser, geometry: geometry, labelHeight: labelHeight))
+            count: 16, frames: raw, normalisedBy: normaliser, geometry: geometry))
         let rects = raw.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
         XCTAssertEqual(given, bar.frame)
         XCTAssertEqual(followed.buttons.map(\.frame), rects)
-        XCTAssertEqual(followed.captions.map(\.centre), rects.map(captionCentre))
+        XCTAssertEqual(followed.captions.map(\.centre), geometry.captionCentres(below: rects, on: bar.frame))
         XCTAssertEqual(followed.firstButtonX, raw[0].minX)
         XCTAssertEqual(followed.lastButtonX, raw[15].minX)
     }
@@ -1002,14 +962,14 @@ final class MissionControlLabelsTests: XCTestCase {
     func testOnAResizingBarALoneCaptionMovingIsNoShift() throws {
         var before = thumbnailBar()
         before.captions = [before.captions[5]]
-        // The sixth grows 30pt to the right, pushing the rest along.
+        // The sixth grows 4pt to the right, pushing the rest along.
         let frames = before.buttons.map(\.frame).enumerated().map { index, frame in
-            index == 5 ? CGRect(x: frame.minX, y: frame.minY, width: frame.width + 30, height: frame.height)
-                : index > 5 ? frame.offsetBy(dx: 30, dy: 0) : frame
+            index == 5 ? CGRect(x: frame.minX, y: frame.minY, width: frame.width + 4, height: frame.height)
+                : index > 5 ? frame.offsetBy(dx: 4, dy: 0) : frame
         }
         let after = try XCTUnwrap(
             before.following(count: 16, frames: frames))
-        XCTAssertEqual(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: false), 15)
+        XCTAssertEqual(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: false), 2)
         XCTAssertNil(MissionControlLabels.sidewaysShift(from: before, to: after, byThumbnails: true))
         let slid = before.offsetBy(dx: -40)
         XCTAssertEqual(MissionControlLabels.sidewaysShift(from: before, to: slid, byThumbnails: true), -40)
@@ -1056,233 +1016,67 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(magnifiedBar.captions.filter(shown.shows).map(\.spaceID), ["6"])
     }
 
-    func testTheHoveredThumbnailChangesExactlyAtTheMiddleOfTheGap() {
-        let frames = magnifiedBar.buttons.map(\.frame)
-        let gapMiddle = (frames[5].maxX + frames[6].minX) / 2
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: gapMiddle - 0.5), 5)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: gapMiddle), 6)
-        let before = (frames[4].maxX + frames[5].minX) / 2
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: before), 5)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: before - 0.5), 4)
-    }
-
-    /// The strip slides in from the screen's edge, leaving the pointer beyond its end thumbnail: macOS
-    /// draws no caption more than half the bar's 25pt gap past it.
-    func testPastEitherEndOfTheStripNoThumbnailIsHovered() {
-        let frames = magnifiedBar.buttons.map(\.frame)
-        XCTAssertNil(DockGeometry.hoveredThumbnail(frames, at: frames[0].minX - 12.5 - 0.5))
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: frames[0].minX - 12.5), 0)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: frames[15].maxX + 12.5 - 0.5), 15)
-        XCTAssertNil(DockGeometry.hoveredThumbnail(frames, at: frames[15].maxX + 12.5))
-        XCTAssertEqual(shownLabels(on: magnifiedBar, magnifies: true, pointer: CGPoint(x: 10, y: 60)), .none)
-    }
-
-    /// 16 thumbnails 127pt wide, 24pt apart, the first at x 73.
-    private var barGappedBy24: BarLayout {
-        var bar = thumbnailBar()
-        for index in bar.buttons.indices {
-            bar.buttons[index].frame.origin.x = 73 + CGFloat(index) * (127 + 24)
-        }
-        return bar
-    }
-
-    /// Recorded: the pointer resting at x 70, left of the first thumbnail's edge at 73, had macOS caption it.
-    func testTheFirstThumbnailsSpanReachesHalfTheGapPastItsLeftEdge() {
-        let bar = barGappedBy24
-        let frames = bar.buttons.map(\.frame)
-        XCTAssertEqual(shownLabels(on: bar, magnifies: true, pointer: CGPoint(x: 70, y: 60)), .only(0))
-        XCTAssertEqual(shownLabels(on: bar, magnifies: true, pointer: CGPoint(x: 40, y: 60)), .none)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: 61), 0)
-        XCTAssertNil(DockGeometry.hoveredThumbnail(frames, at: 60.5))
-    }
-
-    func testTheLastThumbnailsSpanReachesHalfTheGapPastItsRightEdge() {
-        let bar = barGappedBy24
-        let edge = bar.buttons[15].frame.maxX
-        XCTAssertEqual(shownLabels(on: bar, magnifies: true, pointer: CGPoint(x: edge + 3, y: 60)), .only(15))
-        XCTAssertEqual(shownLabels(on: bar, magnifies: true, pointer: CGPoint(x: edge + 33, y: 60)), .none)
-        let frames = bar.buttons.map(\.frame)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail(frames, at: edge + 11.5), 15)
-        XCTAssertNil(DockGeometry.hoveredThumbnail(frames, at: edge + 12))
-    }
-
-    func testALoneThumbnailsSpanStopsAtItsEdges() {
-        let frame = CGRect(x: 73, y: 8, width: 127, height: 77)
-        XCTAssertEqual(DockGeometry.hoveredThumbnail([frame], at: 73), 0)
-        XCTAssertNil(DockGeometry.hoveredThumbnail([frame], at: 72.5))
-        XCTAssertNil(DockGeometry.hoveredThumbnail([frame], at: 200))
-    }
-
     private let frameDuration: TimeInterval = 1.0 / 60
-    /// How far the Dock's caption runs ahead of the labels as the hover passes on.
-    private let lag = HoverLag.over(captionDelay: DockGeometry().hoverCaptionDelay)
-    private var gapMiddleAfterSixth: CGFloat {
-        let frames = magnifiedBar.buttons.map(\.frame)
-        return (frames[5].maxX + frames[6].minX) / 2
-    }
 
-    /// The label `trail` keeps in the frame reaching the screen at `time`, for as many frames as the Dock keeps it.
-    private func kept(by trail: HoverTrail, at time: TimeInterval) -> Int? {
-        trail.kept(at: time, frameDuration: frameDuration, keptFrames: lag.keptFrames)
-    }
-
-    /// The Dock moves its caption at the crossing, so the caption runs ahead of the labels by Spaceman's whole
-    /// drawing, two frames, and the labels reach at least three points either side of where the hover passes on.
-    func testTheDocksHoverRunsTwoFramesAheadOfTheLabels() {
-        XCTAssertEqual(DockGeometry().hoverCaptionDelay, 0)
-        XCTAssertEqual(lag, HoverLag(framesBehind: 2, leastReach: 3, keptFrames: 2))
-    }
-
-    /// The caption is ahead of the labels by Spaceman's drawing less the host's own delay, never by less than none;
-    /// with the host's delay unknown, no label is drawn beside the hovered one.
-    func testTheLagIsSpacemansDrawingLessTheHostsCaptionDelay() {
-        XCTAssertEqual(HoverLag.drawFrames, 2)
-        XCTAssertEqual(HoverLag.over(captionDelay: 1), HoverLag(framesBehind: 1, leastReach: 3, keptFrames: 1))
-        XCTAssertEqual(HoverLag.over(captionDelay: 3), HoverLag(framesBehind: 0, leastReach: 3, keptFrames: 0))
-        XCTAssertEqual(HoverLag.over(captionDelay: nil), .none)
-    }
-
-    /// The least lag shows no label but the hovered one's however fast the pointer, and keeps the one the hover left
-    /// only in the frame it left in.
-    func testNoLagReachesNoNeighbourAndKeepsTheLeftLabelOnlyInItsFrame() {
-        XCTAssertEqual(HoverLag.none.reach(speed: 3000, frameDuration: frameDuration), 0)
+    /// The hover moving from the sixth thumbnail to the seventh: the sixth's label stays in the frame of the crossing,
+    /// one drawn a little late still counting as it, then goes.
+    func testTheLabelTheHoverLeftIsKeptOnlyInTheFrameItLeftIn() {
         var trail = HoverTrail()
         trail.note(5, overBar: true, at: 0)
+        XCTAssertNil(trail.kept(at: 0, frameDuration: frameDuration))
         trail.note(6, overBar: true, at: frameDuration)
-        XCTAssertEqual(trail.kept(at: frameDuration, frameDuration: frameDuration, keptFrames: 0), 5)
-        XCTAssertNil(trail.kept(at: 2 * frameDuration, frameDuration: frameDuration, keptFrames: 0))
-    }
-
-    private func shown(at x: CGFloat, speed: CGFloat, keeping kept: Int? = nil) -> ShownLabels {
-        shownLabels(on: magnifiedBar, magnifies: true, pointer: CGPoint(x: x, y: 60),
-                    reach: lag.reach(speed: speed, frameDuration: frameDuration), keeping: kept)
-    }
-
-    /// At 1200pt a second the pointer covers 40pt in two frames: within that of a gap's middle, macOS may caption
-    /// either thumbnail by the time the labels reach the screen.
-    func testAFastPointerNearAGapsMiddleShowsBothThumbnailsLabels() {
-        let gap = gapMiddleAfterSixth
-        XCTAssertEqual(shown(at: gap - 10, speed: 1200), .only(5, also: [6]))
-        XCTAssertEqual(shown(at: gap + 10, speed: 1200), .only(6, also: [5]))
-        XCTAssertEqual(magnifiedBar.captions.filter(shown(at: gap - 10, speed: 1200).shows).map(\.spaceID),
-                       ["6", "7"])
-        XCTAssertEqual(shown(at: gap - 40.5, speed: 1200), .only(5))
-        XCTAssertEqual(shown(at: middle(of: 5, on: magnifiedBar), speed: 1200), .only(5))
-    }
-
-    func testAStillPointerShowsOnlyTheHoveredLabelHoweverNearTheGap() {
-        XCTAssertEqual(shown(at: gapMiddleAfterSixth - 0.5, speed: 0), .only(5))
-        XCTAssertEqual(shown(at: gapMiddleAfterSixth, speed: 0), .only(6))
-    }
-
-    func testTheReachScalesWithSpeedAndIsAtLeastThreePoints() {
-        XCTAssertEqual(lag.reach(speed: 0, frameDuration: frameDuration), 0)
-        XCTAssertEqual(lag.reach(speed: 30, frameDuration: frameDuration), 3)
-        XCTAssertEqual(lag.reach(speed: 600, frameDuration: frameDuration), 20, accuracy: 0.001)
-        XCTAssertEqual(lag.reach(speed: 1200, frameDuration: frameDuration), 40, accuracy: 0.001)
-        XCTAssertEqual(lag.reach(speed: 600, frameDuration: 1.0 / 120), 10, accuracy: 0.001)
-        let gap = gapMiddleAfterSixth
-        XCTAssertEqual(shown(at: gap - 2.5, speed: 30), .only(5, also: [6]))
-        XCTAssertEqual(shown(at: gap - 3, speed: 30), .only(5))
-        XCTAssertEqual(shown(at: gap - 19.5, speed: 600), .only(5, also: [6]))
-        XCTAssertEqual(shown(at: gap - 20.5, speed: 600), .only(5))
-    }
-
-    /// A pointer so fast its reach spans a whole thumbnail covers the gaps either side of it.
-    func testAReachOverBothGapsShowsTheThumbnailsBesideEach() {
-        XCTAssertEqual(shown(at: middle(of: 5, on: magnifiedBar), speed: 3000), .only(5, also: [4, 6]))
-    }
-
-    /// The hover moving from the sixth thumbnail to the seventh, then the pointer far past the gap: the sixth's label
-    /// stays in the frame of the crossing and the two after, then goes.
-    func testTheLabelTheHoverLeftIsKeptForExactlyTwoFramesAfterTheCrossing() {
-        var trail = HoverTrail()
-        trail.note(5, overBar: true, at: 0)
-        XCTAssertNil(kept(by: trail, at: 0))
-        trail.note(6, overBar: true, at: frameDuration)
-        let farPast = middle(of: 6, on: magnifiedBar)
-        let shownByFrame = (1...5).map { frame in
-            shown(at: farPast, speed: 0,
-                  keeping: kept(by: trail, at: Double(frame) * frameDuration))
-        }
-        XCTAssertEqual(shownByFrame, [.only(6, also: [5]), .only(6, also: [5]), .only(6, also: [5]), .only(6),
-                                      .only(6)])
+        XCTAssertEqual(trail.kept(at: frameDuration, frameDuration: frameDuration), 5)
+        XCTAssertEqual(trail.kept(at: 1.4 * frameDuration, frameDuration: frameDuration), 5)
+        XCTAssertNil(trail.kept(at: 2 * frameDuration, frameDuration: frameDuration))
+        let seventh = CGPoint(x: middle(of: 6, on: magnifiedBar), y: 60)
+        XCTAssertEqual(shownLabels(on: magnifiedBar, magnifies: true, pointer: seventh, keeping: 5), .only(6, left: 5))
     }
 
     func testTheHoverLeavingTheBarKeepsNoLabel() {
         var trail = HoverTrail()
         trail.note(5, overBar: true, at: 0)
         trail.note(nil, overBar: false, at: frameDuration)
-        XCTAssertNil(kept(by: trail, at: frameDuration))
+        XCTAssertNil(trail.kept(at: frameDuration, frameDuration: frameDuration))
         trail.note(nil, overBar: false, at: 2 * frameDuration)
         trail.note(6, overBar: true, at: 3 * frameDuration)
-        XCTAssertNil(kept(by: trail, at: 3 * frameDuration))
+        XCTAssertNil(trail.kept(at: 3 * frameDuration, frameDuration: frameDuration))
     }
 
-    /// On a host whose bar has gaps in which none is hovered, the hover leaving a thumbnail for one keeps its label
-    /// as it would moving on to the next thumbnail, then lets it go.
+    /// The hover leaving a thumbnail for the gap beside it keeps its label as it would moving on to the next thumbnail,
+    /// and only from when it left.
     func testTheHoverLeavingAThumbnailForAGapOfTheBarKeepsItsLabel() {
         var trail = HoverTrail()
         trail.note(5, overBar: true, at: 0)
         trail.note(nil, overBar: true, at: frameDuration)
-        XCTAssertEqual(kept(by: trail, at: 3 * frameDuration), 5)
-        XCTAssertNil(kept(by: trail, at: 4 * frameDuration))
-    }
-
-    /// The hover crossing a gap from the sixth thumbnail onto the seventh keeps the sixth's label for the frames
-    /// after it left the sixth, not only while in the gap.
-    func testTheHoverCrossingAGapOntoTheNextThumbnailKeepsTheOneItLeft() {
-        var trail = HoverTrail()
-        trail.note(5, overBar: true, at: 0)
-        trail.note(nil, overBar: true, at: frameDuration)
+        XCTAssertEqual(trail.kept(at: frameDuration, frameDuration: frameDuration), 5)
         trail.note(6, overBar: true, at: 2 * frameDuration)
-        XCTAssertEqual(kept(by: trail, at: 3 * frameDuration), 5)
-        XCTAssertNil(kept(by: trail, at: 4 * frameDuration))
+        XCTAssertNil(trail.kept(at: 2 * frameDuration, frameDuration: frameDuration))
     }
 
-    /// On a host whose bar has gaps in which none is hovered, the pointer in one shows no thumbnail's label but those
-    /// beside a point within reach where the hover passes on, and the one just left; off the bar, none.
-    func testThePointerBetweenPicturesShowsOnlyTheLabelsNearOrJustLeft() {
-        let gapped = SpyGeometry()
-        gapped.hover = { _, pointer in pointer.y > 200 ? .off : .over(nil) }
-        gapped.hoverPasses = { _ in [HoverPass(x: 100, from: 5, to: nil), HoverPass(x: 140, from: nil, to: 6)] }
-        func shown(at x: CGFloat, y: CGFloat = 60, keeping kept: Int? = nil) -> ShownLabels {
-            ShownLabels.on(magnifiedBar, geometry: gapped, magnifies: true, pointer: CGPoint(x: x, y: y), reach: 10,
-                           keeping: kept)
+    /// The pointer in the gap after the sixth thumbnail shows no label but the one just left; off the bar, none.
+    func testThePointerBetweenThumbnailsShowsOnlyTheLabelJustLeft() {
+        let frames = magnifiedBar.buttons.map(\.frame)
+        let gap = (frames[5].maxX + frames[6].minX) / 2
+        func shown(y: CGFloat = 60, keeping kept: Int? = nil) -> ShownLabels {
+            shownLabels(on: magnifiedBar, magnifies: true, pointer: CGPoint(x: gap, y: y), keeping: kept)
         }
-        XCTAssertEqual(shown(at: 105), .only(nil, also: [5]))
-        XCTAssertEqual(shown(at: 120), .only(nil))
-        XCTAssertEqual(shown(at: 120, keeping: 5), .only(nil, also: [5]))
-        XCTAssertEqual(shown(at: 135), .only(nil, also: [6]))
-        XCTAssertEqual(shown(at: 105, y: 300, keeping: 5), .none)
-        XCTAssertTrue(shown(at: 120).isOverBar)
-        XCTAssertFalse(shown(at: 120, y: 300).isOverBar)
-        XCTAssertNil(shown(at: 105).hovered)
-        XCTAssertEqual(magnifiedBar.captions.filter(shown(at: 105).shows).map(\.spaceID), ["6"])
-    }
-
-    func testThePointersSpeedComesFromItsLastFewFramesAndFallsToNoneAtRest() {
-        var pace = PointerPace()
-        XCTAssertEqual(pace.speed, 0)
-        for (frame, x) in [100, 110, 120].enumerated() {
-            pace.note(CGPoint(x: CGFloat(x), y: 60), at: Double(frame) * frameDuration)
-        }
-        XCTAssertEqual(pace.speed, 600, accuracy: 0.001)
-        for frame in 3...6 { pace.note(CGPoint(x: 120, y: 60), at: Double(frame) * frameDuration) }
-        XCTAssertEqual(pace.speed, 0)
-        pace.note(CGPoint(x: 200, y: 60), at: 7 * frameDuration)
-        pace.note(nil, at: 8 * frameDuration)
-        XCTAssertEqual(pace.speed, 0)
+        XCTAssertEqual(shown(), .only(nil))
+        XCTAssertEqual(shown(keeping: 5), .only(nil, left: 5))
+        XCTAssertEqual(shown(y: 300, keeping: 5), .none)
+        XCTAssertTrue(shown().isOverBar)
+        XCTAssertFalse(shown(y: 300).isOverBar)
+        XCTAssertNil(shown(keeping: 5).hovered)
+        XCTAssertEqual(magnifiedBar.captions.filter(shown(keeping: 5).shows).map(\.spaceID), ["6"])
     }
 
     func testTheRecordingListsEveryLabelShown() {
         let bar = magnifiedBar
-        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(9, also: [8])), "display 1 hovered 9+10")
+        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(9, left: 8)), "display 1 hovered 9+10")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(4)), "display 1 hovered 5")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .all), "display 1 all")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .none), "display 1 none")
         XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(nil)), "display 1 between")
-        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(nil, also: [8])), "display 1 between 9")
+        XCTAssertEqual(MissionControlLabels.shownRecord(bar: bar, shown: .only(nil, left: 8)), "display 1 between 9")
     }
 
     func testWithThePointerOffAMagnifyingBarNoLabelShows() {
@@ -1295,52 +1089,27 @@ final class MissionControlLabelsTests: XCTestCase {
 
     // MARK: Riding the grow
 
-    /// The captions' ride was fitted on magnifying bars only. Onto a bar that doesn't magnify, or isn't known to,
-    /// started on it the labels wore the thumbnails' looks for four frames while still held on the names: the grow
-    /// starts the frame before the thumbnails grow, with the Dock's report or an earlier expansion's places alike.
-    func testTheGrowOntoABarNotKnownToMagnifyStartsAsTheThumbnailsGrow() {
-        let frame = 1.0 / 60
-        func start(at ms: Double, reported: Bool = true, known: Bool = true) -> MissionControlLabels.GrowStart {
+    /// The grow is replayed only onto thumbnails the host has reported, its hide starting at that report, and that
+    /// don't magnify, the ride onto magnifying ones unfitted: with no report, or onto a magnifying bar, it gives up,
+    /// left hidden whole. It starts the frame before the thumbnails grow.
+    func testAGrowIsReplayedOnlyOntoReportedThumbnailsThatDontMagnify() throws {
+        let frame = 1.0 / 60, grow = try XCTUnwrap(WindowManagerMotion.motion.grow.timing)
+        func start(at ms: Double, reported: Bool = true, magnifies: Bool = false) -> MissionControlLabels.GrowStart {
             MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,
-                                           reported: reported, known: known, magnifies: false, motion: dockGrow)
+                                           reported: reported, magnifies: magnifies, motion: grow)
         }
-        let rides = DockMotion.growCaptions.delay * 1000, grows = DockMotion.expand.delay * 1000
-        let frameMs = frame * 1000
-        XCTAssertEqual(start(at: rides - 2 * frameMs + 0.01), .wait)
-        XCTAssertEqual(start(at: rides - frameMs + 0.01, reported: false), .wait)
+        let grows = grow.thumbnails.delay * 1000, frameMs = frame * 1000
         XCTAssertEqual(start(at: grows - frameMs - 1), .wait)
         XCTAssertEqual(start(at: grows - frameMs - 1, reported: false), .wait)
         XCTAssertEqual(start(at: grows - frameMs + 0.01), .start)
-        XCTAssertEqual(start(at: grows - frameMs + 0.01, reported: false), .start)
-        XCTAssertEqual(start(at: grows - frameMs + 0.01, known: false), .start)
-        XCTAssertEqual(start(at: grows - frameMs - 1, reported: false, known: false), .wait)
-        XCTAssertEqual(start(at: grows - frameMs + 0.01, reported: false, known: false), .giveUp)
-    }
-
-    /// A grow whose start is hidden is replayed only onto thumbnails the host has reported, its hide starting at that
-    /// report, and that don't magnify, the ride onto magnifying ones unfitted: onto an earlier expansion's places
-    /// alone, or onto a magnifying bar, it gives up, left hidden whole. It starts as the thumbnails grow.
-    func testAGrowHiddenAtItsStartIsReplayedOnlyOntoReportedThumbnailsThatDontMagnify() {
-        let frame = 1.0 / 60
-        var hidden = dockGrow
-        hidden.hidden = GrowHide(shown: 0.42, span: 0.67, magnifyingSpan: 0.55)
-        func start(at ms: Double, reported: Bool = true, known: Bool = true, magnifies: Bool = false)
-            -> MissionControlLabels.GrowStart {
-            MissionControlLabels.growStart(at: 10 + ms / 1000, frameDuration: frame, entered: 10,
-                                           reported: reported, known: known, magnifies: magnifies, motion: hidden)
-        }
-        let grows = DockMotion.expand.delay * 1000, frameMs = frame * 1000
-        XCTAssertEqual(start(at: grows - frameMs - 1), .wait)
-        XCTAssertEqual(start(at: grows - frameMs + 0.01), .start)
-        XCTAssertEqual(start(at: grows - frameMs + 0.01, known: false), .start)
         XCTAssertEqual(start(at: grows - frameMs + 0.01, reported: false), .giveUp)
         XCTAssertEqual(start(at: 0, magnifies: true), .giveUp)
         XCTAssertEqual(start(at: 0, reported: false, magnifies: true), .giveUp)
     }
 
-    /// The grow is onto a magnifying bar if the thumbnails the Dock reports magnify, or failing a report, those an
+    /// The grow is onto a magnifying bar if the thumbnails the host reports magnify, or failing a report, those an
     /// earlier expansion laid out, whatever the labels' style.
-    func testTheGrowIsOntoAMagnifyingBarAsTheDockReportsItOrFailingThatAsLastLaidOut() {
+    func testTheGrowIsOntoAMagnifyingBarAsTheHostReportsItOrFailingThatAsLastLaidOut() {
         let magnification = magnificationLearned()
         func magnifies(onto reported: BarLayout?, known: BarLayout?) -> Bool {
             MissionControlLabels.growMagnifies(onto: reported, known: known, by: magnification)
@@ -1600,23 +1369,12 @@ final class MissionControlLabelsTests: XCTestCase {
             tally.summary(at: 12.5),
             "shown tally 0.5s: 0 complete, 1 idle, 0 other, 0 unwritten, longest gap 0.0ms, longest delay 0.0ms")
     }
-
-    func testABarReadingLogsEveryButtonsRawFrameByBar() {
-        let line = SpacesBarProbe.line("wm", bars: [
-            [(title: "Desktop 1", frame: CGRect(x: 1180.26, y: 60, width: 120, height: 77.04)),
-             (title: "Mail", frame: CGRect(x: 1310, y: 60, width: 120, height: 77))],
-            [(title: "Desktop 1", frame: CGRect(x: 3424, y: 940.5, width: 96, height: 24))],
-        ])
-        XCTAssertEqual(
-            line, "wm Desktop 1@1180.3,60.0,120.0,77.0 Mail@1310.0,60.0,120.0,77.0 "
-                + "| Desktop 1@3424.0,940.5,96.0,24.0")
-    }
 }
 
 private extension BarLayout {
-    /// This layout following its thumbnails to `frames`, taken as they are, placed by the Dock's geometry.
+    /// This layout following its thumbnails to `frames`, taken as they are.
     func following(count: Int?, frames: [CGRect]?) -> BarLayout? {
-        following(count: count, frames: frames, normalisedBy: .identity, geometry: DockGeometry(),
-                  labelHeight: MissionControlLabelOverlay.labelHeight)
+        following(count: count, frames: frames, normalisedBy: RowNormaliser(row: { raw, _ in raw }),
+                  geometry: BarSource.fake().geometry)
     }
 }
