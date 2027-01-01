@@ -80,6 +80,16 @@ enum WindowManagerRow: Equatable {
         }
     }
 
+    /// How plates cover the captions of `bar`'s row: none on a magnifying one, whose one caption follows its picture as
+    /// it grows and shrinks.
+    static func plateShape(of bar: BarLayout) -> PlateShape? {
+        switch WindowManagerRow(bar) {
+        case .names: return .names
+        case .thumbnails: return .thumbnails
+        case .magnifying: return nil
+        }
+    }
+
     private func pictureWidth(inCellOf width: CGFloat) -> CGFloat {
         self == .thumbnails ? 0.839 * width : 0.840 * width + 1.47
     }

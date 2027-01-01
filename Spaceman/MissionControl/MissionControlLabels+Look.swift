@@ -41,6 +41,12 @@ extension MissionControlLabels {
         magnification.know(screens)
         captionStrips.beginSession(backgrounds: backgrounds, screens: screens)
         guard labelStyle == .nativeLook else { return }
+        if environment.source.nativeLook.plates != nil {
+            bandCapture?.noteMotion(at: environment.now())
+            recordBackgrounds(backgrounds)
+            plates.beginSession(showing: backgrounds)
+            return
+        }
         let dropped = captionLooks.dropLooks(capturedOver: backgrounds)
         if dropped > 0 { Self.log.log("Dropped looks captured over another background on \(dropped) screens") }
     }
@@ -61,6 +67,7 @@ extension MissionControlLabels {
     func noteMotion() {
         restingSignature = nil
         if isCapturing, movedAt == nil { movedAt = environment.now() }
+        bandCapture?.noteMotion(at: environment.now())
     }
 
     /// Once the bars have rested, fully in and unchanged, as long as the host's native look asks, captures them to
@@ -80,6 +87,10 @@ extension MissionControlLabels {
             noteMotion()
             restingSignature = signature
             restingSince = now
+            return
+        }
+        if environment.source.nativeLook.plates != nil {
+            if barsSettled(now: now) { captureBandsIfDue(bars) }
             return
         }
         let attempts = captureAttempts[signature, default: 0]
@@ -103,7 +114,7 @@ extension MissionControlLabels {
             })
         }
         let owner = WeakOwner(self)
-        environment.captureLooks(jobs, backgrounds, captionLooks.refreshable(capture.asked)) { result, reports in
+        environment.captureLooks(jobs, backgrounds) { result, reports in
             owner.labels?.finishCapture(capture, result, reports: reports)
         }
     }
@@ -118,52 +129,25 @@ extension MissionControlLabels {
     /// What a capture reports of a screen, by `CaptionLooks.Keys.screen`, for the debug recording.
     typealias LookReport = (screen: String, report: CaptureReport)
     /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over the
-    /// backgrounds given, and which of the looks held, by `CaptionLooks.Keys.exact`, outlast it, to the completion on
-    /// the main thread.
+    /// backgrounds given, to the completion on the main thread.
     typealias LookCapturing = (
-        [LookJob], [String: String], [String: NativeCaptionLook],
-        @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
+        [LookJob], [String: String], @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
     ) -> Void
-    /// Captures one job's screen and matches its captions: nil where the capture failed.
-    typealias ScreenCapturing = @Sendable (CGDirectDisplayID, CGRect, [CaptionToMatch]) async
-        -> MissionControlCaptionLook.Captured?
 
-    /// Captures each of `jobs`' screens off the main thread and finds each caption's look in it, as the Dock's are
-    /// found, then hands what was found, over `backgrounds`, to `done` on the main thread.
+    /// Captures each of `jobs`' screens off the main thread and finds each caption's look in it, then hands what was
+    /// found, over `backgrounds`, to `done` on the main thread.
     static func captureLooks(
-        _ jobs: [LookJob], backgrounds: [String: String], held: [String: NativeCaptionLook],
-        then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
-    ) {
-        capture(jobs, backgrounds: backgrounds, held: held, by: {
-            await MissionControlCaptionLook.capture(displayID: $0, screen: $1, captions: $2)
-        }, then: done)
-    }
-
-    /// Captures each job's screen off the main thread and makes each caption's plate on its names row, as
-    /// WindowManager's are made, its name's baseline `baselineBelowCentre` below the caption's centre, as the host's
-    /// geometry places it; then hands what was made, over the backgrounds given, and which of the plates held outlast
-    /// it, to the completion on the main thread.
-    static func capturePlates(baselineBelowCentre: CGFloat) -> LookCapturing {
-        { jobs, backgrounds, held, done in
-            capture(jobs, backgrounds: backgrounds, held: held, by: {
-                await NamesRowPlates.capture(
-                    displayID: $0, screen: $1, captions: $2, baselineBelowCentre: baselineBelowCentre)
-            }, then: done)
-        }
-    }
-
-    private static func capture(
-        _ jobs: [LookJob], backgrounds: [String: String], held: [String: NativeCaptionLook],
-        by screenCapture: @escaping ScreenCapturing,
+        _ jobs: [LookJob], backgrounds: [String: String],
         then done: @escaping @Sendable (CaptionLooks.Result, [LookReport]) -> Void
     ) {
         Task.detached(priority: .userInitiated) {
             var captured: [MissionControlCaptionLook.Captured?] = []
             for job in jobs {
-                captured.append(await screenCapture(job.displayID, job.screen, job.captions))
+                captured.append(await MissionControlCaptionLook.capture(
+                    displayID: job.displayID, screen: job.screen, captions: job.captions))
             }
             let (result, reports) = MissionControlLabels.lookResult(
-                of: jobs, captured: captured, backgrounds: backgrounds, held: held)
+                of: jobs, captured: captured, backgrounds: backgrounds)
             DispatchQueue.main.async {
                 done(result, reports)
             }
@@ -171,11 +155,9 @@ extension MissionControlLabels {
     }
 
     /// What capturing `jobs`' screens found, over `backgrounds`, each job's capture `captured` in order, nil where it
-    /// failed: every look found, the screens that failed, when each shot came back, which of the looks `held` outlast
-    /// what was found, and each screen's report. Compares plates: off the main thread.
+    /// failed: every look found, the screens that failed, when each shot came back, and each screen's report.
     static func lookResult(
-        of jobs: [LookJob], captured: [MissionControlCaptionLook.Captured?], backgrounds: [String: String],
-        held: [String: NativeCaptionLook] = [:]
+        of jobs: [LookJob], captured: [MissionControlCaptionLook.Captured?], backgrounds: [String: String]
     ) -> (CaptionLooks.Result, [LookReport]) {
         precondition(captured.count == jobs.count, "A capture brings back one screen for each job")
         var result = CaptionLooks.Result(backgrounds: backgrounds)
@@ -190,7 +172,6 @@ extension MissionControlLabels {
             result.taken[screen] = captured.taken
             if let report = captured.report { reports.append((screen, report)) }
         }
-        result.outlasting = CaptionLooks.outlasting(held, by: result.found)
         return (result, reports)
     }
 

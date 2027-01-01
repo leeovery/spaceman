@@ -41,8 +41,11 @@ struct TrackerEnvironment {
     /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
     var backgrounds: () -> [String: String]
     /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over
-    /// the backgrounds given, to the completion on the main thread: live, as the host's native look has it.
+    /// the backgrounds given, to the completion on the main thread.
     var captureLooks: MissionControlLabels.LookCapturing
+    /// Captures each job's row and makes its band, off the main thread, then hands the shots to the completion on the
+    /// main thread.
+    var captureBands: MissionControlLabels.BandCapturing
     /// Captures a magnifying bar's caption row on a display and screen, at the depth of its hovered caption, over a
     /// background, off the main thread, then hands the shot to the completion on the main thread.
     var captureStrip: (
@@ -111,11 +114,11 @@ struct TrackerEnvironment {
         allowsNativeLook && source.features.contains(.thumbnailLooks)
     }
 
-    /// Whether `bar`'s labels take the native look in a session drawn in it: under thumbnails only where the host
-    /// allows it there too, otherwise on a names row alone. Thumbnails keep their boxes, and the names row's labels
-    /// are hidden at every grow into them, so a label changes from one to the other behind a hide.
+    /// Whether `bar`'s labels take the native look in a session drawn in it: where the labels are plates, only on a
+    /// row plates have a shape for. WindowManager's names row's labels are hidden at every grow into thumbnails, so a
+    /// label changes from a plate to a box there behind a hide.
     func looksNative(_ bar: BarLayout) -> Bool {
-        allowsThumbnailLooks || !source.geometry.showsThumbnails(bar)
+        source.nativeLook.plates.map { $0.shape(bar) != nil } ?? true
     }
 
     /// Whether to ask for Screen Recording now: for the native look, only where the host allows it.
@@ -157,7 +160,8 @@ extension TrackerEnvironment {
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
             backgrounds: CaptionLooks.currentBackgrounds,
-            captureLooks: source.nativeLook.capture,
+            captureLooks: { MissionControlLabels.captureLooks($0, backgrounds: $1, then: $2) },
+            captureBands: { MissionControlLabels.captureBands($0, then: $1) },
             captureStrip: MissionControlLabels.captureStrip,
             makeCaptionWatcher: { MissionControlCaptionWatcher() },
             kept: .live(in: source.keptFolders),

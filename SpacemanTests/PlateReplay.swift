@@ -24,7 +24,7 @@ enum PlateReplay {
     typealias Report = (ms: Double, at: CGFloat)
 
     /// The plate's bottom as it shows: half way down the fade it ends in.
-    static let plateBottom = NamesRowPlates.plateBottom - NamesRowPlates.edgeFade / 2
+    static let plateBottom = 26 + PlateShape.names.bottom - RowPlates.edgeFade / 2
 
     /// The frames of `rows` whose plates show a square or native ink, the labels at `model`.
     static func uncovered(_ rows: [Frame], model: [CGFloat]) -> [Double] {

@@ -63,12 +63,20 @@ final class BarSourceTests: XCTestCase {
     }
 
     /// Each host's native look: the Dock's captions found in the pixels once its bars rest 0.3s, a caption with none
-    /// yet leaving its own showing; WindowManager's plates once its row rests 0.35s, a caption with none a box.
-    func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() {
+    /// yet leaving its own showing; WindowManager's plates once its row rests 0.35s, on its names and its thumbnails at
+    /// their full size, and none where they magnify.
+    func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() throws {
         XCTAssertEqual(BarSource.dock().nativeLook.settle, 0.3)
-        XCTAssertTrue(BarSource.dock().nativeLook.awaitsLooks)
+        XCTAssertNil(BarSource.dock().nativeLook.plates)
         XCTAssertEqual(windowManager.nativeLook.settle, 0.35)
-        XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
+        let plates = try XCTUnwrap(windowManager.nativeLook.plates)
+        func shape(_ bar: WindowManagerBar, desktops: Int) throws -> PlateShape? {
+            plates.shape(try bar.layout(spaces: (1...desktops).map(String.init), labelsUnnamed: true,
+                                        storedNames: [:], tunedBy: .standard))
+        }
+        XCTAssertEqual(try shape(.names(15), desktops: 15), .names)
+        XCTAssertEqual(try shape(.thumbnails(15), desktops: 15), .thumbnails)
+        XCTAssertNil(try shape(.thumbnails(16), desktops: 16))
     }
 
     /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does,

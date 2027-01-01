@@ -120,31 +120,33 @@ extension BarSource {
     }
 }
 
-/// How a host's labels take the native look: how its bars are captured and their captions matched, how long they rest
-/// first, and what a caption with no look yet shows.
+/// How a host's labels take the native look: how long its bars rest before they are captured, and whether a label
+/// wears a look captured of its own caption or a plate.
 struct NativeLookTuning {
-    /// Captures each job's screen and matches its captions, off the main thread: the live environment's
-    /// `captureLooks`.
-    var capture: MissionControlLabels.LookCapturing
     /// How long the bars rest, fully in and unchanged, before they are captured.
     var settle: TimeInterval
-    /// Whether a caption with no look yet leaves its native caption showing while one may still arrive, for
-    /// `CaptionLooks.lookWait` of the bars at rest. Otherwise it is drawn as a box until the session ends, so no label
-    /// turns from a box into a look before the eye, and no "Desktop N" shows waiting for a capture.
-    var awaitsLooks: Bool
+    /// How plates cover the host's captions; nil where each label's look is captured from its own caption instead, its
+    /// native caption showing while one may still arrive, for `CaptionLooks.lookWait` of the bars at rest.
+    var plates: PlateTuning?
+
+    /// How plates cover the captions of a bar, by its row, nil for a row whose labels are boxes; and how far below a
+    /// label's middle the host's geometry puts the captions' baseline.
+    struct PlateTuning {
+        var shape: (BarLayout) -> PlateShape?
+        var baselineBelowCentre: CGFloat
+    }
 
     /// The Dock's on macOS 26: each caption found and matched in the pixels once the bars have rested 0.3s, as the
     /// Dock reports where its timed animations end as they start, and they run up to about 0.27s (opening, thumbnails
     /// growing under the pointer), so a bar it reports at rest can still be moving.
-    static let dock = NativeLookTuning(
-        capture: MissionControlLabels.captureLooks, settle: 0.3, awaitsLooks: true)
-    /// WindowManager's on macOS 27: a plate for each caption on the names row, once the row has rested 0.35s. Its
-    /// Accessibility reports only where each motion ends, as it starts, and 0.35s is past the 298-329ms the keyboard's
-    /// open takes to rest after Accessibility reports it (`macos27-bar.md`). Each name sits on the baseline its
-    /// geometry places the caption by.
+    static let dock = NativeLookTuning(settle: 0.3, plates: nil)
+    /// WindowManager's on macOS 27: plates on the names row and under thumbnails at their full size, each row captured
+    /// once it has rested 0.35s. Its Accessibility reports only where each motion ends, as it starts, and 0.35s is past
+    /// the 298-329ms the keyboard's open takes to rest after Accessibility reports it (`macos27-bar.md`).
     static let windowManager = NativeLookTuning(
-        capture: MissionControlLabels.capturePlates(baselineBelowCentre: WindowManagerGeometry.labelAboveBaseline),
-        settle: 0.35, awaitsLooks: false)
+        settle: 0.35,
+        plates: PlateTuning(shape: WindowManagerRow.plateShape, baselineBelowCentre:
+                                WindowManagerGeometry.labelAboveBaseline))
 }
 
 extension SpacesBarHost {

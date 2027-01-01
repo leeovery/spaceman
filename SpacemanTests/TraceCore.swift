@@ -441,10 +441,17 @@ extension TrackerEnvironment {
     /// asks for, the debug recorder it starts and stops, the backgrounds it reads and the caption watchers it makes.
     func tracing(to log: TraceLog, format: TraceFormat) -> TrackerEnvironment {
         var traced = self
-        traced.captureLooks = { [captureLooks] jobs, backgrounds, held, done in
+        traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
             log.call("capture looks of " + jobs.flatMap(\.captions).map(\.name).joined(separator: ", "))
             log.block("asked:", format.lookJobs(jobs) + [TraceLog.backgrounds(backgrounds)])
-            captureLooks(jobs, backgrounds, held, done)
+            captureLooks(jobs, backgrounds, done)
+        }
+        traced.captureBands = { [captureBands] jobs, done in
+            for job in jobs {
+                log.call("capture band of the row \(job.row.height) tall on display \(job.displayID) over "
+                         + job.background)
+            }
+            captureBands(jobs, done)
         }
         traced.captureStrip = { [captureStrip] displayID, screen, hovered, background, done in
             log.call("capture strip under \(hovered.covers) over \(background)")
@@ -465,6 +472,11 @@ extension TrackerEnvironment {
             log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
             log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
             saveLooks(looks, file)
+        }
+        traced.kept.saveBands = { [saveBands = kept.saveBands] bands, file in
+            log.call("keep bands in \(file): " + bands.sorted { $0.key < $1.key }
+                .map { "\($0) tall over " + $1.map(\.background).joined(separator: ", ") }.joined(separator: "; "))
+            saveBands(bands, file)
         }
         traced.spacesReordered = { [spacesReordered] in
             log.call("names keep the spaces' new places")

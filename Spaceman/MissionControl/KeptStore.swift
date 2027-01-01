@@ -12,7 +12,7 @@ import Foundation
 struct KeptFolders: Equatable {
     /// Magnifying bars' caption strips, a file a strip.
     var strips: String
-    /// The captions' looks, a file a screen.
+    /// The captions' looks, or the bands their plates are cut from, a file a screen.
     var looks: String
     /// Which bars magnify, in one file.
     var magnification: String
@@ -26,8 +26,8 @@ struct KeptFolders: Equatable {
 }
 
 /// What earlier runs kept: magnifying bars' caption strips, by `BarKey.strip`; which bars magnify, by
-/// `BarKey.magnification`; and each screen's looks, by `BarKey.looks`. Each load hands what it read to the main
-/// thread. `live` keeps them on disk; a test hands in its own.
+/// `BarKey.magnification`; and each screen's looks or bands, by `BarKey.looks`. Each load hands what it read to the
+/// main thread. `live` keeps them on disk; a test hands in its own.
 struct KeptStore {
     /// Reads every caption strip kept, by key.
     var loadStrips: (@escaping ([String: CaptionStrip]) -> Void) -> Void
@@ -41,6 +41,10 @@ struct KeptStore {
     var loadLooks: (@escaping ([String: CaptionLooks.ScreenLooks]) -> Void) -> Void
     /// Keeps a screen's looks, in the file named.
     var saveLooks: (CaptionLooks.ScreenLooks, String) -> Void
+    /// Reads every screen's bands kept, by file.
+    var loadBands: (@escaping ([String: PlateLooks.ScreenBands]) -> Void) -> Void
+    /// Keeps a screen's bands, in the file named.
+    var saveBands: (PlateLooks.ScreenBands, String) -> Void
 
     /// Spaceman's caches folder's, filed in `folders`.
     static func live(in folders: KeptFolders) -> KeptStore {
@@ -50,6 +54,8 @@ struct KeptStore {
             loadMagnification: { BarMagnificationStore.load(in: folders.magnification, $0) },
             saveMagnification: { BarMagnificationStore.save($0, in: folders.magnification) },
             loadLooks: { CaptionLookStore.load(in: folders.looks, $0) },
-            saveLooks: { CaptionLookStore.save($0, file: $1, in: folders.looks) })
+            saveLooks: { CaptionLookStore.save($0, file: $1, in: folders.looks) },
+            loadBands: { CaptionBandStore.load(in: folders.looks, $0) },
+            saveBands: { CaptionBandStore.save($0, file: $1, in: folders.looks) })
     }
 }

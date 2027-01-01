@@ -459,9 +459,6 @@
         }
       }
     },
-    "The native look covers the row of names. Thumbnails, and the first opening after a change of wallpaper, use space colors." : {
-
-    },
     "The native look needs Screen Recording permission. Restart Spaceman after allowing it." : {
 
     },
@@ -508,6 +505,9 @@
 
     },
     "When switching spaces, the icon may blink briefly." : {
+
+    },
+    "With too many desktops to show every thumbnail at full size, the labels under them use space colors." : {
 
     },
     "You are free to choose any shortcut key you like." : {

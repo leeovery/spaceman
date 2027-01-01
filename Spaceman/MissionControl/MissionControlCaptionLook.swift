@@ -44,65 +44,30 @@ struct NativeCaptionLook {
     /// The caption's text colour and the bar's colour beside the caption, as measured.
     var textColor: CGColor?
     var barColor: CGColor?
-    /// For a look made of the bar behind it, as a plate is: where across its caption was captured, for it to cover no
-    /// caption elsewhere, over another stretch of the bar; and how far, in levels, a fresh capture's pixels must part
-    /// from it to replace it. Nil for a look that goes wherever its caption does, and gives way to each capture.
-    var capturedX: CGFloat?
-    var refreshLevels: Double?
-
-    /// How far, in points, a caption may sit from where its look was captured and still wear it.
-    static let placeSlack: CGFloat = 1
-
     func variant(current isCurrent: Bool) -> Variant? {
         isCurrent ? (current ?? plain) : (plain ?? current)
-    }
-
-    /// Whether `caption` may wear this look where it is now.
-    func fits(_ caption: Caption) -> Bool {
-        capturedX.map { abs($0 - caption.centre.x) <= Self.placeSlack } ?? true
     }
 
     /// How far apart, in points, two captures may place a caption and still agree.
     static let agreement: CGFloat = 1
 
     /// Whether `other` places the caption where this does. Two captures of a bar at rest do; one
-    /// taken as the bar moved puts it points away. Only variants both have are compared, and where both were captured
-    /// across their caption, as plates are, where: a plate captured where the row has since moved it, as after a
-    /// desktop is added, never agrees with one captured there now.
+    /// taken as the bar moved puts it points away. Only variants both have are compared.
     func agrees(with other: NativeCaptionLook) -> Bool {
-        if let mine = capturedX, let theirs = other.capturedX, abs(mine - theirs) > Self.agreement { return false }
-        return [(plain, other.plain), (current, other.current)].allSatisfy { mine, theirs in
+        [(plain, other.plain), (current, other.current)].allSatisfy { mine, theirs in
             guard let mine, let theirs else { return true }
             return mine.agrees(with: theirs)
         }
     }
 
-    /// Which look to use for a caption after a capture, given the look in use, whether it `outlasts` the capture, and
-    /// an earlier capture waiting for a second to agree with it. A capture that moves a caption is used only once
-    /// another agrees, so one caught as the bar moved never moves the labels; one that agrees replaces the look in use
-    /// unless that outlasts it. `use` is nil to keep the look in use and capture again.
-    static func settle(
-        captured: NativeCaptionLook, held: NativeCaptionLook?, outlasting: Bool = false, waiting: NativeCaptionLook?
-    ) -> (use: NativeCaptionLook?, waiting: NativeCaptionLook?) {
-        guard let held else { return (captured, nil) }
-        if held.agrees(with: captured) { return (outlasting ? held : captured, nil) }
+    /// Which look to use for a caption after a capture, given the look in use and an earlier capture waiting for a
+    /// second to agree with it. A capture that moves a caption is used only once another agrees, so one caught as the
+    /// bar moved never moves the labels. `use` is nil to keep the look in use and capture again.
+    static func settle(captured: NativeCaptionLook, held: NativeCaptionLook?, waiting: NativeCaptionLook?)
+        -> (use: NativeCaptionLook?, waiting: NativeCaptionLook?) {
+        guard let held, !held.agrees(with: captured) else { return (captured, nil) }
         if let waiting, waiting.agrees(with: captured) { return (captured, nil) }
         return (nil, captured)
-    }
-
-    /// How many times `refreshLevels` the plates' 99th percentile may part by: a fault over a sliver of the plate, as a
-    /// pill's edge or a menu bar icon caught mid-fade, too small for the 95th to see.
-    static let faultLevels: Double = 3
-
-    /// Whether this look stays in use over `captured`, should it agree with it: only one with `refreshLevels`, whose
-    /// plain pixels `captured`'s part from by no more, across most of them, nor by `faultLevels` times as much across
-    /// all but a few. Decodes and compares both plates: off the main thread.
-    func outlasts(_ captured: NativeCaptionLook) -> Bool {
-        guard let refreshLevels, let mine = plain?.image, let theirs = captured.plain?.image,
-              let apart = PlatePixels.Differences(mine, theirs)
-        else { return false }
-        return Double(apart.percentile(0.95)) <= refreshLevels
-            && Double(apart.percentile(0.99)) <= Self.faultLevels * refreshLevels
     }
 }
 
@@ -999,6 +964,23 @@ struct Pixels {
         return nil
     }
 
+    /// `bytes` as they are: premultiplied RGBA, row by row from the top-left.
+    init(width: Int, height: Int, colorSpace: CGColorSpace, bytes: [UInt8]) {
+        self.width = width
+        self.height = height
+        self.colorSpace = colorSpace
+        self.bytes = bytes
+    }
+
+    /// These pixels as an image, in their colour space.
+    var image: CGImage? {
+        CGDataProvider(data: Data(bytes) as CFData).flatMap {
+            CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                    space: colorSpace, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                    provider: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        }
+    }
+
     /// The pixel `x` across and `y` down from the top-left, as 0–255 RGB.
     func color(_ x: Int, _ y: Int) -> SIMD3<Double> {
         let index = (y * width + x) * 4
@@ -1006,7 +988,10 @@ struct Pixels {
     }
 
     func luminance(_ x: Int, _ y: Int) -> Double {
-        let color = color(x, y)
-        return 0.299 * color.x + 0.587 * color.y + 0.114 * color.z
+        Self.luminance(color(x, y))
+    }
+
+    static func luminance(_ color: SIMD3<Double>) -> Double {
+        0.299 * color.x + 0.587 * color.y + 0.114 * color.z
     }
 }
