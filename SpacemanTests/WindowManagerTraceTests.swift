@@ -50,7 +50,19 @@ final class WindowManagerTraceTests: XCTestCase {
         GoldenTraces.windowManager.check(harness.log, test: test, file: file, line: line)
     }
 
-    func testAGoldenTraceIsKeptInWindowManagersOwnFolder() {
+    func testAnExcerptShowsWhereATraceFirstPartsAndInTheMomentAtWhatTime() {
+        let expected = ["0.0000 labels on", "0.0167 frame: request", "  render r0.0000:", "    101 at 1,2"]
+        XCTAssertNil(GoldenTraces.firstDifference(expected: expected, actual: expected))
+        XCTAssertEqual(
+            GoldenTraces.firstDifference(expected: expected, actual: ["0.0000 labels on", "0.0167 frame: request"]),
+            "Trace differs from line 3, at 0.0167s (4 lines expected, 2 traced)\n"
+                + "expected:\n  1: 0.0000 labels on\n  2: 0.0167 frame: request\n> 3:   render r0.0000:\n"
+                + "  4:     101 at 1,2\n"
+                + "traced:\n  1: 0.0000 labels on\n  2: 0.0167 frame: request\n> 3: (none)\n  4: (none)")
+    }
+
+    func testAGoldenTraceIsKeptInAFileNamedForItsTestInWindowManagersFolder() {
+        XCTAssertEqual(GoldenTraces.windowManager.url(of: "testAnOpen()").lastPathComponent, "testAnOpen.trace")
         XCTAssertEqual(GoldenTraces.windowManager.folder.lastPathComponent, "WindowManager")
         XCTAssertEqual(GoldenTraces.windowManager.folder.deletingLastPathComponent(), GoldenTraces.root)
     }
