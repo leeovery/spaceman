@@ -510,8 +510,30 @@ final class MissionControlTrackerTests: XCTestCase {
         system.backgrounds = [screenKey: "dunes"]
         labels.activeSpaceChanged()
         system.main.drain()
-        frames(for: 1, showing: names)
+        frames(for: 0.9, showing: names)
+        XCTAssertEqual(system.bandCaptures.map { $0.jobs.first?.background }, ["hills"], "not while one gives way")
+        frames(for: 0.5, showing: names)
         XCTAssertEqual(system.bandCaptures.map { $0.jobs.first?.background }, ["hills", "dunes"])
+    }
+
+    /// A capture under way as the space changes to one with another wallpaper is of the last space's, or of the two
+    /// mid-change: it is dropped, and the new space's row captured.
+    func testACaptureUnderWayAcrossASwitchToAnotherWallpaperIsDropped() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        let underWay = try XCTUnwrap(system.bandCaptures.first), shot = system.now
+        system.backgrounds = [screenKey: "dunes"]
+        labels.activeSpaceChanged()
+        system.main.drain()
+        underWay.finish(level: 80, taken: shot)
+        XCTAssertTrue(system.savedBands.isEmpty)
+
+        frames(for: 2, showing: names)
+        XCTAssertEqual(system.bandCaptures.map { $0.jobs.first?.background }, ["hills", "dunes"])
+        try XCTUnwrap(system.bandCaptures.last).finish(level: 160, taken: system.now)
+        frames(for: clock.frameDuration, showing: names)
+        XCTAssertEqual(try levelWorn(), 160)
     }
 
     /// Bands belong to their display, wherever it is: one that takes another's place as the main screen wears its own,

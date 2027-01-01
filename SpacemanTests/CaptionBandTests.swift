@@ -250,6 +250,29 @@ final class CaptionBandTests: XCTestCase {
         XCTAssertEqual(try why(bare, in: "band", top: 0), "0 of 1 captions seen")
     }
 
+    /// A full-screen space's title that stands taller than "Desktop N", as an emoji or an accented capital does,
+    /// doesn't keep its row from a band, however many there are.
+    func testTallTitlesDontKeepTheirRowFromABand() throws {
+        func titled(_ row: CaptionRow, _ title: String, but plain: Set<String>) -> CaptionRow {
+            CaptionRow(
+                shape: row.shape, screen: row.screen, centre: row.centre, baseline: row.baseline,
+                places: row.places.map { place in
+                    CaptionRow.Place(key: place.key, middle: place.middle,
+                                     covers: plain.contains(place.key) ? place.covers : title, name: place.name)
+                })
+        }
+        for (name, usual, top, title) in [("captions", namesRow([:]), 0, "😀 Music"),
+                                          ("thumbnails", thumbnailsRow([:]), 112, "Écran")]
+            as [(String, CaptionRow, CGFloat, String)] {
+            let keys = usual.places.map(\.key)
+            for plain in [Set(keys.dropFirst()), Set(keys.prefix(1))] {
+                let row = titled(usual, title, but: plain)
+                XCTAssertNoThrow(try CaptionBand(of: row, in: image(name), top: top, scale: scale),
+                                 "\(title) on \(name), \(plain.count) plain")
+            }
+        }
+    }
+
     // MARK: - Plates on the names row
 
     /// A plate runs from 4 to 36 below the bar's top, 6 to 36 before its top fades, and 14 past the wider of the native
@@ -466,8 +489,9 @@ final class CaptionBandTests: XCTestCase {
 
     // MARK: - Comparing bands
 
-    /// A band looks like another within 3 levels across most of it and 9 across all but a hundredth: as bands of one
-    /// wallpaper do, a menu bar icon or two apart, and bands of two don't.
+    /// A band looks like another within 3 levels across most of it, 9 across all but a hundredth and 15 across all but
+    /// a thousandth: as bands of one wallpaper do, a menu bar icon or two apart, and bands of two don't, nor one with a
+    /// fault however narrow.
     func testABandLooksLikeAnotherWithinThreeLevels() throws {
         let band = try namesBand()
         func changed(_ by: Int, where changes: (Int) -> Bool = { _ in true }) -> CaptionBand {
@@ -485,7 +509,8 @@ final class CaptionBandTests: XCTestCase {
         XCTAssertTrue(band.looksLike(band))
         XCTAssertTrue(band.looksLike(changed(3)))
         XCTAssertFalse(band.looksLike(changed(4)))
-        XCTAssertTrue(band.looksLike(changed(40) { $0 < 8 }), "a fault over a hundredth")
+        XCTAssertTrue(band.looksLike(changed(12) { $0 < 8 }), "an icon's ghost over a hundredth")
+        XCTAssertFalse(band.looksLike(changed(40) { $0 < 8 }), "a fault over a hundredth")
         XCTAssertFalse(band.looksLike(changed(40) { $0 < 30 }), "over a thirtieth")
         XCTAssertFalse(band.looksLike(try thumbnailsBand()))
     }
