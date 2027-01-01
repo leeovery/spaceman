@@ -28,11 +28,6 @@ enum DockMotion {
     /// close's correction to the delay.
     static let closeExpanded = MotionTiming(
         delay: 0.060, duration: 0.236, curve: CubicBezier(0.436, 0.241, 0.514, 1.046))
-    /// Closing the bar of thumbnails by a click off the bars, on a window or the desktop, timed from the click (its
-    /// release, as Spaceman sees it). The Dock answers nothing for 100ms or so after such a click, so the close can't
-    /// wait for its report, as the keyboard's does. Fitted on macOS 26.7 to two such closes with 15 desktops, filmed:
-    /// to within 5pt of the captions' rise, 3pt on average; macOS's captions stay opaque as they go.
-    static let clickClose = MotionTiming(delay: 0.064, duration: 0.236, curve: CubicBezier(0.814, 0.835, 0.185, 0.884))
     /// Mission Control asked back while closing: the Dock turns the bar around from where it is.
     static let reverse = MotionTiming(delay: 0.010, duration: 0.245, curve: CubicBezier(0.42, 0, 0.58, 1))
     /// The thumbnails of a hover-expanded bar sliding back to the middle once the pointer leaves them,
@@ -47,30 +42,6 @@ enum DockMotion {
     /// same way: they start sooner and land sooner than the thumbnails finish, along and down alike. Fitted on macOS
     /// 26.7 to three expansions with 16 desktops, filmed: to within 4.5pt of the 112pt ride down, 2pt on average.
     static let growCaptions = MotionTiming(delay: 0.044, duration: 0.197, curve: CubicBezier(0.778, 0.857, 0.59, 0.898))
-    /// A desktop added in Mission Control: the thumbnails narrow and glide to make room, timed from the
-    /// window server's "Mission Control began", which it sends for this too. Fitted on macOS 26.7 to
-    /// two additions, filmed: to within 1% of the travel, both starting 23ms after the event.
-    static let add = MotionTiming(delay: 0.023, duration: 1.0, curve: CubicBezier(0.4, 0.0, 0.6, 1.05))
-    /// A desktop removed in Mission Control: the others close the gap, timed the same way. Fitted to two
-    /// removals, starting 89-98ms after the event.
-    static let remove = MotionTiming(delay: 0.093, duration: 0.200, curve: CubicBezier(0.1, 0.5, 0.3, 0.9))
-    /// A desktop chosen by clicking its thumbnail: Mission Control closes into it, the bar sliding up,
-    /// timed from the click. Fitted on macOS 26.7 to one click, filmed: to within 3% of the travel.
-    static let choose = MotionTiming(delay: 0.014, duration: 0.305, curve: CubicBezier(0.436, 0.241, 0.514, 1.046))
-    /// A thumbnail moving aside, one place along, to make room for one dragged over its place. Fitted on
-    /// macOS 26.7 to ten such moves, filmed at 60 frames a second, each from its own start: to within 2%
-    /// of the travel.
-    static let makeRoom = MotionTiming(delay: 0, duration: 0.215, curve: CubicBezier(0.244, 0.674, 0.621, 1.0))
-    /// Another desktop chosen by clicking its thumbnail: it zooms out of the thumbnail to fill the
-    /// screen, over the bar, timed from the click. Fitted on macOS 26.7 to five zooms, filmed, from
-    /// when each caption went under it: evenly over 0.2s, three starting 42-54ms after the click and
-    /// two later, at 94 and 134ms, so this starts with the earlier ones.
-    static let zoom = MotionTiming(delay: 0.048, duration: 0.196, curve: CubicBezier(0, 0, 1, 1))
-    /// How long after a dragged thumbnail is let go its caption shows: when it has settled in its place.
-    /// Filmed on macOS 26.7 at 0.24-0.27s after two drops, before the window server says so. Its label shows
-    /// then, just before the caption comes back, which an earlier film put 0.26-0.29s after the drop: watching
-    /// for the caption would show the label a frame or two after it.
-    static let dropSettle: TimeInterval = 0.25
 
     /// How long after the pointer enters the bar of names macOS's captions under a magnifying bar's thumbnails
     /// not hovered are gone. They ride the grow down with the hovered one's, fading, and vanish once landed: filmed
@@ -96,10 +67,9 @@ enum DockMotion {
     /// The Dock's motion, every one replayed.
     static let motion = BarMotion(
         open: .replay(open), close: .replay(close), closeExpanded: .replay(closeExpanded),
-        clickClose: .replay(clickClose), choose: .replay(choose), reverse: .replay(reverse), shift: .replay(shift),
+        reverse: .replay(reverse), shift: .replay(shift),
         grow: .replay(GrowMotion(
             thumbnails: .both(expand), captions: .both(growCaptions), captionsGone: growCaptionsGone,
             pillGone: ridePillGone, rideSpread: rideSpread)),
-        add: .replay(add), remove: .replay(remove), makeRoom: .replay(makeRoom), zoom: .replay(zoom),
-        dropSettle: .replay(dropSettle))
+        add: .follow("its glide is not replayed"), remove: .follow("its glide is not replayed"))
 }

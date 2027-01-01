@@ -42,7 +42,7 @@ extension MissionControlLabels {
         stopPolling = environment.schedulePoll(interval) { [weak self] in self?.poll() }
         readyWindows()
         readBackgroundsIfDue()
-        if environment.source.features.listensToTheTrackpad { swipe.start() }
+        if environment.source.features.contains(.swipes) { swipe.start() }
         requestCaptureAccessIfNeeded()
         environment.startRecorder()
     }
@@ -93,7 +93,7 @@ extension MissionControlLabels {
         lastMismatch = nil
         lastOutcome = nil
         // An event tap can stop delivering after sleep; listen afresh.
-        if isRunning, environment.source.features.listensToTheTrackpad {
+        if isRunning, environment.source.features.contains(.swipes) {
             swipe.stop()
             swipe.start()
         }
@@ -114,7 +114,7 @@ extension MissionControlLabels {
         }
         guard !isTracking else { return }
         // Listening for swipes needs Accessibility, which may have been granted since launch.
-        if environment.source.features.listensToTheTrackpad { swipe.start() }
+        if environment.source.features.contains(.swipes) { swipe.start() }
 
         if environment.source.features.contains(.perFrameTracking),
            let app = apps.appElement(environment.source.bundleID), environment.source.showsMissionControl(in: app) {
@@ -203,14 +203,6 @@ extension MissionControlLabels {
         shift = nil
         grow = nil
         pendingGrow = nil
-        reflow = nil
-        spaceChangeBeganAt = nil
-        pendingChange = nil
-        drag = nil
-        stopWatching()
-        zoom = nil
-        zoomCover = nil
-        droppedSpace = nil
         pointer = nil
         shownLayouts = []
         sawBar = false
@@ -266,29 +258,12 @@ extension MissionControlLabels {
         hides.prune(at: frameTime, read: latestReadingTaken)
         if let shot = shotStrip { finishStripCapture(shot, reading: reading) }
         learnMagnification(from: reading, at: now)
-        watchCaptions(frameTime: frameTime)
         if let pending = pendingGrow { startGrowIfDue(pending, reading: reading, frameTime: frameTime) }
         if let running = grow, growIsOver(running, reading: reading, frameTime: frameTime) { grow = nil }
-        // A predicted move waits a little for the host to report where the thumbnails went.
-        if let running = reflow, frameTime >= running.timing.end(from: running.reference)
-            + (running.predicted == nil ? 0 : Self.growAnswerLimit) {
-            reflow = nil
-        }
         if let running = grow, !restsForGrow(running.from) { grow = nil }
         if let pending = pendingGrow, !restsForGrow(pending.bar) { pendingGrow = nil }
 
         let layouts = reading.layouts
-        if let running = zoom {
-            // Gone once the chosen desktop fills the screen; until then the bar stays where it is.
-            guard frameTime < running.timing.end(from: running.reference) else {
-                endTracking()
-                return
-            }
-            let progress = running.timing.progress(at: frameTime, from: running.reference)
-            zoomCover = Self.interpolate(running.from, running.screen, progress)
-            place(at: 0, slide: nil, reading: reading, frameTime: frameTime)
-            return
-        }
         let reported: CGFloat? = reading.barFrame.flatMap { barFrame in
             layouts.first.map { environment.source.geometry.retraction(bar: barFrame, screen: $0.screen) }
         }
@@ -312,7 +287,7 @@ extension MissionControlLabels {
                 hideLabels()
             } else {
                 let bars = layouts.isEmpty ? restingLayouts : layouts
-                overlay.render([], retraction: retraction, slide: nil, redrawing: false,
+                overlay.render([], retraction: retraction, slide: nil,
                                held: hides.held(among: bars.map(\.screen)))
             }
             recordDrawn(at: frameTime)
@@ -330,7 +305,7 @@ extension MissionControlLabels {
                 overlay.showOnEveryDesktop(false)
             }
             if current <= Self.restSlack, swipe.state == .idle, slide == nil, shift == nil, grow == nil,
-               pendingGrow == nil, reflow == nil, drag == nil, swipe.pressedAt == nil, hides.isEmpty,
+               pendingGrow == nil, swipe.pressedAt == nil, hides.isEmpty,
                !layouts.isEmpty {
                 still = true
                 if stillSince == nil { stillSince = now }
@@ -354,13 +329,5 @@ extension MissionControlLabels {
             draw(reading.layouts, retraction: current, selected: reading.selected, slide: slide, at: frameTime)
         }
         record(String(format: "drawn %.4f", current), at: frameTime)
-    }
-
-    private static func interpolate(_ from: CGRect, _ to: CGRect, _ progress: CGFloat) -> CGRect {
-        let minX = from.minX + (to.minX - from.minX) * progress
-        let minY = from.minY + (to.minY - from.minY) * progress
-        let maxX = from.maxX + (to.maxX - from.maxX) * progress
-        let maxY = from.maxY + (to.maxY - from.maxY) * progress
-        return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 }

@@ -51,11 +51,11 @@ struct Hides {
         all[index].until = max(all[index].until, time + span)
     }
 
-    /// Runs each hide of `screen`'s labels, its own and every screen's, or every hide where nil, on to `end`, as a
-    /// replayed motion moving them starts: the labels it blanks were never drawn where that motion would take them
-    /// from. Every hide listed blanked the last frame, the tracker pruning each as it ends.
-    mutating func hold(until end: TimeInterval, on screen: CGRect?) {
-        for index in all.indices where screen.map(all[index].covers) ?? true {
+    /// Runs every hide on to `end`, as a replayed motion moving every bar starts: the labels it blanks were never drawn
+    /// where that motion would take them from. Every hide listed blanked the last frame, the tracker pruning each as it
+    /// ends.
+    mutating func hold(until end: TimeInterval) {
+        for index in all.indices {
             all[index].until = max(all[index].until, end)
         }
     }

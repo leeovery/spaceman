@@ -30,8 +30,6 @@ final class ReadingQueue {
     private var session = 0
     private var inFlight = false
     private var subject = Subject()
-    /// Asked to measure everything at the next reading, whether due or not.
-    private var measureRequested = false
 
     /// Readings on a queue labelled `label`, stamped by `now`.
     init(label: String, now: @escaping () -> TimeInterval) {
@@ -66,25 +64,16 @@ final class ReadingQueue {
         return reading
     }
 
-    /// Measures everything at the next reading, as after desktops are reordered.
-    func remeasureSoon() {
-        condition.lock()
-        measureRequested = true
-        condition.unlock()
-    }
-
-    /// Starts `read` on the queue unless a reading is already under way; never waits. It is handed the session, what
-    /// the session reads and whether to measure everything, and answers nil to drop the reading, as when its reader
-    /// has gone: the latest is kept, and the next request reads again.
-    func request(_ read: @escaping (_ session: Int, _ subject: Subject, _ force: Bool) -> BarReading?) {
+    /// Starts `read` on the queue unless a reading is already under way; never waits. It is handed the session and what
+    /// the session reads, and answers nil to drop the reading, as when its reader has gone: the latest is kept, and the
+    /// next request reads again.
+    func request(_ read: @escaping (_ session: Int, _ subject: Subject) -> BarReading?) {
         condition.lock()
         guard !inFlight else {
             condition.unlock()
             return
         }
         inFlight = true
-        let force = measureRequested
-        measureRequested = false
         let session = self.session
         let subject = self.subject
         condition.unlock()
@@ -92,7 +81,7 @@ final class ReadingQueue {
 
         queue.async { [weak self] in
             guard let self else { return }
-            var fresh = read(session, subject, force)
+            var fresh = read(session, subject)
             fresh?.answered = self.now()
             fresh?.requested = requested
             self.condition.lock()

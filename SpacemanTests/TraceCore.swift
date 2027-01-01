@@ -261,12 +261,11 @@ final class TracingOverlay: LabelDrawing {
     var windowIDs: [CGWindowID] { fake.windowIDs }
 
     func render(
-        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, held: [CGRect]
     ) {
-        fake.render(labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held)
+        fake.render(labels, retraction: retraction, slide: slide, held: held)
         var header = "render r" + TraceLog.number(retraction, 4)
         if let slide { header += slide == lastSlide ? ", same slide" : ", slide " + format.slide(slide) }
-        if redrawing { header += ", redrawing" }
         if !held.isEmpty { header += ", held " + held.map(TraceLog.rect).joined(separator: " ") }
         let lines = labels.flatMap(format.label)
         let drawn = labels.isEmpty ? [] : format.drawn(labels, retraction: retraction, slide: slide, at: frameTime())
@@ -320,8 +319,6 @@ final class TracingOverlay: LabelDrawing {
         format.log.call(every ? "on every desktop" : "on this desktop only")
     }
 
-    func layerState(for screen: CGRect) -> String { fake.layerState(for: screen) }
-
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel] { fake.drawnLabels(at: time) }
 }
 
@@ -374,11 +371,6 @@ final class TracingReader: BarReader {
             log.call("following " + (followed.isEmpty ? "no thumbnails" : "the thumbnails of " + followed))
         }
     }
-
-    func remeasureSoon() {
-        inner.remeasureSoon()
-        log.call("remeasure soon")
-    }
 }
 
 /// The fake trackpad, the tracker's calls to start, stop and settle it written to the trace.
@@ -408,11 +400,6 @@ final class TracingSwipe: SwipeSource {
         set { fake.onClick = newValue }
     }
 
-    var onDrop: ((CGPoint) -> Void)? {
-        get { fake.onDrop }
-        set { fake.onDrop = newValue }
-    }
-
     var currentRetraction: () -> CGFloat {
         get { fake.currentRetraction }
         set { fake.currentRetraction = newValue }
@@ -437,8 +424,8 @@ final class TracingSwipe: SwipeSource {
 extension TrackerEnvironment {
 
     /// This world with what the tracker asks of it written to `log` as `format` writes it: its captures, what it
-    /// keeps, the poll it schedules and stops, the window server's events it listens for, the Screen Recording it
-    /// asks for, the debug recorder it starts and stops, the backgrounds it reads and the caption watchers it makes.
+    /// keeps, the poll it schedules and stops, the window server's events it listens for, the Screen Recording it asks
+    /// for, the debug recorder it starts and stops and the backgrounds it reads.
     func tracing(to log: TraceLog, format: TraceFormat) -> TrackerEnvironment {
         var traced = self
         traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
@@ -478,10 +465,6 @@ extension TrackerEnvironment {
                 .map { "\($0) tall over " + $1.map(\.background).joined(separator: ", ") }.joined(separator: "; "))
             saveBands(bands, file)
         }
-        traced.spacesReordered = { [spacesReordered] in
-            log.call("names keep the spaces' new places")
-            spacesReordered()
-        }
         traced.schedulePoll = { [schedulePoll] interval, poll in
             log.call("polls every \(TraceLog.number(interval, 3))s")
             let stop = schedulePoll(interval, poll)
@@ -510,10 +493,6 @@ extension TrackerEnvironment {
         traced.backgrounds = { [backgrounds] in
             log.call("reads backgrounds")
             return backgrounds()
-        }
-        traced.makeCaptionWatcher = { [makeCaptionWatcher] in
-            log.call("makes a caption watcher")
-            return makeCaptionWatcher()
         }
         return traced
     }

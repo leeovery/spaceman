@@ -21,15 +21,11 @@ extension MissionControlLabels {
         record(text(), at: environment.now())
     }
 
-    /// `text`, a motion of the host's noted, marked unless it is `replayed`: the fits of a host's motions are read from
-    /// these recordings, and one with no timing to replay it on leaves the labels with the reader.
-    static func noted(_ text: String, replayed: Bool) -> String {
-        replayed ? text : text + " (not replayed)"
-    }
-
-    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it.
+    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it: the fits of
+    /// the host's motions are read from these recordings.
     static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>?) -> String {
-        answer?.span == nil ? noted(text, replayed: answer?.timing != nil) : text + " (hidden)"
+        if answer?.span != nil { return text + " (hidden)" }
+        return answer?.timing == nil ? text + " (not replayed)" : text
     }
 
     /// The display frames after a hide that took labels off at which the label windows are read from the window
@@ -147,38 +143,6 @@ extension MissionControlLabels {
         guard line != lastSwipeRecord else { return }
         lastSwipeRecord = line
         record(line)
-    }
-
-    /// Notes, for the debug recording, whether a dragged thumbnail's label is drawn, when that changes.
-    func traceDrag(_ bars: [BarLayout], labels: [MissionControlLabel], at time: TimeInterval) {
-        guard let drag else {
-            lastDragTrace = nil
-            return
-        }
-        let bar = bars.first { $0.screen == drag.screen }
-        let caption = bar?.captions.first { $0.spaceID == drag.spaceID }
-        let drawn = caption.map { caption in labels.contains { $0.key == caption.spaceID && $0.screen == drag.screen } }
-        let line = "drag of space \(drag.spaceID ?? "none"): bar \(bar == nil ? "missing" : "found"), caption "
-            + "\(caption.map { "\($0.covers) at \(Int($0.centre.x.rounded()))" } ?? "missing"), label "
-            + "\(drawn.map { $0 ? "drawn" : "hidden" } ?? "-"), gap \(drag.gap), dropped \(drag.dropped)"
-        guard line != lastDragTrace else { return }
-        lastDragTrace = line
-        record(line + "; " + overlay.layerState(for: drag.screen), at: time)
-    }
-
-    /// Notes, for the debug recording, how the dropped thumbnail's label is drawn for a second after.
-    func traceDropped(
-        _ caption: Caption, label: MissionControlLabel, look found: FoundLook?, at time: TimeInterval,
-        since: TimeInterval
-    ) {
-        guard time - since < 1.2 else {
-            droppedSpace = nil
-            return
-        }
-        let kind = found.map { $0.exact ? "exact" : "by name" } ?? "none"
-        let origin = label.lookOrigin.map { String(format: "%.0f,%.0f", $0.x, $0.y) } ?? "centred"
-        record(String(format: "dropped %@ %@, caption %.0f,%.0f, look %@ at %@", caption.name, caption.covers,
-                      caption.centre.x, caption.centre.y, kind, origin), at: time)
     }
 
     /// Logs where the labels over the first bar's first two captions go, when it changes.

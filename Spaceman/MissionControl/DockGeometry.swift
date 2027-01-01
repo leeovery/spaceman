@@ -111,19 +111,6 @@ struct DockGeometry: BarGeometry {
         return max(0, right.minX - left.maxX)
     }
 
-    // MARK: Buttons on the thumbnails
-
-    /// How far from a thumbnail's top-left corner a click counts as on its close button.
-    static let closeCornerReach: CGFloat = 14
-
-    /// The close button the Dock shows at a hovered thumbnail's top-left corner, the first thumbnail's whose corner
-    /// is within `closeCornerReach`; none on a bar of names.
-    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
-        guard showsThumbnails(bar) else { return nil }
-        let reach = Self.closeCornerReach
-        return bar.buttons.firstIndex { abs(point.x - $0.frame.minX) <= reach && abs(point.y - $0.frame.minY) <= reach }
-    }
-
     // MARK: Where the Dock puts the thumbnails
 
     /// In the middle of the screen, as the Dock settles them.
@@ -132,55 +119,4 @@ struct DockGeometry: BarGeometry {
         return bar.offsetBy(dx: ((bar.screen.maxX - last.maxX) - (first.minX - bar.screen.minX)) / 2)
     }
 
-    /// Filling the screen, they keep the gaps between them in proportion and the same margin at each end, narrowing
-    /// as desktops are added; with room to spare they keep their size. Measured on macOS 26.7 with 14 and 15 desktops
-    /// on a 2560-point screen.
-    func predictedCentres(
-        count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
-    ) -> [CGFloat] {
-        guard count > 0, shown > 0, width > 0 else { return [] }
-        let gapRatio = max(spacing - width, 0) / width
-        // The margin at each end of the strip it came from, if it filled the screen.
-        let margin = (screenWidth - (CGFloat(shown - 1) * spacing + width)) / 2
-        let fills = margin <= Self.fullStripMargin + Self.fullStripSlack
-        let fitted = (screenWidth - 2 * min(margin, Self.fullStripMargin + Self.fullStripSlack))
-            / (CGFloat(count) + CGFloat(count - 1) * gapRatio)
-        let newWidth = fills ? fitted : min(width, fitted)
-        let newSpacing = newWidth * (1 + gapRatio)
-        let first = screenMinX + screenWidth / 2 - CGFloat(count - 1) * newSpacing / 2
-        return (0..<count).map { first + CGFloat($0) * newSpacing }
-    }
-
-    /// The margin at each end of a strip of thumbnails that fills the screen, as measured.
-    private static let fullStripMargin: CGFloat = 77.5
-    private static let fullStripSlack: CGFloat = 8
-
-    // MARK: A thumbnail dragged
-
-    /// The Dock reckons the dragged thumbnail from where the pointer is as the drag starts, a few points on from the
-    /// press, keeping `dragHold` of the pointer's distance from its middle.
-    func grabOffset(pointerX: CGFloat, thumbnailMidX: CGFloat) -> CGFloat {
-        (pointerX - thumbnailMidX) * Self.dragHold
-    }
-
-    /// The Dock moves a thumbnail aside once the dragged one's reckoned middle crosses `makeRoomLead` right of its
-    /// middle, whichever way the drag goes.
-    func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int {
-        guard centres.count > 1 else { return gap }
-        let crossing = middleX - Self.makeRoomLead
-        var gap = min(max(gap, 0), centres.count - 1)
-        while gap + 1 < centres.count, crossing > centres[gap + 1] { gap += 1 }
-        while gap > 0, crossing < centres[gap - 1] { gap -= 1 }
-        return gap
-    }
-
-    /// How far right of a thumbnail's middle, in points, the Dock's reckoning of another dragged over it
-    /// comes for the Dock to move it aside, whichever way the drag goes: 25-28 on macOS 26.7, over nine
-    /// filmed moves with the thumbnails 162 and 174 apart.
-    static let makeRoomLead: CGFloat = 26
-
-    /// How much of the pointer's distance from a picked-up thumbnail's middle, as the drag starts, the
-    /// Dock keeps between the pointer and its reckoning of the thumbnail's middle: fitted on macOS 26.7 to
-    /// drags held 2 to 52 points off the middle, to within about 2 points.
-    static let dragHold: CGFloat = 0.82
 }

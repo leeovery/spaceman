@@ -34,7 +34,7 @@ enum SpacesBarHost {
     /// Where the host keeps its bars in its Accessibility, and how they are read there, as its bar source has it.
     var finding: BarFinding {
         BarFinding(bars: bars(in:through:), showsMissionControl: showsMissionControl(in:through:),
-                   list: list(in:through:), addButton: addButton(on:through:))
+                   list: list(in:through:))
     }
 
     /// The host's Spaces Bars, found from its app's element through `ax`: the Dock's in its Mission Control,
@@ -65,16 +65,6 @@ enum SpacesBarHost {
         ax.list(in: bar)
     }
 
-    /// A bar's button that adds a desktop, read through `ax`: the Dock's is the bar's child identified `mc.spaces.add`.
-    /// WindowManager's Accessibility has none, on the names row or the thumbnails: its bar holds its list alone, and
-    /// the list nothing but desktops.
-    func addButton(on bar: AXUIElement, through ax: AXClient) -> AXUIElement? {
-        switch self {
-        case .dock: return ax.children(of: bar).first { ax.identifier(of: $0) == "mc.spaces.add" }
-        case .windowManager: return nil
-        }
-    }
-
     /// The Dock's Mission Control, by its app's element: the first of the app's children of that title.
     private static func dockMissionControl(in app: AXUIElement, through ax: AXClient) -> AXUIElement? {
         ax.children(of: app).first { ax.title(of: $0) == "Mission Control" }
@@ -92,6 +82,4 @@ struct BarFinding {
     var showsMissionControl: (_ app: AXUIElement, _ ax: AXClient) -> Bool
     /// A bar's list of thumbnails or names, and its buttons as Accessibility gives them.
     var list: (_ bar: AXUIElement, _ ax: AXClient) -> (element: AXUIElement, buttons: [AXButton])?
-    /// A bar's button that adds a desktop, if it has one.
-    var addButton: (_ bar: AXUIElement, _ ax: AXClient) -> AXUIElement?
 }

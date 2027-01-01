@@ -25,15 +25,8 @@ final class BarMotionTests: XCTestCase {
         XCTAssertEqual(motion.open, .replay(timing(0.008, 0.265, 0.488, 0.040, 0.587, 1.003)))
         XCTAssertEqual(motion.close, .replay(timing(0.060, 0.240, 0.411, 0.457, 0.337, 1.132)))
         XCTAssertEqual(motion.closeExpanded, .replay(timing(0.060, 0.236, 0.436, 0.241, 0.514, 1.046)))
-        XCTAssertEqual(motion.clickClose, .replay(timing(0.064, 0.236, 0.814, 0.835, 0.185, 0.884)))
-        XCTAssertEqual(motion.choose, .replay(timing(0.014, 0.305, 0.436, 0.241, 0.514, 1.046)))
         XCTAssertEqual(motion.reverse, .replay(timing(0.010, 0.245, 0.42, 0, 0.58, 1)))
         XCTAssertEqual(motion.shift, .replay(timing(0.040, 0.220, 0.0, 0.6, 0.6, 1.05)))
-        XCTAssertEqual(motion.add, .replay(timing(0.023, 1.0, 0.4, 0.0, 0.6, 1.05)))
-        XCTAssertEqual(motion.remove, .replay(timing(0.093, 0.200, 0.1, 0.5, 0.3, 0.9)))
-        XCTAssertEqual(motion.makeRoom, .replay(timing(0, 0.215, 0.244, 0.674, 0.621, 1.0)))
-        XCTAssertEqual(motion.zoom, .replay(timing(0.048, 0.196, 0, 0, 1, 1)))
-        XCTAssertEqual(motion.dropSettle, .replay(0.25))
     }
 
     /// The Dock grows its bar of names on one timing across and down alike, and its captions ride the grow onto a
@@ -49,8 +42,7 @@ final class BarMotionTests: XCTestCase {
     /// 24/s, released 18ms after 1508, late enough to keep the plates over the row's first frames; the close on the
     /// five closes' pooled curve; a close turned back on the open's spring; the thumbnails' slide back to the middle at
     /// 15 as section 5 has it, 35ms after Accessibility reports them centred, over 631ms. Its desktops added and
-    /// removed are hidden, on a stated guess, and its grow's start; the thumbnails' close and every click and drag are
-    /// followed, with why.
+    /// removed are hidden, on a stated guess, and its grow's start; the thumbnails' close is followed, with why.
     func testWindowManagerReplaysItsOpenNamesCloseReverseAndShiftHidesWhatItsAccessibilityLeadsAndFollowsTheRest() {
         let motion = SpacesBarHost.windowManager.fakeSource().motion
         XCTAssertEqual(motion.open, .replay(.spring(omega: 24, delay: 0.018)))
@@ -62,13 +54,8 @@ final class BarMotionTests: XCTestCase {
             if case .hide(let span, _)? = answer(kind, in: motion) { spans[kind] = span }
         }
         XCTAssertEqual(spans, [.add: 1, .remove: 1])
-        let followed: [BarMotion.Kind] = [
-            .closeExpanded, .clickClose, .choose, .makeRoom, .zoom, .dropSettle,
-        ]
-        for kind in followed {
-            guard case .follow(let why)? = answer(kind, in: motion) else { return XCTFail("\(kind) isn't followed") }
-            XCTAssertFalse(why.isEmpty, "\(kind)")
-        }
+        guard case .follow(let why)? = motion.closeExpanded else { return XCTFail("its thumbnails' close is replayed") }
+        XCTAssertFalse(why.isEmpty)
     }
 
     /// WindowManager's grow at 15 is replayed from the pointer reaching the names on the captions' fits (section 2):
@@ -211,13 +198,6 @@ final class BarMotionTests: XCTestCase {
         /// A reading laying the bar out afresh: thumbnails slid, or a desktop more or fewer, by `take`'s
         /// `noticeShift` and `noticeDesktopsChange`.
         case layoutChange
-        /// A click, off the bars or on a thumbnail, from the swipe tracker's tap: `handleClick`.
-        case click
-        /// A click on the add or a close button, confirmed by the window server: `startReflow`.
-        case confirmedClick
-        /// A thumbnail pressed and picked up, as the window server announces, then moved and let go: `startDrag`,
-        /// `dragMoved`, `handleDrop`.
-        case drag
     }
 
     /// Each motion's triggers in the tracker as it is: those that start its replay, and those that start its hide,
@@ -226,16 +206,11 @@ final class BarMotionTests: XCTestCase {
         .open: ([.windowServerBegan], [.trackingStart]),
         .close: ([.closeReported], []),
         .closeExpanded: ([.closeReported], []),
-        .clickClose: ([.click], []),
-        .choose: ([.click], []),
         .reverse: ([.askedBackWhileClosing, .closeTurnedBack], [.askedBackWhileClosing, .closeTurnedBack]),
         .shift: ([.layoutChange], [.layoutChange]),
         .grow: ([.pointerIntoNames], [.growReported]),
-        .add: ([.layoutChange, .confirmedClick], [.layoutChange]),
-        .remove: ([.layoutChange, .confirmedClick], [.layoutChange]),
-        .makeRoom: ([.drag], []),
-        .zoom: ([.click], []),
-        .dropSettle: ([.drag], []),
+        .add: ([.layoutChange], [.layoutChange]),
+        .remove: ([.layoutChange], [.layoutChange]),
     ]
 
     /// Whether the tracker sees `trigger` with `features` on, answering the bar's motions as `motion` does.
@@ -245,14 +220,12 @@ final class BarMotionTests: XCTestCase {
         case .trackingStart, .closeReported, .pointerIntoNames, .growReported, .layoutChange: return true
         case .windowServerBegan: return features.contains(.windowServerEvents)
         case .askedBackWhileClosing:
-            let closes: [BarMotion.Kind] = [.close, .closeExpanded, .clickClose, .choose]
+            let closes: [BarMotion.Kind] = [.close, .closeExpanded]
             return features.contains(.windowServerEvents)
                 && closes.contains { replays($0, with: features, motion: motion) }
         case .closeTurnedBack:
             let closes: [BarMotion.Kind] = [.close, .closeExpanded]
             return closes.contains { replays($0, with: features, motion: motion) }
-        case .click: return features.contains(.clicks)
-        case .confirmedClick, .drag: return features.isSuperset(of: [.clicks, .windowServerEvents])
         }
     }
 
@@ -298,16 +271,11 @@ final class BarMotionTests: XCTestCase {
         case .open: return answer(motion.open)
         case .close: return answer(motion.close)
         case .closeExpanded: return answer(motion.closeExpanded)
-        case .clickClose: return answer(motion.clickClose)
-        case .choose: return answer(motion.choose)
         case .reverse: return answer(motion.reverse)
         case .shift: return answer(motion.shift)
         case .grow: return answer(motion.grow)
         case .add: return answer(motion.add)
         case .remove: return answer(motion.remove)
-        case .makeRoom: return answer(motion.makeRoom)
-        case .zoom: return answer(motion.zoom)
-        case .dropSettle: return answer(motion.dropSettle)
         }
     }
 
@@ -373,53 +341,24 @@ final class BarMotionTests: XCTestCase {
             XCTAssertEqual(faults(motion, features: features), [:], "\(features)")
         }
         XCTAssertEqual(faults(motion, features: .perFrameTracking), [.open: .unstarted])
-        motion.zoom = nil
-        XCTAssertEqual(faults(motion, features: withEvents), [.zoom: .unanswered])
+        motion.shift = nil
+        XCTAssertEqual(faults(motion, features: withEvents), [.shift: .unanswered])
     }
 
-    /// Without the clicks and the window server's events, the Dock's replays of the open, the clicks and the drags
-    /// start nothing, though those motions still happen; the swipes alone see none of them. The closes, the reverse,
-    /// the shift, the grow and the desktops added and removed start from the reader and the pointer alone.
-    func testAReplayNeedsATriggerTheTrackerSees() {
-        let motion = BarSource.dock().motion
-        XCTAssertEqual(faults(motion, features: .perFrameTracking), [
-            .open: .unstarted, .clickClose: .unstarted, .choose: .unstarted, .makeRoom: .unstarted, .zoom: .unstarted,
-            .dropSettle: .unstarted,
-        ])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .windowServerEvents]), [
-            .clickClose: .unstarted, .choose: .unstarted, .makeRoom: .unstarted, .zoom: .unstarted,
-            .dropSettle: .unstarted,
-        ])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .clicks]), [
-            .open: .unstarted, .makeRoom: .unstarted, .dropSettle: .unstarted,
-        ])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .swipes, .windowServerEvents]), [
-            .clickClose: .unstarted, .choose: .unstarted, .makeRoom: .unstarted, .zoom: .unstarted,
-            .dropSettle: .unstarted,
-        ])
-    }
-
-    /// A reverse starts only from a replayed close: with the closes the reader reports followed, only the window
-    /// server's event asking Mission Control back during a click's replayed close starts it, and with those followed
-    /// too, nothing does.
+    /// A reverse starts only from a replayed close: with the closes followed, nothing starts it.
     func testAReverseIsStartedOnlyWhileAReplayedCloseRuns() {
-        var motion = BarSource.dock().motion
+        var motion = SpacesBarHost.windowManager.fakeSource().motion
         motion.close = .follow("why")
-        motion.closeExpanded = .follow("why")
-        XCTAssertEqual(faults(motion, features: .all), [:])
-        XCTAssertEqual(faults(motion, features: [.perFrameTracking, .clicks]), [
-            .open: .unstarted, .reverse: .unstarted, .makeRoom: .unstarted, .dropSettle: .unstarted,
-        ])
+        XCTAssertEqual(faults(motion, features: .all), [.reverse: .unstarted])
         motion.reverse = .hide(for: 0.3, "why")
-        XCTAssertNil(faults(motion, features: .all)[.reverse])
-        motion.clickClose = .follow("why")
-        motion.choose = .follow("why")
-        XCTAssertEqual(faults(motion, features: .all)[.reverse], .unstarted)
+        XCTAssertEqual(faults(motion, features: .all), [.reverse: .unstarted])
+        motion.close = .replay(WindowManagerMotion.close)
+        XCTAssertEqual(faults(motion, features: .all), [:])
     }
 
     /// A hide needs a trigger the tracker sees, and a hide in the tracker that it starts: the open's from tracking's
     /// start, the poll's included, the grow's, the shift's and the desktops' added and removed, the reverse's from a
-    /// replayed close, and none of what a click or a drag starts, even with the swipe tracker on.
+    /// replayed close, and none for a close.
     func testAHideNeedsATriggerTheTrackerSeesAndAHideOfItsOwn() {
         var motion = BarMotion()
         let hideable: [BarMotion.Kind] = [.open, .shift, .grow, .add, .remove]
@@ -428,16 +367,8 @@ final class BarMotionTests: XCTestCase {
         motion.grow = .hide(for: 0.7, "why")
         motion.add = .hide(for: 1, "why")
         motion.remove = .hide(for: 0.3, "why")
-        for kind in [BarMotion.Kind.reverse, .clickClose, .choose, .makeRoom, .zoom, .dropSettle] {
-            XCTAssertEqual(faults(motion, features: .perFrameTracking)[kind], .unanswered, "\(kind)")
-        }
+        XCTAssertEqual(faults(motion, features: .perFrameTracking)[.reverse], .unanswered)
         XCTAssertTrue(hideable.allSatisfy { faults(motion, features: .perFrameTracking)[$0] == nil })
-        motion.zoom = .hide(for: 0.2, "why")
-        motion.clickClose = .hide(for: 0.2, "why")
-        motion.makeRoom = .hide(for: 0.2, "why")
-        XCTAssertEqual(faults(motion, features: .all)[.zoom], .unstarted)
-        XCTAssertEqual(faults(motion, features: .all)[.clickClose], .unstarted)
-        XCTAssertEqual(faults(motion, features: .all)[.makeRoom], .unstarted)
         motion.close = .hide(for: 0.2, "why")
         XCTAssertEqual(faults(motion, features: .perFrameTracking)[.close], .unstarted)
     }
@@ -536,7 +467,6 @@ final class BarMotionTests: XCTestCase {
 /// state as it comes instead of replaying it.
 final class MotionNotReplayedTests: MotionOnFakesTestCase {
 
-    private let offTheBars = CGPoint(x: 1259, y: 623)
     /// Why a motion is followed.
     private static let why = "the test follows it"
 
@@ -588,31 +518,6 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
         try frame(showing: [layout(.thumbnails(3), retraction: 1)])
         XCTAssertNil(labels.slide)
         XCTAssertEqual(overlay.renders.last?.retraction, 1)
-    }
-
-    func testWithoutAClickCloseAClickOffTheBarsLeavesTheLabelsWithTheBar() throws {
-        let labels = makeLabels { $0.clickClose = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        open(labels, onto: thumbnails)
-
-        labels.handleClick(at: offTheBars)
-        XCTAssertNil(labels.slide)
-        XCTAssertTrue(noted("close expanded from a click (not replayed)"))
-        frame(showing: [thumbnails])
-        XCTAssertEqual(overlay.renders.last?.retraction, 0)
-    }
-
-    func testWithoutAChoiceAClickOnTheCurrentDesktopLeavesTheLabelsWithTheBar() throws {
-        let labels = makeLabels { $0.choose = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        open(labels, onto: thumbnails)
-
-        labels.handleClick(at: DockBar.thumbnails(3).point(at: 0))
-        XCTAssertNil(labels.slide)
-        XCTAssertNil(labels.zoom)
-        XCTAssertTrue(noted("chose this desktop (not replayed)"))
-        frame(showing: [thumbnails])
-        XCTAssertEqual(overlay.renders.last?.retraction, 0)
     }
 
     /// A replayed close turned back, the reader reporting the bar coming back in: the labels go back with it at once.
@@ -728,7 +633,6 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
 
         let added = try layout(.thumbnails(4))
         frame(showing: [added], measured: true)
-        XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop added (not replayed)"))
         XCTAssertEqual(drawnCentres, added.captions.map(\.centre))
     }
@@ -739,84 +643,8 @@ final class MotionNotReplayedTests: MotionOnFakesTestCase {
 
         let removed = try layout(.thumbnails(2))
         frame(showing: [removed], measured: true)
-        XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop removed (not replayed)"))
         XCTAssertEqual(drawnCentres, removed.captions.map(\.centre))
-    }
-
-    /// A click on the add button, which the window server confirms: no move towards where the thumbnails will go.
-    func testWithoutAnAddAClickOnTheAddButtonMovesNoLabels() throws {
-        let labels = makeLabels { $0.add = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        open(labels, onto: thumbnails)
-
-        let add = try XCTUnwrap(thumbnails.addButton)
-        labels.handleClick(at: CGPoint(x: add.midX, y: add.midY))
-        labels.missionControlBegan(at: system.now)
-        XCTAssertNil(labels.reflow)
-        XCTAssertTrue(noted("add from the click (not replayed)"))
-        frame(showing: [thumbnails])
-        XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
-    }
-
-    /// Another desktop chosen: the labels stay with the bar, uncovered, until the reader reports the close.
-    func testWithoutAZoomAClickOnAnotherDesktopLeavesTheLabelsWithTheBar() throws {
-        let labels = makeLabels { $0.zoom = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        open(labels, onto: thumbnails)
-
-        labels.handleClick(at: DockBar.thumbnails(3).point(at: 1))
-        XCTAssertNil(labels.zoom)
-        XCTAssertTrue(noted("chose Desktop 2 (not replayed)"))
-        frame(showing: [thumbnails])
-        XCTAssertTrue(labels.isTracking)
-        XCTAssertNil(labels.zoomCover)
-        XCTAssertEqual(drawnCentres, thumbnails.captions.map(\.centre))
-    }
-
-    /// The first thumbnail picked up, as the window server announces it, with the pointer on it.
-    private func pickUpTheFirstThumbnail(_ labels: MissionControlLabels, of thumbnails: BarLayout) {
-        open(labels, onto: thumbnails)
-        let first = DockBar.thumbnails(3).point(at: 0)
-        movePointer(to: first)
-        frame(showing: [thumbnails])
-        swipe.press(at: first)
-        labels.missionControlBegan(at: system.now)
-        XCTAssertNotNil(labels.drag)
-    }
-
-    func testWithoutMakingRoomTheThumbnailsADragPassesGoAsideAtOnce() throws {
-        let labels = makeLabels { $0.makeRoom = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        pickUpTheFirstThumbnail(labels, of: thumbnails)
-
-        movePointer(to: DockBar.thumbnails(3).point(at: 2))
-        frame(showing: [thumbnails])
-        // Taken one place along, the second thumbnail moves aside into the first's place.
-        XCTAssertEqual(labels.drag?.gap, 1)
-        XCTAssertEqual(labels.drag?.moves.isEmpty, true)
-        XCTAssertEqual(labels.drag?.movingUntil.isEmpty, true)
-        let centres = thumbnails.buttons.map(\.frame.midX)
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["2", "3"])
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.centre.x), [centres[0], centres[2]])
-        XCTAssertEqual(overlay.renders.last?.labels.compactMap(\.grow), [])
-    }
-
-    /// A dragged thumbnail let go: its label shows once the window server says the drag is over.
-    func testWithoutADropSettleTheDroppedLabelShowsOnceTheDragIsOver() throws {
-        let labels = makeLabels { $0.dropSettle = .follow(Self.why) }
-        let thumbnails = try layout(.thumbnails(3))
-        pickUpTheFirstThumbnail(labels, of: thumbnails)
-
-        labels.handleDrop(at: DockBar.thumbnails(3).point(at: 0))
-        XCTAssertEqual(labels.drag?.dropped, true)
-        XCTAssertNil(labels.drag?.settlesAt)
-        for _ in 0..<30 { frame(showing: [thumbnails]) }
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["2", "3"])
-
-        labels.windowServerEvent(WindowServerEvents.missionControlEnded, at: system.now, payload: [])
-        frame(showing: [thumbnails])
-        XCTAssertEqual(overlay.renders.last?.labels.map(\.key), ["1", "2", "3"])
     }
 }
 

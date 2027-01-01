@@ -190,12 +190,6 @@ struct DockBar: CustomStringConvertible {
         return frames.indices.min { abs(frames[$0].midX - x) < abs(frames[$1].midX - x) }
     }
 
-    /// The button that adds a desktop, in the bar's top right corner (invented).
-    var addButton: CGRect {
-        expanded ? CGRect(x: frame.maxX - 60, y: frame.minY + 50, width: 44, height: 44)
-            : CGRect(x: frame.maxX - 40, y: frame.minY + 8, width: 24, height: 24)
-    }
-
     /// The bar's layout as the Dock reader measures it with the Dock showing it alone, `retraction` of its height off
     /// its screen, macOS listing `spaces` on its display, its captions matched with the names `storedNames` as a
     /// session labelling unnamed spaces or not matches them.
@@ -211,7 +205,7 @@ struct DockBar: CustomStringConvertible {
                                     storedNames: { storedNames }))
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
-            session: 1, subject: subject, remeasure: false, force: false,
+            session: 1, subject: subject, remeasure: false,
             follows: BarMagnification(geometry: geometry).follows, at: 0)
         return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
     }
@@ -256,7 +250,6 @@ final class FakeDockAccessibility: FakeHostAccessibility {
         case missionControl
         case bar(CGDirectDisplayID)
         case list(CGDirectDisplayID)
-        case addButton(CGDirectDisplayID)
         /// A thumbnail, by the space it shows.
         case thumbnail(String)
     }
@@ -293,8 +286,7 @@ final class FakeDockAccessibility: FakeHostAccessibility {
     }
 
     func identifier(of element: AXUIElement) -> String? {
-        guard case .addButton? = answering(element) else { return nil }
-        return "mc.spaces.add"
+        nil
     }
 
     func childCount(of element: AXUIElement) -> Int? {
@@ -345,7 +337,7 @@ final class FakeDockAccessibility: FakeHostAccessibility {
         switch part {
         case .app: return true
         case .missionControl: return shown.missionControl
-        case .bar(let display), .list(let display), .addButton(let display): return bar(on: display) != nil
+        case .bar(let display), .list(let display): return bar(on: display) != nil
         case .thumbnail(let space): return thumbnail(showing: space) != nil
         }
     }
@@ -354,9 +346,9 @@ final class FakeDockAccessibility: FakeHostAccessibility {
         switch part {
         case .app: return shown.missionControl ? [element(.missionControl)] : []
         case .missionControl: return shown.bars.map { element(.bar($0.screen.displayID)) }
-        case .bar(let display): return [element(.list(display)), element(.addButton(display))]
+        case .bar(let display): return [element(.list(display))]
         case .list(let display): return bar(on: display).map { spaces(on: $0).map { element(.thumbnail($0)) } } ?? []
-        case .addButton, .thumbnail: return []
+        case .thumbnail: return []
         }
     }
 
@@ -367,7 +359,6 @@ final class FakeDockAccessibility: FakeHostAccessibility {
             return bar(on: display).map {
                 lifted(CGRect(x: $0.frame.minX, y: $0.frame.minY, width: $0.frame.width, height: $0.height), on: $0)
             }
-        case .addButton(let display): return bar(on: display).map { lifted($0.addButton, on: $0) }
         case .thumbnail(let space): return thumbnail(showing: space).map { lifted($0.bar.frames[$0.place], on: $0.bar) }
         case .app, .missionControl, .list: return nil
         }

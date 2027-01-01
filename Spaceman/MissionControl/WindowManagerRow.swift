@@ -106,6 +106,5 @@ extension RowNormaliser {
             return raw.enumerated().map { place, frame in
                 frame.centredOnOrigin().offsetBy(dx: row.filmShift(at: place), dy: 0)
             }
-        },
-        button: { raw, _ in raw.centredOnOrigin() })
+        })
 }

@@ -332,7 +332,7 @@ extension MissionControlLabels {
         if !closing, barReportedWithin != nil, !sawBar { return .hidden }
         if !timed.isFinished(at: frameTime) {
             // A close turned back: the host reports the bar coming back in.
-            if closing, timed.turnsBack, let reported, reported <= Self.restSlack,
+            if closing, let reported, reported <= Self.restSlack,
                reading.time > timed.reference {
                 turnBack(timed, at: reopenEvent(after: timed.reference) ?? readingChangedAt)
                 return slide.map(Placement.slide) ?? .at(reported)

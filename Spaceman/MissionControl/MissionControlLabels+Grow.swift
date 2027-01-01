@@ -17,12 +17,7 @@ extension MissionControlLabels {
     func followPointer(at time: TimeInterval) {
         let point = environment.axMouseLocation()
         guard point != pointer?.point else { return }
-        if drag != nil, swipe.pressedAt != nil {
-            dragMoved(to: point, at: time)
-            pointer = (time, point)
-        } else {
-            pointerMoved(to: point, at: time)
-        }
+        pointerMoved(to: point, at: time)
     }
 
     /// How far from rest, in points, the screen may show a bar whose names the pointer enters for the grow to be

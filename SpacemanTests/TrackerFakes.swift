@@ -136,7 +136,6 @@ final class FakeSystem {
     private(set) var lookCaptures: [LookCapture] = []
     private(set) var bandCaptures: [BandCapture] = []
     private(set) var stripCaptures: [StripCapture] = []
-    private(set) var watchers: [FakeCaptionWatcher] = []
     /// What earlier runs kept, read back as it is now.
     var keptStrips: [String: CaptionStrip] = [:]
     var keptMagnification: [String: BarMagnification.Learned] = [:]
@@ -148,7 +147,6 @@ final class FakeSystem {
     private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
     private(set) var savedBands: [(bands: PlateLooks.ScreenBands, file: String)] = []
-    private(set) var reorders = 0
     private(set) var backgroundReads = 0
     /// Each poll scheduled, run only when the test runs it.
     private(set) var polls: [Poll] = []
@@ -225,13 +223,7 @@ final class FakeSystem {
                     displayID: displayID, screen: screen, hovered: hovered, background: background, done: done,
                     asked: self.now))
             },
-            makeCaptionWatcher: { [unowned self] in
-                let watcher = FakeCaptionWatcher(now: { [unowned self] in self.now }, main: self.main)
-                self.watchers.append(watcher)
-                return watcher
-            },
             kept: kept,
-            spacesReordered: { [unowned self] in self.reorders += 1 },
             isRecording: { [unowned self] in self.isRecording },
             note: { [unowned self] in self.notes.append(Note(text: $0, time: $1)) },
             noteDrawn: { [unowned self] in self.drawn.append(($0, $1)) },
@@ -258,8 +250,8 @@ final class FakeSystem {
             textMetrics: text.metrics)
     }
 
-    /// What earlier runs kept, as `keptStrips`, `keptMagnification`, `keptLooks` and `keptBands` hold it, each load noted and
-    /// answered at once, and every save noted.
+    /// What earlier runs kept, as `keptStrips`, `keptMagnification`, `keptLooks` and `keptBands` hold it, each load
+    /// noted and answered at once, and every save noted.
     private var kept: KeptStore {
         KeptStore(
             loadStrips: { [unowned self] in
@@ -346,7 +338,6 @@ final class FakeBarReader: BarReader {
     private(set) var begins: [ReadingQueue.Subject] = []
     private(set) var ends = 0
     private(set) var requests: [Request] = []
-    private(set) var remeasuresSoon = 0
     /// How long each call for the latest reading would have waited.
     private(set) var waits: [TimeInterval] = []
 
@@ -387,10 +378,6 @@ final class FakeBarReader: BarReader {
     func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
         requests.append(Request(remeasure: remeasure, follows: follows))
     }
-
-    func remeasureSoon() {
-        remeasuresSoon += 1
-    }
 }
 
 /// A clock a second further on each time it is read, from 1; safe from any thread, as a reading queue reads it on its
@@ -428,7 +415,6 @@ final class FakeLabelDrawing: LabelDrawing {
         let labels: [MissionControlLabel]
         let retraction: CGFloat
         let slide: TimedSlide?
-        let redrawing: Bool
         /// The screens a hidden motion keeps empty, their windows kept in.
         let held: [CGRect]
     }
@@ -446,9 +432,9 @@ final class FakeLabelDrawing: LabelDrawing {
     var debugState: String { "" }
 
     func render(
-        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect]
+        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, held: [CGRect]
     ) {
-        renders.append(Render(labels: labels, retraction: retraction, slide: slide, redrawing: redrawing, held: held))
+        renders.append(Render(labels: labels, retraction: retraction, slide: slide, held: held))
         if !labels.isEmpty || !held.isEmpty { isShowing = true }
         showsLabels = !labels.isEmpty
     }
@@ -476,8 +462,6 @@ final class FakeLabelDrawing: LabelDrawing {
         calls.append(.everyDesktop(every))
     }
 
-    func layerState(for screen: CGRect) -> String { "" }
-
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel] { [] }
 }
 
@@ -492,7 +476,6 @@ final class FakeSwipeSource: SwipeSource {
     var pressedAt: CGPoint?
     var onSwipe: (() -> Void)?
     var onClick: ((CGPoint) -> Void)?
-    var onDrop: ((CGPoint) -> Void)?
     var currentRetraction: () -> CGFloat = { 1 }
     private(set) var starts = 0
     private(set) var stops = 0
@@ -527,15 +510,12 @@ final class FakeSwipeSource: SwipeSource {
         pressedAt = point
     }
 
-    /// The button let go at `point`: a click where it went down, a drop once it moved further, the press kept until
-    /// either has been handed on, as `MissionControlSwipeTracker` hands them on.
+    /// The button let go at `point`: a click where it went down, none once it moved further, the press kept until it
+    /// has been handed on, as `MissionControlSwipeTracker` hands it on.
     func release(at point: CGPoint) {
-        if let pressed = pressedAt {
-            if hypot(point.x - pressed.x, point.y - pressed.y) <= MissionControlSwipeTracker.clickSlop {
-                onClick?(point)
-            } else {
-                onDrop?(point)
-            }
+        if let pressed = pressedAt,
+           hypot(point.x - pressed.x, point.y - pressed.y) <= MissionControlSwipeTracker.clickSlop {
+            onClick?(point)
         }
         pressedAt = nil
     }
@@ -564,71 +544,6 @@ final class FakeFrameClock: FrameTicking {
     func stop() {
         isRunning = false
         targetTime = nil
-    }
-}
-
-/// Mission Control's captions as the test delivers them, each frame stamped with the fake system's time, while
-/// streaming: from `start` until `stop`, as `MissionControlCaptionWatcher` streams them.
-final class FakeCaptionWatcher: CaptionWatching {
-    struct Start {
-        let displayID: CGDirectDisplayID
-        let screen: CGRect
-        let band: CGRect
-    }
-
-    var onNote: ((String) -> Void)?
-    var onChange: (() -> Void)?
-    private(set) var starts: [Start] = []
-    private(set) var stops = 0
-    private(set) var isStreaming = false
-    private var newest: CaptionFrame?
-    /// The last frame's middles this stream, for frames that show no change.
-    private var lastMiddles: [CGFloat]?
-    private let now: () -> TimeInterval
-    private let main: FakeQueue
-
-    /// A watcher stamping frames with `now`, which hands its changes to the main thread through `main`.
-    init(now: @escaping () -> TimeInterval, main: FakeQueue) {
-        self.now = now
-        self.main = main
-    }
-
-    var isLive: Bool { newest != nil }
-
-    /// A frame showing captions at `middles`, shown now: delivered, and, when they moved, a change handed to the main
-    /// thread, as the watcher's stream does.
-    func deliver(_ middles: [CGFloat]) {
-        guard isStreaming else { return }
-        let changed = middles != lastMiddles
-        lastMiddles = middles
-        newest = (middles, now())
-        if changed { main.run { [weak self] in self?.onChange?() } }
-    }
-
-    /// A frame in which nothing changed on screen, shown now: the last middles delivered again, with no change.
-    func deliverIdle() {
-        guard isStreaming, let lastMiddles else { return }
-        newest = (lastMiddles, now())
-    }
-
-    /// Starts streaming, unless streaming already.
-    func start(displayID: CGDirectDisplayID, screen: CGRect, band: CGRect) {
-        guard !isStreaming else { return }
-        isStreaming = true
-        lastMiddles = nil
-        starts.append(Start(displayID: displayID, screen: screen, band: band))
-    }
-
-    func stop() {
-        stops += 1
-        isStreaming = false
-        newest = nil
-    }
-
-    func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
-        -> CaptionFrame? {
-        guard let newest, newest.shown > last else { return nil }
-        return newest
     }
 }
 

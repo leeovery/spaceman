@@ -728,7 +728,7 @@ final class MissionControlLabelsTests: XCTestCase {
     /// Each motion runs from 0 to 1 without turning back on the way, though some overshoot a little
     /// and settle back, as the Dock's do.
     func testTimedMotionsRunFromStartToEnd() {
-        for timing in [DockMotion.open, DockMotion.close, DockMotion.closeExpanded, DockMotion.clickClose,
+        for timing in [DockMotion.open, DockMotion.close, DockMotion.closeExpanded,
                        DockMotion.reverse] {
             XCTAssertEqual(timing.progress(at: 10, from: 10), 0)
             XCTAssertEqual(timing.progress(at: timing.end(from: 10) + 0.001, from: 10), 1)
@@ -742,34 +742,6 @@ final class MissionControlLabelsTests: XCTestCase {
                 last = progress
             }
         }
-    }
-
-    /// Closed by a click on a window, macOS's bar of thumbnails was gone 10 frames before the labels, replayed as a
-    /// keyboard close from the Dock's late report. Its captions' rise, filmed in two such closes, in points of the
-    /// 146pt bar, by milliseconds after the click: the labels rise with it from the click.
-    func testABarOfThumbnailsClosedByAClickRisesAsFilmedFromTheClick() {
-        let filmed: [(ms: Double, rise: CGFloat)] = [
-            (95, 16), (145, 57), (178, 105), (195, 130), (77, 12), (127, 49), (160, 82), (194, 125), (227, 135),
-        ]
-        for (ms, rise) in filmed {
-            let risen = 146 * DockMotion.clickClose.progress(at: ms / 1000, from: 0)
-            XCTAssertEqual(risen, rise, accuracy: 5, "at \(ms)ms")
-        }
-        // Still in place 27ms after the click; past the screen's top, the captions gone, by 260ms.
-        XCTAssertEqual(DockMotion.clickClose.progress(at: 0.027, from: 0), 0)
-        XCTAssertGreaterThan(146 * DockMotion.clickClose.progress(at: 0.26, from: 0), 139)
-    }
-
-    /// A click on a window or the desktop closes Mission Control; on a bar it doesn't, and a bar of names closes as
-    /// the Dock reports it.
-    func testAClickOffTheBarsClosesABarOfThumbnailsFromTheClick() {
-        let thumbnails = thumbnailBar(), names = thumbnailBar(height: 40)
-        let window = CGPoint(x: 1259, y: 623)
-        XCTAssertTrue(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [thumbnails], geometry: geometry))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(
-            clickedAt: CGPoint(x: 600, y: 140), bars: [thumbnails], geometry: geometry))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [names], geometry: geometry))
-        XCTAssertFalse(MissionControlLabels.closesThumbnails(clickedAt: window, bars: [], geometry: geometry))
     }
 
     /// As Mission Control closes, macOS brings the menu bar back over its captions: the label windows sit just above
@@ -825,9 +797,9 @@ final class MissionControlLabelsTests: XCTestCase {
     func testNoLayerTheLabelsAreDrawnWithTakesAnImplicitAction() {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
-        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [])
-        overlay.render([boxLabel, boxLabel], retraction: 0.5, slide: nil, redrawing: true, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
+        overlay.render([], retraction: 0, slide: nil, held: [])
+        overlay.render([boxLabel, boxLabel], retraction: 0.5, slide: nil, held: [])
 
         func tree(_ layer: CALayer) -> [CALayer] { [layer] + (layer.sublayers ?? []).flatMap(tree) }
         let layers = overlay.rootLayers.flatMap(tree)
@@ -859,9 +831,9 @@ final class MissionControlLabelsTests: XCTestCase {
             try XCTUnwrap(overlay.rootLayers.first?.sublayers?.first?.sublayers).map(\.zPosition)
         }
 
-        overlay.render(labels("2"), retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render(labels("2"), retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try heights(), [0, 1, 0])
-        overlay.render(labels("3"), retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render(labels("3"), retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try heights(), [0, 0, 1])
     }
 
@@ -869,10 +841,10 @@ final class MissionControlLabelsTests: XCTestCase {
     func testTheWindowsAreLeftAsTheyWereWithNothingRunning() throws {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         let corner = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.last)
         let still = corner.backgroundColor?.alpha
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         XCTAssertEqual(corner.backgroundColor?.alpha, still)
     }
 
@@ -883,10 +855,10 @@ final class MissionControlLabelsTests: XCTestCase {
         defer { overlay.close() }
         var label = boxLabel
         label.travel = 10
-        overlay.render([label], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([label], retraction: 0, slide: nil, held: [])
         let rest = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame.minY
         for retraction: CGFloat in [0.03, 0.47, 0.81] {
-            overlay.render([label], retraction: retraction, slide: nil, redrawing: false, held: [])
+            overlay.render([label], retraction: retraction, slide: nil, held: [])
             let lifted = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame.minY
             XCTAssertEqual(rest - lifted, retraction * 10, accuracy: 1e-9, "retraction \(retraction)")
         }
@@ -900,7 +872,7 @@ final class MissionControlLabelsTests: XCTestCase {
         var label = boxLabel
         label.travel = 10.3
         let slide = TimedSlide(timing: DockMotion.close, reference: 50, from: 0, to: 0.5)
-        overlay.render([label], retraction: 0, slide: slide, redrawing: false, held: [])
+        overlay.render([label], retraction: 0, slide: slide, held: [])
         let slider = try XCTUnwrap(overlay.rootLayers.first?.sublayers?.first)
         XCTAssertEqual(slider.position.y, 5.15, accuracy: 1e-9)
     }
@@ -912,7 +884,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let label = MissionControlLabel(
             name: "Mail", covers: "Desktop 1", maxWidth: 120, colorHex: "E5484D",
             centre: CGPoint(x: offscreen.minX + 100.3, y: offscreen.minY + 20.3), screen: offscreen, look: nil)
-        overlay.render([label], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([label], retraction: 0, slide: nil, held: [])
         let frame = try XCTUnwrap(overlay.drawnLabels(at: 0).first).frame
         // Whole device pixels at 1x or 2x: on half points at least.
         XCTAssertEqual(frame.minX * 2, (frame.minX * 2).rounded(), accuracy: 1e-9)
@@ -926,7 +898,7 @@ final class MissionControlLabelsTests: XCTestCase {
         defer { overlay.close() }
         overlay.prepare(screens: [offscreen])
         XCTAssertTrue(overlay.isShowing)
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         overlay.hide()
         XCTAssertTrue(overlay.isShowing)
         XCTAssertEqual(overlay.drawnLabels(at: 0), [])
@@ -939,17 +911,17 @@ final class MissionControlLabelsTests: XCTestCase {
     func testHiddenTheWindowsAreClearUntilLabelsShowAgain() throws {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         let root = try XCTUnwrap(overlay.rootLayers.first)
         func shade() -> CGFloat { root.backgroundColor?.alpha ?? 0 }
         XCTAssertGreaterThan(shade(), 0)
 
         overlay.hide()
         XCTAssertEqual(shade(), 0)
-        overlay.render([], retraction: 0, slide: nil, redrawing: true, held: [offscreen])
+        overlay.render([], retraction: 0, slide: nil, held: [offscreen])
         XCTAssertEqual(shade(), 0)
 
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         XCTAssertGreaterThan(shade(), 0)
         XCTAssertLessThanOrEqual(shade(), 2 / 255 + 1e-6)
     }
@@ -966,7 +938,7 @@ final class MissionControlLabelsTests: XCTestCase {
     func testHidingMakesTheWindowsClearAtTheWindowServerAtOnce() throws {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try serverAlpha(of: overlay), 1)
 
         XCTAssertTrue(overlay.hide())
@@ -984,13 +956,13 @@ final class MissionControlLabelsTests: XCTestCase {
         overlay.prepare(screens: [offscreen])
         XCTAssertEqual(try serverAlpha(of: overlay), 0, "prepared")
 
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try serverAlpha(of: overlay), 1, "labelled")
-        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [offscreen])
+        overlay.render([], retraction: 0, slide: nil, held: [offscreen])
         XCTAssertEqual(try serverAlpha(of: overlay), 0, "held")
-        overlay.render([boxLabel], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([boxLabel], retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try serverAlpha(of: overlay), 1, "labelled again")
-        overlay.render([], retraction: 0, slide: nil, redrawing: false, held: [])
+        overlay.render([], retraction: 0, slide: nil, held: [])
         XCTAssertEqual(try serverAlpha(of: overlay), 0, "left with none")
     }
 
@@ -1087,79 +1059,6 @@ final class MissionControlLabelsTests: XCTestCase {
     func testTheLiftingSpeedCountsOnlyTheReportsWithinTheLast50ms() {
         let samples: [(time: TimeInterval, retraction: CGFloat)] = [(0, 1), (0.015, 0.98), (0.035, 0.9), (0.07, 0.7)]
         XCTAssertEqual(MissionControlSwipeTracker.velocity(of: samples), -0.2 / 0.035, accuracy: 0.0001)
-    }
-
-    // MARK: - Watching the captions during a drag
-
-    /// 15 thumbnails 162 points apart, as filmed on macOS 26.7.
-    private let fifteen: [CGFloat] = (0..<15).map { 146 + 162 * CGFloat($0) }
-
-    /// Picked up from the fourth place of 15, with the place it would go now the fifth.
-    private func watched(_ middles: [CGFloat], gap: Int = 4, moving: Set<Int> = []) -> (gap: Int, gone: CGFloat?)? {
-        MissionControlLabels.watchedGap(middles: middles, slots: fifteen, origin: 3, gap: gap, moving: moving)
-    }
-
-    /// The captions where the thumbnails rest, the dragged one's place empty.
-    private func resting(gap: Int = 4) -> [CGFloat] {
-        fifteen.indices.filter { $0 != gap }.map { fifteen[$0] }
-    }
-
-    func testCaptionsAtRestLeaveThePlaceAsItWas() {
-        XCTAssertEqual(watched(resting())?.gap, 4)
-        XCTAssertNil(watched(resting())?.gone ?? nil)
-    }
-
-    func testACaptionLeavingItsPlaceMovesThePlaceThere() throws {
-        var middles = resting()
-        middles[4] -= 20 // the sixth place's caption, on its way to the fifth
-        let seen = try XCTUnwrap(watched(middles))
-        XCTAssertEqual(seen.gap, 5)
-        XCTAssertEqual(try XCTUnwrap(seen.gone), 20 / 162, accuracy: 0.001)
-    }
-
-    func testCaptionsLeavingSeveralPlacesMoveThePlacePastThemAll() {
-        var middles = resting()
-        for index in 4...6 { middles[index] -= 10 }
-        XCTAssertEqual(watched(middles)?.gap, 7)
-    }
-
-    func testCaptionsLeavingTowardsTheStartMoveThePlaceBack() {
-        var middles = resting()
-        middles[3] += 30 // the fourth place's caption, on its way to the fifth
-        XCTAssertEqual(watched(middles)?.gap, 3)
-    }
-
-    func testACaptionAlreadyMovingIsNotTakenForANewMove() {
-        // The place was just moved to the fifth: the caption first at the fifth is still on its way to
-        // the fourth, and the one from the fourth place, picked up, is the dragged one.
-        var middles = resting()
-        middles.remove(at: 3)
-        middles.append(fifteen[4] - 40)
-        XCTAssertEqual(watched(middles.sorted(), moving: [4])?.gap, 4)
-    }
-
-    func testASlidingBarTellsNothing() {
-        XCTAssertNil(watched(resting().map { $0 + 30 }))
-    }
-
-    func testCaptionsGoneBothWaysTellNothing() {
-        var middles = resting()
-        middles.remove(at: 8)
-        middles.remove(at: 1)
-        XCTAssertNil(watched(middles))
-    }
-
-    func testPlacesAreFittedPastAThumbnailOffItsPlace() throws {
-        var middles = fifteen
-        middles[3] = 700
-        let slots = try XCTUnwrap(MissionControlLabels.slotCentres(middles))
-        for (fitted, place) in zip(slots, fifteen) { XCTAssertEqual(fitted, place, accuracy: 0.001) }
-    }
-
-    func testMakingRoomIsReckonedFromHowFarItHasGone() {
-        let timing = DockMotion.makeRoom
-        let time = timing.time(toReach: 0.5)
-        XCTAssertEqual(timing.progress(at: time, from: 0), 0.5, accuracy: 0.001)
     }
 
     // MARK: - Which spaces get a label
@@ -1300,61 +1199,6 @@ final class MissionControlLabelsTests: XCTestCase {
                 labelsUnnamed: false, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
             ).captions.map(\.spaceID),
             ["11"])
-    }
-
-    func testADraggedThumbnailIsKnownByItsPlaceNotItsTitle() {
-        let bar = dockBar(["Safari", "Safari", "Desktop 3"], spaceIDs: ["11", "12", "13"])
-        let drag = ThumbnailDrag(bar: bar, origin: 1, grabOffset: 0, at: 0)
-        XCTAssertEqual(drag.spaceID, "12")
-        XCTAssertEqual(drag.places, ["11": 0, "12": 1, "13": 2])
-    }
-
-    /// Dragging the unnamed first thumbnail to the end leaves the named ones in their order, but the
-    /// thumbnails are reordered: the labels follow the Dock, not the places reckoned for the drag.
-    func testADropReordersByEveryThumbnailNotOnlyTheLabelledOnes() {
-        let titles = ["Desktop 1", "Desktop 2", "Desktop 3"]
-        let picked = dockBar(titles, spaceIDs: ["13", "11", "12"])
-        let drag = ThumbnailDrag(bar: picked, origin: 0, grabOffset: 0, at: 0)
-        let dropped = dockBar(titles, spaceIDs: ["11", "12", "13"])
-        XCTAssertEqual(dropped.captions.map(\.spaceID), picked.captions.map(\.spaceID))
-        XCTAssertTrue(drag.keepsOrder(of: picked))
-        XCTAssertFalse(drag.keepsOrder(of: dropped))
-        XCTAssertNil(drag.place(of: "11", in: dropped))
-    }
-
-    private func addReflow(spacesBefore: [String]) -> Reflow {
-        Reflow(screen: primary, timing: DockMotion.add, reference: 5, from: ["1": CGPoint(x: 300, y: 30)],
-               spacesBefore: spacesBefore, count: 2)
-    }
-
-    func testADesktopAddedHasNoLabelUntilTheOthersAreInPlace() throws {
-        let reflow = addReflow(spacesBefore: ["1"])
-        XCTAssertTrue(reflow.holds(caption(2, "Code")))
-        XCTAssertFalse(reflow.holds(caption(1, "Mail")))
-        let move = try XCTUnwrap(reflow.move(of: caption(1, "Mail")))
-        XCTAssertEqual(move, TimedMove(timing: DockMotion.add, reference: 5, from: CGVector(dx: 100, dy: 0)))
-    }
-
-    /// A bar read while macOS and the Dock disagreed on its spaces: no label is new, so none waits.
-    func testNoLabelWaitsWhenTheSpacesBeforeWereUnknown() {
-        let reflow = addReflow(spacesBefore: [])
-        XCTAssertFalse(reflow.holds(caption(2, "Code")))
-        XCTAssertNil(reflow.move(of: caption(2, "Code")))
-    }
-
-    func testAPredictedRemovalMovesTheLabelsAfterItAPlaceAlong() throws {
-        let before = bar(primary, [caption(1, "Mail"), caption(2, "Code"), caption(3, "Notes")])
-        let predicted = try XCTUnwrap(MissionControlLabels.predictedLayout(before, centres: [500, 700], removing: 0))
-        XCTAssertEqual(predicted.captions.map(\.spaceID), ["2", "3"])
-        XCTAssertEqual(predicted.captions.map(\.index), [0, 1])
-        XCTAssertEqual(predicted.captions.map(\.centre.x), [500, 700])
-        XCTAssertTrue(predicted.spaceIDs.isEmpty)
-    }
-
-    /// The last thumbnail removed from a bar measured without it already: its labels' places don't fit.
-    func testAPredictedRemovalThatDoesNotFitIsDropped() {
-        let before = bar(primary, [caption(1, "Mail"), caption(2, "Code")])
-        XCTAssertNil(MissionControlLabels.predictedLayout(before, centres: [500], removing: 2))
     }
 
     // MARK: - The current desktop's pill
@@ -1680,7 +1524,7 @@ final class MissionControlLabelsTests: XCTestCase {
         let normaliser = RowNormaliser(row: { frames, barFrame in
             given = barFrame
             return frames.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
-        }, button: { frame, _ in frame })
+        })
         let followed = try XCTUnwrap(bar.following(
             count: 16, frames: raw, normalisedBy: normaliser, geometry: geometry, labelHeight: labelHeight))
         let rects = raw.map { $0.offsetBy(dx: -$0.width / 2, dy: -$0.height / 2) }
@@ -2004,7 +1848,6 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(shownLabels(on: magnifiedBar, magnifies: true, pointer: nil), .none)
         XCTAssertTrue(magnifiedBar.captions.filter(ShownLabels.none.shows).isEmpty)
     }
-
 
     // MARK: - Caption strips
 

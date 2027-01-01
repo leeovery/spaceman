@@ -107,7 +107,7 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(system.notes, [])
     }
 
-    func testTheSwipeSourcesSwipesClicksAndDropsReachTheTracker() {
+    func testTheSwipeSourcesSwipesAndClicksReachTheTracker() {
         system.isRecording = true
         let labels = makeLabels()
 
@@ -115,11 +115,7 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertTrue(labels.isTracking)
 
         swipe.onClick?(CGPoint(x: 10, y: 20))
-        XCTAssertTrue(system.notes.contains { $0.text == "click at 10,20" })
-
-        swipe.onDrop?(CGPoint(x: 30, y: 40))
-        XCTAssertTrue(system.notes.contains { $0.text == "drop at 30,40" })
-        XCTAssertEqual(reader.remeasuresSoon, 1)
+        XCTAssertTrue(system.notes.contains { $0.text == "click at 10,20 on a window or the desktop" })
     }
 
     // MARK: - Readings
@@ -174,23 +170,6 @@ final class MissionControlTrackerTests: XCTestCase {
             spaces: (1...count).map(String.init), labelsUnnamed: true, storedNames: [:])
     }
 
-    /// A close timed from a click, off the bars or on the current desktop, carries on though the Dock still reports
-    /// the bar at rest just after.
-    func testAClosesTimedFromAClickAreNeverTurnedBack() throws {
-        let bar = try thumbnails(3)
-        for click in [CGPoint(x: 1259, y: 623), DockBar.thumbnails(3).point(at: 0)] {
-            let labels = makeLabels()
-            labels.missionControlBegan(at: system.now)
-            frames(for: 0.4, showing: bar)
-
-            labels.handleClick(at: click)
-            XCTAssertEqual(labels.slide?.turnsBack, false, "clicked at \(click)")
-            frames(for: 0.05, showing: bar)
-            XCTAssertEqual(labels.slide?.to, 1, "clicked at \(click)")
-            labels.endTracking()
-        }
-    }
-
     /// A close from the keyboard turns back as the Dock reports the bar coming back in.
     func testAKeyboardCloseTurnsBackAsTheDockReportsTheBarComingBackIn() throws {
         let labels = makeLabels()
@@ -203,7 +182,6 @@ final class MissionControlTrackerTests: XCTestCase {
         system.now += clock.frameDuration
         reader.answer(layouts: [up], barFrame: up.frame, selected: [0], at: system.now, measured: false)
         clock.frame(target: system.now + clock.frameDuration)
-        XCTAssertEqual(labels.slide?.turnsBack, true)
         XCTAssertEqual(labels.slide?.to, 1)
 
         frames(for: 0.02, showing: bar)
@@ -651,10 +629,9 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Pointer, trackpad and display
 
-    func testAPressLetGoWhereItWentDownIsAClickAndOneThatMovedADropThePressHeldMeanwhile() {
+    func testAPressLetGoWhereItWentDownIsAClickAndOneThatMovedNoneThePressHeldMeanwhile() {
         var seen: [String] = []
         swipe.onClick = { [unowned self] in seen.append("click \($0.x), pressed \(self.swipe.pressedAt != nil)") }
-        swipe.onDrop = { [unowned self] in seen.append("drop \($0.x), pressed \(self.swipe.pressedAt != nil)") }
 
         swipe.press(at: CGPoint(x: 10, y: 10))
         swipe.release(at: CGPoint(x: 10 + MissionControlSwipeTracker.clickSlop, y: 10))
@@ -662,7 +639,7 @@ final class MissionControlTrackerTests: XCTestCase {
         swipe.release(at: CGPoint(x: 15, y: 10))
         swipe.release(at: CGPoint(x: 20, y: 10))
 
-        XCTAssertEqual(seen, ["click 14.0, pressed true", "drop 15.0, pressed true"])
+        XCTAssertEqual(seen, ["click 14.0, pressed true"])
         XCTAssertNil(swipe.pressedAt)
     }
 
@@ -680,48 +657,6 @@ final class MissionControlTrackerTests: XCTestCase {
         system.mouseLocation = NSPoint(x: 100, y: 1000)
 
         XCTAssertEqual(system.environment().axMouseLocation(), CGPoint(x: 100, y: 117))
-    }
-
-    // MARK: - Caption watcher
-
-    func testTheCaptionWatcherHandsOnlyChangesToTheMainThreadAndOnlyWhileStreaming() {
-        let watcher = FakeCaptionWatcher(now: { [unowned self] in self.system.now }, main: system.main)
-        var changes = 0
-        watcher.onChange = { changes += 1 }
-        let start = { watcher.start(displayID: 1, screen: FakeSystem.screen.frame, band: .zero) }
-
-        watcher.deliver([100])
-        XCTAssertFalse(watcher.isLive)
-        start()
-        start()
-        XCTAssertEqual(watcher.starts.count, 1)
-
-        watcher.deliver([100, 200])
-        XCTAssertEqual(changes, 0)
-        system.main.drain()
-        XCTAssertEqual(changes, 1)
-
-        // The same captions again, and a frame with nothing new, are delivered with no change.
-        system.now += 0.01
-        watcher.deliver([100, 200])
-        system.now += 0.01
-        watcher.deliverIdle()
-        system.main.drain()
-        XCTAssertEqual(changes, 1)
-        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.shown, system.now)
-        XCTAssertEqual(watcher.frame(after: 0, expecting: 0, waitingUpTo: 0)?.middles, [100, 200])
-
-        watcher.deliver([110, 200])
-        system.main.drain()
-        XCTAssertEqual(changes, 2)
-
-        // A stream started afresh has seen nothing yet.
-        watcher.stop()
-        XCTAssertFalse(watcher.isLive)
-        start()
-        watcher.deliver([110, 200])
-        system.main.drain()
-        XCTAssertEqual(changes, 3)
     }
 
     // MARK: - Running
@@ -805,8 +740,8 @@ final class MissionControlTrackerTests: XCTestCase {
 
     // MARK: - Host and features
 
-    func testWithSwipesAndClicksOffTheTrackpadIsntListenedToAsTheLabelsStartPollOrReset() {
-        let labels = makeLabels(features: BarFeatures.all.subtracting([.swipes, .clicks]))
+    func testWithSwipesOffTheTrackpadIsntListenedToAsTheLabelsStartPollOrReset() {
+        let labels = makeLabels(features: BarFeatures.all.subtracting(.swipes))
 
         labels.start()
         system.polls.first?.poll()
@@ -1053,22 +988,18 @@ final class MissionControlTrackerTests: XCTestCase {
         XCTAssertEqual(labels.closeBegan, system.now)
     }
 
-    /// With clicks off, the trackpad's clicks and drops reach the tracker and do nothing, though its swipes are
-    /// followed: a click in Mission Control is only noted, with what it hit, for its timing to be measured.
-    func testWithClicksOffAClickIsOnlyNotedAndADropDoesNothing() {
+    /// A click in Mission Control is noted, with what it hit, for its timing to be measured, and moves nothing.
+    func testAClickIsOnlyNoted() {
         system.isRecording = true
-        let labels = makeLabels(features: BarFeatures.all.subtracting(.clicks))
+        let labels = makeLabels()
 
         swipe.onSwipe?()
         XCTAssertTrue(labels.isTracking)
         let slide = labels.slide
         swipe.onClick?(CGPoint(x: 10, y: 20))
-        swipe.onDrop?(CGPoint(x: 30, y: 40))
         XCTAssertEqual(system.notes.filter { $0.text.hasPrefix("click at") }.map(\.text),
                        ["click at 10,20 on a window or the desktop"])
-        XCTAssertFalse(system.notes.contains { $0.text.hasPrefix("drop at") })
         XCTAssertEqual(labels.slide, slide)
-        XCTAssertEqual(reader.remeasuresSoon, 0)
     }
 
     /// A click is told by what it hit among the bars: a desktop's thumbnail, or its name in a row of names; a bar
@@ -1279,15 +1210,6 @@ final class MissionControlTrackerTests: XCTestCase {
 
         XCTAssertFalse(labels.magnification.follows(bar))
         XCTAssertTrue(asked.follows(bar))
-    }
-
-    /// A fake WindowManager asked an answer not yet measured fails the test that asked, not the whole run.
-    func testAnUnmeasuredAnswerAskedOfTheFakesFailsOnlyItsTest() {
-        system.host = .windowManager
-        let geometry = system.environment().source.geometry
-        XCTExpectFailure("WindowManager's grab is not yet measured") {
-            XCTAssertEqual(geometry.grabOffset(pointerX: 200, thumbnailMidX: 144), 0)
-        }
     }
 
     func testAnEndedDockIsLookedForAfresh() {

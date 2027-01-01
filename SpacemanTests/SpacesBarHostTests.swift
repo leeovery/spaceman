@@ -99,31 +99,6 @@ final class SpacesBarHostTests: XCTestCase {
         XCTAssertTrue(SpacesBarHost.windowManager.finding.showsMissionControl(tree.app, tree))
     }
 
-    /// The Dock's button that adds a desktop is its bar's own child identified `mc.spaces.add`; none deeper, nor
-    /// another's.
-    func testTheDocksAddButtonIsTheBarsChildIdentifiedForIt() {
-        let tree = AXTree()
-        let bar = tree.add(title: "Spaces Bar", under: tree.app)
-        tree.add(identifier: "mc.spaces.add", under: tree.add(identifier: "mc.spaces.list", under: bar))
-        let add = tree.add(identifier: "mc.spaces.add", under: bar)
-        let bare = tree.add(title: "Spaces Bar", under: tree.app)
-
-        let found = SpacesBarHost.dock.finding.addButton(bar, tree)
-        XCTAssertEqual(tree.places(of: found.map { [$0] } ?? []), tree.places(of: [add]))
-        XCTAssertNil(SpacesBarHost.dock.finding.addButton(bare, tree))
-    }
-
-    /// WindowManager has no button that adds a desktop, as B0's probe found on both rows: none is looked for, even
-    /// where a child is identified as the Dock's is.
-    func testWindowManagerHasNoAddButtonAndLooksForNone() {
-        let tree = AXTree()
-        let bar = tree.add(identifier: "mc.spaces", under: tree.app)
-        tree.add(identifier: "mc.spaces.add", under: bar)
-
-        XCTAssertNil(SpacesBarHost.windowManager.finding.addButton(bar, tree))
-        XCTAssertEqual(tree.asked, 0)
-    }
-
     /// The native look on every version: on 26 under thumbnails as on the names, from 27 on the names row alone.
     func testTheNativeLookIsAllowedOnEveryVersionUnderThumbnailsUpToMacOS26() {
         XCTAssertTrue(TrackerEnvironment.live.allowsNativeLook)

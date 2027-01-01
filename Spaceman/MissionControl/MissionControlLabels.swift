@@ -77,7 +77,7 @@ final class MissionControlLabels {
     var slide: TimedSlide? {
         didSet {
             guard let slide, slide != oldValue else { return }
-            hides.hold(until: slide.timing.end(from: slide.reference), on: nil)
+            hides.hold(until: slide.timing.end(from: slide.reference))
             if slide.to > slide.from { closeBegan = slide.reference }
         }
     }
@@ -124,44 +124,16 @@ final class MissionControlLabels {
     /// The pointer has entered a bar of names, and the host is about to grow it, on `motion`.
     var pendingGrow: (time: TimeInterval, bar: BarLayout, motion: GrowMotion)?
     /// Each display's thumbnails as the host last laid them out, moved to the middle of the screen, by
-    /// display and number of thumbnails: where they go as the bar grows, or as a desktop comes or goes.
+    /// display and number of thumbnails: where they go as the bar grows.
     var expandedLayoutsByCount: [BarKey.Layout: BarLayout] = [:]
     /// The expanded bars found to magnify the hovered thumbnail, whose other thumbnails have no caption.
     var magnification: MagnificationPolicy
-    /// When the window server last said Mission Control was starting while it was already open, as it
-    /// does as a desktop is added or removed.
-    var spaceChangeBeganAt: TimeInterval?
-    /// A click that adds or removes a desktop, which the window server's event then confirms.
-    var pendingChange: (change: DesktopChange, time: TimeInterval)?
-    /// A thumbnail being dragged to another place.
-    var drag: ThumbnailDrag?
-    /// Mission Control's own captions, watched while a thumbnail is dragged.
-    var captionWatcher: CaptionWatching?
-    /// When the last frame of them taken in was shown.
-    var lastWatchedFrame: TimeInterval = 0
-    /// For the debug recording: the space whose thumbnail was last dropped, and when it settled.
-    var droppedSpace: (spaceID: String, time: TimeInterval)?
-    /// For the debug recording: what was last noted of a drag's label.
-    var lastDragTrace: String?
     /// For the debug recording: how many hides have been probed, the latest probe's samples the only ones still taken.
     var hideProbes = 0
-    /// Whether the labels have been kept to the desktop Mission Control opened on. macOS draws the
-    /// windows of every desktop into the zoom to a desktop chosen by its thumbnail, at the click: a tap
-    /// gives no warning, so they are kept to this one from when the bar is in.
+    /// Whether the labels have been kept to the desktop Mission Control opened on. macOS draws the windows of
+    /// every desktop into the zoom to a desktop chosen by its thumbnail, with no warning, so they are kept to
+    /// this one from when the bar is in.
     var keptToThisDesktop = false
-    /// Another desktop chosen by clicking its thumbnail, `from` where it zooms out to fill the screen, on `timing`.
-    /// One starting under a hide of its screen's labels holds it until it ends.
-    var zoom: (screen: CGRect, from: CGRect, reference: TimeInterval, timing: MotionTiming)? {
-        didSet {
-            guard let zoom else { return }
-            hides.hold(until: zoom.timing.end(from: zoom.reference), on: zoom.screen)
-        }
-    }
-    /// How far that desktop has zoomed over its screen, for this frame.
-    var zoomCover: CGRect?
-    /// A desktop added or removed: the labels move from where each space's thumbnail was, on the host's
-    /// timing, to where the host puts it.
-    var reflow: Reflow?
     /// The pointer's last place, in Accessibility coordinates, and when it moved there.
     var pointer: (time: TimeInterval, point: CGPoint)?
     /// How fast the pointer moves across the bars, noted each frame.
@@ -257,7 +229,6 @@ final class MissionControlLabels {
         }
         swipe.onSwipe = { [weak self] in self?.swipeMoved() }
         swipe.onClick = { [weak self] point in self?.handleClick(at: point) }
-        swipe.onDrop = { [weak self] point in self?.handleDrop(at: point) }
     }
 
     convenience init() {
@@ -378,7 +349,7 @@ final class MissionControlLabels {
         closedBackgroundsReadAt = nil
         readBackgroundsSoon()
         readBackgroundsWhileOpen()
-        if isTracking, keptToThisDesktop, zoom == nil {
+        if isTracking, keptToThisDesktop {
             overlay.showOnEveryDesktop(true)
             keptToThisDesktop = false
         }

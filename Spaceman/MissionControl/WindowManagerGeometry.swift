@@ -12,9 +12,8 @@ import AppKit
 /// Accessibility's, whose origins are each button's centre; which row a bar shows is its `WindowManagerRow`'s.
 ///
 /// `BarFeatures` keeps macOS 27 off the answers not yet measured. Should one be asked all the same, it is reported,
-/// with the step that films it, and a fail-safe answer comes back. Each would misplace labels if reached: `grabOffset`,
-/// `dragGap`, `plateCeiling`, `closeButton`, whose nil falls through to a thumbnail's click, and `predictedCentres`,
-/// whose none leaves the labels put with no reflow.
+/// with the step that films it, and a fail-safe answer comes back: `plateCeiling` alone, which would misplace labels if
+/// reached.
 struct WindowManagerGeometry: BarGeometry {
 
     /// Where the hidden tuning key `missionControlCaptionOffset` is read, which moves the captions off `captionDrop`.
@@ -109,12 +108,6 @@ struct WindowManagerGeometry: BarGeometry {
         WindowManagerRow(bar).pictures(in: bar.buttons.map(\.frame))
     }
 
-    // MARK: Buttons on the thumbnails
-
-    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
-        notYetMeasured(until: "E, desktops added and removed", answering: nil)
-    }
-
     // MARK: Where WindowManager puts the thumbnails
 
     /// At 15, the row as Accessibility has it centred on the screen, as the film shows it slide back after the pointer
@@ -127,24 +120,6 @@ struct WindowManagerGeometry: BarGeometry {
         let left = first.minX - row.filmShift(at: 0) - bar.screen.minX
         let right = bar.screen.maxX - (last.maxX - row.filmShift(at: bar.buttons.count - 1))
         return bar.offsetBy(dx: (right - left) / 2)
-    }
-
-    /// None, so no move is predicted.
-    func predictedCentres(
-        count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
-    ) -> [CGFloat] {
-        notYetMeasured(until: "E, desktops added and removed", answering: [])
-    }
-
-    // MARK: A thumbnail dragged
-
-    func grabOffset(pointerX: CGFloat, thumbnailMidX: CGFloat) -> CGFloat {
-        notYetMeasured(until: "E, drags", answering: 0)
-    }
-
-    /// The place it had, so no thumbnail moves aside.
-    func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int {
-        notYetMeasured(until: "E, drags", answering: gap)
     }
 
     // MARK: Not yet measured

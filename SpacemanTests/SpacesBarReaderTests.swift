@@ -135,16 +135,16 @@ final class SpacesBarReaderTests: XCTestCase {
         XCTAssertEqual(queue?.qos, QOS_CLASS_USER_INTERACTIVE)
     }
 
-    /// A host's normaliser makes the rects a layout holds, its buttons' and its add button's, but never the positions
-    /// a shift is told by: over a Dock whose frames a normaliser centres on their origins, a read after the measure
-    /// finds no shift, though its rects sit half a thumbnail left of Accessibility's frames, and the thumbnails sliding
-    /// together are a shift by as far as Accessibility has them slide.
+    /// A host's normaliser makes the rects a layout holds, its buttons', but never the positions a shift is told by:
+    /// over a Dock whose frames a normaliser centres on their origins, a read after the measure finds no shift, though
+    /// its rects sit half a thumbnail left of Accessibility's frames, and the thumbnails sliding together are a shift
+    /// by as far as Accessibility has them slide.
     func testANormalisersRectsNeverMakeAShiftOfTheirOwn() throws {
         let dock = FakeDockAccessibility { _ in ["101", "102", "103"] }
         dock.shown = FakeDockAccessibility.Shown(bars: [.thumbnails(3)], missionControl: true)
         let centred = { (frame: CGRect) in frame.offsetBy(dx: -frame.width / 2, dy: -frame.height / 2) }
         var source = BarSource.dock(through: dock)
-        source.normaliser = RowNormaliser(row: { raw, _ in raw.map(centred) }, button: { raw, _ in centred(raw) })
+        source.normaliser = RowNormaliser(row: { raw, _ in raw.map(centred) })
         var follower = BarFollower(
             source: source,
             matcher: CaptionMatcher(geometry: DockGeometry(), labelHeight: FakeText.labelHeight,
@@ -152,13 +152,12 @@ final class SpacesBarReaderTests: XCTestCase {
         let subject = ReadingQueue.Subject(pid: FakeSystem.dockPID, screens: [FakeSystem.screen], labelsUnnamed: false)
         func read(at time: TimeInterval) -> (reading: BarReading, change: BarFollower.Change?) {
             follower.read(
-                session: 1, subject: subject, remeasure: true, force: false, follows: { _ in false }, at: time)
+                session: 1, subject: subject, remeasure: true, follows: { _ in false }, at: time)
         }
 
         let measured = read(at: 0)
         let layout = try XCTUnwrap(measured.reading.layouts.first)
         XCTAssertEqual(layout.buttons.map(\.frame), DockBar.thumbnails(3).frames.map(centred))
-        XCTAssertEqual(layout.addButton, centred(DockBar.thumbnails(3).addButton))
         let followed = read(at: 0.1)
         XCTAssertNil(followed.change)
         XCTAssertEqual(followed.reading.layoutsVersion, 1)
@@ -215,7 +214,7 @@ final class SpacesBarReaderTests: XCTestCase {
     /// The reader built by WindowManager's own source, on its queue, reads its names row at 16 as B0's probe found it,
     /// through the source's finding and normaliser: the bar's group as it is, on the screen holding its foot, though
     /// its names reach above it; each name the rect about its centre, its label 53pt below that; the current desktop
-    /// selected; no button that adds a desktop.
+    /// selected.
     func testWindowManagersReaderReadsItsNamesRowAsItsSourceHasIt() throws {
         let windowManager = FakeWindowManagerAccessibility()
         let names = WindowManagerBar.names(16)
@@ -242,7 +241,6 @@ final class SpacesBarReaderTests: XCTestCase {
         XCTAssertEqual(layout.captions.map(\.name), names.titles)
         XCTAssertEqual(layout.spaceIDs, spaces(16))
         XCTAssertEqual(reading.selected, [14])
-        XCTAssertNil(layout.addButton)
         XCTAssertNil(reading.mismatch)
     }
 
@@ -363,7 +361,6 @@ final class SpacesBarReaderTests: XCTestCase {
         XCTAssertTrue(follows(layout))
         XCTAssertEqual(layout.buttons.map(\.frame), magnified.buttonFrames.map { $0.centredOnOrigin() })
         XCTAssertEqual(layout.captions.count, 16)
-        XCTAssertNil(layout.addButton)
     }
 
     /// The readers, their queue and the caption matching take the spaces' order, the names stored and the clock from

@@ -12,8 +12,8 @@ import Foundation
 /// sees it start by. Or they follow the reader's end state as it comes, safe only where that trails the screen, as
 /// the Dock's does, with why. Or, where the reader leads the screen, as WindowManager's does, they hide for `span`
 /// from what starts the motion, cut at once and never faded, on the moving bar's screen or, for the open and the
-/// reverse, on all of them; then, once a reading taken since is in hand, they are drawn again from it. A close or a
-/// zoom starting while they are hidden keeps them hidden until it ends.
+/// reverse, on all of them; then, once a reading taken since is in hand, they are drawn again from it. A close starting
+/// while they are hidden keeps them hidden until it ends.
 enum Disposition<Timing: Equatable>: Equatable {
     case replay(Timing)
     case follow(String)
@@ -47,12 +47,6 @@ struct BarMotion: Equatable {
     var close: Disposition<MotionTiming>?
     /// Closing the bar of thumbnails, timed the same way, and followed the same way.
     var closeExpanded: Disposition<MotionTiming>?
-    /// Closing the bar of thumbnails by a click off the bars, timed from the click. Followed, the labels stay until
-    /// the reader reports the close.
-    var clickClose: Disposition<MotionTiming>?
-    /// Closing into the current desktop by a click on its thumbnail, timed from the click. Followed, the labels stay
-    /// until the reader reports the close.
-    var choose: Disposition<MotionTiming>?
     /// Mission Control asked back while a replayed close runs, the bar turned around from where it is, timed from the
     /// window server's event or the reader reporting the bar coming back in. Followed, the labels follow the reader.
     var reverse: Disposition<MotionTiming>?
@@ -66,26 +60,16 @@ struct BarMotion: Equatable {
     /// be replayed, or hidden from the reader reporting the thumbnails. Followed, the labels stay on the names until
     /// the reader reports the thumbnails.
     var grow: Disposition<GrowMotion>?
-    /// A desktop added, the thumbnails gliding to make room, timed from the window server's "Mission Control began",
-    /// or from the reader reporting them without it. Followed, the labels go straight to where the reader reports the
-    /// thumbnails.
+    /// A desktop added, the thumbnails gliding to make room, timed from the reader reporting them. Followed, the labels
+    /// go straight to where the reader reports the thumbnails.
     var add: Disposition<MotionTiming>?
     /// A desktop removed, the others closing the gap, timed the same way, and followed the same way.
     var remove: Disposition<MotionTiming>?
-    /// A thumbnail moving aside, one place along, for one dragged over its place. Followed, the labels move aside at
-    /// once.
-    var makeRoom: Disposition<MotionTiming>?
-    /// Another desktop chosen by clicking its thumbnail, zooming out of it to fill the screen, timed from the click.
-    /// Followed, the labels stay until the reader reports the close.
-    var zoom: Disposition<MotionTiming>?
-    /// How long after a dragged thumbnail is let go it has settled in its place and shows its caption. Followed, its
-    /// label shows once the drag is over.
-    var dropSettle: Disposition<TimeInterval>?
 
     /// Each of the motions above, by name.
     enum Kind: String, CaseIterable {
-        case open, close, closeExpanded, clickClose, choose, reverse
-        case shift, grow, add, remove, makeRoom, zoom, dropSettle
+        case open, close, closeExpanded, reverse
+        case shift, grow, add, remove
     }
 }
 

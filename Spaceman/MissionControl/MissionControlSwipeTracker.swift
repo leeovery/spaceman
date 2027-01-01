@@ -34,8 +34,6 @@ final class MissionControlSwipeTracker: SwipeSource {
     /// Called on the main thread where a click lets go, in AX coordinates: origin at the top-left of
     /// the primary display, y down. A press that moved further than `clickSlop`, a drag, is no click.
     var onClick: ((CGPoint) -> Void)?
-    /// A press that moved, as when a thumbnail is dragged in Mission Control, let go at the point.
-    var onDrop: ((CGPoint) -> Void)?
     /// Where the left button went down, while it is down.
     private(set) var pressedAt: CGPoint?
     static let clickSlop: CGFloat = 4
@@ -186,12 +184,8 @@ final class MissionControlSwipeTracker: SwipeSource {
         }
         if type == .leftMouseUp {
             let place = event.location
-            if let pressed = pressedAt {
-                if hypot(place.x - pressed.x, place.y - pressed.y) <= Self.clickSlop {
-                    onClick?(place)
-                } else {
-                    onDrop?(place)
-                }
+            if let pressed = pressedAt, hypot(place.x - pressed.x, place.y - pressed.y) <= Self.clickSlop {
+                onClick?(place)
             }
             pressedAt = nil
             return

@@ -71,29 +71,7 @@ final class SpyGeometry: BarGeometry, @unchecked Sendable {
         noted { answering.hoverCaptionDelay }
     }
 
-    func closeButton(on bar: BarLayout, clickedAt point: CGPoint) -> Int? {
-        noted { answering.closeButton(on: bar, clickedAt: point) }
-    }
-
     func centred(_ bar: BarLayout) -> BarLayout {
         noted { answering.centred(bar) }
-    }
-
-    func predictedCentres(
-        count: Int, shown: Int, screenMinX: CGFloat, screenWidth: CGFloat, width: CGFloat, spacing: CGFloat
-    ) -> [CGFloat] {
-        noted {
-            answering.predictedCentres(
-                count: count, shown: shown, screenMinX: screenMinX, screenWidth: screenWidth, width: width,
-                spacing: spacing)
-        }
-    }
-
-    func grabOffset(pointerX: CGFloat, thumbnailMidX: CGFloat) -> CGFloat {
-        noted { answering.grabOffset(pointerX: pointerX, thumbnailMidX: thumbnailMidX) }
-    }
-
-    func dragGap(from gap: Int, centres: [CGFloat], middleX: CGFloat) -> Int {
-        noted { answering.dragGap(from: gap, centres: centres, middleX: middleX) }
     }
 }

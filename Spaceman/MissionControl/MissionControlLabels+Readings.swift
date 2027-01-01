@@ -22,7 +22,6 @@ extension MissionControlLabels {
                         + bar.captions.map { "\($0.spaceID)@\(Int($0.centre.x.rounded()))" }.joined(separator: " ")
                 }.joined(separator: " | "), at: reading.answered)
                 restingLayouts = reading.layouts.map { $0.atRest() }
-                settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
                     if environment.source.geometry.showsThumbnails(layout) {
@@ -86,12 +85,12 @@ extension MissionControlLabels {
         stillSince = nil
     }
 
-    /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
-    /// press, as for a window dragged onto the bar, or bar off its place.
+    /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing but the
+    /// pointer moves their thumbnails: no grow, slide, swipe, press, as for a window dragged onto the bar, or bar off
+    /// its place.
     func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
-              pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
+        guard grow == nil, pendingGrow == nil, slide == nil, swipe.state == .idle,
+              swipe.pressedAt == nil, retraction <= 0
         else {
             magnification.interrupt()
             return

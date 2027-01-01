@@ -47,23 +47,19 @@ final class SpacesBarReader: BarReader {
         readings.latest(waitingUpTo: timeout)
     }
 
-    func remeasureSoon() {
-        readings.remeasureSoon()
-    }
-
     /// The full measurement `remeasure` allows takes many more AX calls than following the bar.
     func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
-        readings.request { [weak self] session, subject, force in
-            self?.read(session: session, subject: subject, remeasure: remeasure, force: force, follows: follows)
+        readings.request { [weak self] session, subject in
+            self?.read(session: session, subject: subject, remeasure: remeasure, follows: follows)
         }
     }
 
     private func read(
-        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, follows: (BarLayout) -> Bool
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, follows: (BarLayout) -> Bool
     ) -> BarReading {
         let now = self.now()
         return follower.read(
-            session: session, subject: subject, remeasure: remeasure, force: force, follows: follows, at: now
+            session: session, subject: subject, remeasure: remeasure, follows: follows, at: now
         ).reading
     }
 }

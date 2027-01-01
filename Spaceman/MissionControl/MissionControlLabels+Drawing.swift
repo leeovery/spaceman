@@ -53,9 +53,7 @@ extension MissionControlLabels {
             // from its name; one about to grow stays as it was until it starts.
             let growing = grow.flatMap { $0.screen == measured.screen ? $0 : nil }
             let held = pendingGrow.flatMap { $0.bar.screen == measured.screen ? $0.bar : nil }
-            // A desktop coming or going: where the host will put the thumbnails, until it reports them.
-            let predicted = reflow.flatMap { $0.screen == measured.screen ? $0.predicted : nil }
-            let bar = growing?.to ?? held ?? predicted ?? measured
+            let bar = growing?.to ?? held ?? measured
             // Placed as with the bar in; the overlay moves them all up by the retraction.
             let barTop = bar.screen.minY
             // Started half a frame early, as for `slide`.
@@ -75,9 +73,7 @@ extension MissionControlLabels {
                 // A label macOS draws no caption for goes; in the grow from the names, every one stays until
                 // macOS's captions under the thumbnails not hovered have gone.
                 guard shown.shows(caption) || (phase ?? .over) != .over else { continue }
-                var centre = CGPoint(x: caption.centre.x, y: caption.centre.y + offset)
-                // Covered by the zoom to another desktop, as the host's caption is.
-                if let cover = zoomCover, zoom?.screen == bar.screen, cover.contains(centre) { continue }
+                let centre = CGPoint(x: caption.centre.x, y: caption.centre.y + offset)
                 let leaving = phase == .riding ? growing.flatMap { running in
                     running.from.captions.first { $0.spaceID == caption.spaceID }.map { (running.from, $0) }
                 } : nil
@@ -85,27 +81,6 @@ extension MissionControlLabels {
                     ?? Self.lookSource(
                         for: caption, on: bar, strip: drawing, leaving: leaving, looks: &captionLooks)
                 if case .awaited = source { continue }
-                var dragged: TimedMove?
-                if let drag, drag.screen == bar.screen {
-                    if caption.spaceID == drag.spaceID {
-                        // The dragged thumbnail shows no caption until it has settled where it was let go.
-                        guard let settles = drag.settlesAt, frameTime + clock.frameDuration / 2 >= settles,
-                              let slot = drag.gapCentre(in: bar)
-                        else { continue }
-                        // Once the host reports the drop, where it says.
-                        if !drag.reported { centre.x = slot }
-                    } else {
-                        // The others move aside to make room.
-                        if let slot = drag.place(of: caption.spaceID, in: bar), bar.buttons.indices.contains(slot) {
-                            centre.x = bar.buttons[slot].frame.midX
-                        }
-                        // A move timed from the captions on screen is timed as they show: no lead.
-                        dragged = drag.moves[caption.spaceID]?.earlier(by: drag.watched ? 0 : clock.frameDuration / 2)
-                    }
-                }
-                let running = reflow.flatMap { $0.screen == bar.screen ? $0 : nil }
-                if running?.holds(caption) == true { continue }
-                let reflowing = running?.move(of: caption)?.earlier(by: clock.frameDuration / 2)
                 let current = Self.isCurrent(
                     caption, selected: selectedPlace, on: measured, currentSpaceIDs: currentSpaceIDs)
                 let inPill = Self.wearsPill(current: current, source: source, at: frameTime,
@@ -118,7 +93,7 @@ extension MissionControlLabels {
                 label.travel = environment.source.geometry.travel(ofBar: bar.frame)
                 label.raised = inPill
                 label.shift = sliding
-                label.grow = dragged ?? reflowing ?? growing.flatMap { running in
+                label.grow = growing.flatMap { running in
                     growMove(of: label, for: caption, from: source, in: running, magnifies: magnifies)
                 }
                 if case .riding(let worn, _, _) = source, let move = label.grow, let fill = worn.look.barColor,
@@ -126,20 +101,16 @@ extension MissionControlLabels {
                     let padding = Self.ridePadding(travel: move.from.dx, spread: running.motion.rideSpread)
                     label.lookPadding = (padding, fill)
                 }
-                if let dropped = droppedSpace, dropped.spaceID == caption.spaceID {
-                    traceDropped(caption, label: label, look: source.captured, at: frameTime, since: dropped.time)
-                }
                 labels.append(label)
             }
         }
         // A screen a motion hides is drawn empty, its window kept in so its labels come back on time.
         let held = hides.held(among: bars.map(\.screen))
         labels.removeAll { held.contains($0.screen) }
-        overlay.render(labels, retraction: retraction, slide: slide, redrawing: drag != nil, held: held)
+        overlay.render(labels, retraction: retraction, slide: slide, held: held)
         recordDrawn(at: frameTime)
         recordShown(shownByBar.filter { !held.contains($0.bar.screen) }, at: frameTime)
         if environment.isDebuggingLooks() { trace(bars.first, labels: labels, retraction: retraction) }
-        traceDrag(bars, labels: labels, at: frameTime)
     }
 
     /// `label`'s move with the bar of names growing into thumbnails as `running` has it, `caption` its caption
@@ -315,9 +286,9 @@ extension MissionControlLabels {
     }
 
     /// Whether `caption`'s space is the current one, which has its pill where its bar doesn't magnify: the
-    /// space of the thumbnail the host has selected on `measured`, the bar as it reported it, or without a
-    /// selection macOS's current spaces. Told by space, as a bar drawn where a desktop is being removed has its
-    /// places renumbered. A selection whose space isn't known has no pill.
+    /// space of the thumbnail the host has selected on `measured`, the bar as it reported it, or without a selection
+    /// macOS's current spaces. Told by space, as a bar drawn where it is growing to may have its places renumbered. A
+    /// selection whose space isn't known has no pill.
     static func isCurrent(
         _ caption: Caption, selected: Int?, on measured: BarLayout, currentSpaceIDs: Set<String>
     ) -> Bool {

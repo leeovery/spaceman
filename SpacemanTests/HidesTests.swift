@@ -77,18 +77,15 @@ final class HidesTests: XCTestCase {
 
     // MARK: Held on
 
-    /// A replayed motion of one screen holds that screen's hide and every screen's on to its end, not another
-    /// screen's; one of every screen holds them all; none is ever cut short.
-    func testAMotionHoldsTheHidesOfTheScreensItMoves() {
+    /// A replayed motion holds every screen's hide on to its end; none is ever cut short.
+    func testAMotionHoldsEveryHide() {
         var hides = Hides()
         hides.add(for: 1, from: 1, on: nil)
         hides.add(for: 0.125, from: 1, on: primary)
         hides.add(for: 0.125, from: 1, on: builtIn)
 
-        hides.hold(until: 1.5, on: primary)
-        XCTAssertEqual(hides.all.map(\.until), [2, 1.5, 1.125])
-        hides.hold(until: 1.8, on: nil)
-        XCTAssertEqual(hides.all.map(\.until), [2, 1.8, 1.8])
+        hides.hold(until: 1.5)
+        XCTAssertEqual(hides.all.map(\.until), [2, 1.5, 1.5])
     }
 
     // MARK: Ending

@@ -2,8 +2,7 @@
 //  BarLayout.swift
 //  Spaceman
 //
-//  The Spaces Bar as measured: each bar's thumbnails and captions, its screen, and the
-//  changes to its desktops the labels follow.
+//  The Spaces Bar as measured: each bar's thumbnails and captions, and its screen.
 //
 
 import AppKit
@@ -33,8 +32,6 @@ struct BarLayout {
     /// sliding together from other changes.
     var lastButton: AXUIElement?
     var lastButtonX: CGFloat?
-    /// The button that adds a desktop, in the screen's top corner.
-    var addButton: CGRect?
 
     /// This layout with its thumbnails and captions `dx` further across.
     func offsetBy(dx: CGFloat) -> BarLayout {
@@ -66,8 +63,7 @@ struct BarLayout {
                 return moved
             },
             buttons: buttons.map { ($0.element, $0.title, $0.frame.offsetBy(dx: 0, dy: shift)) },
-            spaceIDs: spaceIDs,
-            addButton: addButton?.offsetBy(dx: 0, dy: shift))
+            spaceIDs: spaceIDs)
     }
 
     /// `bar`'s labels at the places of this layout's thumbnails, for a bar with as many, placed by `geometry`, a label
@@ -262,51 +258,5 @@ struct ScreenInfo {
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
         let appKit = screen.frame
         return CGRect(x: appKit.minX, y: primaryTop - appKit.maxY, width: appKit.width, height: appKit.height)
-    }
-}
-
-/// A click that adds a desktop, or removes the one at `index` among a bar's thumbnails.
-enum DesktopChange: CustomStringConvertible {
-    case add(screen: CGRect)
-    case remove(screen: CGRect, index: Int)
-
-    var screen: CGRect {
-        switch self {
-        case .add(let screen), .remove(let screen, _): return screen
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .add: return "add"
-        case .remove(_, let index): return "remove \(index + 1)"
-        }
-    }
-}
-
-/// Labels moving as a desktop comes or goes, from where each space's thumbnail was.
-struct Reflow {
-    let screen: CGRect
-    let timing: MotionTiming
-    let reference: TimeInterval
-    let from: [String: CGPoint]
-    /// The spaces the bar showed before, by its thumbnails; empty when they weren't known.
-    let spacesBefore: [String]
-    /// How many thumbnails the bar will have.
-    let count: Int
-    /// Where the labels go until the host reports the thumbnails.
-    var predicted: BarLayout?
-
-    /// Whether `caption`'s label waits for the move to end, its space being new to the bar: shown at once,
-    /// it would sit still while the others move. Without the spaces from before, none waits.
-    func holds(_ caption: Caption) -> Bool {
-        !spacesBefore.isEmpty && !spacesBefore.contains(caption.spaceID)
-    }
-
-    /// Where `caption`'s label moves from, or nil if it had none before.
-    func move(of caption: Caption) -> TimedMove? {
-        from[caption.spaceID].map {
-            TimedMove(timing: timing, reference: reference, from: CGVector(dx: $0.x - caption.centre.x, dy: 0))
-        }
     }
 }

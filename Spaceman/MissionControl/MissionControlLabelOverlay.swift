@@ -101,14 +101,11 @@ final class MissionControlLabelOverlay: LabelDrawing {
     }
 
     /// Draws `labels`, moved up off their screens by `retraction` of their bars' heights, or by
-    /// `slide` as it runs.
-    /// With `redrawing`, every window is redrawn whole this frame, whatever changed: while a thumbnail is
-    /// dragged, macOS has been seen to keep showing a label that was hidden. The windows of the `held` screens, which a
-    /// hidden motion keeps empty, are kept in and on top as a labelled screen's are, so their labels come back on time.
-    /// A window left with no label is made clear before it is emptied; one given labels is made opaque only once they
-    /// are sent.
+    /// `slide` as it runs. The windows of the `held` screens, which a hidden motion keeps empty, are kept in and on top
+    /// as a labelled screen's are, so their labels come back on time. A window left with no label is made clear before
+    /// it is emptied; one given labels is made opaque only once they are sent.
     func render(
-        _ labels: [MissionControlLabel], retraction: CGFloat = 0, slide: TimedSlide? = nil, redrawing: Bool = false,
+        _ labels: [MissionControlLabel], retraction: CGFloat = 0, slide: TimedSlide? = nil,
         held: [CGRect] = []
     ) {
         let style = LabelLayer.Style.current
@@ -127,11 +124,10 @@ final class MissionControlLabelOverlay: LabelDrawing {
         CATransaction.setDisableActions(true)
         for screen in screens {
             window(for: screen).show(
-                labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide,
-                redrawing: redrawing)
+                labels.filter { $0.screen == screen }, style: style, retraction: retraction, slide: slide)
         }
         for window in emptied {
-            window.show([], style: style, retraction: retraction, slide: nil, redrawing: redrawing)
+            window.show([], style: style, retraction: retraction, slide: nil)
         }
         CATransaction.commit()
         // Send the labels' new places to the screen now, not whenever the run loop next idles.
@@ -206,12 +202,6 @@ final class MissionControlLabelOverlay: LabelDrawing {
     func showOnEveryDesktop(_ every: Bool) {
         onEveryDesktop = every
         for window in windows { window.joinsEveryDesktop(every) }
-    }
-
-    /// For the debug recording: the labels shown on `screen`'s window.
-    func layerState(for screen: CGRect) -> String {
-        windows.first { $0.axScreen == screen }.map { "\($0.isVisible ? "shown" : "hidden") window: \($0.layerState)" }
-            ?? "no window"
     }
 
     /// For the debug recording: where each shown label is placed for `time` (system uptime), with the
@@ -339,8 +329,8 @@ private final class OverlayWindow: NSWindow {
     /// Holds the labels at their resting places and moves them up together.
     private let slider = StillLayer()
     private var layers: [LabelLayer] = []
-    /// Changed whenever a label is hidden or shown, so the window server redraws the whole window: it
-    /// has been seen to keep showing a label hidden as a thumbnail was picked up.
+    /// Changed whenever a label is hidden or shown, so the window server redraws the whole window: it has
+    /// been seen to keep showing a label that was hidden.
     private var redrawn = false
     /// Whether the root has its shade: not once the window has been emptied, until a label shows again.
     private var backed = true
@@ -352,9 +342,9 @@ private final class OverlayWindow: NSWindow {
     /// The travel `runningSlide` moves the labels by.
     private var runningSlideTravel: CGFloat = 0
     private var runningShift: TimedShift?
-    /// Changed a little each frame while a slide runs, or every frame when asked, so the window server redraws the
-    /// window: while Spaceman streams the screen, the window server was filmed showing the labels' updates in only 15%
-    /// of frames, stuck at rest and when held as well as sliding.
+    /// Changed a little each frame while a slide runs, so the window server redraws the window: while Spaceman streams
+    /// the screen, the window server was filmed showing the labels' updates in only 15% of frames, stuck at rest and
+    /// when held as well as sliding.
     private let nudgeLayer = StillLayer()
     private var nudged = false
     private static let slideKey = "slide"
@@ -440,8 +430,7 @@ private final class OverlayWindow: NSWindow {
     }
 
     func show(
-        _ labels: [MissionControlLabel], style: LabelLayer.Style, retraction: CGFloat, slide: TimedSlide?,
-        redrawing: Bool = false
+        _ labels: [MissionControlLabel], style: LabelLayer.Style, retraction: CGFloat, slide: TimedSlide?
     ) {
         while layers.count < labels.count {
             let layer = LabelLayer()
@@ -474,7 +463,7 @@ private final class OverlayWindow: NSWindow {
         }
         var repaint = !labels.isEmpty && !backed
         if !labels.isEmpty { backed = true }
-        if redrawing || layers.filter({ !$0.isHidden }).map(\.key) != wereShown {
+        if layers.filter({ !$0.isHidden }).map(\.key) != wereShown {
             redrawn.toggle()
             repaint = true
         }
@@ -484,17 +473,6 @@ private final class OverlayWindow: NSWindow {
         if runningSlide != nil || runningShift != nil || labels.contains(where: { $0.grow != nil }) {
             nudge()
         }
-    }
-
-    /// For the debug recording: the labels shown, left to right, as each layer's key at its x as set
-    /// and as on screen, and how many are hidden.
-    var layerState: String {
-        let shown = layers.filter { !$0.isHidden }.sorted { $0.position.x < $1.position.x }
-        let parts = shown.map { layer in
-            let onScreen = layer.presentation()?.position.x ?? layer.position.x
-            return "\(layer.key)@\(Int(layer.position.x.rounded()))/\(Int(onScreen.rounded()))"
-        }
-        return parts.joined(separator: " ") + ", \(layers.count - shown.count) hidden"
     }
 
     /// Where each shown label is placed for `time`: its place, moved by the animations running then.

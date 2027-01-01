@@ -145,24 +145,6 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(dock.hoverPasses(on: bar(height: 146, frames: [sixteen[0]])), [])
     }
 
-    // MARK: - The Dock: buttons on the thumbnails
-
-    /// A click within 14pt of a thumbnail's top-left corner, either way along each axis, is on its close button. A bar
-    /// of names has none.
-    func testTheDocksCloseButtonIsAtAThumbnailsTopLeftCorner() {
-        let thumbnails = bar(height: 146, frames: sixteen)
-        let corner = sixteen[3].origin
-        func closed(_ dx: CGFloat, _ dy: CGFloat) -> Int? {
-            dock.closeButton(on: thumbnails, clickedAt: CGPoint(x: corner.x + dx, y: corner.y + dy))
-        }
-        XCTAssertEqual(closed(0, 0), 3)
-        XCTAssertEqual(closed(-14, 14), 3)
-        XCTAssertNil(closed(14.5, 0))
-        XCTAssertNil(closed(0, -14.5))
-        XCTAssertNil(closed(sixteen[3].width / 2, 32))
-        XCTAssertNil(dock.closeButton(on: bar(height: 40, frames: sixteen), clickedAt: corner))
-    }
-
     // MARK: - The Dock: where it puts the thumbnails
 
     /// Thumbnails off the middle settle with as much room each side; a bar with none stays as it is.
@@ -174,77 +156,6 @@ final class BarGeometryTests: XCTestCase {
         XCTAssertEqual(builtIn.maxX - last.maxX, 648.5)
         XCTAssertEqual(centred.buttons.map(\.frame.width), [127, 127, 127])
         XCTAssertEqual(dock.centred(bar(height: 146)).buttons.count, 0)
-    }
-
-    /// Measured on a 2560-point screen: 14 thumbnails 145 wide every 174 from 149; 15 every 162 from 146.
-    func testAddingADesktopNarrowsAStripThatFillsTheScreen() {
-        let centres = dock.predictedCentres(
-            count: 15, shown: 14, screenMinX: 0, screenWidth: 2560, width: 145, spacing: 174)
-        XCTAssertEqual(centres.count, 15)
-        XCTAssertEqual(centres[0], 146, accuracy: 3)
-        XCTAssertEqual(centres[1] - centres[0], 162, accuracy: 1)
-        XCTAssertEqual(centres[14], 2414, accuracy: 3)
-    }
-
-    func testRemovingADesktopWidensAStripThatFillsTheScreen() {
-        let centres = dock.predictedCentres(
-            count: 14, shown: 15, screenMinX: 0, screenWidth: 2560, width: 135, spacing: 162)
-        XCTAssertEqual(centres.count, 14)
-        XCTAssertEqual(centres[0], 149, accuracy: 3)
-        XCTAssertEqual(centres[1] - centres[0], 174, accuracy: 1)
-    }
-
-    func testAFewThumbnailsKeepTheirSizeAndStayCentred() {
-        let centres = dock.predictedCentres(
-            count: 4, shown: 3, screenMinX: 2560, screenWidth: 1728, width: 140, spacing: 170)
-        XCTAssertEqual(centres.count, 4)
-        XCTAssertEqual(centres[1] - centres[0], 170, accuracy: 0.01)
-        XCTAssertEqual((centres[0] + centres[3]) / 2, 2560 + 864, accuracy: 0.01)
-    }
-
-    // MARK: - The Dock: a thumbnail dragged
-
-    // Filmed on macOS 26.7. Each middle is the pointer, less the Dock's hold on the distance from the
-    // picked-up thumbnail's middle as the drag started.
-
-    /// 14 thumbnails 174 points apart; held 2 points off the middle.
-    private let fourteen: [CGFloat] = (0..<14).map { 149 + 174 * CGFloat($0) }
-    private var heldClose: CGFloat { dock.grabOffset(pointerX: 151, thumbnailMidX: 149) }
-
-    /// 15 thumbnails 162 points apart; held 52 points off the middle.
-    private let fifteen: [CGFloat] = (0..<15).map { 146 + 162 * CGFloat($0) }
-    private var heldFar: CGFloat { dock.grabOffset(pointerX: 198, thumbnailMidX: 146) }
-
-    /// The Dock keeps 0.82 of the pointer's distance from the thumbnail's middle, either side of it.
-    func testTheDockHoldsMostOfThePointersDistanceFromTheThumbnailsMiddle() {
-        XCTAssertEqual(heldClose, 2 * 0.82, accuracy: 0.0001)
-        XCTAssertEqual(heldFar, 52 * 0.82, accuracy: 0.0001)
-        XCTAssertEqual(dock.grabOffset(pointerX: 100, thumbnailMidX: 110), -10 * 0.82, accuracy: 0.0001)
-    }
-
-    func testDraggedRightTakesTheNextPlaceOnlyOncePastTheCrossing() {
-        XCTAssertEqual(dock.dragGap(from: 2, centres: fourteen, middleX: 698.5 - heldClose), 2)
-        XCTAssertEqual(dock.dragGap(from: 2, centres: fourteen, middleX: 700.5 - heldClose), 3)
-        XCTAssertEqual(dock.dragGap(from: 2, centres: fifteen, middleX: 700 - heldFar), 2)
-        XCTAssertEqual(dock.dragGap(from: 2, centres: fifteen, middleX: 701 - heldFar), 3)
-    }
-
-    func testDraggedLeftTakesThePlaceBeforeOnlyOnceBackPastTheCrossing() {
-        XCTAssertEqual(dock.dragGap(from: 3, centres: fourteen, middleX: 526.5 - heldClose), 3)
-        XCTAssertEqual(dock.dragGap(from: 3, centres: fourteen, middleX: 523.5 - heldClose), 2)
-        XCTAssertEqual(dock.dragGap(from: 3, centres: fifteen, middleX: 541 - heldFar), 3)
-        XCTAssertEqual(dock.dragGap(from: 3, centres: fifteen, middleX: 538 - heldFar), 2)
-    }
-
-    func testBarCentringAsADragStartsCarriesThePlaceAlong() {
-        // Picked up from the fourth place with the bar hover-shifted: centred under the still pointer,
-        // the dragged thumbnail is past the fifth, which the Dock moves aside at once.
-        XCTAssertEqual(dock.dragGap(from: 3, centres: fifteen, middleX: 926 - heldFar), 4)
-    }
-
-    func testDraggedThumbnailPassesSeveralPlacesInOneMove() {
-        XCTAssertEqual(dock.dragGap(from: 2, centres: fourteen, middleX: 1400), 7)
-        XCTAssertEqual(dock.dragGap(from: 4, centres: fourteen, middleX: 100), 0)
     }
 
     // MARK: - WindowManager
@@ -329,12 +240,6 @@ final class BarGeometryTests: XCTestCase {
                 XCTAssertEqual(rect.minY, expected.minY, accuracy: 1e-9)
             }
         }
-    }
-
-    /// A lone button's frame becomes the rect about its centre too.
-    func testALoneButtonsFrameBecomesTheRectAboutItsCentre() {
-        XCTAssertEqual(RowNormaliser.windowManager.button(CGRect(x: 2534, y: 21, width: 20, height: 12), namesFrame),
-                       CGRect(x: 2524, y: 15, width: 20, height: 12))
     }
 
     // MARK: WindowManager: which row
@@ -572,36 +477,6 @@ final class BarGeometryTests: XCTestCase {
     func testNoLabelIsKeptBesideTheHoveredOneUntilTheHoversEdgesAreFilmed() {
         XCTAssertNil(windowManager.hoverCaptionDelay)
         XCTAssertEqual(HoverLag.over(captionDelay: windowManager.hoverCaptionDelay), .none)
-    }
-
-    func testAnUnmeasuredCloseButtonIsNeverClicked() {
-        let thumbnails = bar(height: 146, frames: thumbnailsAt15)
-        let corner = thumbnails.buttons[0].frame.origin
-        let (closed, reports) = failSafe { $0.closeButton(on: thumbnails, clickedAt: corner) }
-        XCTAssertNil(closed)
-        XCTAssertEqual(reports, ["closeButton(on:clickedAt:) until E, desktops added and removed"])
-    }
-
-    func testUnmeasuredPredictedCentresPredictNothing() {
-        let (centres, reports) = failSafe {
-            $0.predictedCentres(count: 16, shown: 15, screenMinX: 0, screenWidth: 2560, width: 160, spacing: 162)
-        }
-        XCTAssertEqual(centres, [])
-        XCTAssertEqual(
-            reports,
-            ["predictedCentres(count:shown:screenMinX:screenWidth:width:spacing:) until E, desktops added and removed"])
-    }
-
-    func testAnUnmeasuredGrabHoldsNothing() {
-        let (offset, reports) = failSafe { $0.grabOffset(pointerX: 200, thumbnailMidX: 144) }
-        XCTAssertEqual(offset, 0)
-        XCTAssertEqual(reports, ["grabOffset(pointerX:thumbnailMidX:) until E, drags"])
-    }
-
-    func testAnUnmeasuredDragKeepsItsPlace() {
-        let (gap, reports) = failSafe { $0.dragGap(from: 3, centres: [144, 306.5, 468.5, 630.5, 792.5], middleX: 2000) }
-        XCTAssertEqual(gap, 3)
-        XCTAssertEqual(reports, ["dragGap(from:centres:middleX:) until E, drags"])
     }
 
     func testAnUnmeasuredPlateHasNoCeiling() {

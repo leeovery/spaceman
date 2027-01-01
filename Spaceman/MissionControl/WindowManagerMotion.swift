@@ -79,18 +79,16 @@ enum WindowManagerMotion {
     /// Fitted on one slide; timed from the pointer leaving, it fits thumbs1's two big slides, of 258 and 417pt, within
     /// 13.7pt, mostly under 7, against about 11.5pt of plate margin.
     static let shift = MotionTiming(delay: 0.035, duration: 0.631, curve: CubicBezier(0.358, 0.967, 0.159, 0.994))
-    /// A desktop added or removed, hidden from the reading that shows it: unfilmed on 27 (E), so a guess, the Dock's
-    /// longest such glide, its add's second.
+    /// A desktop added or removed, hidden from the reading that shows it: unfilmed on 27 (E), so a guess at the longest
+    /// such glide.
     static let desktopsSpan: TimeInterval = 1
 
     static let motion = BarMotion(
         open: .replay(open), close: .replay(close), closeExpanded: .follow(closeExpandedFollowed),
-        clickClose: .follow(clickFollowed), choose: .follow(clickFollowed),
         reverse: .replay(open),
         shift: .replay(shift),
         grow: .replay(grow),
-        add: .hide(for: desktopsSpan, desktopsHidden), remove: .hide(for: desktopsSpan, desktopsHidden),
-        makeRoom: .follow(dragFollowed), zoom: .follow(clickFollowed), dropSettle: .follow(dragFollowed))
+        add: .hide(for: desktopsSpan, desktopsHidden), remove: .hide(for: desktopsSpan, desktopsHidden))
 
     /// The trackpad's swipes (section 7). Fingers down, the names row's offset from rest is the progress times its
     /// 44pt travel, shown 65ms after the event opening and 60ms after it closing (the captions' fits). Once they lift,
@@ -143,12 +141,6 @@ enum WindowManagerMotion {
     private static let closeExpandedFollowed = "the thumbnails leave the film under the menu bar within 6 frames, so "
         + "no curve fits them: the labels go as WindowManager reports the bar closed, 31-61ms before it moves, its "
         + "captions showing a moment uncovered and no label over nothing"
-    /// Why a click's close or zoom is followed: clicks aren't seen until they are filmed.
-    private static let clickFollowed = "clicks are off until filmed: the labels stay until WindowManager reports the "
-        + "bar closed, 60-76ms after the click and before the bar moves"
-    /// Why a drag's motions are followed: drags aren't seen until they are filmed.
-    private static let dragFollowed = "drags are off until filmed: the labels go where WindowManager reports the "
-        + "thumbnails"
     /// Why a desktop added or removed is hidden.
     private static let desktopsHidden = "Accessibility reports the thumbnails' new places before they glide there"
 }

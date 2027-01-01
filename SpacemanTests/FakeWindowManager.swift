@@ -160,7 +160,7 @@ struct WindowManagerBar: CustomStringConvertible {
         let subject = ReadingQueue.Subject(
             pid: FakeWindowManagerAccessibility.pid, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
-            session: 1, subject: subject, remeasure: false, force: false,
+            session: 1, subject: subject, remeasure: false,
             follows: BarMagnification(geometry: source.geometry).follows, at: 0)
         return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
     }

@@ -52,12 +52,8 @@ struct TrackerEnvironment {
         CGDirectDisplayID, CGRect, CaptionToMatch, String,
         @escaping @Sendable (MissionControlCaptionLook.StripShot?) -> Void
     ) -> Void
-    /// A watcher of Mission Control's own captions, for a dragged thumbnail.
-    var makeCaptionWatcher: () -> CaptionWatching
     /// What earlier runs kept, and keeps it for later ones.
     var kept: KeptStore
-    /// Has the space names keep the places a dragged thumbnail left them in.
-    var spacesReordered: () -> Void
     /// Whether the debug motion recording is on.
     var isRecording: () -> Bool
     /// Notes a line in the debug motion recording, at a moment (system uptime).
@@ -163,9 +159,7 @@ extension TrackerEnvironment {
             captureLooks: { MissionControlLabels.captureLooks($0, backgrounds: $1, then: $2) },
             captureBands: { MissionControlLabels.captureBands($0, then: $1) },
             captureStrip: MissionControlLabels.captureStrip,
-            makeCaptionWatcher: { MissionControlCaptionWatcher() },
             kept: .live(in: source.keptFolders),
-            spacesReordered: { NotificationCenter.default.post(name: autoRefreshTriggeredName, object: nil) },
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
             noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },

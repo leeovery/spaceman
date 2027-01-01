@@ -3,7 +3,7 @@
 //  Spaceman
 //
 //  What the Mission Control labels' tracker drives: the reader of the Spaces Bars, the labels' windows, the
-//  trackpad's swipes, the display's frames, and the watcher of Mission Control's own captions.
+//  trackpad's swipes and the display's frames.
 //
 
 import AppKit
@@ -39,8 +39,6 @@ protocol BarReader: AnyObject {
     /// measurement. The thumbnails of the bars `follows` picks, asked on the reader's queue, are followed as they
     /// resize.
     func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool)
-    /// Measures everything at the next reading, as after desktops are reordered.
-    func remeasureSoon()
 }
 
 /// Draws the labels over Mission Control.
@@ -50,15 +48,13 @@ protocol LabelDrawing: AnyObject {
     /// The windows the labels are drawn in, by window ID.
     var windowIDs: [CGWindowID] { get }
     /// Draws `labels`, the windows of the `held` screens, which a hidden motion keeps empty, kept in and on top.
-    func render(
-        _ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, redrawing: Bool, held: [CGRect])
+    func render(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, held: [CGRect])
     func prepare(screens: [CGRect])
     /// Takes every label off the screens, the windows kept in: whether any was showing.
     @discardableResult
     func hide() -> Bool
     func close()
     func showOnEveryDesktop(_ every: Bool)
-    func layerState(for screen: CGRect) -> String
     func drawnLabels(at time: TimeInterval) -> [DrawnLabel]
 }
 
@@ -85,7 +81,7 @@ enum SwipeState: Equatable {
     }
 }
 
-/// Follows the trackpad's swipes that open and close Mission Control, and the clicks and drops in it.
+/// Follows the trackpad's swipes that open and close Mission Control, and the clicks in it.
 protocol SwipeSource: AnyObject {
     var state: SwipeState { get }
     var gesture: Int { get }
@@ -99,7 +95,6 @@ protocol SwipeSource: AnyObject {
     var pressedAt: CGPoint? { get }
     var onSwipe: (() -> Void)? { get set }
     var onClick: ((CGPoint) -> Void)? { get set }
-    var onDrop: ((CGPoint) -> Void)? { get set }
     var currentRetraction: () -> CGFloat { get set }
     func start()
     func stop()
@@ -113,21 +108,6 @@ protocol FrameTicking: AnyObject {
     var onFrame: (() -> Void)? { get set }
     func start()
     func stop()
-}
-
-/// A frame of Mission Control's captions: their middles, in Accessibility's x, left to right, and when it was shown
-/// (system uptime).
-typealias CaptionFrame = (middles: [CGFloat], shown: TimeInterval)
-
-/// Watches Mission Control's own captions across a strip of a screen while a thumbnail is dragged.
-protocol CaptionWatching: AnyObject {
-    var onNote: ((String) -> Void)? { get set }
-    var onChange: (() -> Void)? { get set }
-    var isLive: Bool { get }
-    func start(displayID: CGDirectDisplayID, screen: CGRect, band: CGRect)
-    func stop()
-    func frame(after last: TimeInterval, expecting expected: TimeInterval, waitingUpTo wait: TimeInterval)
-        -> CaptionFrame?
 }
 
 /// Where the fingers of the swipe under way have had the bar, as the trackpad reported it, for the moments the host's

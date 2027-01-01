@@ -49,15 +49,14 @@ final class BarSourceTests: XCTestCase {
 
     func testTheDockHasEveryFeatureOn() {
         XCTAssertEqual(BarSource.dock().features, .all)
-        for feature in [BarFeatures.perFrameTracking, .swipes, .clicks, .windowServerEvents, .nativeLook,
+        for feature in [BarFeatures.perFrameTracking, .swipes, .windowServerEvents, .nativeLook,
                         .thumbnailLooks] {
             XCTAssertTrue(BarSource.dock().features.contains(feature), "\(feature.rawValue) is off on the Dock")
         }
     }
 
     /// WindowManager is tracked every frame, listened for and swiped, as `runs/swipe1` filmed, and its names row takes
-    /// the native look, as stage 0 measured it; its clicks, drags and the native look under thumbnails wait for their
-    /// films.
+    /// the native look, as stage 0 measured it; its native look under thumbnails waits for its films.
     func testWindowManagerHasTrackingItsEventsSwipesAndNamesRowsLookOnUntilTheRestIsFilmed() {
         XCTAssertEqual(windowManager.features, [.perFrameTracking, .swipes, .windowServerEvents, .nativeLook])
     }
@@ -92,13 +91,6 @@ final class BarSourceTests: XCTestCase {
         XCTAssertEqual(coloured.curve, close.curve)
         XCTAssertEqual(windowManager.motion.close?.timing, close)
         XCTAssertTrue(BarSource.dock().keyedClose.isEmpty)
-    }
-
-    /// The swipe tracker's tap listens for swipes, clicks or both.
-    func testTheTrackpadIsListenedToForSwipesOrClicks() {
-        XCTAssertTrue(BarFeatures.swipes.listensToTheTrackpad)
-        XCTAssertTrue(BarFeatures.clicks.listensToTheTrackpad)
-        XCTAssertFalse(BarFeatures.all.subtracting([.swipes, .clicks]).listensToTheTrackpad)
     }
 
     /// Every feature follows the bar every frame: a host with any on has per-frame tracking on.
