@@ -46,17 +46,19 @@ struct PlateLooks {
     /// Counts the changes to `bands`, for a cut to tell it is from the band kept now.
     private var version = 0
     private var cuts: [Row: Cut] = [:]
-    /// The displays connected as the session began, each by the name its rows go by, and what each shows behind its bar.
+    /// The displays connected as the session began, each by the name its rows go by, and what each shows behind its
+    /// bar.
     private var displays: [CGDirectDisplayID: String] = [:]
     private var showing: [String: String] = [:]
     /// The rows this session has captured, and how often it has tried each it hasn't.
     private var captured: Set<Row> = []
     private var attempts: [Row: Int] = [:]
 
-    /// Starts a session on `screens`, showing `backgrounds`, by their `CaptionLooks.screenKey`: each row is captured
+    /// Starts a session on `screens`, showing `backgrounds`, by their `ScreenBackgrounds.key`: each row is captured
     /// once more.
     mutating func beginSession(on screens: [ScreenInfo], showing backgrounds: [String: String]) {
-        displays = Dictionary(screens.map { ($0.displayID, Self.name(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        displays = Dictionary(
+            screens.map { ($0.displayID, Self.name(of: $0)) }, uniquingKeysWith: { first, _ in first })
         showing = Self.byDisplay(backgrounds, on: screens)
         captured = []
         attempts = [:]
@@ -84,7 +86,7 @@ struct PlateLooks {
 
     private static func byDisplay(_ backgrounds: [String: String], on screens: [ScreenInfo]) -> [String: String] {
         Dictionary(screens.compactMap { info in
-            backgrounds[CaptionLooks.screenKey(info.frame)].map { (name(of: info), $0) }
+            backgrounds[ScreenBackgrounds.key(of: info.frame)].map { (name(of: info), $0) }
         }, uniquingKeysWith: { first, _ in first })
     }
 

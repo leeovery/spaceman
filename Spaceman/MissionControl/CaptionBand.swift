@@ -2,13 +2,13 @@
 //  CaptionBand.swift
 //  Spaceman
 //
-//  The native look on macOS 27. WindowManager draws its captions inside the Spaces Bar's own window, under
-//  Spaceman's, so a label can only hide one by covering it: each label is a plate, a patch of the bar with the name
-//  drawn on it as WindowManager draws its own. The plates are cut from a clean band: the stretch of the bar behind a
-//  row's captions, captured at rest, with every caption, and the pill or ring of the current desktop's, filled in from
-//  the bar round them. The bar is the wallpaper behind it blurred, fixed to the screen, so one band makes a plate for
-//  any name at any place along it: a desktop added, moved or renamed needs no new capture.
-//  `tools/measure/notes/native-look-27.md` holds the measurements.
+//  The native look. WindowManager draws its captions inside the Spaces Bar's own window, under Spaceman's, so a label
+//  can only hide one by covering it: each label is a plate, a patch of the bar with the name drawn on it as
+//  WindowManager draws its own. The plates are cut from a clean band: the stretch of the bar behind a row's captions,
+//  captured at rest, with every caption, and the pill or ring of the current desktop's, filled in from the bar round
+//  them. The bar is the wallpaper behind it blurred, fixed to the screen, so one band makes a plate for any name at any
+//  place along it: a desktop added, moved or renamed needs no new capture. `tools/measure/notes/native-look-27.md`
+//  holds the measurements.
 //
 
 import AppKit
@@ -150,12 +150,12 @@ extension CaptionBand {
         let size = row.shape.fontSize
         let white = CGColor(colorSpace: pixels.colorSpace, components: [1, 1, 1, 1])
         func half(_ text: String) -> CGFloat {
-            let ink = MissionControlCaptionLook.inkBounds(of: text, size: size).width
+            let ink = CaptionText.inkBounds(of: text, size: size).width
             return min(ink, row.shape.widest ?? ink) / 2
         }
         let fitting = row.places.map { place in
             RowPlates.Fitting(
-                middle: place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
+                middle: place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                     - row.screen.minX,
                 nativeHalf: half(place.covers), nameHalf: place.name.map(half))
         }
@@ -199,7 +199,7 @@ extension CaptionBand {
                 CGRect(x: ink.minX * scale - CGFloat(rect.left), y: down - above * scale, width: ink.width * scale,
                        height: (above + below) * scale)
             }
-            let inkHeight = MissionControlCaptionLook.inkBounds(of: place.covers, size: shape.fontSize)
+            let inkHeight = CaptionText.inkBounds(of: place.covers, size: shape.fontSize)
             var kept = placed(native, above: inkHeight.maxY, below: -inkHeight.minY)
             var lit: (rect: CGRect, lift: SIMD3<Double>)?
             if pill {
@@ -217,15 +217,12 @@ extension CaptionBand {
             return NativeCaptionLook.Variant(
                 frame: CGRect(x: row.screen.minX + CGFloat(rect.left) / scale - place.middle, y: below - row.centre,
                               width: CGFloat(rect.width) / scale, height: CGFloat(rect.height) / scale),
-                top: below, image: image, baseline: down / scale)
+                top: below, image: image)
         }
         guard let plain = variant(from: shape.top - RowPlates.edgeFade, pill: false),
               let current = variant(from: shape.currentTop ?? shape.top - RowPlates.edgeFade, pill: shape.hasPill)
         else { return nil }
-        var look = NativeCaptionLook(plain: plain, current: current, wasCurrent: false,
-                                     summary: "plate \(plain.image.width)x\(plain.image.height)px")
-        look.textColor = CGColor(colorSpace: pixels.colorSpace, components: [1, 1, 1, 1])
-        return look
+        return NativeCaptionLook(plain: plain, current: current)
     }
 }
 
@@ -264,7 +261,6 @@ extension CaptionBand {
         let top: Int
 
         var middle: Double { Double(left + right) / 2 }
-        var halfWidth: Double { Double(right - left) / 2 }
     }
 
     /// The band of `row` in `image`, which spans its screen, its first row `top` points below the bar's top and `scale`
@@ -337,8 +333,8 @@ extension CaptionBand {
         let size = row.shape.fontSize
         var wanted = 0, along: [CGFloat] = []
         for place in row.places {
-            let bounds = MissionControlCaptionLook.inkBounds(of: place.covers, size: size)
-            let middle = Double((place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
+            let bounds = CaptionText.inkBounds(of: place.covers, size: size)
+            let middle = Double((place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                 - row.screen.minX) * scale)
             let half = Double(bounds.width / 2 * scale)
             guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity, middle - half > 0,

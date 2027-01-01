@@ -9,11 +9,10 @@
 import AppKit
 import ApplicationServices
 
-/// How a host's Accessibility frames of a bar's buttons become the rects a `BarLayout` holds, as the follower measures
-/// and follows the bar. A row is taken whole, as a host's correction can hang on a button's place, on how many there
-/// are and on which kind of bar it is, which the bar's own frame tells; a lone button on the bar, as the one that adds
-/// a desktop, is taken alone. The bar's own frame is taken as Accessibility gives it, and so are the positions of the
-/// first and last buttons the follower reads again to notice a shift.
+/// How Accessibility's frames of a bar's buttons become the rects a `BarLayout` holds, as the follower measures and
+/// follows the bar. A row is taken whole, as its correction hangs on a button's place, on how many there are and on
+/// which kind of bar it is, which the bar's own frame tells. The bar's own frame is taken as Accessibility gives it,
+/// and so are the positions of the first and last buttons the follower reads again to notice a shift.
 ///
 /// A row's rects must move as its frames do when the row slides across: the follower moves a shifted layout's rects
 /// by the raw distance Accessibility has the buttons slide, without asking `row` again. One that hangs on where the
@@ -23,11 +22,6 @@ struct RowNormaliser {
     /// The rects of a row of buttons whose Accessibility frames are `raw`, left to right, one each, on a bar whose
     /// frame is `bar`.
     var row: (_ raw: [CGRect], _ bar: CGRect) -> [CGRect]
-    /// The rect of a lone button whose Accessibility frame is `raw`, on a bar whose frame is `bar`.
-    var button: (_ raw: CGRect, _ bar: CGRect) -> CGRect
-
-    /// Frames that are already the rects on screen, taken as they are.
-    static let identity = RowNormaliser(row: { raw, _ in raw }, button: { raw, _ in raw })
 
     /// `row`'s rects of `raw` on a bar whose frame is `bar`: one each, as those who zip them with the buttons need.
     func rects(of raw: [CGRect], on bar: CGRect) -> [CGRect] {
@@ -62,8 +56,7 @@ struct BarFollower {
     /// How the captions are matched and placed: by the tracker's own geometry, so a reading and its drawing agree.
     private let matcher: CaptionMatcher
     /// Where the captions of thumbnails followed go, as the matcher placed them when measured.
-    private let geometry: BarGeometry
-    private let labelHeight: CGFloat
+    private let geometry: WindowManagerGeometry
     /// How often the bars are measured afresh while they rest, for reorders and renames.
     private let measureInterval: TimeInterval
 
@@ -85,15 +78,14 @@ struct BarFollower {
         normaliser = source.normaliser
         self.matcher = matcher
         geometry = matcher.geometry
-        labelHeight = matcher.labelHeight
         measureInterval = source.measureInterval
     }
 
-    /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them if `force` or, with
-    /// `remeasure`, if the periodic measure is due, which takes many more calls than following them, and following
-    /// the thumbnails of the bars `follows` picks as they resize. With what the read did beyond following them.
+    /// Reads `subject`'s bars for `session`, at `now`, as the read is stamped: measuring them, with `remeasure`, if the
+    /// periodic measure is due, which takes many more calls than following them, and following the thumbnails of the
+    /// bars `follows` picks as they resize. With what the read did beyond following them.
     mutating func read(
-        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, follows: (BarLayout) -> Bool,
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, follows: (BarLayout) -> Bool,
         at now: TimeInterval
     ) -> (reading: BarReading, change: Change?) {
         if layoutsSession != session {
@@ -111,15 +103,14 @@ struct BarFollower {
             let reshaped = layout.isReshaped(now: barFrame)
             let slid = slide(of: follows, firstBarFrame: barFrame)
             if !reshaped, let slid, case .together(let dx) = slid.slide {
-                // The thumbnails sliding together, as the host moves them back to the middle: move the
-                // layout with them rather than measure it all again, which takes many calls to a host
-                // slow to answer as it starts the slide, as the Dock is.
+                // The thumbnails sliding together, as the host moves them back to the middle: move the layout
+                // with them rather than measure it all again, which takes many calls.
                 layouts[slid.index] = layouts[slid.index].offsetBy(dx: dx)
                 layoutsVersion += 1
                 lastMeasured = now
                 return (reading(session, at: now, barFrame: barFrame), .shifted(dx: dx))
             }
-            let due = force || remeasure && now - lastMeasured >= measureInterval
+            let due = remeasure && now - lastMeasured >= measureInterval
             if !reshaped, slid == nil, !due, let moved = followThumbnails(follows, firstBarFrame: barFrame) {
                 return (reading(session, at: now, barFrame: barFrame), moved ? .followedThumbnails : nil)
             }
@@ -192,7 +183,7 @@ struct BarFollower {
             }
             guard let followed = layout.following(
                 count: layout.list.flatMap(ax.childCount(of:)), frames: ax.frames(of: layout.buttons.map(\.element)),
-                normalisedBy: normaliser, geometry: geometry, labelHeight: labelHeight)
+                normalisedBy: normaliser, geometry: geometry)
             else { return nil }
             guard followed.buttons.map(\.frame) != layout.buttons.map(\.frame) else { continue }
             layouts[index] = followed
@@ -202,7 +193,7 @@ struct BarFollower {
         return changed
     }
 
-    /// Each bar's selected thumbnail, as its host has it: the Dock moves the pill the moment it changes, before macOS
+    /// Each bar's selected thumbnail, as its host has it: it moves the pill the moment it changes, before macOS
     /// announces the new space.
     private func selected() -> [Int?] {
         layouts.map { layout in
@@ -239,8 +230,7 @@ struct BarFollower {
                 buttons: found.map { ($0.element, $0.title, $0.frame) },
                 spaceIDs: result.spaceIDs,
                 lastButton: found.last?.element,
-                lastButtonX: raw.last?.frame.minX,
-                addButton: finding.addButton(bar, ax).flatMap(ax.frame(of:)).map { normaliser.button($0, barFrame) }))
+                lastButtonX: raw.last?.frame.minX))
         }
         layouts = measured
         return mismatch

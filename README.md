@@ -4,17 +4,16 @@ A macOS menu bar app that shows your Spaces, lets you name them, and puts those 
 Mission Control in place of "Desktop 1", "Desktop 2" and so on.
 
 This is a personal fork of [ruittenb/Spaceman](https://github.com/ruittenb/Spaceman), reshaped for one Mac. It
-needs macOS 26 or later.
+is for macOS 27 and later.
 
 ## What it does
 
 - **Menu bar icon.** One box per space, showing its number or name, with the current space marked.
 - **Names and colours.** Name and colour each space in Preferences → Spaces, or rename the current one with a
   shortcut. The names survive reboots, reordering in Mission Control, and displays coming and going.
-- **Mission Control labels.** Each thumbnail on the Spaces Bar shows its space's name. On macOS 26 the labels
-  can be drawn to match the native caption, and follow the bar as it opens, closes, expands on hover and
-  reorders under a drag. On macOS 27 they show in space colours and don't yet follow the bar's motion. How
-  the labels work, and the approaches ruled out, is in [README-Mission-Control-Labels.md](README-Mission-Control-Labels.md).
+- **Mission Control labels.** Each space's name replaces "Desktop N" on the Spaces Bar. The labels show in
+  space colours, or in the native look, which matches macOS's own captions on the row of names and under
+  thumbnails shown at full size. They follow the bar as it opens, closes, is swiped and grows.
 - **Switching.** Click a space in the menu or menu bar, or use the shortcuts, to switch smoothly, fast or
   instantly.
 
@@ -28,14 +27,30 @@ brew install --cask leeovery/tools/spaceman
 
 Spaceman needs these, all in System Settings → Privacy & Security:
 
-1. **Accessibility** (Device Control and Data Access on macOS 27): for switching spaces and reading the Spaces
-   Bar.
-2. **Screen & System Audio Recording** (macOS 26 only, with the Native look label style): for drawing the
-   labels to match the native captions.
+1. **Device Control and Data Access** (the Accessibility permission): for switching spaces and reading the
+   Spaces Bar.
+2. **Screen & System Audio Recording** (with the Native look label style): for drawing the labels to match the
+   native captions.
 3. **Automation:** for switching spaces through System Events.
 
 Switching to a space by number also needs its shortcut turned on in System Settings → Keyboard → Keyboard
 Shortcuts → Mission Control: "Switch to Desktop N" for each space, and "Move left/right a space".
+
+## How the labels work
+
+macOS has no way to rename Mission Control's captions, public or private: it makes "Desktop N" from each
+space's position as it draws. So Spaceman reads where each caption sits through Accessibility, and draws its
+own label over it, in a window that lets clicks through.
+
+Accessibility reports where the bar ends up, not where it is on the way, so the labels move on timings
+measured from film. For the native look, Spaceman captures the bar once it is at rest and draws each name on a
+matching patch of it.
+
+Two other ways were ruled out. Changing the captions inside macOS's own process needs System Integrity
+Protection turned off. Finding them by reading text off the screen needs Screen Recording for every style, and
+breaks when a caption is misread.
+
+The code is in `Spaceman/MissionControl/`, starting at `MissionControlLabels.swift`.
 
 ## Scripting
 
@@ -79,4 +94,6 @@ Spaceman was written by [Sasindu Jayasinghe](https://github.com/Jaysce/Spaceman)
 on [WhichSpace](https://github.com/gechr/WhichSpace). Its instant switching uses code from
 [iss](https://github.com/joshuarli/iss) and [FasterSwiper](https://github.com/mgbowen/FasterSwiper). It uses
 [LaunchAtLogin](https://github.com/sindresorhus/LaunchAtLogin) and
-[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts). MIT licensed; see [LICENSE](LICENSE).
+[KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts). Its Mission Control labels are adapted
+from [ActiveSpace](https://github.com/PerpetualBeta/ActiveSpace), which credits
+[MacSpaceLabeler](https://github.com/JohnSparham/MacSpaceLabeler). MIT licensed; see [LICENSE](LICENSE).

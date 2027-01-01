@@ -85,46 +85,21 @@ struct Spring: Equatable {
     }
 }
 
-/// When a move runs on each axis: on one timing across and down alike, or on one each.
-enum MoveTiming: Equatable {
-    case both(MotionTiming)
-    case perAxis(x: MotionTiming, y: MotionTiming)
-
+/// When a move runs on each axis, on a timing each way.
+struct MoveTiming: Equatable {
     /// The timing across.
-    var x: MotionTiming {
-        switch self {
-        case .both(let timing), .perAxis(let timing, _): return timing
-        }
-    }
-
+    let x: MotionTiming
     /// The timing down.
-    var y: MotionTiming {
-        switch self {
-        case .both(let timing), .perAxis(_, let timing): return timing
-        }
-    }
+    let y: MotionTiming
 
     /// How long after the event it is timed from the move starts on either axis.
-    var delay: TimeInterval {
-        switch self {
-        case .both(let timing): return timing.delay
-        case .perAxis(let x, let y): return min(x.delay, y.delay)
-        }
-    }
+    var delay: TimeInterval { min(x.delay, y.delay) }
 
     /// How long the move takes from its start until it has ended on both axes.
-    var duration: TimeInterval {
-        switch self {
-        case .both(let timing): return timing.duration
-        case .perAxis(let x, let y): return max(x.delay + x.duration, y.delay + y.duration) - delay
-        }
-    }
+    var duration: TimeInterval { max(x.delay + x.duration, y.delay + y.duration) - delay }
 
     func end(from reference: TimeInterval) -> TimeInterval {
-        switch self {
-        case .both(let timing): return timing.end(from: reference)
-        case .perAxis(let x, let y): return max(x.end(from: reference), y.end(from: reference))
-        }
+        max(x.end(from: reference), y.end(from: reference))
     }
 }
 
@@ -154,21 +129,7 @@ struct TimedMove: Equatable {
 
     /// The offset at `steps + 1` evenly spaced moments from the move's start to its end.
     func keyframes(steps: Int) -> [CGVector] {
-        (0...steps).map { step in
-            let fraction = Double(step) / Double(steps)
-            // On one timing, straight off its curve: sampled by time instead, the keyframes would round
-            // differently, and they stay bit-identical to before moves had a timing each way.
-            guard case .both(let both) = timing else { return offset(at: start + fraction * timing.duration) }
-            let left = 1 - CGFloat(both.curve.value(at: fraction))
-            return CGVector(dx: from.dx * left, dy: from.dy * left)
-        }
-    }
-}
-
-extension TimedMove {
-    /// A move on `timing` across and down alike.
-    init(timing: MotionTiming, reference: TimeInterval, from: CGVector) {
-        self.init(timing: .both(timing), reference: reference, from: from)
+        (0...steps).map { step in offset(at: start + Double(step) / Double(steps) * timing.duration) }
     }
 }
 
@@ -206,9 +167,6 @@ struct TimedSlide: Equatable {
     let reference: TimeInterval
     let from: CGFloat
     let to: CGFloat
-    /// Whether a close turns back as the reader reports the bar coming back in: not one timed from a click, which the
-    /// reader may still report at rest just after.
-    var turnsBack = true
 
     func retraction(at time: TimeInterval) -> CGFloat {
         from + (to - from) * timing.progress(at: time, from: reference)
@@ -220,7 +178,7 @@ struct TimedSlide: Equatable {
 
     /// The same slide, `lead` seconds sooner.
     func earlier(by lead: TimeInterval) -> TimedSlide {
-        TimedSlide(timing: timing, reference: reference - lead, from: from, to: to, turnsBack: turnsBack)
+        TimedSlide(timing: timing, reference: reference - lead, from: from, to: to)
     }
 
     /// When the slide starts moving (system uptime).

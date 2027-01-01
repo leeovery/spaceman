@@ -408,7 +408,8 @@ func stopFilms() { films.forEach { $0.stop() } }
 // MARK: - Window-server events
 
 /// The window server's notifications, each logged as it arrives: `ws <type> <length> <first bytes, hex>`, with a
-/// name for the two the app listens for, Mission Control's began and ended (see the app's `WindowServerEvents`).
+/// name for the two the Dock posted up to macOS 26, Mission Control's began and ended. The app listens for 1508 alone
+/// (see its `WindowServerEvents`).
 /// Every type in `types` the server takes is registered, so a run shows whatever else macOS posts around Mission
 /// Control too. They arrive through AppKit's event loop, which the main thread runs: a bare run loop gets none.
 enum WindowServer {

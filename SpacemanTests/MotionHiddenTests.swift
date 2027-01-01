@@ -7,16 +7,15 @@ import AppKit
 import XCTest
 @testable import Spaceman
 
-/// The tracker on fakes, on the Dock but for motions of the bar its host hides: from what starts each, the labels on
-/// the moving bar's screen are drawn empty for the motion's span, cut at once and never faded, their windows kept in;
-/// then, once a reading taken since is in hand, drawn again from it. How hides meet, are held and end is `HidesTests`';
-/// these pin where the tracker starts, holds and ends them.
+/// The tracker on fakes, motions of the bar hidden: from what starts each, the labels on the moving bar's screen are
+/// drawn empty for the motion's span, cut at once and never faded, their windows kept in; then, once a reading taken
+/// since is in hand, drawn again from it. How hides meet, are held and end is `HidesTests`'; these pin where the
+/// tracker starts, holds and ends them.
 final class MotionHiddenTests: MotionOnFakesTestCase {
 
     private let span: TimeInterval = 0.25
     /// Why a motion is hidden.
     private static let why = "the test hides it"
-    private let offTheBars = CGPoint(x: 1259, y: 623)
 
     /// What a frame drew, at the time it reached the screen: labels, or none.
     private struct Shown {
@@ -134,7 +133,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
     }
 
     /// An open whose session began on an event that came too soon, its span over before the host reports the bar, is
-    /// hidden from the bar's first reading all the same, as a stray 1508 leaves it on WindowManager.
+    /// hidden from the bar's first reading all the same, as a stray 1508 leaves it.
     func testAnOpenIsHiddenFromItsFirstBarAfterTrackingsStartOutlastedItsSpan() throws {
         let labels = makeLabels { $0.open = .hide(for: self.span, Self.why) }
         let names = try layout(.names(3))
@@ -205,7 +204,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let names = try layout(.names(3)), thumbnails = try layout(.thumbnails(3))
         open(labels, onto: names)
 
-        movePointer(to: DockBar.names(3).point(at: 1))
+        movePointer(to: WindowManagerBar.names(3).point(at: 1))
         frame(showing: [names])
         XCTAssertEqual(overlay.renders.last?.labels.count, names.captions.count)
         XCTAssertNil(labels.pendingGrow)
@@ -226,7 +225,10 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
     /// A bar whose first reading this session has it grown already, the pointer in the names' band as Mission Control
     /// opened, is hidden for the grow from that reading.
     func testAHiddenGrowCutsTheLabelsOfABarFirstSeenGrown() throws {
-        let labels = makeLabels { $0.grow = .hide(for: self.span, Self.why) }
+        let labels = makeLabels { motion in
+            motion.open = .follow("the test follows it")
+            motion.grow = .hide(for: self.span, Self.why)
+        }
         let thumbnails = try layout(.thumbnails(3))
         labels.missionControlBegan(at: system.now)
 
@@ -249,7 +251,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         _ = frames(until: system.now + 0.35, showing: [names, other], measured: true)
         XCTAssertEqual(Set(overlay.renders.last?.labels.map(\.screen) ?? []), [names.screen, other.screen])
 
-        movePointer(to: DockBar.names(3).point(at: 1))
+        movePointer(to: WindowManagerBar.names(3).point(at: 1))
         let thumbnails = try layout(.thumbnails(3))
         frame(showing: [thumbnails, other], measured: true)
         let grown = readingChangedAt
@@ -262,34 +264,28 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         }
     }
 
-    /// Hidden from the window server's event that starts a desktop added, the reader reporting the thumbnails some
-    /// frames later: the labels go to them with no glide.
-    func testAHiddenAddIsHiddenFromTheWindowServersEventForItsSpan() throws {
+    /// Hidden from when the reader noticed the desktop more: the labels go to the new places with no glide.
+    func testAHiddenAddIsHiddenFromTheReadingThatShowsIt() throws {
         let labels = makeLabels { $0.add = .hide(for: self.span, Self.why) }
         try open(labels, onto: layout(.thumbnails(3)))
-        let began = system.now
-        labels.missionControlBegan(at: began)
-        _ = try frames(until: system.now + 3 * clock.frameDuration, showing: [layout(.thumbnails(3))])
 
         let added = try layout(.thumbnails(4))
         frame(showing: [added], measured: true)
-        XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop added (hidden)"))
-        XCTAssertEqual(labels.hides.all.map(\.until), [began + span])
         XCTAssertEqual(labels.hides.all.map(\.screen), [added.screen])
+        let until = try until(of: labels)
+        XCTAssertEqual(until, readingChangedAt + span, accuracy: 1e-9)
 
-        assertHidden(until: began + span, in: frames(until: began + span + 0.1, showing: [added]))
+        assertHidden(until: until, in: frames(until: until + 0.1, showing: [added]))
         assertDrawnAtRest(on: added)
     }
 
-    /// Without the window server's event, hidden from when the reader noticed the desktop gone.
     func testAHiddenRemoveIsHiddenFromTheReadingThatShowsIt() throws {
         let labels = makeLabels { $0.remove = .hide(for: self.span, Self.why) }
         try open(labels, onto: layout(.thumbnails(3)))
 
         let removed = try layout(.thumbnails(2))
         frame(showing: [removed], measured: true)
-        XCTAssertNil(labels.reflow)
         XCTAssertTrue(noted("desktop removed (hidden)"))
         XCTAssertEqual(labels.hides.all.map(\.screen), [removed.screen])
         let until = try until(of: labels)
@@ -307,7 +303,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let labels = makeLabels { $0.reverse = .hide(for: self.span, Self.why) }
         let names = try layout(.names(3))
         open(labels, onto: names)
-        try frame(showing: [layout(.names(3), retraction: 1)])
+        frame(showing: [])
         XCTAssertEqual(labels.slide?.to, 1)
 
         frame(showing: [names])
@@ -322,23 +318,7 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         assertDrawnAtRest(on: names)
     }
 
-    /// Mission Control asked back while closing, as the window server says: hidden from its event.
-    func testAHiddenReverseCutsTheLabelsAsMissionControlIsAskedBack() throws {
-        let labels = makeLabels { $0.reverse = .hide(for: self.span, Self.why) }
-        let names = try layout(.names(3))
-        open(labels, onto: names)
-        try frame(showing: [layout(.names(3), retraction: 1)])
-
-        let asked = system.now
-        labels.missionControlBegan(at: asked)
-        XCTAssertNil(labels.slide)
-        XCTAssertEqual(labels.hides.all.map(\.until), [asked + span])
-
-        assertHidden(until: asked + span, in: frames(until: asked + span + 0.1, showing: [names]))
-        assertDrawnAtRest(on: names)
-    }
-
-    /// The renders since `count`, every one empty, and tracking over: what a close or zoom under a hide leaves.
+    /// The renders since `count`, every one empty, and tracking over: what a close under a hide leaves.
     private func assertNothingDrawn(since count: Int, by labels: MissionControlLabels,
                                     file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertFalse(labels.isTracking, file: file, line: line)
@@ -355,48 +335,14 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         XCTAssertTrue(frames(until: system.now + 0.4, showing: [names], measured: true).allSatisfy { !$0.drawn })
         XCTAssertEqual(labels.retraction, 0)
 
-        let up = try layout(.names(3), retraction: 1)
-        frame(showing: [up])
+        frame(showing: [])
         XCTAssertTrue(noted("close"))
         let close = try XCTUnwrap(labels.slide)
         XCTAssertEqual(close.from, 0)
         XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
 
-        while labels.isTracking { frame(showing: [up]) }
+        while labels.isTracking { frame(showing: []) }
         assertNothingDrawn(since: 0, by: labels)
-    }
-
-    /// A click off the thumbnails inside the span closes Mission Control as it would; the hide holds until the close
-    /// is over.
-    func testAClickCloseInsideTheSpanKeepsTheLabelsHiddenUntilItsOver() throws {
-        let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
-        try open(labels, onto: layout(.thumbnails(3)))
-        let shifted = try layout(.thumbnails(3, dx: 87))
-        frame(showing: [shifted], measured: true)
-        let renders = overlay.renders.count
-        _ = frames(until: system.now + span / 2, showing: [shifted])
-
-        labels.handleClick(at: offTheBars)
-        let close = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
-        while labels.isTracking { frame(showing: [shifted]) }
-        assertNothingDrawn(since: renders, by: labels)
-    }
-
-    /// Another desktop chosen inside the span zooms as it would; the hide holds until the zoom is over.
-    func testAZoomInsideTheSpanKeepsTheLabelsHiddenUntilItsOver() throws {
-        let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
-        try open(labels, onto: layout(.thumbnails(3)))
-        let shifted = try layout(.thumbnails(3, dx: 87))
-        frame(showing: [shifted], measured: true)
-        let renders = overlay.renders.count
-        _ = frames(until: system.now + span / 2, showing: [shifted])
-
-        labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 1))
-        let zoom = try XCTUnwrap(labels.zoom)
-        XCTAssertEqual(labels.hides.all.map(\.until), [zoom.timing.end(from: zoom.reference)])
-        while labels.isTracking { frame(showing: [shifted]) }
-        assertNothingDrawn(since: renders, by: labels)
     }
 
     /// A close the host follows, reported inside the span: the labels stay hidden as the bar goes up, and go with it.
@@ -417,24 +363,6 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         assertNothingDrawn(since: renders, by: labels)
     }
 
-    /// A choice of the current desktop inside the span closes Mission Control as it would; the hide holds until the
-    /// close is over.
-    func testAChoiceInsideTheSpanKeepsTheLabelsHiddenUntilItsOver() throws {
-        let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
-        try open(labels, onto: layout(.thumbnails(3)))
-        let shifted = try layout(.thumbnails(3, dx: 87))
-        frame(showing: [shifted], measured: true)
-        let renders = overlay.renders.count
-        _ = frames(until: system.now + span / 2, showing: [shifted])
-
-        labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 0))
-        XCTAssertTrue(noted("chose this desktop"))
-        let close = try XCTUnwrap(labels.slide)
-        XCTAssertEqual(labels.hides.all.map(\.until), [close.timing.end(from: close.reference)])
-        while labels.isTracking { frame(showing: [shifted]) }
-        assertNothingDrawn(since: renders, by: labels)
-    }
-
     /// A close held under a hide and turned back: the replayed reverse holds the hide too, until it ends, so no label
     /// shows mid-reverse; then they are drawn on the bar at rest.
     func testAReverseOfAHeldCloseHoldsTheHideUntilItEnds() throws {
@@ -442,11 +370,10 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let names = try layout(.names(3))
         labels.missionControlBegan(at: system.now)
         _ = frames(until: system.now + 0.4, showing: [names], measured: true)
-        let up = try layout(.names(3), retraction: 1)
-        frame(showing: [up])
+        frame(showing: [])
         let close = try XCTUnwrap(labels.slide)
         XCTAssertEqual(close.to, 1)
-        _ = frames(until: system.now + 0.1, showing: [up])
+        _ = frames(until: system.now + 0.1, showing: [])
 
         frame(showing: [names])
         XCTAssertTrue(noted("reverse"))
@@ -459,30 +386,6 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
 
         assertHidden(until: until, in: frames(until: until + 0.1, showing: [names]))
         assertDrawnAtRest(on: names)
-    }
-
-    /// A zoom moves its own bar: it holds the hides of its screen and of every screen, not another display's.
-    func testAZoomHoldsOnlyTheHidesOfItsScreen() throws {
-        system.screens = [FakeSystem.screen, FakeSystem.builtIn]
-        let labels = makeLabels { motion in
-            motion.remove = .hide(for: 0.1, Self.why)
-            motion.shift = .hide(for: 0.1, Self.why)
-        }
-        let thumbnails = try layout(.thumbnails(3)), other = try layout(.thumbnails(3, on: FakeSystem.builtIn))
-        labels.missionControlBegan(at: system.now)
-        _ = frames(until: system.now + 0.35, showing: [thumbnails, other], measured: true)
-        let shifted = try layout(.thumbnails(3, dx: 87)), removed = try layout(.thumbnails(2, on: FakeSystem.builtIn))
-        frame(showing: [shifted, other], measured: true)
-        frame(showing: [shifted, removed], measured: true)
-        let elsewhere = try XCTUnwrap(labels.hides.all.first { $0.screen == removed.screen })
-        XCTAssertNotNil(labels.hides.all.first { $0.screen == shifted.screen })
-
-        labels.handleClick(at: DockBar.thumbnails(3, dx: 87).point(at: 1))
-        let zoom = try XCTUnwrap(labels.zoom)
-        let zoomEnd = zoom.timing.end(from: zoom.reference)
-        XCTAssertEqual(labels.hides.all.first { $0.screen == shifted.screen }?.until, zoomEnd)
-        XCTAssertLessThan(elsewhere.until, zoomEnd)
-        XCTAssertEqual(labels.hides.all.first { $0.screen == removed.screen }?.until, elsewhere.until)
     }
 
     // MARK: Under a hide
@@ -526,8 +429,9 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         clock.frame(target: system.now + clock.frameDuration)
     }
 
-    /// A frame under a hide counts as motion: it is never still, so nothing is captured, until the hide ends.
-    func testAFrameUnderAHideIsNeverStill() throws {
+    /// A frame under a hide counts as motion: the bars never rest, so nothing is captured, until the hide ends.
+    func testTheBarsNeverRestUnderAHide() throws {
+        system.labelStyle = .nativeLook
         let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
         try open(labels, onto: layout(.thumbnails(3)))
         let shifted = try layout(.thumbnails(3, dx: 87))
@@ -535,23 +439,22 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let until = try until(of: labels)
 
         while try XCTUnwrap(clock.targetTime) < until {
-            XCTAssertNil(labels.stillSince)
+            XCTAssertNil(labels.restingSignature)
             frame(showing: [shifted])
         }
         frame(showing: [shifted])
-        XCTAssertNotNil(labels.stillSince)
+        XCTAssertNotNil(labels.restingSignature)
     }
 
     /// Which bars magnify is still learned under a hide: the readings then are where the thumbnails are.
     func testMagnificationIsLearnedUnderAHide() throws {
         let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
-        try open(labels, onto: layout(.thumbnails(3)))
-        frame(showing: [try layout(.thumbnails(3, dx: 87))], measured: true)
-        XCTAssertEqual(labels.hides.all.count, 1)
-
-        movePointer(to: DockBar.thumbnails(3, dx: 87).point(at: 1))
-        let magnified = try layout(.thumbnails(3, dx: 87, magnified: 1))
+        try open(labels, onto: layout(.thumbnails(16)))
+        let hovered = WindowManagerBar.thumbnails(16, dx: 87, hovering: 9)
+        movePointer(to: hovered.point(at: 9))
+        let magnified = try layout(hovered)
         XCTAssertFalse(labels.magnification.magnifies(magnified))
+        labels.hides.add(for: span, from: system.now, on: magnified.screen)
         frame(showing: [magnified], measured: true)
         XCTAssertEqual(labels.hides.all.count, 1)
         XCTAssertTrue(labels.magnification.magnifies(magnified))

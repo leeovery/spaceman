@@ -2,7 +2,7 @@
 //  PlateReplay.swift
 //  SpacemanTests
 //
-//  The motion model replayed against macOS 27's names row, for the native look's plates.
+//  The motion model replayed against the names row, for the native look's plates.
 //
 
 import XCTest

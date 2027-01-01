@@ -19,8 +19,8 @@ final class SpacesBarReader: BarReader {
     private var follower: BarFollower
 
     /// A reader of the bars of `environment`'s host, as its bar source reads and measures them, their captions matched
-    /// with its spaces and names, and placed below thumbnails as its geometry places them, for labels as tall as its
-    /// text metrics, measured on the main thread, have them; on a queue named for the host.
+    /// with its spaces and names, and placed below thumbnails as its geometry places them; on a queue named for the
+    /// host.
     init(environment: TrackerEnvironment) {
         let source = environment.source
         readings = ReadingQueue(label: Self.queueLabel(reading: source.bundleID), now: environment.now)
@@ -28,8 +28,8 @@ final class SpacesBarReader: BarReader {
         follower = BarFollower(source: source, matcher: CaptionMatcher(environment: environment))
     }
 
-    /// The label of the queue that reads the bars of the host whose app's bundle ID is `bundleID`: Spaceman's, then
-    /// the app's name and "Reader", as the Dock's has always been, `….dockReader`.
+    /// The label of the queue that reads the bars of the host whose app's bundle ID is `bundleID`: Spaceman's, then the
+    /// app's name and "Reader".
     static func queueLabel(reading bundleID: String) -> String {
         let app = bundleID.split(separator: ".").last.map(String.init) ?? bundleID
         return "\(Constants.AppInfo.bundleId).\(app)Reader"
@@ -47,23 +47,19 @@ final class SpacesBarReader: BarReader {
         readings.latest(waitingUpTo: timeout)
     }
 
-    func remeasureSoon() {
-        readings.remeasureSoon()
-    }
-
     /// The full measurement `remeasure` allows takes many more AX calls than following the bar.
     func request(remeasure: Bool, follows: @escaping (BarLayout) -> Bool) {
-        readings.request { [weak self] session, subject, force in
-            self?.read(session: session, subject: subject, remeasure: remeasure, force: force, follows: follows)
+        readings.request { [weak self] session, subject in
+            self?.read(session: session, subject: subject, remeasure: remeasure, follows: follows)
         }
     }
 
     private func read(
-        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, force: Bool, follows: (BarLayout) -> Bool
+        session: Int, subject: ReadingQueue.Subject, remeasure: Bool, follows: (BarLayout) -> Bool
     ) -> BarReading {
         let now = self.now()
         return follower.read(
-            session: session, subject: subject, remeasure: remeasure, force: force, follows: follows, at: now
+            session: session, subject: subject, remeasure: remeasure, follows: follows, at: now
         ).reading
     }
 }

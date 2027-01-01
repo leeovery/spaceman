@@ -22,13 +22,11 @@ extension MissionControlLabels {
                         + bar.captions.map { "\($0.spaceID)@\(Int($0.centre.x.rounded()))" }.joined(separator: " ")
                 }.joined(separator: " | "), at: reading.answered)
                 restingLayouts = reading.layouts.map { $0.atRest() }
-                settleDrop(reading.layouts, answered: reading.answered)
                 logOutcome("Spaces Bar found, \(reading.layouts.reduce(0) { $0 + $1.captions.count }) labels shown")
                 for layout in reading.layouts {
                     if environment.source.geometry.showsThumbnails(layout) {
-                        let centred = environment.source.geometry.centred(layout.atRest())
                         let key = BarKey.Layout(display: layout.displayID, count: layout.buttons.count)
-                        expandedLayoutsByCount[key] = centred
+                        expandedLayoutsByCount[key] = layout.atRest()
                     } else {
                         namesRows[layout.displayID] = layout.atRest()
                     }
@@ -48,7 +46,6 @@ extension MissionControlLabels {
                     noticeShift(from: shownLayouts, to: others, at: changedAt)
                 }
                 noteThumbnailsResizing(from: shownLayouts, to: reading.layouts)
-                noteBarsMoving(from: shownLayouts, to: reading.layouts)
                 shownLayouts = reading.layouts
             }
         }
@@ -57,41 +54,28 @@ extension MissionControlLabels {
         latestReadingTime = reading.answered
         previousReadingTaken = latestReadingTaken
         latestReadingTaken = reading.time
-        record((reading.barFrame.map { String(format: "dock bar y %.1f h %.0f", $0.minY, $0.height) } ?? "dock no bar")
+        record((reading.barFrame.map { String(format: "bar y %.1f h %.0f", $0.minY, $0.height) } ?? "no bar")
                + String(format: ", asked %.4f, requested %.4f", reading.time, reading.requested)
                + reading.layouts.filter(magnification.follows).map { ", " + Self.thumbnailFrames(of: $0) }.joined(),
                at: reading.answered)
     }
 
     /// Thumbnails still resizing under the pointer, as followed: a capture waits for them to settle, or the
-    /// plate it takes lands off the caption, and a strip's capture, or the line it measures does.
+    /// plates cut from it land off the captions.
     private func noteThumbnailsResizing(from old: [BarLayout], to new: [BarLayout]) {
         let resizing = new.contains { bar in
             magnification.follows(bar)
                 && old.first { $0.screen == bar.screen }.map { bar.thumbnailsMoved(since: $0) } == true
         }
-        guard resizing else { return }
-        noteMotion()
-        thumbnailsResizedAt = environment.now()
+        if resizing { noteMotion() }
     }
 
-    /// Bars reported away from where they were last, as when the host moves one a little within `restSlack` of fully
-    /// in: a strip's capture under way may have caught them moving, and the next waits for them to be still again.
-    private func noteBarsMoving(from old: [BarLayout], to new: [BarLayout]) {
-        let moving = new.contains { bar in
-            old.first { $0.screen == bar.screen }.map { !$0.isWhereMeasured(now: bar.frame) } == true
-        }
-        guard moving else { return }
-        barMotionCount &+= 1
-        stillSince = nil
-    }
-
-    /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing
-    /// but the pointer moves their thumbnails: no grow, slide, zoom, drag, desktop coming or going, swipe,
-    /// press, as for a window dragged onto the bar, or bar off its place.
+    /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing but the
+    /// pointer moves their thumbnails: no grow, slide, swipe, press, as for a window dragged onto the bar, or bar off
+    /// its place.
     func learnMagnification(from reading: BarReading, at time: TimeInterval) {
-        guard grow == nil, pendingGrow == nil, slide == nil, zoom == nil, drag == nil, reflow == nil,
-              pendingChange == nil, swipe.state == .idle, swipe.pressedAt == nil, retraction <= 0
+        guard grow == nil, pendingGrow == nil, slide == nil, swipe.state == .idle,
+              swipe.pressedAt == nil, retraction <= 0
         else {
             magnification.interrupt()
             return
@@ -133,10 +117,10 @@ extension MissionControlLabels {
         // A slide still running leaves the labels short of the places it was taking them to.
         let left = running.map { $0.offset(at: time) } ?? 0
         let answer = environment.source.motion.shift
-        shift = answer?.timing.map { timing in
+        shift = answer.timing.map { timing in
             (after.screen, TimedShift(timing: timing, reference: time, from: left - dx))
         }
-        hides.add(for: answer?.span, from: time, on: after.screen)
+        hides.add(for: answer.span, from: time, on: after.screen)
         record(Self.noted(String(format: "shift %.1f", dx), answer), at: time)
         return dx
     }
@@ -160,19 +144,19 @@ extension MissionControlLabels {
     }
 
     /// The host reports a bar of names grown into thumbnails, or a bar first seen already grown, as when the pointer
-    /// sat in the names' band as Mission Control opened: where its grow is hidden, or its start is, hide that bar's
+    /// sat in the names' band as Mission Control opened: where its grow is hidden, or its start alone, hide that bar's
     /// screen's labels for it from when the reader noticed, the whole grow long, shorter onto thumbnails that magnify,
     /// known to or reported magnified; a replay starting cuts it short (`startGrowIfDue`). WindowManager's
     /// Accessibility switches in one step 27-41ms after the pointer enters, before anything moves on screen, so the
     /// labels stay on the names until then.
     private func noticeHiddenGrow(from old: [BarLayout], to new: [BarLayout], at time: TimeInterval) {
         let answer = environment.source.motion.grow, geometry = environment.source.geometry
-        let hidden = answer?.timing?.hidden
-        guard answer?.span != nil || hidden != nil else { return }
+        let hidden = answer.timing?.hidden
+        guard answer.span != nil || hidden != nil else { return }
         for bar in new where geometry.showsThumbnails(bar) {
             if let before = old.first(where: { $0.screen == bar.screen }), geometry.showsThumbnails(before) { continue }
             let magnifies = magnification.magnifies(bar) || magnification.showsMagnification(bar)
-            hides.add(for: answer?.span ?? hidden?.span(magnifies: magnifies), from: time, on: bar.screen)
+            hides.add(for: answer.span ?? hidden?.span(magnifies: magnifies), from: time, on: bar.screen)
             record("grow (hidden)", at: time)
         }
     }

@@ -2,8 +2,8 @@
 //  OpenReplayTests.swift
 //  SpacemanTests
 //
-//  The opens' model replayed against macOS 27's names row: the keyboard's open and the swipe's, as the films caught
-//  them and as the owner's screen watch sighted them in the swipe opens logged on 2026-12-03.
+//  The opens' model replayed against the names row: the keyboard's open and the swipe's, as the films caught them and
+//  as the owner's screen watch sighted them in the swipe opens logged on 2026-12-03.
 //
 
 import XCTest

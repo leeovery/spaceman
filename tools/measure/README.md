@@ -75,8 +75,8 @@ Any mode takes `--band <points>` to film a taller strip than the default 200pt, 
 
 Each run registers for every window-server notification from 100 to 2000 and logs the first 5 of each type as they
 arrive, on the run's clock: `ws <type> <length> <first 16 bytes, hex>`. Mission Control's began (1327) and ended
-(1328), which the app listens for, are named and logged every time. The log ends with a count of each type, the
-unlogged ones included. They reach the tool only through AppKit's event loop, so the main thread runs
+(1328), which the Dock posted up to macOS 26, are named and logged every time; the app listens for 1508 alone, which
+WindowManager posts at both. The log ends with a count of each type, the unlogged ones included. They reach the tool only through AppKit's event loop, so the main thread runs
 `NSApplication`, as an accessory: no Dock icon or menu. Before filming, the tool shows a 1pt window with nothing in
 it far off every display, moves it and takes it away, all on the main thread, and logs `ws: delivery check` with the
 events that came of it. That says the tool got its own window's events; compare with Spaceman's own record before

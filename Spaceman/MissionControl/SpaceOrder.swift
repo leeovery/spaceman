@@ -49,10 +49,10 @@ enum SpaceOrder {
         return orderedUUIDs.compactMap { uuidToID[$0] }
     }
 
-    /// The Dock's order of the spaces, left to right in Mission Control.
+    /// macOS's order of the spaces, left to right in Mission Control.
     private static func visualOrder(of uuids: [String]) -> [String] {
-        // Through the preferences system, which has the Dock's order the moment it changes: the file on
-        // disk catches up 7-9 seconds after a thumbnail is dragged to another place.
+        // Through the preferences system, which has the order the moment it changes: the file on disk catches
+        // up 7-9 seconds after a thumbnail is dragged to another place.
         let domain = "com.apple.spaces" as CFString
         CFPreferencesAppSynchronize(domain)
         guard let config = CFPreferencesCopyAppValue("SpacesDisplayConfiguration" as CFString, domain)

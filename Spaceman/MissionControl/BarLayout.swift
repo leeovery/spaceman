@@ -2,15 +2,14 @@
 //  BarLayout.swift
 //  Spaceman
 //
-//  The Spaces Bar as measured: each bar's thumbnails and captions, its screen, and the
-//  changes to its desktops the labels follow.
+//  The Spaces Bar as measured: each bar's thumbnails and captions, and its screen.
 //
 
 import AppKit
 import ApplicationServices
 
-/// One Spaces Bar's captions, measured once and then moved with the bar. Its frames are rects on screen whatever
-/// the host: the bar's its group's, never the union of its buttons, and each thumbnail's or name's its own.
+/// One Spaces Bar's captions, measured once and then moved with the bar. Its frames are rects on screen: the bar's its
+/// group's, never the union of its buttons, and each thumbnail's or name's its own.
 struct BarLayout {
     /// The bar and its first thumbnail; nil when carried over from an earlier session.
     let bar: AXUIElement?
@@ -33,8 +32,6 @@ struct BarLayout {
     /// sliding together from other changes.
     var lastButton: AXUIElement?
     var lastButtonX: CGFloat?
-    /// The button that adds a desktop, in the screen's top corner.
-    var addButton: CGRect?
 
     /// This layout with its thumbnails and captions `dx` further across.
     func offsetBy(dx: CGFloat) -> BarLayout {
@@ -66,35 +63,15 @@ struct BarLayout {
                 return moved
             },
             buttons: buttons.map { ($0.element, $0.title, $0.frame.offsetBy(dx: 0, dy: shift)) },
-            spaceIDs: spaceIDs,
-            addButton: addButton?.offsetBy(dx: 0, dy: shift))
+            spaceIDs: spaceIDs)
     }
 
-    /// `bar`'s labels at the places of this layout's thumbnails, for a bar with as many, placed by `geometry`, a label
-    /// being `labelHeight` tall: each space's label goes to its thumbnail's place in `bar`, which may have been
-    /// reordered since this was seen.
-    func placing(_ bar: BarLayout, geometry: BarGeometry, labelHeight: CGFloat) -> BarLayout {
-        var placed = self
-        placed.spaceIDs = bar.spaceIDs
-        let centres = geometry.captionCentres(below: buttons.map(\.frame), on: frame, labelHeight: labelHeight)
-        placed.captions = bar.captions.compactMap { caption in
-            guard centres.indices.contains(caption.index) else { return nil }
-            var moved = caption
-            moved.centre = centres[caption.index]
-            moved.maxWidth = CaptionMatcher.labelWidth(
-                at: caption.index, centres: centres, fallbackWidth: buttons.first?.frame.width ?? 0)
-            return moved
-        }
-        return placed
-    }
-
-    /// This layout with its thumbnails where Accessibility now has them, `raw`, re-read as magnified thumbnails
-    /// resize, made rects by `normaliser`, and their captions, placed by `geometry` for a label `labelHeight` tall,
-    /// moved under them, each as wide as its neighbours now leave room for. Nil, to measure everything, when the frames
-    /// couldn't be read or the bar's list now holds `count` thumbnails, other than it did.
+    /// This layout with its thumbnails where Accessibility now has them, `raw`, re-read as magnified thumbnails resize,
+    /// made rects by `normaliser`, and their captions, placed by `geometry`, moved under them, each as wide as its
+    /// neighbours now leave room for. Nil, to measure everything, when the frames couldn't be read or the bar's list
+    /// now holds `count` thumbnails, other than it did.
     func following(
-        count: Int?, frames raw: [CGRect]?, normalisedBy normaliser: RowNormaliser, geometry: BarGeometry,
-        labelHeight: CGFloat
+        count: Int?, frames raw: [CGRect]?, normalisedBy normaliser: RowNormaliser, geometry: WindowManagerGeometry
     ) -> BarLayout? {
         guard count == buttons.count, let raw, raw.count == buttons.count else { return nil }
         let frames = normaliser.rects(of: raw, on: frame)
@@ -102,7 +79,7 @@ struct BarLayout {
         followed.buttons = zip(buttons, frames).map { ($0.element, $0.title, $1) }
         followed.firstButtonX = raw.first?.minX
         followed.lastButtonX = raw.last?.minX
-        let centres = geometry.captionCentres(below: frames, on: frame, labelHeight: labelHeight)
+        let centres = geometry.captionCentres(below: frames, on: frame)
         followed.captions = captions.map { caption in
             guard centres.indices.contains(caption.index) else { return caption }
             var moved = caption
@@ -151,15 +128,14 @@ struct BarLayout {
     }
 
     /// This layout with its captions matched afresh from its thumbnails, with the names stored now and
-    /// unnamed spaces labelled or not, as a session's style has it, placed by `geometry` for a label `labelHeight`
-    /// tall.
+    /// unnamed spaces labelled or not, as a session's style has it, placed by `geometry`.
     func rematched(
-        labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: BarGeometry, labelHeight: CGFloat
+        labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], geometry: WindowManagerGeometry
     ) -> BarLayout {
         var layout = self
         layout.captions = CaptionMatcher.captions(
             buttons.map { ($0.element, $0.frame, $0.title) }, in: frame, spaceIDs: spaceIDs,
-            labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry, labelHeight: labelHeight
+            labelsUnnamed: labelsUnnamed, storedNames: storedNames, geometry: geometry
         ).captions
         return layout
     }
@@ -167,8 +143,8 @@ struct BarLayout {
 
 /// The keys a bar is kept by, each made of those of its parts that decide what is kept: its display, its screen's size
 /// in whole points, its height and its number of thumbnails. On disk a display goes by its UUID, which, unlike its ID,
-/// stays the same from one launch to the next. The looks key is the screen's part, which the strip key builds on. The
-/// string forms name what is on disk letter for letter: one changed loses all that was kept by it.
+/// stays the same from one launch to the next. The string forms name what is on disk letter for letter: one changed
+/// loses all that was kept by it.
 enum BarKey {
 
     /// A magnifying bar's hover, kept for the run by display, screen width and number of thumbnails.
@@ -190,21 +166,6 @@ enum BarKey {
         let count: Int
     }
 
-    /// A bar as its strip is found for a session: by display, screen size and bar height.
-    struct Strip: Hashable {
-        let display: CGDirectDisplayID
-        let width: Int
-        let height: Int
-        let barHeight: Int
-
-        init(_ bar: BarLayout) {
-            display = bar.displayID
-            width = points(bar.screen.width)
-            height = points(bar.screen.height)
-            barHeight = points(bar.frame.height)
-        }
-    }
-
     /// What is learned of whether `bar` magnifies, kept on disk: by its display's `uuid`, or where that isn't known by
     /// `#` and its ID, for the run only; its screen's width; and its number of thumbnails. "UUID|2560|16".
     static func magnification(of bar: BarLayout, display uuid: String?) -> String {
@@ -214,13 +175,6 @@ enum BarKey {
     /// The file a screen's looks are kept in: by its display's UUID and its size. "UUID-2560x1440".
     static func looks(display: String, screen: CGSize) -> String {
         "\(display)-\(points(screen.width))x\(points(screen.height))"
-    }
-
-    /// The file a bar's strip is kept in: by its screen, as its looks are, and the bar's height. Those decide how deep
-    /// in the bar the captions sit and what lies behind them; the number of thumbnails doesn't, so 16 desktops and 17
-    /// share a strip. "UUID-2560x1440-146".
-    static func strip(display: String, screen: CGSize, barHeight: CGFloat) -> String {
-        "\(looks(display: display, screen: screen))-\(points(barHeight))"
     }
 
     /// A length as every key holds it, caption keys included: to the nearest whole point, a half away from zero.
@@ -262,51 +216,5 @@ struct ScreenInfo {
         let primaryTop = NSScreen.screens.first?.frame.maxY ?? 0
         let appKit = screen.frame
         return CGRect(x: appKit.minX, y: primaryTop - appKit.maxY, width: appKit.width, height: appKit.height)
-    }
-}
-
-/// A click that adds a desktop, or removes the one at `index` among a bar's thumbnails.
-enum DesktopChange: CustomStringConvertible {
-    case add(screen: CGRect)
-    case remove(screen: CGRect, index: Int)
-
-    var screen: CGRect {
-        switch self {
-        case .add(let screen), .remove(let screen, _): return screen
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .add: return "add"
-        case .remove(_, let index): return "remove \(index + 1)"
-        }
-    }
-}
-
-/// Labels moving as a desktop comes or goes, from where each space's thumbnail was.
-struct Reflow {
-    let screen: CGRect
-    let timing: MotionTiming
-    let reference: TimeInterval
-    let from: [String: CGPoint]
-    /// The spaces the bar showed before, by its thumbnails; empty when they weren't known.
-    let spacesBefore: [String]
-    /// How many thumbnails the bar will have.
-    let count: Int
-    /// Where the labels go until the host reports the thumbnails.
-    var predicted: BarLayout?
-
-    /// Whether `caption`'s label waits for the move to end, its space being new to the bar: shown at once,
-    /// it would sit still while the others move. Without the spaces from before, none waits.
-    func holds(_ caption: Caption) -> Bool {
-        !spacesBefore.isEmpty && !spacesBefore.contains(caption.spaceID)
-    }
-
-    /// Where `caption`'s label moves from, or nil if it had none before.
-    func move(of caption: Caption) -> TimedMove? {
-        from[caption.spaceID].map {
-            TimedMove(timing: timing, reference: reference, from: CGVector(dx: $0.x - caption.centre.x, dy: 0))
-        }
     }
 }

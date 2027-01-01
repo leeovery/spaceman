@@ -2,7 +2,7 @@
 //  FakeWindowManager.swift
 //  SpacemanTests
 //
-//  WindowManager of macOS 27 as a tracker test has it: its Spaces Bars as its Accessibility reports them, from
+//  WindowManager as a tracker test has it: its Spaces Bars as its Accessibility reports them, from
 //  `tools/measure/notes/macos27-bar.md` and B0's probe (`tools/measure/runs/probe/log.txt`), its Accessibility answered
 //  from them for its bar source's own finding and `FakeSpacesBarReader` to read, with nothing sent to Accessibility.
 //
@@ -11,9 +11,9 @@ import AppKit
 import XCTest
 @testable import Spaceman
 
-/// A Spaces Bar on one of the fake system's screens as WindowManager's Accessibility reports it on macOS 27, measured
-/// on the owner's 2560x1440 primary: a row of names, or of thumbnails. A button's position is its centre, where the
-/// Dock's is a corner; the bar's own frame, a group's, is its top-left corner.
+/// A Spaces Bar on one of the fake system's screens as WindowManager's Accessibility reports it, measured on the
+/// owner's 2560x1440 primary: a row of names, or of thumbnails. A button's position is its centre; the bar's own frame,
+/// a group's, is its top-left corner.
 struct WindowManagerBar: CustomStringConvertible {
     enum Row {
         case names
@@ -28,6 +28,9 @@ struct WindowManagerBar: CustomStringConvertible {
     var dx: CGFloat = 0
     /// The place of the thumbnail magnified under the pointer, where one measured is, as `measuredHovers` has it.
     var hovered: Int?
+    /// How far of its travel the bar has risen off its screen, its buttons with it (invented: what Accessibility has of
+    /// the bar as it closes is unfilmed, R28).
+    var retraction: CGFloat = 0
 
     /// The names row's band at the screen's top (measured: AX's group is 0,0 2560x40).
     static let namesHeight: CGFloat = 40
@@ -50,8 +53,7 @@ struct WindowManagerBar: CustomStringConvertible {
     static let thumbnailsHeight: CGFloat = 146
     /// The thumbnails' cells on the 2560-point primary, as Accessibility gives them, by how many there are: at 15 at
     /// rest, 160.27x108.81 centred at y 77.5, as `ax.py runs/r1 2243.7` printed them; at 16 as B0's probe read them,
-    /// with the pointer at `probePointer`, between Desktop 8's and 9's pictures, both magnified to 178. No other count
-    /// was measured.
+    /// with the pointer at `probePointer`, between Desktop 8's and 9's pictures, both magnified to 178.
     static let measuredThumbnails: [Int: [CGRect]] = [
         15: [144, 306.5, 468.5, 631, 793, 955.5, 1117.5, 1280, 1442.5, 1604.5, 1767, 1929, 2091.5, 2253.5, 2416].map {
             CGRect(x: $0, y: 77.5, width: 160.27, height: 108.81)
@@ -65,6 +67,11 @@ struct WindowManagerBar: CustomStringConvertible {
                 return CGRect(origin: CGPoint(x: x, y: 77.5), size: size)
             },
     ]
+    /// For fewer than 15, or on any other screen, the thumbnails at their full size as at 15, as far apart, about the
+    /// screen's middle (extrapolated).
+    static let fullCell = CGSize(width: 160.27, height: 108.81)
+    static let fullCellPitch: CGFloat = 162.25
+    static let cellCentreY: CGFloat = 77.5
     /// Where the probe's pointer was as it read the thumbnails at 16.
     static let probePointer = CGPoint(x: 1280, y: 78)
     /// The thumbnails' cells with the pointer on one's picture, by how many there are and that one's place: at 16 on
@@ -88,13 +95,14 @@ struct WindowManagerBar: CustomStringConvertible {
         WindowManagerBar(screen: screen, count: count, row: .names)
     }
 
-    /// The thumbnails of `count` desktops, as measured on the 2560-point primary, `dx` right of where they rest, the
-    /// one at `hovered` magnified under the pointer if given: the test fails for any other.
+    /// The thumbnails of `count` desktops, `dx` right of where they rest, the one at `hovered` magnified under the
+    /// pointer if given: as measured on the 2560-point primary, or extrapolated where they show at their full size. The
+    /// test fails for a magnified row not measured.
     static func thumbnails(
         _ count: Int, on screen: ScreenInfo = FakeSystem.screen, dx: CGFloat = 0, hovering hovered: Int? = nil
     ) -> WindowManagerBar {
         let bar = WindowManagerBar(screen: screen, count: count, row: .thumbnails, dx: dx, hovered: hovered)
-        if bar.measured == nil {
+        if bar.measured == nil, count > 15 || hovered != nil {
             let hover = hovered.map { " hovering Desktop \($0 + 1)" } ?? ""
             XCTFail("No row of \(count) thumbnails\(hover) was measured on \(screen.frame.width)pt")
         }
@@ -108,8 +116,20 @@ struct WindowManagerBar: CustomStringConvertible {
 
     /// The bar's frame, as Accessibility gives it: its top-left corner and its size.
     var frame: CGRect {
-        CGRect(x: screen.frame.minX, y: screen.frame.minY, width: screen.frame.width,
-               height: row == .names ? Self.namesHeight : Self.thumbnailsHeight)
+        CGRect(x: screen.frame.minX, y: screen.frame.minY - lift, width: screen.frame.width, height: height)
+    }
+
+    private var height: CGFloat { row == .names ? Self.namesHeight : Self.thumbnailsHeight }
+
+    /// How far up the bar has risen.
+    private var lift: CGFloat {
+        retraction * (row == .names ? WindowManagerGeometry.namesTravel : height)
+    }
+
+    /// The middle of the thumbnail at `place`, or where the pointer reaches the name there.
+    func point(at place: Int) -> CGPoint {
+        let centre = buttonFrames[place].origin
+        return row == .names ? CGPoint(x: centre.x, y: frame.midY) : centre
     }
 
     /// The cells measured for this row, from the screen's top-left corner, if it was measured.
@@ -128,13 +148,18 @@ struct WindowManagerBar: CustomStringConvertible {
 
     /// Each button's frame, as Accessibility gives it: its origin the button's centre.
     var buttonFrames: [CGRect] {
-        let origin = screen.frame.origin
-        if let measured { return measured.map { $0.offsetBy(dx: origin.x + dx, dy: origin.y) } }
-        guard row == .names else { return [] }
-        let half = CGFloat(count - 1) / 2 * Self.extrapolatedPitch
-        return Self.evenly(from: screen.frame.midX + Self.middleOffCentre - half,
-                           to: screen.frame.midX + Self.middleOffCentre + half, count: count).map {
-            CGRect(origin: CGPoint(x: $0, y: origin.y + Self.nameCentreY), size: Self.nameSize)
+        let origin = CGPoint(x: screen.frame.minX + dx, y: screen.frame.minY - lift)
+        return (measured ?? extrapolated).map { $0.offsetBy(dx: origin.x, dy: origin.y) }
+    }
+
+    /// The cells of a row not measured, from the screen's top-left corner.
+    private var extrapolated: [CGRect] {
+        let names = row == .names
+        let middle = screen.frame.width / 2 + (names ? Self.middleOffCentre : 0)
+        let half = CGFloat(count - 1) / 2 * (names ? Self.extrapolatedPitch : Self.fullCellPitch)
+        return Self.evenly(from: middle - half, to: middle + half, count: count).map {
+            CGRect(origin: CGPoint(x: $0, y: names ? Self.nameCentreY : Self.cellCentreY),
+                   size: names ? Self.nameSize : Self.fullCell)
         }
     }
 
@@ -142,25 +167,26 @@ struct WindowManagerBar: CustomStringConvertible {
         (0..<count).map { "Desktop \($0 + 1)" }
     }
 
-    /// The bar's layout as WindowManager's reader measures it with WindowManager showing it alone, macOS listing
-    /// `spaces` on its display, its captions matched with the names `storedNames` as a session labelling unnamed
-    /// spaces or not matches them, its geometry tuned by `defaults`.
+    /// The bar's layout as the reader measures it with WindowManager showing it alone, `retraction` of its travel off
+    /// its screen, macOS listing `spaces` on its display, its captions matched with the names `storedNames` as a
+    /// session labelling unnamed spaces or not matches them, its geometry tuned by `defaults`.
     func layout(
-        spaces: [String], labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo], tunedBy defaults: UserDefaults
+        spaces: [String], retraction: CGFloat = 0, labelsUnnamed: Bool, storedNames: [String: SpaceNameInfo],
+        tunedBy defaults: UserDefaults = .standard
     ) throws -> BarLayout {
         let accessibility = FakeWindowManagerAccessibility()
-        accessibility.shown.bars = [self]
-        let source = BarSource.windowManager(tunedBy: defaults, through: accessibility) {
-            XCTFail("WindowManager's \($0) is not yet measured: step \($1) films it")
-        }
+        var bar = self
+        bar.retraction = retraction
+        accessibility.shown.bars = [bar]
+        let source = BarSource.windowManager(tunedBy: defaults, through: accessibility)
         var follower = BarFollower(
             source: source,
-            matcher: CaptionMatcher(geometry: source.geometry, labelHeight: FakeText.labelHeight,
-                                    spaceOrder: { _ in spaces }, storedNames: { storedNames }))
+            matcher: CaptionMatcher(
+                geometry: source.geometry, spaceOrder: { _ in spaces }, storedNames: { storedNames }))
         let subject = ReadingQueue.Subject(
             pid: FakeWindowManagerAccessibility.pid, screens: [screen], labelsUnnamed: labelsUnnamed)
         let read = follower.read(
-            session: 1, subject: subject, remeasure: false, force: false,
+            session: 1, subject: subject, remeasure: false,
             follows: BarMagnification(geometry: source.geometry).follows, at: 0)
         return try XCTUnwrap(read.reading.layouts.first, "\(self) measured no bar")
     }
@@ -179,14 +205,13 @@ struct WindowManagerBar: CustomStringConvertible {
 /// what it shows: its application element holds a group for each display showing a bar (invented: the probe read
 /// from the bar down), which holds the bar, identified `mc.spaces` and titled "Spaces Bar", which holds its list,
 /// `mc.spaces.list`, of the bar's frame, which holds a button for each desktop, titled "Desktop N". Nothing else: no
-/// button adds a desktop, on either row, as the probe found. The list's selected child is the current desktop's
-/// button. Each element is the same each time it is shown, by its display and place, as the Dock's fake keeps them:
-/// whether WindowManager keeps them within a session is R70's. Each is an application element, which no call ever
-/// reaches: the app's of WindowManager's process, as the poll finds it, the others' of processes no test runs. A call
-/// on one no longer shown fails.
+/// button adds a desktop, on either row, as the probe found. The list's selected child is the current desktop's button.
+/// Each element is the same each time it is shown, by its display and place: whether WindowManager keeps them within a
+/// session is R70's. Each is an application element, which no call ever reaches: the app's of WindowManager's process,
+/// as the poll finds it, the others' of processes no test runs. A call on one no longer shown fails.
 ///
-/// Each call is timed as `calls` has it, as `FakeDockAccessibility`'s are: a call on the app's element waits up to the
-/// AX timeout set on it, one on any other up to the global default.
+/// Each call is timed as `calls` has it: a call on the app's element waits up to the AX timeout set on it,
+/// one on any other up to the global default.
 final class FakeWindowManagerAccessibility: FakeHostAccessibility {
 
     /// What WindowManager shows: its bars, and the place of the desktop selected on each display's.

@@ -63,7 +63,7 @@ protocol FakeHostAccessibility: AXClient, AnyObject {
     var shown: Shown { get set }
     /// The calls of the read under way, or of the poll's look for Mission Control.
     var calls: HostCalls { get set }
-    /// How a trace names the host, as in "dock answers in 1ms".
+    /// How a trace names the host, as in "window manager answers in 1ms".
     static var traceName: String { get }
 }
 
@@ -83,15 +83,14 @@ final class FakeSpacesBarReader<Accessibility: FakeHostAccessibility>: BarReader
         let asked: TimeInterval
         let hungUntil: TimeInterval
         let remeasure: Bool
-        let force: Bool
         let follows: (BarLayout) -> Bool
     }
 
     var shown: Accessibility.Shown { accessibility.shown }
     /// How long the host takes to answer a read once it isn't busy.
     var latency: TimeInterval = 0.001
-    /// Until when the host is slow, as while the Dock animates Mission Control open: each call answered within the AX
-    /// timeout, but no read finished before then.
+    /// Until when the host is slow: each call answered within the AX timeout, but no read finished before
+    /// then.
     private(set) var busyUntil: TimeInterval = 0
     /// Until when the host answers no call, as when hung.
     private(set) var hungUntil: TimeInterval = 0
@@ -113,7 +112,6 @@ final class FakeSpacesBarReader<Accessibility: FakeHostAccessibility>: BarReader
     private var subject = ReadingQueue.Subject()
     /// The read under way, its calls as made when it was asked for, and when it answers.
     private var inFlight: (read: Read, calls: HostCalls, answers: TimeInterval)?
-    private var measureRequested = false
     private var lastLag: TimeInterval?
 
     /// A reader of the host `accessibility` answers for, on `environment`'s clock, as its bar source finds, normalises
@@ -188,18 +186,13 @@ final class FakeSpacesBarReader<Accessibility: FakeHostAccessibility>: BarReader
         land(before: asked, including: true)
         guard inFlight == nil else { return }
         let read = Read(session: session, subject: subject, asked: asked, hungUntil: hungUntil, remeasure: remeasure,
-                        force: measureRequested, follows: follows)
-        measureRequested = false
+                        follows: follows)
         // A call that times out fails, so the calls a read makes until the host answers one, and how long they take,
         // hang on what the follower measured alone, not on what the host shows: a copy making them now times the read
         // the follower makes as it lands.
         var probe = follower
         let calls = run(read, on: &probe).calls
         inFlight = (read, calls, calls.answer(latency: latency, busyUntil: busyUntil))
-    }
-
-    func remeasureSoon() {
-        measureRequested = true
     }
 
     // MARK: Reading
@@ -234,7 +227,7 @@ final class FakeSpacesBarReader<Accessibility: FakeHostAccessibility>: BarReader
         -> (reading: BarReading, change: BarFollower.Change?, calls: HostCalls) {
         accessibility.calls = HostCalls(from: read.asked, hungUntil: read.hungUntil)
         let (reading, change) = follower.read(
-            session: read.session, subject: read.subject, remeasure: read.remeasure, force: read.force,
+            session: read.session, subject: read.subject, remeasure: read.remeasure,
             follows: read.follows, at: read.asked + Self.queueDelay)
         return (reading, change, accessibility.calls)
     }

@@ -268,7 +268,7 @@ class StatusBar: NSObject, NSMenuDelegate {
             return
         }
         // Capture values synchronously before the asyncAfter delay:
-        // - eventType: On macOS 27+, the event object may be invalidated or reused
+        // - eventType: The event object may be invalidated or reused
         //   by the time the closure runs, so we must not access event.type later.
         // - mouseLocation: Use NSEvent.mouseLocation instead of event.locationInWindow,
         //   which may be invalid for clicks in the 1-2px gap above/below the button.

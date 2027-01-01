@@ -21,15 +21,11 @@ extension MissionControlLabels {
         record(text(), at: environment.now())
     }
 
-    /// `text`, a motion of the host's noted, marked unless it is `replayed`: the fits of a host's motions are read from
-    /// these recordings, and one with no timing to replay it on leaves the labels with the reader.
-    static func noted(_ text: String, replayed: Bool) -> String {
-        replayed ? text : text + " (not replayed)"
-    }
-
-    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it.
-    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>?) -> String {
-        answer?.span == nil ? noted(text, replayed: answer?.timing != nil) : text + " (hidden)"
+    /// `text`, a motion of the host's noted, marked as the host's `answer` hides it or doesn't replay it: the fits of
+    /// the host's motions are read from these recordings.
+    static func noted<Timing>(_ text: String, _ answer: Disposition<Timing>) -> String {
+        if answer.span != nil { return text + " (hidden)" }
+        return answer.timing == nil ? text + " (not replayed)" : text
     }
 
     /// The display frames after a hide that took labels off at which the label windows are read from the window
@@ -38,7 +34,7 @@ extension MissionControlLabels {
 
     /// Takes every label off the screens. While the debug recording is on, a hide that took labels off has the label
     /// windows read from the window server at each of `hideProbeFrames` after it, to tell when it took them off: as
-    /// Mission Control closed on macOS 27, labels emptied from their windows were seen on the desktop for up to 0.4s.
+    /// Mission Control closed, labels emptied from their windows were seen on the desktop for up to 0.4s.
     func hideLabels() {
         let tookLabelsOff = overlay.hide()
         guard tookLabelsOff, environment.isRecording() else { return }
@@ -114,18 +110,6 @@ extension MissionControlLabels {
         }.joined(separator: " ")
     }
 
-    /// Has WindowManager's Spaces Bar buttons read for the debug recording, when it is on, and the Dock's
-    /// with `missionControlMotionDockButtons` too: each probe reads off the main thread, as often as its app
-    /// answers, at most once a frame. The Dock's is off by default, as it delays the labels' own readings.
-    func recordBars() {
-        guard environment.isRecording() else { return }
-        if let pid = apps.pid(of: SpacesBarHost.windowManager.bundleID) { windowManagerProbe.request(pid: pid) }
-        if environment.defaults.bool(forKey: "missionControlMotionDockButtons"),
-           let pid = apps.pid(of: SpacesBarHost.dock.bundleID) {
-            dockProbe.request(pid: pid)
-        }
-    }
-
     func recordPointer() {
         guard environment.isRecording() else { return }
         let point = environment.mouseLocation()
@@ -149,38 +133,6 @@ extension MissionControlLabels {
         record(line)
     }
 
-    /// Notes, for the debug recording, whether a dragged thumbnail's label is drawn, when that changes.
-    func traceDrag(_ bars: [BarLayout], labels: [MissionControlLabel], at time: TimeInterval) {
-        guard let drag else {
-            lastDragTrace = nil
-            return
-        }
-        let bar = bars.first { $0.screen == drag.screen }
-        let caption = bar?.captions.first { $0.spaceID == drag.spaceID }
-        let drawn = caption.map { caption in labels.contains { $0.key == caption.spaceID && $0.screen == drag.screen } }
-        let line = "drag of space \(drag.spaceID ?? "none"): bar \(bar == nil ? "missing" : "found"), caption "
-            + "\(caption.map { "\($0.covers) at \(Int($0.centre.x.rounded()))" } ?? "missing"), label "
-            + "\(drawn.map { $0 ? "drawn" : "hidden" } ?? "-"), gap \(drag.gap), dropped \(drag.dropped)"
-        guard line != lastDragTrace else { return }
-        lastDragTrace = line
-        record(line + "; " + overlay.layerState(for: drag.screen), at: time)
-    }
-
-    /// Notes, for the debug recording, how the dropped thumbnail's label is drawn for a second after.
-    func traceDropped(
-        _ caption: Caption, label: MissionControlLabel, look found: FoundLook?, at time: TimeInterval,
-        since: TimeInterval
-    ) {
-        guard time - since < 1.2 else {
-            droppedSpace = nil
-            return
-        }
-        let kind = found.map { $0.exact ? "exact" : "by name" } ?? "none"
-        let origin = label.lookOrigin.map { String(format: "%.0f,%.0f", $0.x, $0.y) } ?? "centred"
-        record(String(format: "dropped %@ %@, caption %.0f,%.0f, look %@ at %@", caption.name, caption.covers,
-                      caption.centre.x, caption.centre.y, kind, origin), at: time)
-    }
-
     /// Logs where the labels over the first bar's first two captions go, when it changes.
     func trace(_ bar: BarLayout?, labels: [MissionControlLabel], retraction: CGFloat) {
         guard let bar else { return }
@@ -188,8 +140,7 @@ extension MissionControlLabels {
             guard let label = labels.first(where: { $0.key == caption.spaceID && $0.screen == bar.screen }) else {
                 return "\(caption.covers) at x \(Int(caption.centre.x.rounded())) not covered"
             }
-            let look = label.strip != nil ? "strip" : label.look == nil ? "box"
-                : captionLooks.look(for: caption, on: bar)?.exact == true ? "exact" : "borrowed"
+            let look = label.look == nil ? "box" : "plate"
             let lift = retraction * environment.source.geometry.travel(ofBar: bar.frame)
             let drawn = label.lookOrigin.map { "\(Int($0.x.rounded())),\(Int(($0.y - lift).rounded()))" } ?? "centred"
             return "\(caption.covers) at x \(Int(caption.centre.x.rounded())) drawn \(drawn) \(look)"

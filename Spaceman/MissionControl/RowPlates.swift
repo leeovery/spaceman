@@ -91,9 +91,9 @@ enum RowPlates {
     /// `name` set `size` points high as the names are, cut short with an ellipsis where its ink is wider than
     /// `inkWidth`; nil where not even that fits.
     static func line(for name: String, size: CGFloat, inkWithin inkWidth: CGFloat, color: CGColor?) -> CTLine? {
-        let line = MissionControlCaptionLook.textLine(name, size: size, color: color)
+        let line = CaptionText.line(name, size: size, color: color)
         guard self.inkWidth(of: line) > inkWidth else { return line }
-        let ellipsis = MissionControlCaptionLook.textLine("…", size: size, color: color)
+        let ellipsis = CaptionText.line("…", size: size, color: color)
         var room = inkWidth
         while room > 0 {
             if let cut = CTLineCreateTruncatedLine(line, Double(room), .end, ellipsis),
@@ -163,15 +163,6 @@ struct Mask {
 
     var indices: [Int] {
         bits.indices.filter { bits[$0] }
-    }
-
-    /// Marks every pixel whose middle lies in `rect`, in pixels of the capture.
-    mutating func mark(_ rect: CGRect) {
-        for y in region.top..<region.bottom where rect.minY <= Double(y) + 0.5 && Double(y) + 0.5 < rect.maxY {
-            for x in region.left..<region.right where rect.minX <= Double(x) + 0.5 && Double(x) + 0.5 < rect.maxX {
-                bits[region.index(x, y)] = true
-            }
-        }
     }
 
     /// Marks every pixel within `radius` pixels of one marked.
