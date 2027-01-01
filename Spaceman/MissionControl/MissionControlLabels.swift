@@ -90,17 +90,8 @@ final class MissionControlLabels {
     var swipeSpringBack: TimedSlide?
     /// When the latest closing swipe's fingers lifted, taken or not.
     var closingSwipeLift: TimeInterval?
-    /// A close the host holds, the bar where it was, after a swipe or for a watch to see it start.
+    /// A close the host holds, the bar where it was, after a swipe.
     var heldClose: HeldClose?
-    /// The watch on the host's main thread for a key's or a click's close's start, made when first needed, where the
-    /// host's close is watched.
-    lazy var closeStartWatch: CloseStartWatching? = environment.source.watchedClose.map {
-        environment.makeCloseStartWatch($0.rule)
-    }
-    /// The event the watch running, or last run, watches from, until tracking ends.
-    var closeWatchedFrom: TimeInterval?
-    /// When that watch saw the close start, once it has.
-    var closeStartSeen: TimeInterval?
     /// Where the fingers of the swipe under way have had the bar, for the labels to draw it as the host shows it.
     var swipeTrail = SwipeTrail()
     /// The motions the host hides, running: the labels on their screens are drawn nowhere, the bar placed where the
@@ -116,8 +107,9 @@ final class MissionControlLabels {
     /// When the reader's latest reading, and the one before it, were answered.
     var latestReadingTime: TimeInterval = 0
     var previousReadingTime: TimeInterval = 0
-    /// When the latest reading was taken, which a hide waits to pass its trigger, and the one before it.
+    /// When the latest reading was taken, which a hide waits to pass its trigger.
     var latestReadingTaken: TimeInterval = 0
+    /// When the reading before the latest was taken, which a close's event comes after.
     var previousReadingTaken: TimeInterval = 0
     var lastSwipeRecord: String?
     var lastPointerRecord: CGPoint?
@@ -182,6 +174,9 @@ final class MissionControlLabels {
     // Native look: labels drawn to match the captions they cover, from a capture of the bar at rest.
     /// Looks by caption, kept across sessions so a label slides in matched from its first frame.
     var captionLooks = CaptionLooks()
+    /// Where the host's labels are plates: the bands kept of its rows, and a capture of them under way.
+    var plates = PlateLooks()
+    var bandCapture: BandCapture?
     /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
@@ -241,7 +236,7 @@ final class MissionControlLabels {
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
     /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
     /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
-    /// kept through `captionStrips.adopt`, `magnification.adopt` and `adoptLooks`.
+    /// kept through `captionStrips.adopt`, `magnification.adopt`, `adoptLooks` and `adoptBands`.
     init(
         environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
         clock: FrameTicking
@@ -365,6 +360,8 @@ final class MissionControlLabels {
             switch kept {
             case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
             case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
+            case .looks where environment.source.nativeLook.plates != nil:
+                store.loadBands { [weak self] stored in self?.adoptBands(stored) }
             case .looks: store.loadLooks { [weak self] stored in self?.adoptLooks(stored) }
             }
         }
@@ -380,6 +377,7 @@ final class MissionControlLabels {
         currentSpaceIDs = environment.currentSpaceIDs()
         closedBackgroundsReadAt = nil
         readBackgroundsSoon()
+        readBackgroundsWhileOpen()
         if isTracking, keptToThisDesktop, zoom == nil {
             overlay.showOnEveryDesktop(true)
             keptToThisDesktop = false

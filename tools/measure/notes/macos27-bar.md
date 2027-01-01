@@ -1060,42 +1060,32 @@ the frames ahead of the row only from 39 to 37 (worst 38.5 to 32.0) and left 4 a
 16.8pt. An event 45-170ms after a lift isn't always that one, either: Ctrl+Up reopening 90ms after a lift falls in the
 same window. Nothing earlier tells these swipes from the ones WindowManager follows.
 
-### Keyboard and click closes, watched for their start (close3, 2026-12-09)
+### Keyboard and click closes in real use (2026-12-28 to 2027-01-01)
 
-`closesignal` (`tools/measure/closesignal.swift`, on the `tools/close-signal` branch) logged everything the app could
-read without Screen Recording through `close3`: 9 closes from a resting names row, 4 by the keyboard (3 of them
-stalls, the row jumping 14-22pt in its first moved frame) and 5 by a click. Nothing the window server reports moves
-with the row: no window's alpha, transform or order, no display or menu bar state, no event but 1508 and the
-per-desktop windows torn down after it. WindowManager's main thread does move with it.
+close3 was filmed with a probe on WindowManager's main thread, and labels were then held at rest on closes until that
+thread's first burst of 0.8-5ms of CPU, or 100ms after the 1508. In use without a film, the owner's `motion.log` has 37
+such closes: the burst was seen in 10, and 27 waited out the 100ms.
 
-- **The setup:** one burst of 27-55ms of CPU, beginning 23-32ms before the 1508 in 8 closes and ending 2ms before to
-  66ms after it.
-- **The row's frames:** once the row moves, about 1.4ms of CPU every refresh. The first of those began within 2ms of
-  the row's first moved frame in 5 closes (3 keys, 2 clicks) and a frame before it in 3 clicks. In the ninth, a stall,
-  the thread stayed busy through the row's start, 92ms after the 1508, and past 100ms.
-- **The curve, once the row moves,** is the close's from 5-19ms after the 1508, stalls and all: a stall holds the row
-  and then jumps it onto that curve. From the first frame's burst instead, the stalls trail it by 49-67ms.
-- **MenuBarAgent's reveal** (its first burst of 20ms or more) lands within a frame of the start in 8 closes too, but
-  spread over 42ms, and 71ms early in one. In the close the main thread misses it would let the labels go no
-  sooner than the cap, as it takes 20ms of CPU to know.
+- **Filming slows WindowManager.** Its work for each frame of the row took 1.3-1.7ms of CPU in close3, and 0.44-0.78ms
+  in the log, under the rule's least. It begins 22-75ms after the 1508, 41ms in the middle.
+- **Every quick click's close in close3 sits on one curve timed from its 1508,** 2-9ms after it over 235-261ms (rms
+  3.7pt with the stalls in): 9pt up by 38-43ms, 22 by 71-77, 35.5 by 121-127. A stall holds the row, then jumps it onto
+  that same curve. close2 also has 4 of 11 whose whole curve started 85-136ms late; none of the 37 looks like those.
+- **What each replay shows,** a plate past the band's edge once the labels trail by 5.5pt, the native ink once they
+  lead by 6.5. The logged rows are modelled: each joins the curve at its first work for a frame.
 
-**What the app does** (`WindowManagerMotion.watchedClose`): from a key's or a click's 1508 with the names row at rest,
-a thread samples WindowManager's main thread every millisecond (`CloseStartWatch`). The labels hold at rest until the
-first burst begun after the watch, over once the thread has rested 5ms, that took 0.8-5ms of CPU, or until 100ms
-after the 1508. The next frame lets them go where the close's curve, from 5ms after the 1508 over 261ms, has the
-row, in either look. The burst comes with the row's first frame, not before it, so the labels show the row moving
-a frame or two late. Against close3's 77 frames from the 1508 to 37.5pt (`close_start.py`, on the same branch):
+  | replay | 37 logged closes: a plate / the ink | close3's 9 closes: a plate / the ink, rms |
+  |---|---|---|
+  | held for the burst, 100ms at most | 98% / 0% | 89% / 0%, 6.95 |
+  | the curve, 19ms after the 1508 | 0% / 11% | 89% / 11%, 5.96 |
+  | the curve, 7ms after the 1508 | 0% / 28% | 33% by 1.0pt at most / 22%, 3.97 |
+  | the curve, 5ms after, paused while the thread is busy | 19% / 7% | 22% / 22%, 3.16 |
 
-| replay | rms | frames ahead > 4.5 / 7.5pt, worst | frames behind > 4.5 / 7.5pt, worst |
-|---|---|---|---|
-| `close`, 19ms after the 1508 (native look before) | 5.96 | 2 / 1, 13.4 | 42 / 16, 10.8 |
-| `closeInColours`, 39ms (spaces' colours before) | 9.50 | 1 / 0, 6.9 | 52 / 43, 16.7 |
-| watched, curve 5ms after the 1508 | 6.95 | 0 / 0, 0.9 | 15 / 12, 27.7 |
-| watched, curve from the rule's burst | 13.65 | 0 / 0, 0 | 51 / 44, 32.7 |
+- **Holding can't win:** the burst is seen 20-30ms after the frame it makes is on the screen, by when the row is
+  4-9pt up, so each point of lead saved costs about one of trail.
 
-The 12 frames behind by more than 7.5pt are the first one or two of every close but one: 22-28pt for two frames at
-each stall's jump, 3-16pt for a frame on the clicks. The watch costs about 1ms of CPU for each close that runs to its
-cap, its samples 1.3ms apart; a read of the thread is 0.2µs.
+The native look replays the curve from 7ms after the 1508 (`WindowManagerMotion.closeInPlates`); the spaces' colours
+keep their own, 39ms after it.
 
 ## 8. The open without a swipe
 

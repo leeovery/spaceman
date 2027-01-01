@@ -45,7 +45,6 @@ extension MissionControlLabels {
     func draw(
         _ bars: [BarLayout], retraction: CGFloat, selected: [Int?], slide: TimedSlide?, at frameTime: TimeInterval
     ) {
-        let awaitsLooks = environment.source.nativeLook.awaitsLooks
         var labels: [MissionControlLabel] = []
         var shownByBar: [(bar: BarLayout, shown: ShownLabels)] = []
         for (index, measured) in bars.enumerated() {
@@ -71,6 +70,7 @@ extension MissionControlLabels {
             let magnifies = magnification.magnifies(bar)
             let matching = labelStyle == .nativeLook && environment.looksNative(bar)
             let drawing = matching && magnifies ? stripDrawing(for: bar, shown: shown, at: frameTime) : nil
+            let worn = matching ? captionRow(of: bar).map { plates.plates(on: bar, laidOut: $0) } : nil
             for caption in bar.captions {
                 // A label macOS draws no caption for goes; in the grow from the names, every one stays until
                 // macOS's captions under the thumbnails not hovered have gone.
@@ -81,10 +81,9 @@ extension MissionControlLabels {
                 let leaving = phase == .riding ? growing.flatMap { running in
                     running.from.captions.first { $0.spaceID == caption.spaceID }.map { (running.from, $0) }
                 } : nil
-                let source = matching ? Self.lookSource(
-                    for: caption, on: bar, strip: drawing, leaving: leaving, awaiting: awaitsLooks,
-                    looks: &captionLooks)
-                    : .fallback(nil)
+                let source = !matching ? .fallback(nil) : worn.map { Self.lookSource(for: caption, wearing: $0) }
+                    ?? Self.lookSource(
+                        for: caption, on: bar, strip: drawing, leaving: leaving, looks: &captionLooks)
                 if case .awaited = source { continue }
                 var dragged: TimedMove?
                 if let drag, drag.screen == bar.screen {
@@ -230,11 +229,10 @@ extension MissionControlLabels {
     /// Where `caption`'s look comes from on `bar`, in the native look. On a magnifying bar, drawn as `strip` has it,
     /// whatever thumbnail it is under, with no capture of the caption itself, unless it rides the grow from the
     /// names, `leaving` that bar and its caption there, whose capture it takes while there is one. Elsewhere, a
-    /// capture of the caption: one `awaiting` while it may still arrive; else, with none from the session's start, a
-    /// box until it ends.
+    /// capture of the caption, awaited while it may still arrive.
     static func lookSource(
         for caption: Caption, on bar: BarLayout, strip drawing: StripDrawing?,
-        leaving: (bar: BarLayout, caption: Caption)?, awaiting: Bool = true, looks: inout CaptionLooks
+        leaving: (bar: BarLayout, caption: Caption)?, looks: inout CaptionLooks
     ) -> LookSource {
         if let drawing {
             if let leaving, let found = looks.look(for: leaving.caption, on: leaving.bar) {
@@ -242,9 +240,6 @@ extension MissionControlLabels {
             }
             if let strip = drawing.strip { return .strip(strip) }
             return drawing.awaited ? .awaited : .fallback(drawing.fallback)
-        }
-        guard awaiting else {
-            return looks.lookHeldThroughout(for: caption, on: bar).map(LookSource.captured) ?? .fallback(nil)
         }
         if let found = looks.look(for: caption, on: bar) { return .captured(found) }
         return looks.lookMayArrive(for: caption, on: bar) ? .awaited : .fallback(nil)

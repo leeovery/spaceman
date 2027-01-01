@@ -286,12 +286,17 @@ extension MissionControlLabels {
         return .gone
     }
 
+    /// How long before the host's event its Accessibility may already report the bar gone: WindowManager reports it
+    /// within 2ms of its 1508.
+    private static let barGoneBeforeEvent: TimeInterval = 0.002
+
     /// When the close the reader has just reported the bar gone for began: at the host's event announcing it, where
-    /// that comes as a close starts and came between the reading that last had the bar and the one without; else
-    /// about when the reader noticed.
+    /// that comes as a close starts and came after the reading that last had the bar was taken, though it may have been
+    /// answered later, and before the one without; else about when the reader noticed.
     private var reportedCloseStart: TimeInterval {
         guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
-              event > previousReadingTime, event <= latestReadingTime
+              previousReadingTaken > 0, event >= previousReadingTaken - Self.barGoneBeforeEvent,
+              event <= latestReadingTime
         else { return readingChangedAt }
         return event
     }
@@ -354,7 +359,6 @@ extension MissionControlLabels {
         guard let held = heldClose else { return nil }
         if let reported, reported <= Self.restSlack, reading.time > held.since {
             heldClose = nil
-            if held.watched { stopCloseWatch() }
             let asked = reopenEvent(after: held.lift) ?? readingChangedAt
             turnBack(from: held.retraction(at: asked), at: asked)
             return slide.map(Placement.slide) ?? .at(retraction)
@@ -362,16 +366,12 @@ extension MissionControlLabels {
         return heldCloseRunning(now: now, frameTime: frameTime)
     }
 
-    /// Where the close held has the labels: where they were, until its close catches them up; then on that close. A
-    /// swipe's is replayed from its second event or, none come by `now`, from the hold's latest; a key's or a click's
-    /// is let go as the watch on the host sees it start, or at its cap (`watchedCloseLetGo`). Nil with no close held.
+    /// Where the close held has the labels: where they were, until its close, replayed from its second event or, none
+    /// come by `now`, from the hold's latest, catches them up; then on that close. Nil with no close held.
     private func heldCloseRunning(now: TimeInterval, frameTime: TimeInterval) -> Placement? {
         guard var held = heldClose else { return nil }
-        if held.close == nil, held.watched {
-            held.close = watchedCloseLetGo(held, frameTime: frameTime)
-            heldClose = held
-        } else if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
-                  now >= held.lift + latest {
+        if held.close == nil, let latest = environment.source.swipe.closing.hold?.latest,
+           now >= held.lift + latest {
             held.close = hostClose(from: held.lift + latest)
             heldClose = held
             record("held close replayed with no second event", at: held.lift + latest)
@@ -400,12 +400,11 @@ extension MissionControlLabels {
         return .at(retraction)
     }
 
-    /// The host's event at `time`, taken for a close's: the second it announces for a close held after a swipe, which
-    /// it closes on its keyboard close from then, for the labels to follow. One during a later swipe may be that
-    /// swipe's own, and one during a key's or a click's close held for its start lets nothing go.
+    /// The host's event at `time`, taken for a close's: the second it announces for a held close, which it closes on
+    /// its keyboard close from then, for the labels to follow. One during a later swipe may be that swipe's own.
     func noteHeldCloseEvent(at time: TimeInterval) {
         guard !swipe.isGestureActive, swipe.state == .idle,
-              var held = heldClose, !held.watched, held.close == nil, let hold = environment.source.swipe.closing.hold,
+              var held = heldClose, held.close == nil, let hold = environment.source.swipe.closing.hold,
               time - held.since >= hold.eventGap, let close = hostClose(from: time)
         else { return }
         held.close = close
@@ -414,13 +413,9 @@ extension MissionControlLabels {
     }
 
     /// Starts replaying the close the host has just begun, timed from `reference`; nil when its close isn't replayed.
-    /// The names row's, from a swipe the host never took or from a key or a click where the host's start is watched,
-    /// is held first.
     private func startClose(reference: TimeInterval) -> Placement? {
         let expanded = restingLayouts.first.map(environment.source.geometry.showsThumbnails) ?? false
-        if !expanded, let held = holdUntakenClose(startingAt: reference) ?? holdForItsStart(startingAt: reference) {
-            return held
-        }
+        if !expanded, let held = holdUntakenClose(startingAt: reference) { return held }
         let motion = environment.source.motion
         guard let timing = expanded ? motion.closeExpanded?.timing : namesClose(in: motion) else { return nil }
         let close = TimedSlide(timing: timing, reference: reference, from: retraction, to: 1)
@@ -430,11 +425,11 @@ extension MissionControlLabels {
         return .slide(close)
     }
 
-    /// The names row's close as this session's labels replay it: in the spaces' colours, the host's close for them
-    /// where it has one; nil where the close isn't replayed.
+    /// The names row's close as this session's labels replay it: the host's for their style where it has one; nil where
+    /// the close isn't replayed.
     private func namesClose(in motion: BarMotion) -> MotionTiming? {
         guard let close = motion.close?.timing else { return nil }
-        return labelStyle == .spaceColors ? environment.source.closeInColours ?? close : close
+        return environment.source.keyedClose[labelStyle] ?? close
     }
 
     /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close

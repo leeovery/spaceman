@@ -224,7 +224,7 @@ already, so the style changes behind a hide. Names wider than the room truncate 
 12pt short of its neighbour's ink, native or ours (`CaptionMatcher.labelWidth`, :57, replaced on the names row).
 Preferences' note goes (R8).
 - *The owner sees:* the names row in his names, the current one in its pill, unnamed spaces as macOS draws them;
-  boxes as before under the thumbnails, and on the first open after a wallpaper change.
+  boxes as before under the thumbnails, and on the first open after a wallpaper change (both gone since: section 7).
 - *Checked by:* unit tests on colour fixtures cut from r1 and r2 (fill rms under 1 level on held-out band; plate
   geometry against the measured ink boxes); run 2 through `cover.py` plus a plate check in shown.mov (no "Desktop"
   ink outside a label, no plate border over 4 levels at rest); then the owner's eye.
@@ -378,3 +378,30 @@ What stage 1 changes because of it:
   - The hover in motion: the hover image is one still at rest, since r2 has no `motion.log`.
 
   All three go to stage 2.
+
+## 7. Plates cut from a clean band (2027-01-01)
+
+Stage 1 shipped a plate per caption, captured where the caption was. The owner's `motion.log` from 2026-12-28 to
+2027-01-01 then had 12 of 45 openings in black boxes throughout: after a desktop was added or removed, as every plate
+was 1pt or more from its caption; and after the background's signature read differently once, as every plate was
+dropped. A caption drawn once as a box stayed one until Mission Control closed. Thumbnails had no plates at all.
+
+- **One band for a row.** At rest, once a session, the whole row is captured and everything that isn't the bar filled
+  in: each pixel 15 levels or more off its column's own colour in any channel, with 1.5pt round it. That takes the
+  captions (150 off), the pill (35) and the ring, and leaves the menu bar's ghost (6 at most). The bar is fixed to the
+  screen, so a plate for any name is cut from the band wherever its caption sits.
+- **Never of anything else.** A capture whose captions sit over 1pt up or down from their rest, or that shows fewer
+  than half of them, makes no band, and is tried again, 4 times at most. A row sliding along makes as good a band: the
+  bar doesn't slide with it. `motion.log` notes how far along the captions sat from where they were laid out, which at
+  other than 15 thumbnails nothing has filmed (`WindowManagerRow.filmShift`).
+- **Kept past a change.** Each row of each display keeps its last 4 bands, each over its own background. Over a background never
+  captured the latest is worn until this opening's capture lands. What changed is written to `motion.log`.
+- **Thumbnails at full size,** checked on thumbs1, 15s in: the pictures end at 112.0, the current one's ring runs from
+  112.5 to 116.0, and the ink from 116.0 to 127.0. A plate runs from 112 to 140; the current desktop's from 116,
+  opaque at once.
+- **On the films at rest,** a plate leaves nothing of its caption: every pixel under it, off its name, is within 4
+  levels of the bar's, on the names row and under thumbnails (`CaptionBandTests`).
+- **Cost,** optimised, at 2560pt and 15 desktops: a band 50-80ms, off the main thread; 15 plates 6-10ms, on it, when
+  the row's names or places change; 40-50KB a band on disk.
+- **Not covered:** thumbnails that magnify, from 16 desktops on 2560pt, whose one caption follows its picture. Their
+  labels stay boxes.

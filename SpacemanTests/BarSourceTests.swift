@@ -63,34 +63,35 @@ final class BarSourceTests: XCTestCase {
     }
 
     /// Each host's native look: the Dock's captions found in the pixels once its bars rest 0.3s, a caption with none
-    /// yet leaving its own showing; WindowManager's plates once its row rests 0.35s, a caption with none a box.
-    func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() {
+    /// yet leaving its own showing; WindowManager's plates once its row rests 0.35s, on its names and its thumbnails at
+    /// their full size, and none where they magnify.
+    func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() throws {
         XCTAssertEqual(BarSource.dock().nativeLook.settle, 0.3)
-        XCTAssertTrue(BarSource.dock().nativeLook.awaitsLooks)
+        XCTAssertNil(BarSource.dock().nativeLook.plates)
         XCTAssertEqual(windowManager.nativeLook.settle, 0.35)
-        XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
+        let plates = try XCTUnwrap(windowManager.nativeLook.plates)
+        func shape(_ bar: WindowManagerBar, desktops: Int) throws -> PlateShape? {
+            plates.shape(try bar.layout(spaces: (1...desktops).map(String.init), labelsUnnamed: true,
+                                        storedNames: [:], tunedBy: .standard))
+        }
+        XCTAssertEqual(try shape(.names(15), desktops: 15), .names)
+        XCTAssertEqual(try shape(.thumbnails(15), desktops: 15), .thumbnails)
+        XCTAssertNil(try shape(.thumbnails(16), desktops: 16))
     }
 
-    /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does;
-    /// the Dock's closes alike in every look.
-    func testWindowManagersCloseInTheSpacesColoursStartsTwentyMillisecondsLaterAndEndsTheSame() throws {
-        let close = WindowManagerMotion.close, coloured = try XCTUnwrap(windowManager.closeInColours)
+    /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does,
+    /// and for plates 12ms sooner, as long; the Dock's closes alike in every look.
+    func testWindowManagersKeyedCloseIsTimedForEachStyle() throws {
+        let close = WindowManagerMotion.close, coloured = try XCTUnwrap(windowManager.keyedClose[.spaceColors])
+        let plates = try XCTUnwrap(windowManager.keyedClose[.nativeLook])
+        XCTAssertEqual(plates.delay, close.delay - 0.012, accuracy: 1e-9)
+        XCTAssertEqual(plates.duration, close.duration, accuracy: 1e-9)
+        XCTAssertEqual(plates.curve, close.curve)
         XCTAssertEqual(coloured.delay, close.delay + 0.02, accuracy: 1e-9)
         XCTAssertEqual(coloured.end(from: 0), close.end(from: 0), accuracy: 1e-9)
         XCTAssertEqual(coloured.curve, close.curve)
         XCTAssertEqual(windowManager.motion.close?.timing, close)
-        XCTAssertNil(BarSource.dock().closeInColours)
-    }
-
-    /// WindowManager's key and click closes are watched for their start, and let go onto its close's curve from 5ms
-    /// after the event, at the latest 100ms after it; the Dock's are replayed from their reports as before.
-    func testWindowManagersCloseIsWatchedForItsStartAndTheDocksIsNot() throws {
-        let watched = try XCTUnwrap(windowManager.watchedClose)
-        XCTAssertEqual(watched.close.delay, 0.005, accuracy: 1e-9)
-        XCTAssertEqual(watched.close.duration, WindowManagerMotion.close.duration, accuracy: 1e-9)
-        XCTAssertEqual(watched.close.curve, WindowManagerMotion.close.curve)
-        XCTAssertEqual(watched.rule.cap, 0.1, accuracy: 1e-9)
-        XCTAssertNil(BarSource.dock().watchedClose)
+        XCTAssertTrue(BarSource.dock().keyedClose.isEmpty)
     }
 
     /// The swipe tracker's tap listens for swipes, clicks or both.

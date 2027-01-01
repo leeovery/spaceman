@@ -46,8 +46,6 @@ final class FakeSystem {
     struct LookCapture {
         let jobs: [MissionControlLabels.LookJob]
         let backgrounds: [String: String]
-        /// The looks in use it was handed, to compare with what it finds.
-        let held: [String: NativeCaptionLook]
         let done: (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
         /// When the tracker asked for it.
         let asked: TimeInterval
@@ -56,8 +54,34 @@ final class FakeSystem {
         /// capture puts it together.
         func finish(with captured: [MissionControlCaptionLook.Captured?]) {
             let (result, reports) = MissionControlLabels.lookResult(
-                of: jobs, captured: captured, backgrounds: backgrounds, held: held)
+                of: jobs, captured: captured, backgrounds: backgrounds)
             done(result, reports)
+        }
+    }
+
+    /// A capture of rows' bands asked for.
+    struct BandCapture {
+        let jobs: [MissionControlLabels.BandJob]
+        let done: ([MissionControlLabels.BandShot]) -> Void
+        /// When the tracker asked for it.
+        let asked: TimeInterval
+
+        /// Hands the tracker a flat band of each job's row, its levels `level`, shot `taken`, compared with the one
+        /// held as a capture compares it.
+        func finish(level: UInt8 = 80, taken: TimeInterval) {
+            done(jobs.map { job in
+                let band = FakeCaptures.band(of: job.captions, level: level)
+                return MissionControlLabels.BandShot(
+                    band: .success(band), holds: job.held?.looksLike(band) ?? false, asked: asked, taken: taken)
+            })
+        }
+
+        /// Hands the tracker no band, for want of one that could be read.
+        func fail(at time: TimeInterval) {
+            done(jobs.map { _ in
+                MissionControlLabels.BandShot(
+                    band: .failure(UnreadableBand(why: "0 of 3 captions seen")), asked: asked, taken: time)
+            })
         }
     }
 
@@ -99,9 +123,6 @@ final class FakeSystem {
     var isDebuggingLooks = false
     /// Whether the window server takes the Mission Control events the labels listen for.
     var takesWindowServerEvents = true
-    /// The host's main thread's bursts of CPU time, as a watch on it samples them: each from its start (the fake's
-    /// time), using its CPU flat out. Nil where the thread can't be read, so no close is watched.
-    var mainThreadBursts: [(start: TimeInterval, cpu: TimeInterval)]?
     let text = FakeText()
     /// Whether the labels lack the Screen Recording their style needs, which the host may not allow.
     var lacksScreenRecording = false
@@ -113,17 +134,20 @@ final class FakeSystem {
     private(set) var notes: [Note] = []
     private(set) var drawn: [(labels: [DrawnLabel], time: TimeInterval)] = []
     private(set) var lookCaptures: [LookCapture] = []
+    private(set) var bandCaptures: [BandCapture] = []
     private(set) var stripCaptures: [StripCapture] = []
     private(set) var watchers: [FakeCaptionWatcher] = []
     /// What earlier runs kept, read back as it is now.
     var keptStrips: [String: CaptionStrip] = [:]
     var keptMagnification: [String: BarMagnification.Learned] = [:]
     var keptLooks: [String: CaptionLooks.ScreenLooks] = [:]
+    var keptBands: [String: PlateLooks.ScreenBands] = [:]
     /// What was read back of what earlier runs kept, in turn.
     private(set) var loads: [MissionControlLabels.Kept] = []
     private(set) var savedMagnification: [[String: BarMagnification.Learned]] = []
     private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
     private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
+    private(set) var savedBands: [(bands: PlateLooks.ScreenBands, file: String)] = []
     private(set) var reorders = 0
     private(set) var backgroundReads = 0
     /// Each poll scheduled, run only when the test runs it.
@@ -189,9 +213,12 @@ final class FakeSystem {
                 self.backgroundReads += 1
                 return self.backgrounds
             },
-            captureLooks: { [unowned self] jobs, backgrounds, held, done in
+            captureLooks: { [unowned self] jobs, backgrounds, done in
                 self.lookCaptures.append(
-                    LookCapture(jobs: jobs, backgrounds: backgrounds, held: held, done: done, asked: self.now))
+                    LookCapture(jobs: jobs, backgrounds: backgrounds, done: done, asked: self.now))
+            },
+            captureBands: { [unowned self] jobs, done in
+                self.bandCaptures.append(BandCapture(jobs: jobs, done: done, asked: self.now))
             },
             captureStrip: { [unowned self] displayID, screen, hovered, background, done in
                 self.stripCaptures.append(StripCapture(
@@ -203,7 +230,6 @@ final class FakeSystem {
                 self.watchers.append(watcher)
                 return watcher
             },
-            makeCloseStartWatch: { [unowned self] rule in FakeCloseStartWatch(rule: rule, system: self) },
             kept: kept,
             spacesReordered: { [unowned self] in self.reorders += 1 },
             isRecording: { [unowned self] in self.isRecording },
@@ -232,7 +258,7 @@ final class FakeSystem {
             textMetrics: text.metrics)
     }
 
-    /// What earlier runs kept, as `keptStrips`, `keptMagnification` and `keptLooks` hold it, each load noted and
+    /// What earlier runs kept, as `keptStrips`, `keptMagnification`, `keptLooks` and `keptBands` hold it, each load noted and
     /// answered at once, and every save noted.
     private var kept: KeptStore {
         KeptStore(
@@ -250,7 +276,12 @@ final class FakeSystem {
                 self.loads.append(.looks)
                 $0(self.keptLooks)
             },
-            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) })
+            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) },
+            loadBands: { [unowned self] in
+                self.loads.append(.looks)
+                $0(self.keptBands)
+            },
+            saveBands: { [unowned self] in self.savedBands.append(($0, $1)) })
     }
 
     /// The host's bar source as `fakeSource` makes it, read through Accessibility that answers nothing: no bar found,
@@ -665,6 +696,17 @@ enum FakeCaptures {
         return look
     }
 
+    /// A flat band of `row`, `level` in every channel, at a pixel to the point.
+    static func band(of row: CaptionRow, level: UInt8 = 80) -> CaptionBand {
+        let top = (row.baseline + row.shape.top - RowPlates.edgeFade).rounded()
+        let width = Int(row.screen.width), height = Int((row.baseline + row.shape.bottom).rounded() - top)
+        let pixels = Pixels(
+            width: width, height: height, colorSpace: CGColorSpaceCreateDeviceRGB(),
+            bytes: (0..<width * height).flatMap { _ in [level, level, level, 255] })
+        return CaptionBand(pixels: pixels, scale: 1, top: top, baselineRow: Int(row.baseline.rounded() - top),
+                           lift: SIMD3(repeating: CaptionBand.filmedPillLift))
+    }
+
     /// A magnifying bar's caption strip across `screen`, `top` below its top, else about the magnified caption, as
     /// `DockBar.stripTop(on:)` has it, captured over `background`, its text `color`.
     static func strip(
@@ -679,66 +721,6 @@ enum FakeCaptures {
             text: CaptionStrip.TextStyle(fontSize: 12, color: color), background: background)
         strips.append(strip)
         return strip
-    }
-}
-
-/// A watch on the host's main thread, whose CPU time `FakeSystem.mainThreadBursts` scripts: sampled every period of
-/// its rule from when it started up to the fake's time, as each `take` asks, through the rule's own detector, until
-/// the rule fires or its cap passes, as the live watch samples it on a thread of its own.
-final class FakeCloseStartWatch: CloseStartWatching {
-    let rule: CloseStartRule
-    private unowned let system: FakeSystem
-    private var detector: CloseStartDetector?
-    private var started: TimeInterval = 0
-    private var deadline: TimeInterval = 0
-    private var samples = 0
-
-    init(rule: CloseStartRule, system: FakeSystem) {
-        self.rule = rule
-        self.system = system
-    }
-
-    func start(watching pid: pid_t, from time: TimeInterval) -> Bool {
-        guard system.mainThreadBursts != nil else { return false }
-        detector = CloseStartDetector(rule: rule)
-        started = system.now
-        deadline = time + rule.cap
-        samples = 0
-        return true
-    }
-
-    func take() -> [CloseStartEvent] {
-        guard var watching = detector, let bursts = system.mainThreadBursts else { return [] }
-        var seen: [CloseStartEvent] = []
-        while true {
-            let time = started + Double(samples) * rule.period
-            guard time <= system.now + 1e-9 else { break }
-            guard time < deadline else {
-                detector = nil
-                return seen + watching.finish()
-            }
-            samples += 1
-            seen += watching.feed(at: time, cpu: Self.cpu(of: bursts, at: time))
-            if watching.fired != nil {
-                detector = nil
-                return seen
-            }
-        }
-        detector = watching
-        return seen
-    }
-
-    func stop() {
-        detector = nil
-    }
-
-    /// The CPU time `bursts` have used by `time`, each using its own flat out from its start: a burst starting at a
-    /// sample's very time is first seen at the next, whichever way the sums round.
-    static func cpu(of bursts: [(start: TimeInterval, cpu: TimeInterval)], at time: TimeInterval) -> TimeInterval {
-        bursts.reduce(0) { used, burst in
-            let since = time - burst.start
-            return used + (since < 1e-9 ? 0 : min(since, burst.cpu))
-        }
     }
 }
 

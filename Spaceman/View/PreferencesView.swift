@@ -471,8 +471,8 @@ struct PreferencesView: View {
             labelStylePicker
                 .padding(.leading, subItemIndent)
                 .disabled(!showMissionControlLabels)
-            if nativeLookCoversNamesOnly {
-                namesRowOnlyNote
+            if nativeLookLeavesMagnifiedOut {
+                magnifiedThumbnailsNote
                     .padding(.leading, subItemIndent)
             }
             if needsScreenRecording {
@@ -508,21 +508,22 @@ struct PreferencesView: View {
             screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }
 
-    /// On macOS 27 the native look covers the row of names alone, so far.
-    private var nativeLookCoversNamesOnly: Bool {
+    /// On macOS 27 the native look covers the names and the thumbnails shown at full size, not those macOS magnifies
+    /// under the pointer.
+    private var nativeLookLeavesMagnifiedOut: Bool {
         let live = TrackerEnvironment.live
         return showMissionControlLabels && labelStyle == .nativeLook && live.allowsNativeLook
-            && !live.allowsThumbnailLooks
+            && live.source.nativeLook.plates != nil
     }
 
     private func requestScreenRecordingIfNeeded() {
         if needsScreenRecording { CGRequestScreenCaptureAccess() }
     }
 
-    private var namesRowOnlyNote: some View {
+    private var magnifiedThumbnailsNote: some View {
         noteText("""
-            The native look covers the row of names. Thumbnails, and the first opening after a change of \
-            wallpaper, use space colors.
+            With too many desktops to show every thumbnail at full size, the labels under them use space \
+            colors.
             """)
     }
 
