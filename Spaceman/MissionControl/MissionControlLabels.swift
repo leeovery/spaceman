@@ -377,6 +377,7 @@ final class MissionControlLabels {
         currentSpaceIDs = environment.currentSpaceIDs()
         closedBackgroundsReadAt = nil
         readBackgroundsSoon()
+        readBackgroundsWhileOpen()
         if isTracking, keptToThisDesktop, zoom == nil {
             overlay.showOnEveryDesktop(true)
             keptToThisDesktop = false

@@ -12,20 +12,11 @@ import AppKit
 /// second into an opening: a plate a wallpaper behind, for that long, over a box for the whole of it.
 struct PlateLooks {
 
-    /// A row of captions on a screen, by its `CaptionLooks.screenKey` and its bar's height: names and thumbnails put
-    /// their captions over different stretches of the bar.
+    /// A row of captions on a display, by the file the display's bands are kept in, as `BarKey.looks` names it, and its
+    /// bar's height: names and thumbnails put their captions over different stretches of the bar.
     struct Row: Hashable {
-        let screen: String
+        let display: String
         let height: Int
-
-        init(screen: String, height: Int) {
-            self.screen = screen
-            self.height = height
-        }
-
-        init(_ bar: BarLayout) {
-            self.init(screen: CaptionLooks.screenKey(bar.screen), height: BarKey.points(bar.frame.height))
-        }
     }
 
     /// A band, and what the screen showed behind the bar as it was captured.
@@ -55,29 +46,65 @@ struct PlateLooks {
     /// Counts the changes to `bands`, for a cut to tell it is from the band kept now.
     private var version = 0
     private var cuts: [Row: Cut] = [:]
-    /// What each screen shows behind its bar this session, by `CaptionLooks.screenKey`.
+    /// The displays connected as the session began, each by the name its rows go by, and what each shows behind its bar.
+    private var displays: [CGDirectDisplayID: String] = [:]
     private var showing: [String: String] = [:]
     /// The rows this session has captured, and how often it has tried each it hasn't.
     private var captured: Set<Row> = []
     private var attempts: [Row: Int] = [:]
 
-    /// Starts a session, its screens showing `backgrounds`: each row is captured once more.
-    mutating func beginSession(showing backgrounds: [String: String]) {
-        showing = backgrounds
+    /// Starts a session on `screens`, showing `backgrounds`, by their `CaptionLooks.screenKey`: each row is captured
+    /// once more.
+    mutating func beginSession(on screens: [ScreenInfo], showing backgrounds: [String: String]) {
+        displays = Dictionary(screens.map { ($0.displayID, Self.name(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        showing = Self.byDisplay(backgrounds, on: screens)
         captured = []
         attempts = [:]
+    }
+
+    /// Takes in what `screens` show now, `backgrounds`, in a session under way: the rows of one showing another
+    /// background than it did are captured again.
+    mutating func show(_ backgrounds: [String: String], on screens: [ScreenInfo]) {
+        let now = Self.byDisplay(backgrounds, on: screens)
+        let changed = Set(now.filter { $0.value != showing[$0.key] }.keys)
+        showing.merge(now) { $1 }
+        captured = captured.filter { !changed.contains($0.display) }
+        attempts = attempts.filter { !changed.contains($0.key.display) }
+    }
+
+    /// The name the rows of `screen` go by, and the file they are kept in: its display's and its size, so a display
+    /// has its own wherever it is arranged. One with no UUID goes by its ID, for the run only.
+    static func name(of screen: ScreenInfo) -> String {
+        BarKey.looks(display: screen.uuid ?? unnamed(screen.displayID), screen: screen.frame.size)
+    }
+
+    private static func unnamed(_ display: CGDirectDisplayID) -> String {
+        "#\(display)"
+    }
+
+    private static func byDisplay(_ backgrounds: [String: String], on screens: [ScreenInfo]) -> [String: String] {
+        Dictionary(screens.compactMap { info in
+            backgrounds[CaptionLooks.screenKey(info.frame)].map { (name(of: info), $0) }
+        }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The row `bar` shows.
+    func row(of bar: BarLayout) -> Row {
+        Row(display: displays[bar.displayID]
+                ?? BarKey.looks(display: Self.unnamed(bar.displayID), screen: bar.screen.size),
+            height: BarKey.points(bar.frame.height))
     }
 
     /// The band kept of `row`: over what its screen shows, else the latest.
     func kept(of row: Row) -> Kept? {
         let all = bands[row] ?? []
-        return all.first { $0.background == showing[row.screen] } ?? all.first
+        return all.first { $0.background == showing[row.display] } ?? all.first
     }
 
     /// The plates of `bar`'s labels, its captions laid out as `captions`, by their spaces: none with no band kept of
     /// its row. Cut once for a row, and again as its names or places change.
     mutating func plates(on bar: BarLayout, laidOut captions: CaptionRow) -> [String: NativeCaptionLook] {
-        let row = Row(bar)
+        let row = row(of: bar)
         guard let kept = kept(of: row) else { return [:] }
         if let cut = cuts[row], cut.version == version, cut.background == kept.background, cut.row.serves(captions) {
             return cut.plates
@@ -94,12 +121,18 @@ struct PlateLooks {
         return true
     }
 
-    /// Takes in `band`, captured of `row` over `background`, or that the band kept over it still `holds`: whether what
-    /// is kept changed.
+    /// Takes in `band`, captured of `row` over `background`, which is then what its screen shows, or that the band kept
+    /// over it still `holds`: whether what is kept, or its order, changed.
     mutating func take(_ band: CaptionBand, of row: Row, over background: String, holds: Bool) -> Bool {
         captured.insert(row)
+        showing[row.display] = background
         var kept = bands[row] ?? []
-        if holds, kept.contains(where: { $0.background == background }) { return false }
+        if holds, let place = kept.firstIndex(where: { $0.background == background }) {
+            guard place > 0 else { return false }
+            kept.insert(kept.remove(at: place), at: 0)
+            bands[row] = kept
+            return true
+        }
         kept.removeAll { $0.background == background }
         kept.insert(Kept(background: background, band: band), at: 0)
         bands[row] = Array(kept.prefix(Self.backgroundsKept))
@@ -107,23 +140,20 @@ struct PlateLooks {
         return true
     }
 
-    /// `screen`'s bands, to keep on disk.
-    func bands(of screen: String) -> ScreenBands {
-        Dictionary(uniqueKeysWithValues: bands.filter { $0.key.screen == screen }.map { ($0.key.height, $0.value) })
+    /// The bands of the rows of `display`, by its name, to keep on disk.
+    func bands(of display: String) -> ScreenBands {
+        Dictionary(uniqueKeysWithValues: bands.filter { $0.key.display == display }.map { ($0.key.height, $0.value) })
     }
 
-    /// Takes the bands kept on disk, by `BarKey.looks`, of `screens`, for the rows this run has captured none of: how
-    /// many rows it took.
-    mutating func adopt(_ stored: [String: ScreenBands], screens: [ScreenInfo]) -> Int {
+    /// Takes the bands kept on disk, by their displays' names, connected now or not, for the rows this run has captured
+    /// none of: how many rows it took.
+    mutating func adopt(_ stored: [String: ScreenBands]) -> Int {
         var taken = 0
-        for info in screens {
-            guard let uuid = info.uuid,
-                  let kept = stored[BarKey.looks(display: uuid, screen: info.frame.size)]
-            else { continue }
-            for (height, row) in kept where !row.isEmpty {
-                let key = Row(screen: CaptionLooks.screenKey(info.frame), height: height)
-                guard bands[key] == nil else { continue }
-                bands[key] = row
+        for (display, rows) in stored {
+            for (height, kept) in rows where !kept.isEmpty {
+                let row = Row(display: display, height: height)
+                guard bands[row] == nil else { continue }
+                bands[row] = kept
                 taken += 1
             }
         }

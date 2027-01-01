@@ -30,8 +30,9 @@ struct PlateShape: Equatable {
     /// Where the captions' ink is looked for, between.
     let inkTop: CGFloat
     let inkBottom: CGFloat
-    /// The widest a name may be, where its neighbours leave it more room.
-    let widestName: CGFloat?
+    /// The widest a name may be, where its neighbours leave it more room, and a native caption is taken to be: a
+    /// full-screen space's title, longer than its picture, isn't known to show whole.
+    let widest: CGFloat?
 
     /// The names row: text 14, its baseline 26 below the bar's top. The pill starts 18 above the baseline, which the
     /// plate's top leaves 2 to spare, and ends 6 below. The plate's bottom, 36 below the bar's top, leaves room for the
@@ -40,13 +41,13 @@ struct PlateShape: Equatable {
     /// owner's 2026-12-03 logs and the six watch films, 2639 frames of closes and opens, it shows either in the fewest
     /// of 34-38.
     static let names = PlateShape(
-        fontSize: 14, top: -20, bottom: 10, currentTop: nil, hasPill: true, inkTop: -12, inkBottom: 4, widestName: nil)
+        fontSize: 14, top: -20, bottom: 10, currentTop: nil, hasPill: true, inkTop: -12, inkBottom: 4, widest: nil)
     /// The thumbnails at their full size: text 12, its baseline 124.97 below the bar's top. The pictures end 13.35
     /// above the baseline, the current one's ring 9.1 above it at the lowest, and the ink starts 8.5 above it. A name
     /// is no wider than its picture.
     static let thumbnails = PlateShape(
         fontSize: 12, top: -10.9, bottom: 15, currentTop: -9, hasPill: false, inkTop: -9, inkBottom: 4,
-        widestName: 134.5)
+        widest: 134.5)
 }
 
 /// A row's captions as plates are cut for them: every one on it, named or not, left to right, as each plate stops
@@ -118,6 +119,8 @@ struct CaptionBand {
     let baselineRow: Int
     /// How many levels the pill adds in each channel.
     let lift: SIMD3<Double>
+    /// How far along the captions it was read from sat from where they were laid out, in points, for the recording.
+    var along: CGFloat = 0
 
     /// How far, in levels, a fresh capture's pixels must part from this band's for it to be replaced: across most of
     /// them, and `faultLevels` across all but a few, which a fault over a sliver of it, as a menu bar icon caught
@@ -146,15 +149,15 @@ extension CaptionBand {
     func plates(for row: CaptionRow) -> [String: NativeCaptionLook] {
         let size = row.shape.fontSize
         let white = CGColor(colorSpace: pixels.colorSpace, components: [1, 1, 1, 1])
+        func half(_ text: String) -> CGFloat {
+            let ink = MissionControlCaptionLook.inkBounds(of: text, size: size).width
+            return min(ink, row.shape.widest ?? ink) / 2
+        }
         let fitting = row.places.map { place in
             RowPlates.Fitting(
                 middle: place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
                     - row.screen.minX,
-                nativeHalf: MissionControlCaptionLook.inkBounds(of: place.covers, size: size).width / 2,
-                nameHalf: place.name.map { name in
-                    let ink = MissionControlCaptionLook.inkBounds(of: name, size: size).width
-                    return min(ink, row.shape.widestName ?? ink) / 2
-                })
+                nativeHalf: half(place.covers), nameHalf: place.name.map(half))
         }
         let edges = 0...(CGFloat(pixels.width) / scale)
         let room = RowPlates.nameRoom(fitting)
@@ -246,9 +249,9 @@ extension CaptionBand {
     static let levelRows: CGFloat = 4
     /// Ink columns nearer than this are one caption's: its words are 4-5 apart, captions 25 or more.
     static let captionGap: CGFloat = 10
-    /// How far a caption's ink may sit from where its row at rest has it: its top, and its middle.
+    /// How far up or down a caption's ink may sit from where its row at rest has it. How far along doesn't matter: the
+    /// bar doesn't move with its row, so one sliding along makes as good a band.
     static let restSlack: CGFloat = 1
-    static let middleSlack: CGFloat = 2
     /// How much brighter beside a caption's ink than above it the bar is where the caption sits in the pill, and the
     /// pill's lift where none is seen, as filmed.
     static let pillOverBand: Double = 15
@@ -279,7 +282,7 @@ extension CaptionBand {
         let levels = Self.levels(of: captured, rows: max(rows.upperBound - Int(Self.levelRows * scale), rows.lowerBound)
             ..< rows.upperBound)
         let inks = Self.inks(in: captured, levels: levels, rows: inkRows, gap: Int(Self.captionGap * scale))
-        try Self.checkAtRest(row, inks: inks, baselineRow: line(0), width: captured.width, scale: scale)
+        let along = try Self.checkAtRest(row, inks: inks, baselineRow: line(0), width: captured.width, scale: scale)
 
         let region = PixelRect(left: 0, top: rows.lowerBound, right: captured.width, bottom: rows.upperBound)
         guard var patch = Patch(captured, region: region) else { throw UnreadableBand(why: "the capture is empty") }
@@ -298,7 +301,7 @@ extension CaptionBand {
         }.first
         self.init(pixels: patch.pixels(in: captured.colorSpace), scale: scale,
                   top: top + CGFloat(rows.lowerBound) / scale, baselineRow: line(0) - rows.lowerBound,
-                  lift: lift ?? SIMD3(repeating: Self.filmedPillLift))
+                  lift: lift ?? SIMD3(repeating: Self.filmedPillLift), along: along)
     }
 
     /// The bar's colour in each column of `pixels`: the middle of each channel over `rows`.
@@ -326,32 +329,34 @@ extension CaptionBand {
     }
 
     /// Throws unless the captions of `row` wholly on the screen, `width` pixels across, are seen at rest: every ink
-    /// found where one should be sits on it, and at least half are found.
+    /// found where one should be sits on its baseline, and at least half are found. One whose text may be cut short is
+    /// left out, for its ink isn't known. How far along, in the middle, they sit from where they were laid out.
     private static func checkAtRest(
         _ row: CaptionRow, inks: [Ink], baselineRow: Int, width: Int, scale: CGFloat
-    ) throws {
+    ) throws -> CGFloat {
         let size = row.shape.fontSize
-        var wanted = 0, found = 0
+        var wanted = 0, along: [CGFloat] = []
         for place in row.places {
             let bounds = MissionControlCaptionLook.inkBounds(of: place.covers, size: size)
             let middle = Double((place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
                 - row.screen.minX) * scale)
             let half = Double(bounds.width / 2 * scale)
-            guard bounds.width > 0, middle - half > 0, middle + half < Double(width) else { continue }
-            wanted += 1
-            guard let ink = inks.first(where: { Double($0.left) < middle + half && middle - half < Double($0.right) })
+            guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity, middle - half > 0,
+                  middle + half < Double(width)
             else { continue }
-            let across = CGFloat(ink.middle - middle) / scale
+            wanted += 1
+            let under = inks.filter { Double($0.left) < middle + half && middle - half < Double($0.right) }
+            guard let ink = under.min(by: { abs($0.middle - middle) < abs($1.middle - middle) }) else { continue }
             let down = CGFloat(ink.top - baselineRow) / scale + bounds.maxY
-            guard abs(across) <= middleSlack, abs(down) <= restSlack else {
-                throw UnreadableBand(why: String(format: "%@ is %.1f across and %.1f down off its rest", place.covers,
-                                                 across, down))
+            guard abs(down) <= restSlack else {
+                throw UnreadableBand(why: String(format: "%@ is %.1f down off its rest", place.covers, down))
             }
-            found += 1
+            along.append(CGFloat(ink.middle - middle) / scale)
         }
-        guard wanted > 0, found * 2 >= wanted else {
-            throw UnreadableBand(why: "\(found) of \(wanted) captions seen")
+        guard wanted > 0, along.count * 2 >= wanted else {
+            throw UnreadableBand(why: "\(along.count) of \(wanted) captions seen")
         }
+        return along.sorted()[along.count / 2]
     }
 
     /// How far the pill lifts the bar in each channel, read round `ink`, nil where it sits in none: the capture's

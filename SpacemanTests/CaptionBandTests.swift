@@ -228,7 +228,8 @@ final class CaptionBandTests: XCTestCase {
 
     // MARK: - Only at rest
 
-    /// A row caught on the move, up or along, or a capture of the desktop, makes no band: it would be kept.
+    /// A row caught on the move up or down, or a capture of the desktop, makes no band: it would be kept. One caught
+    /// sliding along makes the same band as at rest, as the bar doesn't slide with it, and says how far along it was.
     func testACaptureOffItsRestMakesNoBand() throws {
         func why(_ row: CaptionRow, in name: String, top: CGFloat) throws -> String? {
             do {
@@ -240,7 +241,9 @@ final class CaptionBandTests: XCTestCase {
         }
         XCTAssertNil(try why(namesRow([:]), in: "captions", top: 0))
         XCTAssertEqual(try why(namesRow([:]), in: "captions", top: 2)?.contains("down off its rest"), true)
-        XCTAssertEqual(try why(namesRow([:], by: 5), in: "captions", top: 0)?.contains("-5.0 across"), true)
+        let sliding = try CaptionBand(of: namesRow([:], by: 5), in: image("captions"), top: 0, scale: scale)
+        XCTAssertEqual(sliding.along, -5, accuracy: 0.5)
+        XCTAssertTrue(sliding.looksLike(try namesBand()))
         let bare = CaptionRow(
             shape: .names, screen: CGRect(x: 0, y: 0, width: 200, height: 1440), centre: 20.5, baseline: 26,
             places: [CaptionRow.Place(key: "5", middle: 100, covers: "Desktop 5", name: "Kit")])
@@ -381,6 +384,24 @@ final class CaptionBandTests: XCTestCase {
         let ink = try nameInk(on: plain, middle: middle(14, of: row))
         XCTAssertLessThanOrEqual(ink.width, 135.5)
         XCTAssertGreaterThan(ink.width, 110)
+    }
+
+    /// A full-screen space's title longer than its picture is taken to be cut to it: two side by side leave the named
+    /// desktops beside them their room, and the row its band.
+    func testLongFullScreenTitlesUnderThumbnailsLeaveTheirNeighboursRoom() throws {
+        let long = "Google Chrome & Visual Studio Code"
+        let usual = thumbnailsRow([15: "Goosemates"])
+        let row = CaptionRow(
+            shape: usual.shape, screen: usual.screen, centre: usual.centre, baseline: usual.baseline,
+            places: usual.places.map { place in
+                CaptionRow.Place(key: place.key, middle: place.middle, covers: place.key == "15" ? place.covers : long,
+                                 name: place.name)
+            })
+        let band = try CaptionBand(of: row, in: image("thumbnails"), top: 112, scale: scale)
+        let plain = try XCTUnwrap(band.plates(for: row)["15"]?.plain)
+        let ink = try nameInk(on: plain, middle: middle(15, of: row))
+        let whole = RowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Goosemates", size: 12, color: nil))
+        XCTAssertEqual(ink.width, whole, accuracy: 1)
     }
 
     /// Sets the plates of `numbers` over the capture where they go: each pixel under one is within 4 levels of the

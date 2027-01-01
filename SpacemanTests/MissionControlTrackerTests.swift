@@ -582,13 +582,71 @@ final class MissionControlTrackerTests: XCTestCase {
     /// A row keeps its latest 4 bands, each over a background of its own.
     func testARowKeepsItsLatestFourBands() throws {
         let row = try XCTUnwrap(CaptionRow(windowManagersNames, shape: .names, baselineBelowCentre: 5.5))
-        let band = FakeCaptures.band(of: row), key = PlateLooks.Row(screen: screenKey, height: 40)
+        let band = FakeCaptures.band(of: row), key = PlateLooks.Row(display: "UUID-2560x1440", height: 40)
         var plates = PlateLooks()
         for background in ["a", "b", "c", "d", "b", "e"] {
             XCTAssertTrue(plates.take(band, of: key, over: background, holds: false))
         }
-        XCTAssertEqual(plates.bands(of: screenKey)[40]?.map(\.background), ["e", "b", "d", "c"])
+        func order() -> [String]? { plates.bands(of: key.display)[40]?.map(\.background) }
+        XCTAssertEqual(order(), ["e", "b", "d", "c"])
+        XCTAssertTrue(plates.take(band, of: key, over: "c", holds: true), "the one in use is the last to go")
+        XCTAssertEqual(order(), ["c", "e", "b", "d"])
         XCTAssertFalse(plates.take(band, of: key, over: "c", holds: true))
+    }
+
+    /// The wallpaper changed too late for the session to have read it as it began: this opening's capture, over the
+    /// new one, is worn as it lands all the same.
+    func testThisOpeningsCaptureIsWornWhateverTheSessionBeganOver() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        try XCTUnwrap(system.bandCaptures.first).finish(level: 80, taken: system.now)
+        labels.endTracking()
+        labels.readBackgroundsIfDue()
+        labels.missionControlBegan(at: system.now)
+        system.backgrounds = [screenKey: "dunes"]
+        frames(for: 1, showing: names)
+        XCTAssertEqual(system.bandCaptures.last?.jobs.map(\.background), ["dunes"])
+
+        try XCTUnwrap(system.bandCaptures.last).finish(level: 160, taken: system.now)
+        frames(for: clock.frameDuration, showing: names)
+
+        XCTAssertEqual(try levelWorn(), 160)
+    }
+
+    /// A switch, with Mission Control open, to a space with another wallpaper has the row captured again; to one with
+    /// the same, not.
+    func testASwitchOfSpaceWhileOpenCapturesTheRowAgainOnlyOverAnotherWallpaper() throws {
+        let labels = windowManagersNativeSession()
+        let names = try windowManagersNames
+        frames(for: 1, showing: names)
+        try XCTUnwrap(system.bandCaptures.first).finish(taken: system.now)
+        labels.activeSpaceChanged()
+        system.main.drain()
+        frames(for: 1, showing: names)
+        XCTAssertEqual(system.bandCaptures.count, 1)
+
+        system.backgrounds = [screenKey: "dunes"]
+        labels.activeSpaceChanged()
+        system.main.drain()
+        frames(for: 1, showing: names)
+        XCTAssertEqual(system.bandCaptures.map { $0.jobs.first?.background }, ["hills", "dunes"])
+    }
+
+    /// Bands belong to their display, wherever it is: one that takes another's place as the main screen wears its own,
+    /// read from disk at launch before it was connected, never the other's.
+    func testADisplayWearsItsOwnBandsWhereverItIs() throws {
+        let row = try XCTUnwrap(CaptionRow(windowManagersNames, shape: .names, baselineBelowCentre: 5.5))
+        var plates = PlateLooks()
+        XCTAssertEqual(plates.adopt([
+            "FAKE-SCREEN-2560x1440": [40: [PlateLooks.Kept(background: "hills", band: FakeCaptures.band(of: row))]],
+        ]), 1)
+        let names = try windowManagersNames, main = FakeSystem.screen
+        let other = ScreenInfo(frame: main.frame, displayID: main.displayID + 1, uuid: "OTHER", scale: 2)
+        plates.beginSession(on: [other], showing: [screenKey: "hills"])
+        XCTAssertTrue(plates.plates(on: names, laidOut: row).isEmpty, "the other display has the main's place")
+        plates.beginSession(on: [main], showing: [screenKey: "hills"])
+        XCTAssertEqual(plates.plates(on: names, laidOut: row).count, 3)
     }
 
     // MARK: - Pointer, trackpad and display

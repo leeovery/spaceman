@@ -390,9 +390,11 @@ dropped. A caption drawn once as a box stayed one until Mission Control closed. 
   in: each pixel 15 levels or more off its column's own colour in any channel, with 1.5pt round it. That takes the
   captions (150 off), the pill (35) and the ring, and leaves the menu bar's ghost (6 at most). The bar is fixed to the
   screen, so a plate for any name is cut from the band wherever its caption sits.
-- **Never of anything else.** A capture whose captions sit over 1pt up or down, or 2pt along, from their rest, or that
-  shows fewer than half of them, makes no band, and is tried again, 4 times at most.
-- **Kept past a change.** Each row keeps its last 4 bands, each over its own background. Over a background never
+- **Never of anything else.** A capture whose captions sit over 1pt up or down from their rest, or that shows fewer
+  than half of them, makes no band, and is tried again, 4 times at most. A row sliding along makes as good a band: the
+  bar doesn't slide with it. `motion.log` notes how far along the captions sat from where they were laid out, which at
+  other than 15 thumbnails nothing has filmed (`WindowManagerRow.filmShift`).
+- **Kept past a change.** Each row of each display keeps its last 4 bands, each over its own background. Over a background never
   captured the latest is worn until this opening's capture lands. What changed is written to `motion.log`.
 - **Thumbnails at full size,** checked on thumbs1, 15s in: the pictures end at 112.0, the current one's ring runs from
   112.5 to 116.0, and the ink from 116.0 to 127.0. A plate runs from 112 to 140; the current desktop's from 116,

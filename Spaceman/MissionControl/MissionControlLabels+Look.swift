@@ -43,8 +43,8 @@ extension MissionControlLabels {
         guard labelStyle == .nativeLook else { return }
         if environment.source.nativeLook.plates != nil {
             bandCapture?.noteMotion(at: environment.now())
-            recordBackgrounds(backgrounds)
-            plates.beginSession(showing: backgrounds)
+            recordBackgrounds(backgrounds, on: screens)
+            plates.beginSession(on: screens, showing: backgrounds)
             return
         }
         let dropped = captionLooks.dropLooks(capturedOver: backgrounds)

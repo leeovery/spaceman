@@ -80,13 +80,15 @@ extension MissionControlLabels {
     /// Captures each of `bars`' rows not yet captured this session, the bars having rested: one capture at a time.
     func captureBandsIfDue(_ bars: [BarLayout]) {
         guard bandCapture == nil else { return }
-        let due = bars.compactMap { bar in
-            captionRow(of: bar).flatMap { plates.takeTurn(at: PlateLooks.Row(bar)) ? (bar, $0) : nil }
+        let due = bars.compactMap { bar -> (bar: BarLayout, captions: CaptionRow, row: PlateLooks.Row)? in
+            guard let captions = captionRow(of: bar) else { return nil }
+            let row = plates.row(of: bar)
+            return plates.takeTurn(at: row) ? (bar, captions, row) : nil
         }
         guard !due.isEmpty else { return }
         let backgrounds = environment.backgrounds()
-        let jobs = due.map { bar, captions in
-            let row = PlateLooks.Row(bar), background = backgrounds[row.screen] ?? ""
+        let jobs = due.map { bar, captions, row in
+            let background = backgrounds[CaptionLooks.screenKey(bar.screen)] ?? ""
             let kept = plates.kept(of: row)
             return BandJob(displayID: bar.displayID, captions: captions, row: row, background: background,
                            held: kept?.background == background ? kept?.band : nil)
@@ -119,8 +121,9 @@ extension MissionControlLabels {
             case .success where movedAt.map { shot.taken ?? .infinity > $0 } ?? false: outcome = "dropped: the bars had moved"
             case .success(let band):
                 let kept = plates.take(band, of: job.row, over: job.background, holds: shot.holds)
-                if kept { changed.insert(job.row.screen) }
-                outcome = kept ? "kept" : "as the one kept"
+                if kept { changed.insert(job.row.display) }
+                outcome = (shot.holds ? "as the one kept" : "kept")
+                    + String(format: ", its captions %.1f along from where they were laid out", band.along)
             }
             let line = String(format: "band of display %u's row %d tall, shot in %.0fms, made in %.0fms: %@",
                               job.displayID, job.row.height, ((shot.taken ?? 0) - (shot.asked ?? 0)) * 1000, shot.built,
@@ -129,26 +132,36 @@ extension MissionControlLabels {
             Self.log.log("\(line, privacy: .public)")
         }
         restingSince = environment.now()
-        for info in environment.screens() where changed.contains(CaptionLooks.screenKey(info.frame)) {
-            guard let uuid = info.uuid else { continue }
-            environment.kept.saveBands(plates.bands(of: CaptionLooks.screenKey(info.frame)),
-                                       BarKey.looks(display: uuid, screen: info.frame.size))
+        for info in environment.screens() where info.uuid != nil && changed.contains(PlateLooks.name(of: info)) {
+            let name = PlateLooks.name(of: info)
+            environment.kept.saveBands(plates.bands(of: name), name)
         }
     }
 
-    /// Takes the bands read from disk at launch, for the screens as they are.
+    /// Takes the bands read from disk at launch.
     func adoptBands(_ stored: [String: PlateLooks.ScreenBands]) {
-        let taken = plates.adopt(stored, screens: environment.screens())
+        let taken = plates.adopt(stored)
         record("bands kept from before: \(taken) rows taken")
     }
 
-    /// Notes in the recording, as a session begins, a row kept whose screen shows another background than any of its
-    /// bands was captured over, with both.
-    func recordBackgrounds(_ backgrounds: [String: String]) {
-        for (screen, now) in backgrounds.sorted(by: { $0.key < $1.key }) {
-            let kept = plates.bands(of: screen).values.flatMap { $0 }.map(\.background)
-            guard let last = kept.first, !kept.contains(now) else { continue }
-            record("background changed on the screen at \(screen): from \(last) to \(now)")
+    /// Notes in the recording each of `screens` showing another background than any of its bands was captured over, as
+    /// `backgrounds` has it, with both.
+    func recordBackgrounds(_ backgrounds: [String: String], on screens: [ScreenInfo]) {
+        for info in screens {
+            let kept = plates.bands(of: PlateLooks.name(of: info)).values.flatMap { $0 }.map(\.background)
+            guard let now = backgrounds[CaptionLooks.screenKey(info.frame)], let last = kept.first, !kept.contains(now)
+            else { continue }
+            record("background changed on display \(info.displayID): from \(last) to \(now)")
+        }
+    }
+
+    /// Takes in what the screens show after a switch of space with Mission Control open, as each space may have a
+    /// wallpaper of its own: once this turn of the run loop is done, as the reading takes a few milliseconds.
+    func readBackgroundsWhileOpen() {
+        guard isTracking, labelStyle == .nativeLook, environment.source.nativeLook.plates != nil else { return }
+        environment.onMain { [weak self] in
+            guard let self, self.isTracking else { return }
+            self.plates.show(self.environment.backgrounds(), on: self.environment.screens())
         }
     }
 
