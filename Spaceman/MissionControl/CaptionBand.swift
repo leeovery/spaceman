@@ -123,8 +123,9 @@ struct CaptionBand {
     var along: CGFloat = 0
 
     /// How far, in levels, a fresh capture's pixels must part from this band's for it to be replaced: across most of
-    /// them, and `faultLevels` across all but a few, which a fault over a sliver of it, as a menu bar icon caught
-    /// mid-fade, is too small for the first to see. Bands captured over six hours on one wallpaper held within 0.6.
+    /// them; `faultLevels` across all but a hundredth, which a fault over a sliver of it, as a menu bar icon caught
+    /// mid-fade, is too small for the first to see; and `foreignLevels` across all but a thousandth, more than the bar
+    /// itself ever parts. Bands captured over six hours on one wallpaper held within 0.6.
     static let refreshLevels = 3
     static let faultLevels = 9
 
@@ -136,6 +137,7 @@ struct CaptionBand {
               let apart = PixelDifferences(pixels, other.pixels)
         else { return false }
         return apart.percentile(0.95) <= Self.refreshLevels && apart.percentile(0.99) <= Self.faultLevels
+            && apart.percentile(0.999) <= Int(Self.foreignLevels)
     }
 }
 
@@ -324,33 +326,36 @@ extension CaptionBand {
         return inks
     }
 
-    /// Throws unless the captions of `row` wholly on the screen, `width` pixels across, are seen at rest: every ink
-    /// found where one should be sits on its baseline, and at least half are found. One whose text may be cut short is
-    /// left out, for its ink isn't known. How far along, in the middle, they sit from where they were laid out.
+    /// Throws unless the captions of `row` wholly on the screen, `width` pixels across, are seen at rest: at least half
+    /// are found, and in the middle they sit on their baseline, as a row moves as one and one title may be drawn in a
+    /// font of its own. One whose text may be cut short, or that stands over `restSlack` taller than ink is looked for,
+    /// as an emoji or an accented capital does, is left out, for its ink isn't known. How far along, in the middle,
+    /// they sit from where they were laid out.
     private static func checkAtRest(
         _ row: CaptionRow, inks: [Ink], baselineRow: Int, width: Int, scale: CGFloat
     ) throws -> CGFloat {
         let size = row.shape.fontSize
-        var wanted = 0, along: [CGFloat] = []
+        var wanted = 0, along: [CGFloat] = [], down: [CGFloat] = []
         for place in row.places {
             let bounds = CaptionText.inkBounds(of: place.covers, size: size)
             let middle = Double((place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                 - row.screen.minX) * scale)
             let half = Double(bounds.width / 2 * scale)
-            guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity, middle - half > 0,
-                  middle + half < Double(width)
+            guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity,
+                  bounds.maxY <= restSlack - row.shape.inkTop, middle - half > 0, middle + half < Double(width)
             else { continue }
             wanted += 1
             let under = inks.filter { Double($0.left) < middle + half && middle - half < Double($0.right) }
             guard let ink = under.min(by: { abs($0.middle - middle) < abs($1.middle - middle) }) else { continue }
-            let down = CGFloat(ink.top - baselineRow) / scale + bounds.maxY
-            guard abs(down) <= restSlack else {
-                throw UnreadableBand(why: String(format: "%@ is %.1f down off its rest", place.covers, down))
-            }
+            down.append(CGFloat(ink.top - baselineRow) / scale + bounds.maxY)
             along.append(CGFloat(ink.middle - middle) / scale)
         }
         guard wanted > 0, along.count * 2 >= wanted else {
             throw UnreadableBand(why: "\(along.count) of \(wanted) captions seen")
+        }
+        let middleDown = down.sorted()[down.count / 2]
+        guard abs(middleDown) <= restSlack else {
+            throw UnreadableBand(why: String(format: "the row is %.1f down off its rest", middleDown))
         }
         return along.sorted()[along.count / 2]
     }

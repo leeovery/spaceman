@@ -115,7 +115,7 @@ extension MissionControlLabels {
             switch shot.band {
             case .failure(let unreadable): outcome = "none made: \(unreadable.why)"
             case .success where movedAt.map { shot.taken ?? .infinity > $0 } ?? false:
-                outcome = "dropped: the bars had moved"
+                outcome = "dropped: the bars, or what shows behind them, had changed"
             case .success(let band):
                 let kept = plates.take(band, of: job.row, over: job.background, holds: shot.holds)
                 if kept { changed.insert(job.row.display) }
@@ -154,12 +154,16 @@ extension MissionControlLabels {
     }
 
     /// Takes in what the screens show after a switch of space with Mission Control open, as each space may have a
-    /// wallpaper of its own: once this turn of the run loop is done, as the reading takes a few milliseconds.
+    /// wallpaper of its own: once this turn of the run loop is done, as the reading takes a few milliseconds. Over
+    /// another background, a capture under way is of the last space's, or of the two mid-change, and is dropped.
     func readBackgroundsWhileOpen() {
         guard isTracking, labelStyle == .nativeLook else { return }
         environment.onMain { [weak self] in
-            guard let self, self.isTracking else { return }
-            self.plates.show(self.environment.backgrounds(), on: self.environment.screens())
+            guard let self, self.isTracking,
+                  self.plates.show(self.environment.backgrounds(), on: self.environment.screens())
+            else { return }
+            self.bandCapture?.abandon()
+            self.backgroundSwitchedAt = self.environment.now()
         }
     }
 }
@@ -171,5 +175,10 @@ struct BandCapture {
 
     mutating func noteMotion(at time: TimeInterval) {
         movedAt = movedAt ?? time
+    }
+
+    /// Has whatever it brings back dropped, whenever it was shot.
+    mutating func abandon() {
+        movedAt = -.infinity
     }
 }

@@ -65,13 +65,14 @@ struct PlateLooks {
     }
 
     /// Takes in what `screens` show now, `backgrounds`, in a session under way: the rows of one showing another
-    /// background than it did are captured again.
-    mutating func show(_ backgrounds: [String: String], on screens: [ScreenInfo]) {
+    /// background than it did are captured again. Whether any does.
+    mutating func show(_ backgrounds: [String: String], on screens: [ScreenInfo]) -> Bool {
         let now = Self.byDisplay(backgrounds, on: screens)
         let changed = Set(now.filter { $0.value != showing[$0.key] }.keys)
         showing.merge(now) { $1 }
         captured = captured.filter { !changed.contains($0.display) }
         attempts = attempts.filter { !changed.contains($0.key.display) }
+        return !changed.isEmpty
     }
 
     /// The name the rows of `screen` go by, and the file they are kept in: its display's and its size, so a display

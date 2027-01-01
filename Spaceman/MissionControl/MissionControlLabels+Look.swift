@@ -66,8 +66,13 @@ extension MissionControlLabels {
             restingSince = now
             return
         }
+        if let switched = backgroundSwitchedAt, now - switched < Self.switchSettle { return }
         if now - restingSince >= environment.source.nativeLook.settle { captureBandsIfDue(bars) }
     }
+
+    /// How long after a switch to a space with another background the bars are left before they are captured, for the
+    /// one to give way to the other. No film shows how long that takes, so it is longer than a switch.
+    private static let switchSettle: TimeInterval = 1
 
     // MARK: - What the screens show behind the bars
 

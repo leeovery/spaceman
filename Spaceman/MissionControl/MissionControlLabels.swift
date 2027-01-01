@@ -146,6 +146,8 @@ final class MissionControlLabels {
     /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
+    /// When a switch of space with Mission Control open last put another background behind the bars.
+    var backgroundSwitchedAt: TimeInterval?
     /// The style this session's labels are drawn in, fixed at its start so a session never mixes them.
     var labelStyle = MissionControlLabelStyle.spaceColors
     /// What each screen shows behind its bar, as `ScreenBackgrounds.current()` says, read while Mission
