@@ -10,9 +10,9 @@ import CoreGraphics
 import Foundation
 import os.log
 
-// MARK: - macOS 27 IOHID Payload Structures
+// MARK: - IOHID Payload Structures
 //
-// macOS 27 validates synthetic dock-swipe CGEvents against a serialized IOHID
+// macOS validates synthetic dock-swipe CGEvents against a serialized IOHID
 // queue payload attached to CGEvent field 4205. Without this payload, synthetic
 // gesture events are silently ignored.
 //
@@ -88,7 +88,7 @@ class GestureSwitcher {
     fileprivate static let swipeVelocityX = CGEventField(rawValue: 129)!
     fileprivate static let swipeVelocityY = CGEventField(rawValue: 130)!
     fileprivate static let gesturePhase = CGEventField(rawValue: 132)!
-    // Additional fields for macOS 27 (from joshuarli/iss)
+    // Additional fields (from joshuarli/iss)
     fileprivate static let swipeMask = CGEventField(rawValue: 115)!
     fileprivate static let swipePositionX = CGEventField(rawValue: 125)!
     fileprivate static let swipePositionY = CGEventField(rawValue: 126)!
@@ -231,8 +231,7 @@ protocol EventPosting {
     func postDockSwipe(phase: Int64, goRight: Bool, velocity: Double)
 }
 
-/// Posts real CGEvents to the system.
-/// On macOS 27+, augments events with the required IOHID payload.
+/// Posts real CGEvents to the system, each with the IOHID payload macOS requires.
 struct SystemEventPoster: EventPosting {
 
     // MARK: - IOHID Constants (from joshuarli/iss)
@@ -240,13 +239,6 @@ struct SystemEventPoster: EventPosting {
     private static let kIOHIDEventTypeVelocity: UInt32 = 9
     private static let kIOHIDEventTypeFluidTouchGesture: UInt32 = 23
     private static let kIOHIDGestureFlavorDockPrimary: UInt16 = 3
-
-    // MARK: - macOS Version Detection
-
-    /// True if running macOS 27+, which requires IOHID payload augmentation.
-    private static let requiresAugmentation: Bool = {
-        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
-    }()
 
     // MARK: - EventPosting
 
@@ -258,7 +250,7 @@ struct SystemEventPoster: EventPosting {
 
         guard let event = CGEvent(source: nil) else { return }
 
-        // Standard gesture fields (work on all macOS versions)
+        // Standard gesture fields
         event.setIntegerValueField(
             GestureSwitcher.eventTypeField,
             value: GestureSwitcher.dockControl)
@@ -277,7 +269,7 @@ struct SystemEventPoster: EventPosting {
         event.setDoubleValueField(
             GestureSwitcher.swipeVelocityY, value: 0)
 
-        // Additional fields for macOS 27 (from joshuarli/iss)
+        // Additional fields (from joshuarli/iss)
         event.setIntegerValueField(GestureSwitcher.gesturePhase2, value: phase)
         event.setDoubleValueField(GestureSwitcher.gestureFlavor, value: 3.0)
         event.setDoubleValueField(
@@ -285,18 +277,14 @@ struct SystemEventPoster: EventPosting {
             value: Double(mach_absolute_time()))
         event.setDoubleValueField(GestureSwitcher.swipePositionX, value: 0.1)
 
-        if Self.requiresAugmentation {
-            postAugmentedEvent(event, phase: phase, velocity: vel)
-        } else {
-            event.post(tap: .cgSessionEventTap)
-        }
+        postAugmentedEvent(event, phase: phase, velocity: vel)
     }
 
-    // MARK: - macOS 27 Event Augmentation
+    // MARK: - Event Augmentation
 
-    /// Posts a CGEvent augmented with the IOHID payload required by macOS 27.
+    /// Posts a CGEvent augmented with the IOHID payload macOS requires.
     ///
-    /// macOS 27 validates synthetic dock-swipe events against a serialized IOHID
+    /// macOS validates synthetic dock-swipe events against a serialized IOHID
     /// queue element in CGEvent field 4205. This method:
     /// 1. Serializes the event to bytes via CGEventCreateData()
     /// 2. Builds an IOHIDSystemQueueElement with gesture/velocity data
@@ -324,7 +312,7 @@ struct SystemEventPoster: EventPosting {
         if let augmented = CGEvent(withDataAllocator: kCFAllocatorDefault, data: bytes as CFData) {
             augmented.post(tap: .cgSessionEventTap)
         } else {
-            // Fallback: post original (won't work on macOS 27, but better than nothing)
+            // Fallback: post original (macOS ignores it without the payload, but better than nothing)
             event.post(tap: .cgSessionEventTap)
         }
     }

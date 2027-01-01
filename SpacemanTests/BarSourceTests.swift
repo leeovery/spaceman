@@ -87,7 +87,7 @@ final class BarSourceTests: XCTestCase {
 
     // MARK: - What is kept
 
-    /// The folders are those every run on macOS 27 has kept in, so an update loses nothing kept, and apart from each
+    /// The folders are those every run has kept in, so an update loses nothing kept, and apart from each
     /// other.
     func testWhatIsKeptIsFiledWhereEveryRunHasFiledIt() {
         XCTAssertEqual(windowManager.keptFolders,

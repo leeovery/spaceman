@@ -2,7 +2,7 @@
 //  CaptionBandTests.swift
 //  SpacemanTests
 //
-//  The plates of the native look on macOS 27, cut from bands made of frames of the owner's own films at rest, kept in
+//  The plates of the native look, cut from bands made of frames of the owner's own films at rest, kept in
 //  `Fixtures/CaptionBand` at 2x. `captions.png` is b3-watch3's frame 330, the names row of 15 from 1560 to 2000pt
 //  across and 0 to 50 down, with "Desktop 11" cut at its left edge, 12 to 15 whole and 14 in the pill; `band.png` is
 //  380 to 580pt of it, with no caption. `thumbnails.png` is thumbs1's 15 thumbnails 15s in, from 1950 to 2560pt across

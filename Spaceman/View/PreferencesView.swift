@@ -891,57 +891,31 @@ struct PreferencesView: View {
 }
 
 // MARK: - Open Displays Settings
-/// Opens the macOS Displays settings (macOS 11+).
+/// Opens the Displays settings.
 func openDisplaysSettings() {
-    openSettings(candidates: [
-        "x-apple.systempreferences:com.apple.Displays-Settings.extension", // Ventura/Sequoia/Tahoe
-        "x-apple.systempreferences:com.apple.preference.displays",         // Big Sur/Monterey
-        "/System/Library/PreferencePanes/Displays.prefPane"                // Fallback
-    ])
+    openSettings("x-apple.systempreferences:com.apple.Displays-Settings.extension")
 }
 
 // MARK: - Open Keyboard Shortcuts Settings
-/// Opens the Mission Control Shortcuts settings (best-effort, macOS 11+).
-/// Tries Keyboard > Shortcuts first, then Ventura-style Keyboard settings,
-/// then the old Mission Control pane, then prefPane file fallbacks.
+/// Opens the Keyboard settings at their shortcuts, Mission Control's among them.
 func openMissionControlShortcuts() {
-    openSettings(candidates: [
-        // Works broadly (Monterey/Ventura/Sonoma/Sequoia): Keyboard > Shortcuts
-        "x-apple.systempreferences:com.apple.preference.keyboard?Shortcuts",
-        // Ventura+/Tahoe new-style Keyboard settings with Shortcuts anchor (can be finicky on some builds)
-        "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Shortcuts",
-        // Older direct Mission Control pane (not the shortcuts list, but relevant)
-        "x-apple.systempreferences:com.apple.preference.expose",
-        // File-path fallbacks
-        "/System/Library/PreferencePanes/Keyboard.prefPane",
-        "/System/Library/PreferencePanes/Expose.prefPane"
-    ])
+    openSettings("x-apple.systempreferences:com.apple.preference.keyboard?Shortcuts")
 }
 
 // MARK: - Open Screen Recording Settings
 /// Opens Privacy & Security → Screen Recording.
 func openScreenRecordingSettings() {
-    openSettings(candidates: [
-        "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture"
-    ])
+    openSettings("x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_ScreenCapture")
 }
 
 // MARK: - Open System Settings
-/// Tries modern URL, then legacy URL, then the prefPane path — all via /usr/bin/open.
+/// Opens System Settings at the pane `target` names, via /usr/bin/open.
 /// Intentionally ignores failures; best-effort launch only.
-func openSettings(candidates: [String]) {
-    for target in candidates {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        proc.arguments = [target]
-        do {
-            try proc.run()
-            break
-        } catch {
-            // Try the next candidate
-            continue
-        }
-    }
+func openSettings(_ target: String) {
+    let proc = Process()
+    proc.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+    proc.arguments = [target]
+    try? proc.run()
 }
 
 struct ContentView_Previews: PreviewProvider {

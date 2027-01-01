@@ -66,9 +66,7 @@ class ShortcutSwitcher {
                     let permissionType: String
                     switch abs(errorNumber) {
                     case 1002:
-                        permissionType = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
-                            ? String(localized: "Device Control and Data Access")
-                            : String(localized: "Accessibility")
+                        permissionType = String(localized: "Device Control and Data Access")
                     case 1743:
                         permissionType = String(localized: "Automation")
                     default:

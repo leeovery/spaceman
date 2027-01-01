@@ -2,8 +2,8 @@
 //  SwipeFinishTests.swift
 //  SpacemanTests
 //
-//  A swipe's finish once the fingers lift, and the motion model replayed against macOS 27's names row: as the owner's
-//  screen watch sighted it in the swipe closes logged on 2026-12-03, and as the watch films caught it.
+//  A swipe's finish once the fingers lift, and the motion model replayed against the names row: as the owner's screen
+//  watch sighted it in the swipe closes logged on 2026-12-03, and as the watch films caught it.
 //
 
 import XCTest

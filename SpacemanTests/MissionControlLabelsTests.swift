@@ -311,7 +311,7 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(frame.minY * 2, (frame.minY * 2).rounded(), accuracy: 1e-9)
     }
 
-    /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens on macOS 27
+    /// Hiding the labels leaves their windows in, empty: a window ordered back in as Mission Control opens
     /// shows late and fades in. Only closing them takes them out.
     func testHidingTheLabelsKeepsTheirWindowsInUntilClosed() {
         let overlay = MissionControlLabelOverlay()
@@ -352,9 +352,9 @@ final class MissionControlLabelsTests: XCTestCase {
         return try XCTUnwrap(WindowServerState.of(id), "window \(id) not listed").alpha
     }
 
-    /// Hidden, the windows are made clear at the window server at once, not only emptied, and kept in: on macOS 27 the
-    /// window server was seen to show emptied labels on the desktop for up to 0.4s as Mission Control closed. A hide
-    /// says whether it took labels off.
+    /// Hidden, the windows are made clear at the window server at once, not only emptied, and kept in: the window
+    /// server was seen to show emptied labels on the desktop for up to 0.4s as Mission Control closed. A hide says
+    /// whether it took labels off.
     func testHidingMakesTheWindowsClearAtTheWindowServerAtOnce() throws {
         let overlay = MissionControlLabelOverlay()
         defer { overlay.close() }
@@ -386,8 +386,8 @@ final class MissionControlLabelsTests: XCTestCase {
         XCTAssertEqual(try serverAlpha(of: overlay), 0, "left with none")
     }
 
-    /// Prepared again, as each session starts, a window already in is left where it is: ordered again, macOS 27 may
-    /// fade it in afresh.
+    /// Prepared again, as each session starts, a window already in is left where it is: ordered again, macOS may fade
+    /// it in afresh.
     func testPreparingAgainLeavesAWindowAlreadyInWhereItIs() {
         var ordered = 0
         let overlay = MissionControlLabelOverlay { window in
