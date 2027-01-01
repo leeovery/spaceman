@@ -1,12 +1,9 @@
 # Spaceman
 
 Spaceman is the person's own macOS menu bar app. It shows the Mac's spaces in the menu bar, names them, switches
-between them, and on macOS 27 lays its own labels over Mission Control's Spaces Bar in place of "Desktop N". It is
-Swift and SwiftUI, built from the Xcode project (no Swift packages), and ships as the Homebrew cask
-`leeovery/tools/spaceman` with the bundle ID `com.leeovery.Spaceman`.
-
-macOS 27 is the system that matters. The code still carries macOS 26's path, labels over the Dock's Spaces Bar: keep
-it compiling and its tests green, and spend nothing improving it.
+between them, and lays its own labels over Mission Control's Spaces Bar in place of "Desktop N". It is Swift and
+SwiftUI, built from the Xcode project (no Swift packages), and ships as the Homebrew cask `leeovery/tools/spaceman`
+with the bundle ID `com.leeovery.Spaceman`. It supports macOS 27 onwards.
 
 ## Working on it
 
@@ -58,10 +55,10 @@ release, and `mint agent` for mint's other guides.
 The person releases this repo. When changes worth releasing have landed, say so and hand over
 the release command. Release only when the person asks you to.
 
-## Mission Control labels on macOS 27
+## Mission Control labels
 
-On macOS 27 WindowManager draws the Spaces Bar. Its accessibility tree reports where the bar ends up, never where it is
-mid-motion, so the labels move by a model measured from film: the fingers' progress through a swipe, then springs.
+WindowManager draws the Spaces Bar. Its accessibility tree reports where the bar ends up, never where it is mid-motion,
+so the labels move by a model measured from film: the fingers' progress through a swipe, then springs.
 
 - **The tracker:** `Spaceman/MissionControl/MissionControlLabels*.swift`, for readings, placement and drawing.
 - **The motion:** `WindowManagerMotion.swift` and `BarMotion.swift` hold the measured springs and timings, and
