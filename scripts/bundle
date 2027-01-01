@@ -1,9 +1,9 @@
 #!/bin/bash
-# Builds Spaceman.app, unsigned, for both Apple silicon and Intel, into the
-# folder given, at the version given, building in the scratch folder given.
-# press signs what it makes, as .press.toml says: scripts/build runs it, then
-# press sign --dev, and a release's press run prepare runs it in a worktree of its
-# own, then signs, notarises and staples it.
+# Builds Spaceman.app, unsigned, for Apple silicon, the only Macs macOS 27
+# runs on, into the folder given, at the version given, building in the
+# scratch folder given. press signs what it makes, as .press.toml says:
+# scripts/build runs it, then press sign --dev, and a release's press run
+# prepare runs it in a worktree of its own, then signs, notarises and staples it.
 set -euo pipefail
 
 if [[ $# -ne 3 || -z $1 || -z $2 || -z $3 ]]; then
@@ -31,7 +31,7 @@ plain=${version%%-*}
 xcodebuild -project "$repo/Spaceman.xcodeproj" -scheme Spaceman -configuration Release \
   -destination 'generic/platform=macOS' -derivedDataPath "$temp/DerivedData" \
   -onlyUsePackageVersionsFromResolvedFile \
-  MARKETING_VERSION="$plain" CODE_SIGNING_ALLOWED=NO build
+  ARCHS=arm64 MARKETING_VERSION="$plain" CODE_SIGNING_ALLOWED=NO build
 
 built="$temp/DerivedData/Build/Products/Release/Spaceman.app"
 info="$built/Contents/Info.plist"
@@ -46,8 +46,7 @@ got=$(plutil -extract CFBundleShortVersionString raw -o - "$info")
 got=$(plutil -extract CFBundleIdentifier raw -o - "$info")
 [[ $got == "$identifier" ]] || fail "is named $got, not $identifier."
 archs=$(lipo -archs "$built/Contents/MacOS/Spaceman")
-[[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] ||
-  fail "is built for $archs, not arm64 and x86_64."
+[[ $archs == arm64 ]] || fail "is built for $archs, not arm64."
 
 mkdir -p "$out"
 ditto "$built" "$bundle"

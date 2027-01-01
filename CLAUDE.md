@@ -35,7 +35,7 @@ mint and press release Spaceman together. mint versions, tags, writes the notes 
 builds, signs, notarises, staples and ships. `.mint.toml`'s hooks join them:
 
 1. **Before anything changes:** `press check`.
-2. **Before the tag:** the tests, then `press run prepare`. That builds `scripts/bundle`'s unsigned universal Release
+2. **Before the tag:** the tests, then `press run prepare`. That builds `scripts/bundle`'s unsigned Release
    build, signs, notarises and staples it, and keeps the zip.
 3. **After the tag:** `press run publish` uploads the zip and moves the cask in `leeovery/homebrew-tools`, from
    `packaging/homebrew/spaceman.rb`. Then Homebrew upgrades Spaceman on this Mac.
