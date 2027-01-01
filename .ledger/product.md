@@ -1,7 +1,7 @@
 # Product
 
 Spaceman shows the Mac's spaces in the menu bar, names them, switches between them, and on macOS 27 lays its own
-labels over Mission Control's Spaces Bar.
+labels over Mission Control's Spaces Bar. It supports macOS 27 onwards only. D2rn85
 
 ## Motion
 
