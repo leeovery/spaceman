@@ -38,20 +38,11 @@ struct TrackerEnvironment {
     var grantedStyle: () -> MissionControlLabelStyle
     /// The names and colours given to spaces, by ManagedSpaceID. Any thread, as `spaceOrder`.
     var storedNames: () -> [String: SpaceNameInfo]
-    /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` has it.
+    /// What each screen shows behind its bar, as `ScreenBackgrounds.current()` has it.
     var backgrounds: () -> [String: String]
-    /// Captures each job's screen and matches its captions, off the main thread, then hands what was found, over
-    /// the backgrounds given, to the completion on the main thread.
-    var captureLooks: MissionControlLabels.LookCapturing
     /// Captures each job's row and makes its band, off the main thread, then hands the shots to the completion on the
     /// main thread.
     var captureBands: MissionControlLabels.BandCapturing
-    /// Captures a magnifying bar's caption row on a display and screen, at the depth of its hovered caption, over a
-    /// background, off the main thread, then hands the shot to the completion on the main thread.
-    var captureStrip: (
-        CGDirectDisplayID, CGRect, CaptionToMatch, String,
-        @escaping @Sendable (MissionControlCaptionLook.StripShot?) -> Void
-    ) -> Void
     /// What earlier runs kept, and keeps it for later ones.
     var kept: KeptStore
     /// Whether the debug motion recording is on.
@@ -110,11 +101,11 @@ struct TrackerEnvironment {
         allowsNativeLook && source.features.contains(.thumbnailLooks)
     }
 
-    /// Whether `bar`'s labels take the native look in a session drawn in it: where the labels are plates, only on a
-    /// row plates have a shape for. WindowManager's names row's labels are hidden at every grow into thumbnails, so a
-    /// label changes from a plate to a box there behind a hide.
+    /// Whether `bar`'s labels take the native look in a session drawn in it: only on a row plates have a shape for.
+    /// WindowManager's names row's labels are hidden at every grow into thumbnails, so a label changes from a plate to
+    /// a box there behind a hide.
     func looksNative(_ bar: BarLayout) -> Bool {
-        source.nativeLook.plates.map { $0.shape(bar) != nil } ?? true
+        source.nativeLook.shape(bar) != nil
     }
 
     /// Whether to ask for Screen Recording now: for the native look, only where the host allows it.
@@ -155,17 +146,15 @@ extension TrackerEnvironment {
             defaults: defaults,
             grantedStyle: { MissionControlLabelStyle.grantedNow(in: defaults) },
             storedNames: { SpaceNameStore.shared.loadAll() },
-            backgrounds: CaptionLooks.currentBackgrounds,
-            captureLooks: { MissionControlLabels.captureLooks($0, backgrounds: $1, then: $2) },
+            backgrounds: ScreenBackgrounds.current,
             captureBands: { MissionControlLabels.captureBands($0, then: $1) },
-            captureStrip: MissionControlLabels.captureStrip,
             kept: .live(in: source.keptFolders),
             isRecording: { MissionControlMotionRecorder.isEnabled },
             note: { MissionControlMotionRecorder.shared.note($0, at: $1) },
             noteDrawn: { MissionControlMotionRecorder.shared.noteDrawn($0, at: $1) },
             windowsOnScreen: { ListedWindow.onScreen() },
             windowServerState: WindowServerState.of,
-            isDebuggingLooks: { MissionControlCaptionLook.isDebugging },
+            isDebuggingLooks: { Screenshot.isDebugging },
             onMain: { DispatchQueue.main.async(execute: $0) },
             offMain: { DispatchQueue.global(qos: .userInteractive).async(execute: $0) },
             schedulePoll: MissionControlLabels.schedulePoll,
@@ -179,26 +168,16 @@ extension TrackerEnvironment {
     }
 }
 
-/// How the labels measure text: the height of a label in its box, which places a caption's centre below its thumbnail,
-/// and, for the strips, the native captions' ink and the names drawn in their text. `system` measures the system's
-/// fonts; a test hands in fixed metrics, so a font revision moves nothing it checks.
+/// How the labels measure text: the height of a label in its box, which places a caption's centre below its thumbnail.
+/// `system` measures the system's fonts; a test hands in fixed metrics, so a font revision moves nothing it checks.
 struct TextMetrics {
 
     /// The height of one label.
     var labelHeight: CGFloat
-    /// A native caption's ink, its text at a size in points.
-    var ink: (String, CGFloat) -> StripNames.Ink
-    /// A name drawn on clear in a caption's text, at a scale in pixels to the point.
-    var name: (String, CaptionStrip.TextStyle, CGFloat) -> NameImage?
 
     /// The system's fonts, measured on the main thread.
     static var system: TextMetrics {
         TextMetrics(
-            labelHeight: MissionControlLabelOverlay.labelHeight,
-            ink: { text, size in
-                StripNames.Ink(width: MissionControlCaptionLook.inkBounds(of: text, size: size).width,
-                               offset: MissionControlCaptionLook.inkOffset(of: text, size: size))
-            },
-            name: { NameImage.render($0, style: $1, scale: $2) })
+            labelHeight: MissionControlLabelOverlay.labelHeight)
     }
 }

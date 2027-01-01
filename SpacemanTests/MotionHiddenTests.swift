@@ -444,8 +444,9 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         clock.frame(target: system.now + clock.frameDuration)
     }
 
-    /// A frame under a hide counts as motion: it is never still, so nothing is captured, until the hide ends.
-    func testAFrameUnderAHideIsNeverStill() throws {
+    /// A frame under a hide counts as motion: the bars never rest, so nothing is captured, until the hide ends.
+    func testTheBarsNeverRestUnderAHide() throws {
+        system.grantedStyle = .nativeLook
         let labels = makeLabels { $0.shift = .hide(for: self.span, Self.why) }
         try open(labels, onto: layout(.thumbnails(3)))
         let shifted = try layout(.thumbnails(3, dx: 87))
@@ -453,11 +454,11 @@ final class MotionHiddenTests: MotionOnFakesTestCase {
         let until = try until(of: labels)
 
         while try XCTUnwrap(clock.targetTime) < until {
-            XCTAssertNil(labels.stillSince)
+            XCTAssertNil(labels.restingSignature)
             frame(showing: [shifted])
         }
         frame(showing: [shifted])
-        XCTAssertNotNil(labels.stillSince)
+        XCTAssertNotNil(labels.restingSignature)
     }
 
     /// Which bars magnify is still learned under a hide: the readings then are where the thumbnails are.

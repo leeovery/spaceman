@@ -508,12 +508,10 @@ struct PreferencesView: View {
             screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }
 
-    /// On macOS 27 the native look covers the names and the thumbnails shown at full size, not those macOS magnifies
-    /// under the pointer.
+    /// The native look covers the names and the thumbnails shown at full size, not those macOS magnifies under the
+    /// pointer.
     private var nativeLookLeavesMagnifiedOut: Bool {
-        let live = TrackerEnvironment.live
-        return showMissionControlLabels && labelStyle == .nativeLook && live.allowsNativeLook
-            && live.source.nativeLook.plates != nil
+        showMissionControlLabels && labelStyle == .nativeLook
     }
 
     private func requestScreenRecordingIfNeeded() {

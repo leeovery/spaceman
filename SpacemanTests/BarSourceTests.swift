@@ -66,11 +66,9 @@ final class BarSourceTests: XCTestCase {
     /// their full size, and none where they magnify.
     func testEachHostsSourceCarriesHowItsLabelsTakeTheNativeLook() throws {
         XCTAssertEqual(BarSource.dock().nativeLook.settle, 0.3)
-        XCTAssertNil(BarSource.dock().nativeLook.plates)
         XCTAssertEqual(windowManager.nativeLook.settle, 0.35)
-        let plates = try XCTUnwrap(windowManager.nativeLook.plates)
         func shape(_ bar: WindowManagerBar, desktops: Int) throws -> PlateShape? {
-            plates.shape(try bar.layout(spaces: (1...desktops).map(String.init), labelsUnnamed: true,
+            windowManager.nativeLook.shape(try bar.layout(spaces: (1...desktops).map(String.init), labelsUnnamed: true,
                                         storedNames: [:], tunedBy: .standard))
         }
         XCTAssertEqual(try shape(.names(15), desktops: 15), .names)
@@ -202,41 +200,35 @@ final class BarSourceTests: XCTestCase {
     func testTheDockFilesWhatItKeepsAsBeforeAndWindowManagerApart() {
         let dock = BarSource.dock().keptFolders
         XCTAssertEqual(dock, .dock)
-        XCTAssertEqual(dock, KeptFolders(strips: "CaptionStrips", looks: "CaptionLooks", magnification: "Bars"))
+        XCTAssertEqual(dock, KeptFolders(bands: "CaptionLooks", magnification: "Bars"))
         let windowManager = self.windowManager.keptFolders
         XCTAssertEqual(windowManager, .windowManager)
-        let docks = [dock.strips, dock.looks, dock.magnification]
-        for folder in [windowManager.strips, windowManager.looks, windowManager.magnification] {
+        let docks = [dock.bands, dock.magnification]
+        for folder in [windowManager.bands, windowManager.magnification] {
             XCTAssertFalse(docks.contains { folder == $0 || folder.hasPrefix($0 + "/") }, folder)
         }
-        XCTAssertEqual(Set([windowManager.strips, windowManager.looks, windowManager.magnification]).count, 3)
+        XCTAssertEqual(Set([windowManager.bands, windowManager.magnification]).count, 2)
     }
 
     /// Everything a store read back, by kind.
     private struct Read {
-        var strips: [String: CaptionStrip] = [:]
         var magnification: [String: BarMagnification.Learned] = [:]
-        var looks: [String: CaptionLooks.ScreenLooks] = [:]
+        var bands: [String: PlateLooks.ScreenBands] = [:]
     }
 
     /// What `store` reads back of each kind, once its reads have landed on the main thread.
     private func read(_ store: KeptStore) -> Read {
         var read = Read()
-        let strips = expectation(description: "strips"), magnification = expectation(description: "magnification"),
-            looks = expectation(description: "looks")
-        store.loadStrips {
-            read.strips = $0
-            strips.fulfill()
-        }
+        let magnification = expectation(description: "magnification"), bands = expectation(description: "bands")
         store.loadMagnification {
             read.magnification = $0
             magnification.fulfill()
         }
-        store.loadLooks {
-            read.looks = $0
-            looks.fulfill()
+        store.loadBands {
+            read.bands = $0
+            bands.fulfill()
         }
-        wait(for: [strips, magnification, looks], timeout: 5)
+        wait(for: [magnification, bands], timeout: 5)
         return read
     }
 
@@ -248,27 +240,24 @@ final class BarSourceTests: XCTestCase {
             .appendingPathComponent(root, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: caches) }
         let folders = { (name: String) in
-            KeptFolders(
-                strips: "\(root)/\(name)/strips", looks: "\(root)/\(name)/looks", magnification: "\(root)/\(name)/bars")
+            KeptFolders(bands: "\(root)/\(name)/bands", magnification: "\(root)/\(name)/bars")
         }
-        let strip = try XCTUnwrap(FakeCaptures.strip(background: "hills"))
-        let looks = CaptionLooks.ScreenLooks(background: "hills", entries: [
-            CaptionLooks.ScreenLooks.Entry(exact: "101", name: "Mail|40", look: try XCTUnwrap(FakeCaptures.look())),
-        ])
+        let row = CaptionRow(shape: .names, screen: FakeSystem.screen.frame, centre: 20.5, baseline: 26, places: [])
+        let bands: PlateLooks.ScreenBands = [
+            40: [PlateLooks.Kept(background: "hills", band: FakeCaptures.band(of: row))],
+        ]
         let learned: [String: BarMagnification.Learned] = ["DISPLAY|2560|16": .magnifies]
         let one = KeptStore.live(in: folders("one"))
-        one.saveStrip(strip, "STRIP")
         one.saveMagnification(learned)
-        one.saveLooks(looks, "LOOKS")
+        one.saveBands(bands, "BANDS")
 
         let kept = read(one)
-        XCTAssertEqual(Array(kept.strips.keys), ["STRIP"])
         XCTAssertEqual(kept.magnification, learned)
-        XCTAssertEqual(Array(kept.looks.keys), ["LOOKS"])
+        XCTAssertEqual(Array(kept.bands.keys), ["BANDS"])
         let other = read(KeptStore.live(in: folders("two")))
-        XCTAssertTrue(other.strips.isEmpty && other.magnification.isEmpty && other.looks.isEmpty)
-        for (folder, file) in [("strips", "STRIP"), ("bars", "magnification"), ("looks", "LOOKS")] {
-            for place in ["strips", "bars", "looks"] {
+        XCTAssertTrue(other.magnification.isEmpty && other.bands.isEmpty)
+        for (folder, file) in [("bars", "magnification"), ("bands", "BANDS")] {
+            for place in ["bars", "bands"] {
                 let path = caches.appendingPathComponent("one/\(place)/\(file).plist").path
                 XCTAssertEqual(FileManager.default.fileExists(atPath: path), place == folder, "\(file) in \(place)")
             }
@@ -304,7 +293,7 @@ final class BarSourceTests: XCTestCase {
     /// implementation calls the stores on disk.
     func testNothingInTheAppButTheLiveKeptStoreLoadsOrSavesWhatWasKept() throws {
         XCTAssertEqual(try AppSources.lines(
-            matching: [#"\b(CaptionStripStore|CaptionLookStore|BarMagnificationStore)\.(load|save)\b"#],
+            matching: [#"\b(CaptionBandStore|BarMagnificationStore)\.(load|save)\b"#],
             outside: ["KeptStore.swift"]), [])
     }
 

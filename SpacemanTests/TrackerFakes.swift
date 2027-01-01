@@ -38,25 +38,14 @@ final class FakeSystem {
     static let builtIn = ScreenInfo(
         frame: CGRect(x: 2560, y: 904, width: 1728, height: 1117), displayID: 2, uuid: "FAKE-BUILT-IN", scale: 2)
 
+    /// What the tracker keeps from one run to the next.
+    enum Kept {
+        case magnification, bands
+    }
+
     struct Note: Equatable {
         let text: String
         let time: TimeInterval
-    }
-
-    struct LookCapture {
-        let jobs: [MissionControlLabels.LookJob]
-        let backgrounds: [String: String]
-        let done: (CaptionLooks.Result, [MissionControlLabels.LookReport]) -> Void
-        /// When the tracker asked for it.
-        let asked: TimeInterval
-
-        /// Hands the tracker what each job's screen brought back, nil where its capture failed, put together as a
-        /// capture puts it together.
-        func finish(with captured: [MissionControlCaptionLook.Captured?]) {
-            let (result, reports) = MissionControlLabels.lookResult(
-                of: jobs, captured: captured, backgrounds: backgrounds)
-            done(result, reports)
-        }
     }
 
     /// A capture of rows' bands asked for.
@@ -83,16 +72,6 @@ final class FakeSystem {
                     band: .failure(UnreadableBand(why: "0 of 3 captions seen")), asked: asked, taken: time)
             })
         }
-    }
-
-    struct StripCapture {
-        let displayID: CGDirectDisplayID
-        let screen: CGRect
-        let hovered: CaptionToMatch
-        let background: String
-        let done: (MissionControlCaptionLook.StripShot?) -> Void
-        /// When the tracker asked for it.
-        let asked: TimeInterval
     }
 
     /// A poll scheduled: every `interval` from `since`, until stopped.
@@ -133,19 +112,12 @@ final class FakeSystem {
     private(set) var appsAsked: [String] = []
     private(set) var notes: [Note] = []
     private(set) var drawn: [(labels: [DrawnLabel], time: TimeInterval)] = []
-    private(set) var lookCaptures: [LookCapture] = []
     private(set) var bandCaptures: [BandCapture] = []
-    private(set) var stripCaptures: [StripCapture] = []
-    /// What earlier runs kept, read back as it is now.
-    var keptStrips: [String: CaptionStrip] = [:]
     var keptMagnification: [String: BarMagnification.Learned] = [:]
-    var keptLooks: [String: CaptionLooks.ScreenLooks] = [:]
     var keptBands: [String: PlateLooks.ScreenBands] = [:]
     /// What was read back of what earlier runs kept, in turn.
-    private(set) var loads: [MissionControlLabels.Kept] = []
+    private(set) var loads: [Kept] = []
     private(set) var savedMagnification: [[String: BarMagnification.Learned]] = []
-    private(set) var savedStrips: [(strip: CaptionStrip, key: String)] = []
-    private(set) var savedLooks: [(looks: CaptionLooks.ScreenLooks, file: String)] = []
     private(set) var savedBands: [(bands: PlateLooks.ScreenBands, file: String)] = []
     private(set) var backgroundReads = 0
     /// Each poll scheduled, run only when the test runs it.
@@ -211,17 +183,8 @@ final class FakeSystem {
                 self.backgroundReads += 1
                 return self.backgrounds
             },
-            captureLooks: { [unowned self] jobs, backgrounds, done in
-                self.lookCaptures.append(
-                    LookCapture(jobs: jobs, backgrounds: backgrounds, done: done, asked: self.now))
-            },
             captureBands: { [unowned self] jobs, done in
                 self.bandCaptures.append(BandCapture(jobs: jobs, done: done, asked: self.now))
-            },
-            captureStrip: { [unowned self] displayID, screen, hovered, background, done in
-                self.stripCaptures.append(StripCapture(
-                    displayID: displayID, screen: screen, hovered: hovered, background: background, done: done,
-                    asked: self.now))
             },
             kept: kept,
             isRecording: { [unowned self] in self.isRecording },
@@ -250,27 +213,17 @@ final class FakeSystem {
             textMetrics: text.metrics)
     }
 
-    /// What earlier runs kept, as `keptStrips`, `keptMagnification`, `keptLooks` and `keptBands` hold it, each load
-    /// noted and answered at once, and every save noted.
+    /// What earlier runs kept, as `keptMagnification` and `keptBands` hold it, each load noted and answered
+    /// at once, and every save noted.
     private var kept: KeptStore {
         KeptStore(
-            loadStrips: { [unowned self] in
-                self.loads.append(.strips)
-                $0(self.keptStrips)
-            },
-            saveStrip: { [unowned self] in self.savedStrips.append(($0, $1)) },
             loadMagnification: { [unowned self] in
                 self.loads.append(.magnification)
                 $0(self.keptMagnification)
             },
             saveMagnification: { [unowned self] in self.savedMagnification.append($0) },
-            loadLooks: { [unowned self] in
-                self.loads.append(.looks)
-                $0(self.keptLooks)
-            },
-            saveLooks: { [unowned self] in self.savedLooks.append(($0, $1)) },
             loadBands: { [unowned self] in
-                self.loads.append(.looks)
+                self.loads.append(.bands)
                 $0(self.keptBands)
             },
             saveBands: { [unowned self] in self.savedBands.append(($0, $1)) })
@@ -547,69 +500,8 @@ final class FakeFrameClock: FrameTicking {
     }
 }
 
-/// What a capture finds, made up: looks and strips of plain images, measured as given, each strip remembered, so a
-/// trace can tell which it is drawn from.
+/// What a capture finds, made up.
 enum FakeCaptures {
-
-    private(set) static var strips: [CaptionStrip] = []
-
-    /// The strip made here whose image is `image`.
-    static func strip(of image: CGImage) -> CaptionStrip? {
-        strips.first { $0.image === image }
-    }
-
-    /// Fails the test unless `look`, handed back for `caption`, takes in the caption's centre, as a capture's would.
-    static func checkLook(_ look: NativeCaptionLook, for caption: CaptionToMatch) {
-        for variant in [look.plain, look.current].compactMap({ $0 }) {
-            let top = caption.barTop + variant.top
-            guard top <= caption.centre.y, caption.centre.y <= top + variant.frame.height else {
-                return XCTFail("A look \(variant.top) down doesn't take in \(caption.key)'s caption at "
-                               + "\(caption.centre.y): give it the top its screen's captions have")
-            }
-        }
-    }
-
-    /// Fails the test unless `strip`, handed back for the hovered, magnified `caption` on `screen`, takes in that
-    /// caption's centre. The others, beside it or further, sit higher, under thumbnails less tall.
-    static func checkStrip(_ strip: CaptionStrip, for caption: CaptionToMatch, on screen: CGRect) {
-        checkTakesIn(caption, top: screen.minY + strip.top, height: strip.height, what: "A strip \(strip.top) down")
-    }
-
-    /// Fails the test unless a strip with `seen`'s baseline, which a capture's strip has 19pt down its 30pt, would
-    /// take in the hovered `caption` on `screen`.
-    static func checkSighting(_ seen: CaptionSighting, for caption: CaptionToMatch, on screen: CGRect) {
-        checkTakesIn(caption, top: screen.minY + seen.baseline - 19, height: 30,
-                     what: "A sighting of a baseline \(seen.baseline) down")
-    }
-
-    private static func checkTakesIn(_ caption: CaptionToMatch, top: CGFloat, height: CGFloat, what: String) {
-        guard top <= caption.centre.y, caption.centre.y <= top + height else {
-            return XCTFail("\(what) doesn't take in the hovered caption at \(caption.centre.y): give it the top its "
-                           + "screen's captions have")
-        }
-    }
-
-    /// A plain image `width` by `height` pixels.
-    static func image(width: Int = 1, height: Int = 1) -> CGImage? {
-        CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        )?.makeImage()
-    }
-
-    /// A caption's look: `width` across plain, `pillWidth` in the current space's pill, `top` below the bar's top.
-    static func look(width: CGFloat = 86, pillWidth: CGFloat = 94, top: CGFloat = 7.5) -> NativeCaptionLook? {
-        guard let image = image() else { return nil }
-        let variant = { (width: CGFloat) in
-            NativeCaptionLook.Variant(
-                frame: CGRect(x: -width / 2, y: -12.5, width: width, height: 25), top: top, image: image,
-                baseline: 17.5)
-        }
-        var look = NativeCaptionLook(plain: variant(width), current: variant(pillWidth), wasCurrent: false, summary: "")
-        look.textColor = CGColor(srgbRed: 0.96, green: 0.96, blue: 0.99, alpha: 1)
-        look.barColor = CGColor(srgbRed: 0.11, green: 0.08, blue: 0.57, alpha: 1)
-        return look
-    }
 
     /// A flat band of `row`, `level` in every channel, at a pixel to the point.
     static func band(of row: CaptionRow, level: UInt8 = 80) -> CaptionBand {
@@ -622,56 +514,15 @@ enum FakeCaptures {
                            lift: SIMD3(repeating: CaptionBand.filmedPillLift))
     }
 
-    /// A magnifying bar's caption strip across `screen`, `top` below its top, else about the magnified caption, as
-    /// `DockBar.stripTop(on:)` has it, captured over `background`, its text `color`.
-    static func strip(
-        top: CGFloat? = nil, background: String, on screen: ScreenInfo = FakeSystem.screen,
-        color: CGColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
-    ) -> CaptionStrip? {
-        let top = top ?? DockBar.stripTop(on: screen)
-        guard let image = image(width: Int(screen.frame.width * screen.scale), height: Int(30 * screen.scale))
-        else { return nil }
-        let strip = CaptionStrip(
-            image: image, scale: screen.scale, top: top, baseline: 19, lineOffset: 0.5,
-            text: CaptionStrip.TextStyle(fontSize: 12, color: color), background: background)
-        strips.append(strip)
-        return strip
-    }
 }
 
-/// Text measured with fixed metrics, invented, so a revision of macOS's fonts moves nothing a test checks: a label
-/// as tall as the system's 13pt semibold measured when the traces were first recorded, and ink half as wide a
-/// character as its text is tall, its middle a 56th of the size right of its advance's. Names drawn are plain images,
-/// each remembered with the style it was drawn in.
+/// Text measured with fixed metrics, invented, so a revision of macOS's fonts moves nothing a test checks: a label as
+/// tall as the system's 13pt semibold measured when the traces were first recorded.
 final class FakeText {
     static let labelHeight: CGFloat = 20
 
-    private var drawn: [(image: CGImage, text: String, style: CaptionStrip.TextStyle)] = []
-
     var metrics: TextMetrics {
-        TextMetrics(labelHeight: Self.labelHeight, ink: Self.ink(of:size:)) { [unowned self] in
-            self.name($0, $1, $2)
-        }
-    }
-
-    /// The text a name drawn here was drawn from, and in what style.
-    func name(of image: CGImage) -> (text: String, style: CaptionStrip.TextStyle)? {
-        drawn.first { $0.image === image }.map { ($0.text, $0.style) }
-    }
-
-    static func ink(of text: String, size: CGFloat) -> StripNames.Ink {
-        StripNames.Ink(width: CGFloat(text.count) * size / 2, offset: size / 56)
-    }
-
-    private func name(_ text: String, _ style: CaptionStrip.TextStyle, _ scale: CGFloat) -> NameImage? {
-        let inkWidth = Self.ink(of: text, size: style.fontSize).width
-        let size = CGSize(width: ((inkWidth + 2) * scale).rounded(.up) / scale,
-                          height: ((style.fontSize * 1.25 + 2) * scale).rounded(.up) / scale)
-        guard let image = FakeCaptures.image(width: Int(size.width * scale), height: Int(size.height * scale))
-        else { return nil }
-        drawn.append((image, text, style))
-        return NameImage(image: image, size: size, inkWidth: inkWidth, inkMidX: 1 + inkWidth / 2,
-                         baseline: size.height - 1 - style.fontSize / 4)
+        TextMetrics(labelHeight: Self.labelHeight)
     }
 }
 

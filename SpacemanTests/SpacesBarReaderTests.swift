@@ -378,7 +378,7 @@ final class SpacesBarReaderTests: XCTestCase {
             matching: [#"ProcessInfo\.processInfo\.systemUptime\b"#],
             outside: [
                 "TrackerEnvironment.swift", "FrameClock.swift", "WindowServerEvents.swift", "SpacesBarProbe.swift",
-                "MissionControlCaptionLook.swift", "MissionControlCaptionWatcher.swift",
+                "Screenshot.swift",
                 "MissionControlLabelOverlay.swift", "MissionControlMotionRecorder.swift",
                 "MissionControlSwipeTracker.swift",
             ]), [], "the time")

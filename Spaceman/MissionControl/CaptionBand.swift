@@ -150,12 +150,12 @@ extension CaptionBand {
         let size = row.shape.fontSize
         let white = CGColor(colorSpace: pixels.colorSpace, components: [1, 1, 1, 1])
         func half(_ text: String) -> CGFloat {
-            let ink = MissionControlCaptionLook.inkBounds(of: text, size: size).width
+            let ink = CaptionText.inkBounds(of: text, size: size).width
             return min(ink, row.shape.widest ?? ink) / 2
         }
         let fitting = row.places.map { place in
             RowPlates.Fitting(
-                middle: place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
+                middle: place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                     - row.screen.minX,
                 nativeHalf: half(place.covers), nameHalf: place.name.map(half))
         }
@@ -199,7 +199,7 @@ extension CaptionBand {
                 CGRect(x: ink.minX * scale - CGFloat(rect.left), y: down - above * scale, width: ink.width * scale,
                        height: (above + below) * scale)
             }
-            let inkHeight = MissionControlCaptionLook.inkBounds(of: place.covers, size: shape.fontSize)
+            let inkHeight = CaptionText.inkBounds(of: place.covers, size: shape.fontSize)
             var kept = placed(native, above: inkHeight.maxY, below: -inkHeight.minY)
             var lit: (rect: CGRect, lift: SIMD3<Double>)?
             if pill {
@@ -217,15 +217,12 @@ extension CaptionBand {
             return NativeCaptionLook.Variant(
                 frame: CGRect(x: row.screen.minX + CGFloat(rect.left) / scale - place.middle, y: below - row.centre,
                               width: CGFloat(rect.width) / scale, height: CGFloat(rect.height) / scale),
-                top: below, image: image, baseline: down / scale)
+                top: below, image: image)
         }
         guard let plain = variant(from: shape.top - RowPlates.edgeFade, pill: false),
               let current = variant(from: shape.currentTop ?? shape.top - RowPlates.edgeFade, pill: shape.hasPill)
         else { return nil }
-        var look = NativeCaptionLook(plain: plain, current: current, wasCurrent: false,
-                                     summary: "plate \(plain.image.width)x\(plain.image.height)px")
-        look.textColor = CGColor(colorSpace: pixels.colorSpace, components: [1, 1, 1, 1])
-        return look
+        return NativeCaptionLook(plain: plain, current: current)
     }
 }
 
@@ -337,8 +334,8 @@ extension CaptionBand {
         let size = row.shape.fontSize
         var wanted = 0, along: [CGFloat] = []
         for place in row.places {
-            let bounds = MissionControlCaptionLook.inkBounds(of: place.covers, size: size)
-            let middle = Double((place.middle + MissionControlCaptionLook.inkOffset(of: place.covers, size: size)
+            let bounds = CaptionText.inkBounds(of: place.covers, size: size)
+            let middle = Double((place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                 - row.screen.minX) * scale)
             let half = Double(bounds.width / 2 * scale)
             guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity, middle - half > 0,

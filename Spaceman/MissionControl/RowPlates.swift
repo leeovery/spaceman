@@ -91,9 +91,9 @@ enum RowPlates {
     /// `name` set `size` points high as the names are, cut short with an ellipsis where its ink is wider than
     /// `inkWidth`; nil where not even that fits.
     static func line(for name: String, size: CGFloat, inkWithin inkWidth: CGFloat, color: CGColor?) -> CTLine? {
-        let line = MissionControlCaptionLook.textLine(name, size: size, color: color)
+        let line = CaptionText.line(name, size: size, color: color)
         guard self.inkWidth(of: line) > inkWidth else { return line }
-        let ellipsis = MissionControlCaptionLook.textLine("…", size: size, color: color)
+        let ellipsis = CaptionText.line("…", size: size, color: color)
         var room = inkWidth
         while room > 0 {
             if let cut = CTLineCreateTruncatedLine(line, Double(room), .end, ellipsis),

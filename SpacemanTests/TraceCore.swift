@@ -116,10 +116,6 @@ struct TraceFormat {
     let log: TraceLog
     /// The style the labels are drawn in, which tells a box in its space's colour from the native look's fallback.
     let style: () -> MissionControlLabelStyle
-    /// The text a strip face's name was drawn from, and in what style.
-    let name: (CGImage) -> (text: String, style: CaptionStrip.TextStyle)?
-    /// What a strip face was cut from: the strip whose image it is.
-    let strip: (CGImage) -> CaptionStrip?
 
     func timing(_ timing: MotionTiming) -> String {
         let shape: String
@@ -157,9 +153,6 @@ struct TraceFormat {
             let kind = style() == .nativeLook ? "fallback" : "colour"
             lines = [head + " \(kind) \(label.colorHex ?? "none")"]
         }
-        if let padding = label.lookPadding {
-            lines.append("  padded \(TraceLog.number(padding.width, 2)) in \(TraceLog.color(padding.fill))")
-        }
         if let shift = label.shift {
             lines.append("  shift \(TraceLog.number(shift.from, 2)) at \(log.seconds(shift.reference)) "
                          + timing(shift.timing))
@@ -171,37 +164,19 @@ struct TraceFormat {
         return lines
     }
 
-    /// A label drawn to match a native caption: its look, its strip face or its plate, and where its top-left goes.
+    /// A label drawn to match a native caption: its look, and where its top-left goes.
     private func look(of label: MissionControlLabel) -> [String] {
         let origin = label.lookOrigin.map { " from \(TraceLog.point($0))" } ?? ""
         if let look = label.look {
-            return ["look \(TraceLog.rect(look.frame)) top \(TraceLog.number(look.top, 2))"
-                    + " base \(TraceLog.number(look.baseline, 2))" + origin]
-        }
-        if let strip = label.strip {
-            let crop = [strip.crop.minX, strip.crop.minY, strip.crop.width, strip.crop.height]
-                .map { TraceLog.number($0, 4) }.joined(separator: ",")
-            let text = name(strip.name).map {
-                " \"\($0.text)\" in \(TraceLog.number($0.style.fontSize, 2))pt \(TraceLog.color($0.style.color))"
-            } ?? " drawn elsewhere"
-            let source = self.strip(strip.strip).map {
-                " of the strip over \($0.background) \(TraceLog.number($0.top, 2)) down"
-            } ?? " of a strip made elsewhere"
-            return ["strip \(TraceLog.size(strip.layout.size)) cut \(TraceLog.number(strip.layout.cut, 2))" + origin,
-                    "  crop \(crop)" + source,
-                    "  name at \(TraceLog.rect(strip.layout.nameFrame))" + text]
-        }
-        if let plate = label.plate {
-            return ["plate \(TraceLog.size(plate.size)) base \(TraceLog.number(plate.baseline, 2))"
-                    + " fill \(TraceLog.color(plate.fill)) text \(TraceLog.color(plate.text))" + origin]
+            return ["look \(TraceLog.rect(look.frame)) top \(TraceLog.number(look.top, 2))" + origin]
         }
         return []
     }
 
     /// Where each label is in the frame reaching the screen at `time`, as the overlay draws it, with the bar
-    /// `retraction` of its travel off its screen or moving with `slide`: its top-left where a look, strip or plate
-    /// gives one, else its centre, moved by its own move, and by its screen's lift and sideways shift, each window
-    /// taking them from its first label, as the overlay's do.
+    /// `retraction` of its travel off its screen or moving with `slide`: its top-left where a look gives one, else its
+    /// centre, moved by its own move, and by its screen's lift and sideways shift, each window taking them from its
+    /// first label, as the overlay's do.
     func drawn(_ labels: [MissionControlLabel], retraction: CGFloat, slide: TimedSlide?, at time: TimeInterval)
         -> [String] {
         let places = labels.map { label -> String in
@@ -210,27 +185,11 @@ struct TraceFormat {
             let lift = slide.flatMap { travel > 0 ? $0.retraction(at: time) : nil } ?? retraction
             let glide = first.shift?.offset(at: time) ?? 0
             let moved = label.grow?.offset(at: time) ?? .zero
-            let anchor = label.lookOrigin.map { CGPoint(x: $0.x - (label.lookPadding?.width ?? 0), y: $0.y) }
-                ?? label.centre
+            let anchor = label.lookOrigin ?? label.centre
             return "\(label.key) " + TraceLog.point(
                 CGPoint(x: anchor.x + glide + moved.dx, y: anchor.y - lift * travel + moved.dy))
         }
         return TraceLog.wrapped("drawn", places)
-    }
-
-    /// A look capture's jobs: each screen, and each caption asked about, by its key, its centre, the bar's top and
-    /// bottom and how wide it may be.
-    func lookJobs(_ jobs: [MissionControlLabels.LookJob]) -> [String] {
-        jobs.flatMap { job in
-            ["screen \(TraceLog.screen(job.screen)) on display \(job.displayID)"]
-                + job.captions.map { "  " + caption($0) }
-        }
-    }
-
-    /// A caption a capture is asked to match.
-    func caption(_ caption: CaptionToMatch) -> String {
-        "\(caption.key) at \(TraceLog.point(caption.centre)) bar \(TraceLog.number(caption.barTop, 2))"
-            + "-\(TraceLog.number(caption.barBottom, 2)) max \(TraceLog.number(caption.maxWidth, 2))"
     }
 }
 
@@ -428,11 +387,6 @@ extension TrackerEnvironment {
     /// for, the debug recorder it starts and stops and the backgrounds it reads.
     func tracing(to log: TraceLog, format: TraceFormat) -> TrackerEnvironment {
         var traced = self
-        traced.captureLooks = { [captureLooks] jobs, backgrounds, done in
-            log.call("capture looks of " + jobs.flatMap(\.captions).map(\.name).joined(separator: ", "))
-            log.block("asked:", format.lookJobs(jobs) + [TraceLog.backgrounds(backgrounds)])
-            captureLooks(jobs, backgrounds, done)
-        }
         traced.captureBands = { [captureBands] jobs, done in
             for job in jobs {
                 log.call("capture band of the row \(job.row.height) tall on display \(job.displayID) over "
@@ -440,25 +394,10 @@ extension TrackerEnvironment {
             }
             captureBands(jobs, done)
         }
-        traced.captureStrip = { [captureStrip] displayID, screen, hovered, background, done in
-            log.call("capture strip under \(hovered.covers) over \(background)")
-            log.block("asked:", ["screen \(TraceLog.screen(screen)) on display \(displayID)",
-                                 "  " + format.caption(hovered)])
-            captureStrip(displayID, screen, hovered, background, done)
-        }
         traced.kept.saveMagnification = { [saveMagnification = kept.saveMagnification] learned in
             log.call(
                 "keep " + learned.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
             saveMagnification(learned)
-        }
-        traced.kept.saveStrip = { [saveStrip = kept.saveStrip] strip, key in
-            log.call("keep strip \(key) over \(strip.background) \(TraceLog.number(strip.top, 2)) down")
-            saveStrip(strip, key)
-        }
-        traced.kept.saveLooks = { [saveLooks = kept.saveLooks] looks, file in
-            log.call("keep \(looks.entries.count) looks in \(file) over \(looks.background)")
-            log.block("kept:", TraceLog.wrapped("looks", looks.entries.map(\.exact)))
-            saveLooks(looks, file)
         }
         traced.kept.saveBands = { [saveBands = kept.saveBands] bands, file in
             log.call("keep bands in \(file): " + bands.sorted { $0.key < $1.key }
@@ -563,8 +502,7 @@ class TraceRun {
         log = TraceLog(origin: start)
         swipe = TracingSwipe(log: log)
         let format = TraceFormat(
-            log: log, style: { [unowned self] in self.labels.labelStyle }, name: system.text.name(of:),
-            strip: FakeCaptures.strip(of:))
+            log: log, style: { [unowned self] in self.labels.labelStyle })
         overlay = TracingOverlay(format: format) { [unowned self] in self.clock.targetTime ?? self.system.now }
         environment = system.environment().tracing(to: log, format: format)
     }

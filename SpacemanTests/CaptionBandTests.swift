@@ -54,7 +54,7 @@ final class CaptionBandTests: XCTestCase {
             shape: shape, screen: screen, centre: baseline - WindowManagerGeometry.labelAboveBaseline,
             baseline: baseline, places: ink.sorted { $0.key < $1.key }.map { number, middle in
                 let covers = "Desktop \(number)"
-                let off = MissionControlCaptionLook.inkOffset(of: covers, size: shape.fontSize)
+                let off = CaptionText.inkOffset(of: covers, size: shape.fontSize)
                 return CaptionRow.Place(
                     key: "\(number)", middle: middle - off + dx, covers: covers, name: names[number])
             })
@@ -169,7 +169,7 @@ final class CaptionBandTests: XCTestCase {
                 return [UInt8(color.x), UInt8(color.y), UInt8(color.z), 255]
             }
         }
-        let line = MissionControlCaptionLook.textLine("Desktop 5", size: 14, color: CGColor(gray: 1, alpha: 1))
+        let line = CaptionText.line("Desktop 5", size: 14, color: CGColor(gray: 1, alpha: 1))
         let half = CTLineGetTypographicBounds(line, nil, nil, nil) / 2
         let captioned = try bytes.withUnsafeMutableBytes { buffer -> CGImage in
             let context = try XCTUnwrap(CGContext(
@@ -257,7 +257,7 @@ final class CaptionBandTests: XCTestCase {
     /// the plate stops 13 past it on that side, where Desktop 13's pill would start.
     func testAPlateRunsFrom4To36AndFourteenPastTheInk() throws {
         let row = namesRow([12: "Kit"])
-        let look = try XCTUnwrap(try namesBand().plates(for: row)["12"]), plain = try XCTUnwrap(look.plain)
+        let look = try XCTUnwrap(try namesBand().plates(for: row)["12"]), plain = look.plain
         let middle = try middle(12, of: row)
 
         XCTAssertEqual(plain.top, 4)
@@ -265,8 +265,7 @@ final class CaptionBandTests: XCTestCase {
         XCTAssertEqual(middle + plain.frame.minX, 1599 - 14, accuracy: 0.75)
         XCTAssertEqual(middle + plain.frame.maxX, 1669.5 + 13, accuracy: 0.75)
         XCTAssertEqual(plain.frame.minY + row.centre, plain.top, "placed from the label's middle")
-        XCTAssertEqual(plain.baseline + plain.top, 26)
-        XCTAssertEqual(look.current?.frame, plain.frame)
+        XCTAssertEqual(look.current.frame, plain.frame)
     }
 
     /// At rest a plate can't be told from the bar, but for its name: composited over the capture where it goes, it
@@ -279,10 +278,10 @@ final class CaptionBandTests: XCTestCase {
     /// As the current desktop's, over the native pill: the bar lifted under our own pill, and nowhere else.
     func testACurrentPlateDrawsItsOwnPillOverTheNativeOne() throws {
         let row = namesRow([14: "Kit"]), band = try namesBand()
-        let look = try XCTUnwrap(band.plates(for: row)["14"]), current = try XCTUnwrap(look.current)
-        let plate = try pixels(current.image), plain = try pixels(look.plain?.image)
+        let look = try XCTUnwrap(band.plates(for: row)["14"]), current = look.current
+        let plate = try pixels(current.image), plain = try pixels(look.plain.image)
         let middle = CGFloat(plate.width) / 2
-        let half = RowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Kit", size: 14, color: nil)) / 2
+        let half = RowPlates.inkWidth(of: CaptionText.line("Kit", size: 14, color: nil)) / 2
 
         // 10 below the bar's top: 8 left of the name's ink, in our pill; 20 left of it, outside ours, in the native.
         let y = Int((10 - current.top) * scale)
@@ -307,7 +306,7 @@ final class CaptionBandTests: XCTestCase {
         let ink = try nameInk(on: plain, middle: middle(15, of: row))
         XCTAssertEqual(ink.midX, 1922.25, accuracy: 0.5)
         XCTAssertEqual(ink.maxY, 26, accuracy: 0.5)
-        let kit = RowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Kit", size: 14, color: nil))
+        let kit = RowPlates.inkWidth(of: CaptionText.line("Kit", size: 14, color: nil))
         XCTAssertEqual(ink.width, kit, accuracy: 1, "SF Pro Regular 14")
     }
 
@@ -373,7 +372,7 @@ final class CaptionBandTests: XCTestCase {
         let ink = try nameInk(on: plain, middle: middle(15, of: row))
         XCTAssertEqual(ink.midX, 2408.75, accuracy: 0.5)
         XCTAssertEqual(ink.maxY, 125, accuracy: 0.5)
-        let code = RowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Code", size: 12, color: nil))
+        let code = RowPlates.inkWidth(of: CaptionText.line("Code", size: 12, color: nil))
         XCTAssertEqual(ink.width, code, accuracy: 1, "SF Pro Regular 12")
     }
 
@@ -400,7 +399,7 @@ final class CaptionBandTests: XCTestCase {
         let band = try CaptionBand(of: row, in: image("thumbnails"), top: 112, scale: scale)
         let plain = try XCTUnwrap(band.plates(for: row)["15"]?.plain)
         let ink = try nameInk(on: plain, middle: middle(15, of: row))
-        let whole = RowPlates.inkWidth(of: MissionControlCaptionLook.textLine("Goosemates", size: 12, color: nil))
+        let whole = RowPlates.inkWidth(of: CaptionText.line("Goosemates", size: 12, color: nil))
         XCTAssertEqual(ink.width, whole, accuracy: 1)
     }
 

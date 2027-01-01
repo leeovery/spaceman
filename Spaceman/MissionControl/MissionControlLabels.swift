@@ -143,50 +143,20 @@ final class MissionControlLabels {
     /// When the window server last said Mission Control had finished closing (system uptime).
     var missionControlEndedAt: TimeInterval?
 
-    // Native look: labels drawn to match the captions they cover, from a capture of the bar at rest.
-    /// Looks by caption, kept across sessions so a label slides in matched from its first frame.
-    var captionLooks = CaptionLooks()
-    /// Where the host's labels are plates: the bands kept of its rows, and a capture of them under way.
+    // Native look: labels drawn to match the captions they cover, on plates cut from a capture of the bar at rest.
+    /// The bands kept of the host's rows, kept across sessions so a label slides in matched from its first frame, and a
+    /// capture of them under way.
     var plates = PlateLooks()
     var bandCapture: BandCapture?
     /// The bars as last seen at rest, and since when, so a capture waits for them to settle.
     var restingSignature: String?
     var restingSince: TimeInterval = 0
-    /// The bars this session last captured, and whether a capture is under way.
-    var capturedSignature: String?
-    var isCapturing = false
-    /// When a frame first found the bars moving, or not fully in, while a capture ran, if one did: screens shot
-    /// after then may have caught them moving.
-    var movedAt: TimeInterval?
-    /// When the bars began to move, or else the session ended, for each earlier session whose capture was still
-    /// running as it ended, by `CaptionLooks.session`: its screens shot after then may have caught them moving.
-    var lateMovedAt: [Int: TimeInterval] = [:]
-    /// Captures this session by the bars' signature, so captures that never agree stop retrying.
-    var captureAttempts: [String: Int] = [:]
-    /// Magnifying bars' caption strips, which their labels are drawn from, whether a capture of one is under way, and
-    /// one whose shot is back, waiting on the next reading to tell whether its thumbnail moved meanwhile.
-    var captionStrips = CaptionStrips()
-    var isCapturingStrip = false
-    var shotStrip: ShotStrip?
-    /// The names drawn over strips, rendered ahead of their thumbnails' hover, and the style each strip's names were
-    /// last rendered in this session.
-    var stripNames: StripNames
-    var preparedStyles: [String: CaptionStrip.TextStyle] = [:]
-    /// Counts frames that found the bars moving, or off their places, so a strip's capture can tell whether they
-    /// moved while it ran; and since when they have been still. Thumbnails resizing don't count.
-    var barMotionCount = 0
-    var stillSince: TimeInterval?
-    /// When followed thumbnails were last found resizing under the pointer.
-    var thumbnailsResizedAt: TimeInterval?
     /// The style this session's labels are drawn in, fixed at its start so a session never mixes them.
     var labelStyle = MissionControlLabelStyle.spaceColors
-    /// What each screen shows behind its bar, as `CaptionLooks.currentBackgrounds()` says, read while Mission
+    /// What each screen shows behind its bar, as `ScreenBackgrounds.current()` says, read while Mission
     /// Control is closed, and when.
     var closedBackgrounds: [String: String] = [:]
     var closedBackgroundsReadAt: TimeInterval?
-    /// What each screen showed behind its bar as the last session in the native look began, for a capture of an
-    /// earlier session, landing after it ended, to be kept by.
-    var sessionBackgrounds: [String: String] = [:]
     var requestedCaptureAccess = false
     /// Each display's current space, whose caption Mission Control puts in a pill.
     var currentSpaceIDs: Set<String> = []
@@ -208,7 +178,7 @@ final class MissionControlLabels {
     /// Labels following Mission Control in `environment`, drawn by `overlay`, moved by `swipe`'s swipes and `reader`'s
     /// readings, once a frame of `clock`; never tracked without a reader. Starts nothing and listens for nothing, and
     /// reads nothing kept: `init()` does all three, so a test drives the events and frames itself, and seeds what was
-    /// kept through `captionStrips.adopt`, `magnification.adopt`, `adoptLooks` and `adoptBands`.
+    /// kept through `magnification.adopt` and `adoptBands`.
     init(
         environment: TrackerEnvironment, overlay: LabelDrawing, swipe: SwipeSource, reader: BarReader?,
         clock: FrameTicking
@@ -220,7 +190,6 @@ final class MissionControlLabels {
         self.reader = reader
         self.clock = clock
         magnification = environment.source.makeMagnification(environment.source.geometry)
-        stripNames = StripNames(metrics: environment.textMetrics)
 
         clock.onFrame = { [weak self] in self?.tick() }
         swipe.currentRetraction = { [weak self] in
@@ -304,38 +273,10 @@ final class MissionControlLabels {
         }
     }
 
-    /// What earlier runs kept, in the order it is read back.
-    enum Kept: CaseIterable {
-        case strips, magnification, looks
-
-        /// The features that use it: the native look's strips, on magnifying bars, and its looks; which bars magnify,
-        /// learned while tracking.
-        var feature: BarFeatures {
-            switch self {
-            case .strips: return [.nativeLook, .thumbnailLooks]
-            case .looks: return .nativeLook
-            case .magnification: return .perFrameTracking
-            }
-        }
-    }
-
-    /// What earlier runs kept that a tracker with `features` on reads back, in order.
-    static func kept(toReadWith features: BarFeatures) -> [Kept] {
-        Kept.allCases.filter { features.contains($0.feature) }
-    }
-
-    /// Reads back what earlier runs kept, from the environment's store, for the features on.
+    /// Reads back what earlier runs kept, from the environment's store.
     func readKept() {
-        let store = environment.kept
-        for kept in Self.kept(toReadWith: environment.source.features) {
-            switch kept {
-            case .strips: store.loadStrips { [weak self] stored in self?.captionStrips.adopt(stored) }
-            case .magnification: store.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
-            case .looks where environment.source.nativeLook.plates != nil:
-                store.loadBands { [weak self] stored in self?.adoptBands(stored) }
-            case .looks: store.loadLooks { [weak self] stored in self?.adoptLooks(stored) }
-            }
-        }
+        environment.kept.loadMagnification { [weak self] stored in self?.magnification.adopt(stored) }
+        environment.kept.loadBands { [weak self] stored in self?.adoptBands(stored) }
     }
 
     /// Forgets the cached Accessibility element of the app whose process `pid` has ended.

@@ -226,19 +226,10 @@ extension MissionControlLabels {
     /// reader last learned, and asks it for more, so it never waits on the host.
     func tick() {
         guard isTracking, let reader else { return }
-        // A frame that doesn't find the bars fully in and still counts as motion for the capture. One that finds them
-        // within `restSlack` of fully in, with nothing moving them, counts as still for a strip's.
+        // A frame that doesn't find the bars fully in and still counts as motion for the capture.
         var resting = false
-        var still = false
         let now = environment.now()
-        defer {
-            if !resting { noteMotion() }
-            if !still {
-                barMotionCount &+= 1
-                stillSince = nil
-            }
-            captionLooks.noteBars(resting: resting, at: now)
-        }
+        defer { if !resting { noteMotion() } }
         // Replayed slides are worked out for when this frame reaches the screen.
         let frameTime = max(clock.targetTime ?? now, now)
         if let running = shift, running.slide.isFinished(at: frameTime) { shift = nil }
@@ -256,7 +247,6 @@ extension MissionControlLabels {
         let reading = reader.latest(waitingUpTo: slide == nil ? Self.readingWait : 0)
         take(reading)
         hides.prune(at: frameTime, read: latestReadingTaken)
-        if let shot = shotStrip { finishStripCapture(shot, reading: reading) }
         learnMagnification(from: reading, at: now)
         if let pending = pendingGrow { startGrowIfDue(pending, reading: reading, frameTime: frameTime) }
         if let running = grow, growIsOver(running, reading: reading, frameTime: frameTime) { grow = nil }
@@ -287,8 +277,7 @@ extension MissionControlLabels {
                 hideLabels()
             } else {
                 let bars = layouts.isEmpty ? restingLayouts : layouts
-                overlay.render([], retraction: retraction, slide: nil,
-                               held: hides.held(among: bars.map(\.screen)))
+                overlay.render([], retraction: retraction, slide: nil, held: hides.held(among: bars.map(\.screen)))
             }
             recordDrawn(at: frameTime)
         case .gone:
@@ -304,16 +293,10 @@ extension MissionControlLabels {
                 keptToThisDesktop = true
                 overlay.showOnEveryDesktop(false)
             }
-            if current <= Self.restSlack, swipe.state == .idle, slide == nil, shift == nil, grow == nil,
-               pendingGrow == nil, swipe.pressedAt == nil, hides.isEmpty,
-               !layouts.isEmpty {
-                still = true
-                if stillSince == nil { stillSince = now }
-                if current <= 0 {
-                    resting = true
-                    captureIfSettled(layouts, now: now)
-                }
-                captureStripsIfDue(layouts, now: now)
+            if current <= 0, swipe.state == .idle, slide == nil, shift == nil, grow == nil, pendingGrow == nil,
+               swipe.pressedAt == nil, hides.isEmpty, !layouts.isEmpty {
+                resting = true
+                captureIfSettled(layouts, now: now)
             }
         }
     }

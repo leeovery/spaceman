@@ -47,7 +47,6 @@ extension MissionControlLabels {
                     noticeShift(from: shownLayouts, to: others, at: changedAt)
                 }
                 noteThumbnailsResizing(from: shownLayouts, to: reading.layouts)
-                noteBarsMoving(from: shownLayouts, to: reading.layouts)
                 shownLayouts = reading.layouts
             }
         }
@@ -63,26 +62,13 @@ extension MissionControlLabels {
     }
 
     /// Thumbnails still resizing under the pointer, as followed: a capture waits for them to settle, or the
-    /// plate it takes lands off the caption, and a strip's capture, or the line it measures does.
+    /// plates cut from it land off the captions.
     private func noteThumbnailsResizing(from old: [BarLayout], to new: [BarLayout]) {
         let resizing = new.contains { bar in
             magnification.follows(bar)
                 && old.first { $0.screen == bar.screen }.map { bar.thumbnailsMoved(since: $0) } == true
         }
-        guard resizing else { return }
-        noteMotion()
-        thumbnailsResizedAt = environment.now()
-    }
-
-    /// Bars reported away from where they were last, as when the host moves one a little within `restSlack` of fully
-    /// in: a strip's capture under way may have caught them moving, and the next waits for them to be still again.
-    private func noteBarsMoving(from old: [BarLayout], to new: [BarLayout]) {
-        let moving = new.contains { bar in
-            old.first { $0.screen == bar.screen }.map { !$0.isWhereMeasured(now: bar.frame) } == true
-        }
-        guard moving else { return }
-        barMotionCount &+= 1
-        stillSince = nil
+        if resizing { noteMotion() }
     }
 
     /// Learns, each frame, which expanded bars magnify from the reader's latest report of them, while nothing but the

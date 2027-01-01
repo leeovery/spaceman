@@ -33,11 +33,10 @@
 
 import AppKit
 
-/// A name label to draw, centred on `centre` on the screen whose frame is `screen`. Both are in
-/// AX coordinates: origin at the top-left of the primary display, y down. With a `look`, or on a
-/// magnifying bar a `strip` face, the label is drawn to match the native caption it covers, with its
-/// top-left at `lookOrigin`; otherwise as a box: on a `plate`, or in its space's colour, or black for a
-/// space without one.
+/// A name label to draw, centred on `centre` on the screen whose frame is `screen`. Both are in AX coordinates: origin
+/// at the top-left of the primary display, y down. With a `look`, the label is drawn to match the native caption it
+/// covers, with its top-left at `lookOrigin`; otherwise as a box in its space's colour, or black for a space without
+/// one.
 struct MissionControlLabel {
     let name: String
     let covers: String
@@ -46,11 +45,7 @@ struct MissionControlLabel {
     let centre: CGPoint
     let screen: CGRect
     var look: NativeCaptionLook.Variant?
-    var strip: StripFace?
-    var plate: LabelPlate?
     var lookOrigin: CGPoint?
-    /// How far the plate reaches past the `look` either side, in the colour given.
-    var lookPadding: (width: CGFloat, fill: CGColor)?
     /// How far a retraction of 1 moves the label up: its bar's travel, as the geometry has it.
     var travel: CGFloat = 0
     /// The bar's thumbnails sliding sideways to where the label is placed.
@@ -62,15 +57,6 @@ struct MissionControlLabel {
     var raised = false
     /// Which label this is, its space's, for the debug recording.
     var key = ""
-}
-
-/// A plain plate a label is drawn on, with its name in the native caption's text: the bar's colour, the text's, the
-/// plate's size, and how far below its top the name's baseline sits.
-struct LabelPlate: Equatable {
-    let fill: CGColor
-    let text: CGColor
-    let size: CGSize
-    let baseline: CGFloat
 }
 
 /// Where a shown label is on screen at a moment, in AX coordinates, for the debug recording.
@@ -451,7 +437,7 @@ private final class OverlayWindow: NSWindow {
             layer.configure(label, style: style, scale: scale)
             let size = layer.bounds.size
             // The label's top-left in AX coordinates: a matched look is placed for it; a box is centred.
-            let topLeft = label.lookOrigin.map { CGPoint(x: $0.x - (label.lookPadding?.width ?? 0), y: $0.y) }
+            let topLeft = label.lookOrigin
                 ?? CGPoint(x: label.centre.x - size.width / 2, y: label.centre.y - size.height / 2)
             // Window-local coordinates, with y up from the strip's bottom, on whole device pixels.
             let origin = CGPoint(
@@ -583,8 +569,8 @@ final class StillTextLayer: CATextLayer {
 
 // MARK: - LabelLayer
 
-/// One name label, covering a "Desktop N" caption: the matched look's image, a caption strip cropped
-/// under the name, or a box with the name in its space's colour.
+/// One name label, covering a "Desktop N" caption: the matched look's image, or a box with the name in its space's
+/// colour.
 private final class LabelLayer: StillLayer {
 
     struct Style: Equatable {
@@ -601,7 +587,6 @@ private final class LabelLayer: StillLayer {
         let maxWidth: CGFloat
         let colorHex: String?
         let style: Style
-        let plate: LabelPlate?
     }
 
     /// The label's key, for the debug recording.
@@ -612,24 +597,15 @@ private final class LabelLayer: StillLayer {
 
     private let text = StillTextLayer()
     private var content: Content?
-    /// The matched look's image, while showing one, and how far past it its plate reaches.
+    /// The matched look's image, while showing one.
     private var lookImage: CGImage?
-    private var lookPadding: CGFloat = 0
-    /// While showing a strip face, whose strip is the layer's contents: the face, and its name.
-    private var stripFace: StripFace?
-    private let stripName = StillLayer()
 
     private static let padding = NSSize(width: 6, height: 2)
     /// Room either side of the name inside the box, as the text field this replaced left.
     private static let textInset: CGFloat = 2
     private static let font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-    private static let plateFont = NSFont.systemFont(ofSize: MissionControlCaptionLook.nativeFontSize)
 
-    static var height: CGFloat { height(of: font) }
-
-    private static func height(of font: NSFont) -> CGFloat {
-        ceil(font.ascender - font.descender + font.leading) + padding.height * 2
-    }
+    static let height = ceil(font.ascender - font.descender + font.leading) + padding.height * 2
 
     override init() {
         super.init()
@@ -641,9 +617,6 @@ private final class LabelLayer: StillLayer {
         text.alignmentMode = .center
         text.truncationMode = .end
         addSublayer(text)
-        stripName.isHidden = true
-        addSublayer(stripName)
-        stripName.contentsGravity = .resize
     }
 
     /// Core Animation's copy of a layer, as for its presentation layer.
@@ -661,26 +634,17 @@ private final class LabelLayer: StillLayer {
         if contentsScale != scale {
             contentsScale = scale
             text.contentsScale = scale
-            stripName.contentsScale = scale
         }
-        if let face = label.strip {
-            show(face)
-            return
-        }
-        if stripFace != nil { leaveStrip() }
         if let look = label.look {
-            let padding = label.lookPadding?.width ?? 0
-            guard look.image !== lookImage || padding != lookPadding else { return }
+            guard look.image !== lookImage else { return }
             lookImage = look.image
-            lookPadding = padding
             content = nil
             text.isHidden = true
-            backgroundColor = padding > 0 ? label.lookPadding?.fill : nil
+            backgroundColor = nil
             cornerRadius = 0
             contents = look.image
-            contentsGravity = padding > 0 ? .center : .resize
-            bounds = CGRect(origin: .zero, size: CGSize(width: look.frame.width + 2 * padding,
-                                                        height: look.frame.height))
+            contentsGravity = .resize
+            bounds = CGRect(origin: .zero, size: look.frame.size)
             return
         }
         if lookImage != nil {
@@ -690,19 +654,12 @@ private final class LabelLayer: StillLayer {
         }
         let wanted = Content(
             name: label.name, covers: label.covers, maxWidth: label.maxWidth,
-            colorHex: label.colorHex, style: style, plate: label.plate)
+            colorHex: label.colorHex, style: style)
         guard wanted != content else { return }
         content = wanted
 
         text.string = label.name
-        if let plate = label.plate {
-            show(plate)
-            return
-        }
-        let font = Self.font
-        let height = Self.height(of: font)
-        text.font = font
-        text.fontSize = font.pointSize
+        let height = Self.height
         if let hex = label.colorHex, let color = NSColor.fromHex(hex) {
             backgroundColor = color.cgColor
             text.foregroundColor = color.contrastingTextColor.cgColor
@@ -713,7 +670,7 @@ private final class LabelLayer: StillLayer {
         let iconStyle = IconStyle(rawValue: style.decoration) ?? .filledRounded
         cornerRadius = iconStyle.cornerRadius(for: NSRect(x: 0, y: 0, width: 0, height: height))
 
-        let attrs: [NSAttributedString.Key: Any] = [.font: font]
+        let attrs: [NSAttributedString.Key: Any] = [.font: Self.font]
         let nameWidth = (label.name as NSString).size(withAttributes: attrs).width
         let coversWidth = (label.covers as NSString).size(withAttributes: attrs).width
         let width = min(
@@ -721,55 +678,6 @@ private final class LabelLayer: StillLayer {
         bounds = CGRect(x: 0, y: 0, width: width, height: height)
         // A text layer draws its line from the top: this centres it in the box as the text field did.
         text.frame = CGRect(x: 0, y: Self.padding.height, width: width, height: height - Self.padding.height * 2)
-    }
-
-    /// Shows the name, already set, on `plate`, its baseline where the plate has it.
-    private func show(_ plate: LabelPlate) {
-        let font = Self.plateFont
-        text.font = font
-        text.fontSize = font.pointSize
-        text.foregroundColor = plate.text
-        backgroundColor = plate.fill
-        cornerRadius = 0
-        bounds = CGRect(origin: .zero, size: plate.size)
-        let line = ceil(font.ascender - font.descender + font.leading)
-        text.frame = CGRect(x: 0, y: plate.size.height - (plate.baseline - font.ascender) - line,
-                            width: plate.size.width, height: line)
-    }
-
-    /// Shows `face`: its strip as the layer's contents, cropped to the part behind the label, under its name and pill.
-    private func show(_ face: StripFace) {
-        guard face != stripFace else { return }
-        if stripFace == nil {
-            lookImage = nil
-            content = nil
-            text.isHidden = true
-            backgroundColor = nil
-            cornerRadius = 0
-            contentsGravity = .resize
-            stripName.isHidden = false
-        }
-        if stripFace?.strip !== face.strip { contents = face.strip }
-        stripFace = face
-        contentsRect = face.contentsRect
-        let layout = face.layout
-        bounds = CGRect(origin: .zero, size: layout.size)
-        stripName.contents = face.name
-        stripName.frame = Self.layerFrame(layout.nameFrame, height: layout.size.height)
-    }
-
-    private func leaveStrip() {
-        stripFace = nil
-        contents = nil
-        contentsRect = CGRect(x: 0, y: 0, width: 1, height: 1)
-        stripName.isHidden = true
-        text.isHidden = false
-        content = nil
-    }
-
-    /// `frame`, in points from the top-left of a layer `height` tall, y down, in the layer's own coordinates, y up.
-    private static func layerFrame(_ frame: CGRect, height: CGFloat) -> CGRect {
-        CGRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
     }
 
     /// The offset its own move gives it at `time`, in AX directions (y down).

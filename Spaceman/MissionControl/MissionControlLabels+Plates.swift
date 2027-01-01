@@ -2,8 +2,7 @@
 //  MissionControlLabels+Plates.swift
 //  Spaceman
 //
-//  The native look on a host whose labels are plates: each row's band captured once a session, at rest, and the
-//  plates its labels wear cut from it.
+//  The native look's captures: each row's band captured once a session, at rest, for the plates its labels wear.
 //
 
 import AppKit
@@ -52,14 +51,13 @@ extension MissionControlLabels {
         let top = max(captions.baseline + captions.shape.top - RowPlates.edgeFade - captureMargin, 0).rounded(.down)
         let bottom = (captions.baseline + captions.shape.bottom + captureMargin).rounded(.up)
         let region = CGRect(x: 0, y: top, width: captions.screen.width, height: bottom - top)
-        guard let shot = await MissionControlCaptionLook.shoot(
-            displayID: job.displayID, screen: captions.screen, sourceRect: region)
+        guard let shot = await Screenshot.take(of: region, onDisplay: job.displayID)
         else { return BandShot(band: .failure(UnreadableBand(why: "no screenshot came back"))) }
         let building = ContinuousClock.now
         let band = Result { try CaptionBand(of: captions, in: shot.image, top: top, scale: shot.scale) }
             .mapError { $0 as? UnreadableBand ?? UnreadableBand(why: "\($0)") }
         let holds = (try? band.get()).flatMap { fresh in job.held.map { $0.looksLike(fresh) } } ?? false
-        if MissionControlCaptionLook.isDebugging {
+        if Screenshot.isDebugging {
             saveDebugImages(shot.image, band: try? band.get(), name: "display-\(job.displayID)-row-\(job.row.height)")
         }
         return BandShot(band: band, holds: holds, asked: shot.asked, taken: shot.taken,
@@ -68,10 +66,10 @@ extension MissionControlLabels {
 
     /// Writes a capture and the band made of it to Spaceman's caches folder.
     private static func saveDebugImages(_ shot: CGImage, band: CaptionBand?, name: String) {
-        guard let folder = MissionControlCaptionLook.debugFolder() else { return }
-        MissionControlCaptionLook.write(shot, to: folder.appendingPathComponent("\(name).png"))
+        guard let folder = Screenshot.debugFolder() else { return }
+        Screenshot.write(shot, to: folder.appendingPathComponent("\(name).png"))
         if let image = band?.pixels.image {
-            MissionControlCaptionLook.write(image, to: folder.appendingPathComponent("\(name)-band.png"))
+            Screenshot.write(image, to: folder.appendingPathComponent("\(name)-band.png"))
         }
     }
 
@@ -88,7 +86,7 @@ extension MissionControlLabels {
         guard !due.isEmpty else { return }
         let backgrounds = environment.backgrounds()
         let jobs = due.map { bar, captions, row in
-            let background = backgrounds[CaptionLooks.screenKey(bar.screen)] ?? ""
+            let background = backgrounds[ScreenBackgrounds.key(of: bar.screen)] ?? ""
             let kept = plates.kept(of: row)
             return BandJob(displayID: bar.displayID, captions: captions, row: row, background: background,
                            held: kept?.background == background ? kept?.band : nil)
@@ -100,10 +98,8 @@ extension MissionControlLabels {
 
     /// `bar`'s captions as plates are cut for them, its shape the host's for its row: nil where its labels are boxes.
     func captionRow(of bar: BarLayout) -> CaptionRow? {
-        environment.source.nativeLook.plates.flatMap { plates in
-            plates.shape(bar).flatMap {
-                CaptionRow(bar, shape: $0, baselineBelowCentre: plates.baselineBelowCentre)
-            }
+        environment.source.nativeLook.shape(bar).flatMap {
+            CaptionRow(bar, shape: $0, baselineBelowCentre: environment.source.nativeLook.baselineBelowCentre)
         }
     }
 
@@ -118,7 +114,8 @@ extension MissionControlLabels {
             let outcome: String
             switch shot.band {
             case .failure(let unreadable): outcome = "none made: \(unreadable.why)"
-            case .success where movedAt.map { shot.taken ?? .infinity > $0 } ?? false: outcome = "dropped: the bars had moved"
+            case .success where movedAt.map { shot.taken ?? .infinity > $0 } ?? false:
+                outcome = "dropped: the bars had moved"
             case .success(let band):
                 let kept = plates.take(band, of: job.row, over: job.background, holds: shot.holds)
                 if kept { changed.insert(job.row.display) }
@@ -149,7 +146,8 @@ extension MissionControlLabels {
     func recordBackgrounds(_ backgrounds: [String: String], on screens: [ScreenInfo]) {
         for info in screens {
             let kept = plates.bands(of: PlateLooks.name(of: info)).values.flatMap { $0 }.map(\.background)
-            guard let now = backgrounds[CaptionLooks.screenKey(info.frame)], let last = kept.first, !kept.contains(now)
+            guard let now = backgrounds[ScreenBackgrounds.key(of: info.frame)], let last = kept.first,
+                  !kept.contains(now)
             else { continue }
             record("background changed on display \(info.displayID): from \(last) to \(now)")
         }
@@ -158,18 +156,11 @@ extension MissionControlLabels {
     /// Takes in what the screens show after a switch of space with Mission Control open, as each space may have a
     /// wallpaper of its own: once this turn of the run loop is done, as the reading takes a few milliseconds.
     func readBackgroundsWhileOpen() {
-        guard isTracking, labelStyle == .nativeLook, environment.source.nativeLook.plates != nil else { return }
+        guard isTracking, labelStyle == .nativeLook else { return }
         environment.onMain { [weak self] in
             guard let self, self.isTracking else { return }
             self.plates.show(self.environment.backgrounds(), on: self.environment.screens())
         }
-    }
-
-    // MARK: - Wearing
-
-    /// Where `caption`'s label comes from, `worn` being its bar's plates: its plate, or a box with no band kept yet.
-    static func lookSource(for caption: Caption, wearing worn: [String: NativeCaptionLook]) -> LookSource {
-        worn[caption.spaceID].map { .captured(($0, true)) } ?? .fallback(nil)
     }
 }
 
