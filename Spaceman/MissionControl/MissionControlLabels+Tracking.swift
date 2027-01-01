@@ -152,6 +152,7 @@ extension MissionControlLabels {
         latestReadingTime = 0
         previousReadingTime = 0
         latestReadingTaken = 0
+        previousReadingTaken = 0
         currentSpaceIDs = environment.currentSpaceIDs()
         lastMismatch = nil
         layoutsVersion = 0

@@ -129,16 +129,39 @@ final class WindowManagerTraceTests: XCTestCase {
         assertTrace(trace)
     }
 
-    /// That Escape in the native look: its close keeps WindowManager's timing.
-    func testAnEscapeInTheNativeLookClosesOnWindowManagersTiming() {
+    /// That Escape in the native look: its plates start the close 12ms sooner than WindowManager's own fit does.
+    func testAnEscapeInTheNativeLookStartsTheCloseForItsPlates() {
         let trace = harness(desktops: 15)
         trace.system.grantedStyle = .nativeLook
         open(trace, onto: [.names(15)], at: 110)
         trace.windowManagerShowsNoBar(at: 600)
         trace.windowServerAnnounces(at: 602)
         trace.wait(until: 950)
-        XCTAssertTrue(trace.log.text.contains("[0.019+0.261 c0.251,0.010,0.238,1.025]"))
+        XCTAssertTrue(trace.log.text.contains("[0.007+0.261 c0.251,0.010,0.238,1.025]"))
+        XCTAssertFalse(trace.log.text.contains("[0.019+0.261"))
         XCTAssertFalse(trace.log.text.contains("[0.039+0.241"))
+        assertTrace(trace)
+    }
+
+    /// A close the reader reports a frame after its event, as when WindowManager, busy setting the close up, answers
+    /// the read asked just before its 1508 only after it, with the bar still in: busy until 612ms, the event 605ms in,
+    /// the bar gone at 613ms and each read answered 6ms after it is asked from then (invented). The reader has the bar
+    /// gone only at the read answered 623ms in, and the one before answered after the event; the close is replayed
+    /// from the event all the same, half a frame early as every slide is.
+    func testACloseReportedAfterItsEventIsTimedFromTheEvent() {
+        let trace = harness(desktops: 15)
+        trace.system.grantedStyle = .nativeLook
+        open(trace, onto: [.names(15)], at: 110)
+        trace.wait(until: 590)
+        trace.step("window manager busy until 0.6120") { trace.windowManager.busy(until: trace.start + 0.612) }
+        trace.windowServerAnnounces(at: 605)
+        trace.wait(until: 613)
+        trace.step("window manager answers in 6ms, and shows no bar") {
+            trace.windowManager.answer(after: 0.006)
+            trace.windowManager.show { $0.bars = [] }
+        }
+        trace.wait(until: 950)
+        XCTAssertTrue(trace.log.text.contains("slide 0.0000>1.0000 at 0.5967 [0.007+0.261"))
         assertTrace(trace)
     }
 

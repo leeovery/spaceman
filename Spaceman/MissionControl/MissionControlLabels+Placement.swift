@@ -286,12 +286,17 @@ extension MissionControlLabels {
         return .gone
     }
 
+    /// How long before the host's event its Accessibility may already report the bar gone: WindowManager reports it
+    /// within 2ms of its 1508.
+    private static let barGoneBeforeEvent: TimeInterval = 0.002
+
     /// When the close the reader has just reported the bar gone for began: at the host's event announcing it, where
-    /// that comes as a close starts and came between the reading that last had the bar and the one without; else
-    /// about when the reader noticed.
+    /// that comes as a close starts and came after the reading that last had the bar was taken, though it may have been
+    /// answered later, and before the one without; else about when the reader noticed.
     private var reportedCloseStart: TimeInterval {
         guard environment.source.events.announcesBothAlike, let event = missionControlEndedAt,
-              event > previousReadingTime, event <= latestReadingTime
+              previousReadingTaken > 0, event >= previousReadingTaken - Self.barGoneBeforeEvent,
+              event <= latestReadingTime
         else { return readingChangedAt }
         return event
     }
@@ -420,11 +425,11 @@ extension MissionControlLabels {
         return .slide(close)
     }
 
-    /// The names row's close as this session's labels replay it: in the spaces' colours, the host's close for them
-    /// where it has one; nil where the close isn't replayed.
+    /// The names row's close as this session's labels replay it: the host's for their style where it has one; nil where
+    /// the close isn't replayed.
     private func namesClose(in motion: BarMotion) -> MotionTiming? {
         guard let close = motion.close?.timing else { return nil }
-        return labelStyle == .spaceColors ? environment.source.closeInColours ?? close : close
+        return environment.source.keyedClose[labelStyle] ?? close
     }
 
     /// Turns the replayed close `timed` back at `time`, as the host answers the reverse: replayed from where the close

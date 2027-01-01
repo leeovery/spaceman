@@ -31,9 +31,16 @@ enum WindowManagerMotion {
     /// key's or a click's close up to 93ms late, or holds the row and then jumps it onto the curve, and nothing the
     /// app can see without Screen Recording says which (2026-12-03). Replayed on 24 such closes, logged and filmed,
     /// the later start cuts the labels' lead on the row for some trail: rms 10.28 to 9.99pt on clicks, 8.84 to 8.04 on
-    /// keys. The native look keeps `close`: its plates would trade the native captions' ink showing for frames
-    /// squared off below the band, about one for one.
+    /// keys.
     static let closeInColours = MotionTiming(delay: 0.039, duration: 0.241, curve: close.curve)
+    /// That close as plates replay it, 12ms sooner. However late it starts, WindowManager puts the row on the curve
+    /// begun 2-9ms after the event in every quick click's close of close3, and after its stalls. Against those rows a
+    /// plate shows below the band in 4 frames of 77, by at most 1pt, where `close` showed one in 33, by up to 5.3; the
+    /// native ink shows in 3, as the row is held, where `close` showed it in 1. On the owner's 37 closes logged from
+    /// 2026-12-28 to 2027-01-01, each row taken to join that curve at WindowManager's first per-frame work, no plate
+    /// shows below the band, and the ink does for a frame or two in about a quarter. Holding the labels until that work
+    /// is seen trades the one for the other, one for one: it is seen 20-30ms after the row it moves (section 7).
+    static let closeInPlates = MotionTiming(delay: 0.007, duration: close.duration, curve: close.curve)
 
     /// The names growing into thumbnails, timed from the pointer reaching the names, its start hidden. At 15 the labels
     /// ride the rest of the way with the captions, on their fits (section 2, three grows pooled), from the captions'

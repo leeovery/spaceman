@@ -71,15 +71,19 @@ final class BarSourceTests: XCTestCase {
         XCTAssertFalse(windowManager.nativeLook.awaitsLooks)
     }
 
-    /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does;
-    /// the Dock's closes alike in every look.
-    func testWindowManagersCloseInTheSpacesColoursStartsTwentyMillisecondsLaterAndEndsTheSame() throws {
-        let close = WindowManagerMotion.close, coloured = try XCTUnwrap(windowManager.closeInColours)
+    /// WindowManager's names row closes for labels in the spaces' colours 20ms later than its close, ending as it does,
+    /// and for plates 12ms sooner, as long; the Dock's closes alike in every look.
+    func testWindowManagersKeyedCloseIsTimedForEachStyle() throws {
+        let close = WindowManagerMotion.close, coloured = try XCTUnwrap(windowManager.keyedClose[.spaceColors])
+        let plates = try XCTUnwrap(windowManager.keyedClose[.nativeLook])
+        XCTAssertEqual(plates.delay, close.delay - 0.012, accuracy: 1e-9)
+        XCTAssertEqual(plates.duration, close.duration, accuracy: 1e-9)
+        XCTAssertEqual(plates.curve, close.curve)
         XCTAssertEqual(coloured.delay, close.delay + 0.02, accuracy: 1e-9)
         XCTAssertEqual(coloured.end(from: 0), close.end(from: 0), accuracy: 1e-9)
         XCTAssertEqual(coloured.curve, close.curve)
         XCTAssertEqual(windowManager.motion.close?.timing, close)
-        XCTAssertNil(BarSource.dock().closeInColours)
+        XCTAssertTrue(BarSource.dock().keyedClose.isEmpty)
     }
 
     /// The swipe tracker's tap listens for swipes, clicks or both.

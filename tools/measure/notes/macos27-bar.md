@@ -1060,6 +1060,33 @@ the frames ahead of the row only from 39 to 37 (worst 38.5 to 32.0) and left 4 a
 16.8pt. An event 45-170ms after a lift isn't always that one, either: Ctrl+Up reopening 90ms after a lift falls in the
 same window. Nothing earlier tells these swipes from the ones WindowManager follows.
 
+### Keyboard and click closes in real use (2026-12-28 to 2027-01-01)
+
+close3 was filmed with a probe on WindowManager's main thread, and labels were then held at rest on closes until that
+thread's first burst of 0.8-5ms of CPU, or 100ms after the 1508. In use without a film, the owner's `motion.log` has 37
+such closes: the burst was seen in 10, and 27 waited out the 100ms.
+
+- **Filming slows WindowManager.** Its work for each frame of the row took 1.3-1.7ms of CPU in close3, and 0.44-0.78ms
+  in the log, under the rule's least. It begins 22-75ms after the 1508, 41ms in the middle.
+- **Every quick click's close in close3 sits on one curve timed from its 1508,** 2-9ms after it over 235-261ms (rms
+  3.7pt with the stalls in): 9pt up by 38-43ms, 22 by 71-77, 35.5 by 121-127. A stall holds the row, then jumps it onto
+  that same curve. close2 also has 4 of 11 whose whole curve started 85-136ms late; none of the 37 looks like those.
+- **What each replay shows,** a plate past the band's edge once the labels trail by 5.5pt, the native ink once they
+  lead by 6.5. The logged rows are modelled: each joins the curve at its first work for a frame.
+
+  | replay | 37 logged closes: a plate / the ink | close3's 9 closes: a plate / the ink, rms |
+  |---|---|---|
+  | held for the burst, 100ms at most | 98% / 0% | 89% / 0%, 6.95 |
+  | the curve, 19ms after the 1508 | 0% / 11% | 89% / 11%, 5.96 |
+  | the curve, 7ms after the 1508 | 0% / 28% | 33% by 1.0pt at most / 22%, 3.97 |
+  | the curve, 5ms after, paused while the thread is busy | 19% / 7% | 22% / 22%, 3.16 |
+
+- **Holding can't win:** the burst is seen 20-30ms after the frame it makes is on the screen, by when the row is
+  4-9pt up, so each point of lead saved costs about one of trail.
+
+The native look replays the curve from 7ms after the 1508 (`WindowManagerMotion.closeInPlates`); the spaces' colours
+keep their own, 39ms after it.
+
 ## 8. The open without a swipe
 
 Measured on 23 opens from rest (`keyboard.py`): 7 in r1 (15 desktops), 7 in r2, 7 in e2 and 2 in probe (16
