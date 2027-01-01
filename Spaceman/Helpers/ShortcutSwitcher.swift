@@ -11,6 +11,33 @@
 import Foundation
 import SwiftUI
 
+/// A permission switching by shortcut needs, as System Settings has it.
+enum SwitchingPermission {
+    case accessibility, automation
+
+    /// The permission an AppleScript error is the lack of.
+    init(errorNumber: Int) {
+        self = abs(errorNumber) == 1002 ? .accessibility : .automation
+    }
+
+    /// Its name in Privacy & Security.
+    var name: String {
+        switch self {
+        case .accessibility: String(localized: "Device Control and Data Access")
+        case .automation: String(localized: "Automation")
+        }
+    }
+
+    /// Its pane's address, which keeps macOS's own word for it whatever the pane is called.
+    var settingsAddress: String {
+        let pane = switch self {
+        case .accessibility: "Privacy_Accessibility"
+        case .automation: "Privacy_Automation"
+        }
+        return "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?\(pane)"
+    }
+}
+
 class ShortcutSwitcher {
     private let shortcutHelper = ShortcutHelper()
     private var chainObserver: NSObjectProtocol?
@@ -63,24 +90,14 @@ class ShortcutSwitcher {
                     else { return }
                     guard let errorBriefMessage = error?[NSAppleScript.errorBriefMessage] as? String
                     else { return }
-                    let permissionType: String
-                    switch abs(errorNumber) {
-                    case 1002:
-                        permissionType = String(localized: "Device Control and Data Access")
-                    case 1743:
-                        permissionType = String(localized: "Automation")
-                    default:
-                        permissionType = String(localized: "Automation")
-                    }
+                    let permission = SwitchingPermission(errorNumber: errorNumber)
                     let msg = String(localized: """
                         Error: \(errorBriefMessage)
 
-                        Please grant \(permissionType) permissions \
+                        Please grant \(permission.name) permissions \
                         to Spaceman in System Settings → Privacy and Security.
                         """)
-                    self.alert(
-                        msg: msg,
-                        permissionTypeName: permissionType)
+                    self.alert(msg: msg, permission: permission)
                 }
             }
         }
@@ -225,23 +242,18 @@ class ShortcutSwitcher {
             + "to key code \(keyCode) using {\(modifiers)}"
     }
 
-    private func alert(msg: String, permissionTypeName: String) {
+    private func alert(msg: String, permission: SwitchingPermission) {
         DispatchQueue.main.async {
             let alert = NSAlert()
             alert.messageText = "Spaceman"
             alert.informativeText = "\(msg)"
             alert.addButton(withTitle: String(localized: "Dismiss"))
-            if permissionTypeName != "" {
-                alert.addButton(withTitle: String(localized: "System Settings…"))
-            }
+            alert.addButton(withTitle: String(localized: "System Settings…"))
             let response = alert.runModal()
             if response == .alertSecondButtonReturn {
                 let task = Process()
                 task.launchPath = "/usr/bin/open"
-                let url = "x-apple.systempreferences:"
-                    + "com.apple.preference.security?"
-                    + "Privacy_\(permissionTypeName)"
-                task.arguments = [url]
+                task.arguments = [permission.settingsAddress]
                 try? task.run()
             }
         }

@@ -221,4 +221,17 @@ final class EnumBehaviorTests: XCTestCase {
                               "\(layout) should have different picker and menu labels")
         }
     }
+
+    // MARK: - SwitchingPermission
+
+    /// The panes are macOS's own words for them: a name from the alert's text opens none.
+    func testSwitchingPermissionsOpenTheirOwnPanes() {
+        let refusals = [(-1002, "Privacy_Accessibility"), (1002, "Privacy_Accessibility"),
+                        (-1743, "Privacy_Automation"), (-600, "Privacy_Automation")]
+        for (error, pane) in refusals {
+            let address = SwitchingPermission(errorNumber: error).settingsAddress
+            XCTAssertEqual(address, "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?" + pane)
+            XCTAssertNotNil(URL(string: address))
+        }
+    }
 }
