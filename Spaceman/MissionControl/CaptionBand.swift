@@ -328,9 +328,9 @@ extension CaptionBand {
 
     /// Throws unless the captions of `row` wholly on the screen, `width` pixels across, are seen at rest: at least half
     /// are found, and in the middle they sit on their baseline, as a row moves as one and one title may be drawn in a
-    /// font of its own. One whose text may be cut short, or that stands taller than ink is looked for, as an emoji or
-    /// an accented capital does, is left out, for its ink isn't known. How far along, in the middle, they sit from
-    /// where they were laid out.
+    /// font of its own. One whose text may be cut short, or that stands over `restSlack` taller than ink is looked for,
+    /// as an emoji or an accented capital does, is left out, for its ink isn't known. How far along, in the middle,
+    /// they sit from where they were laid out.
     private static func checkAtRest(
         _ row: CaptionRow, inks: [Ink], baselineRow: Int, width: Int, scale: CGFloat
     ) throws -> CGFloat {
@@ -341,8 +341,8 @@ extension CaptionBand {
             let middle = Double((place.middle + CaptionText.inkOffset(of: place.covers, size: size)
                 - row.screen.minX) * scale)
             let half = Double(bounds.width / 2 * scale)
-            guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity, bounds.maxY <= -row.shape.inkTop,
-                  middle - half > 0, middle + half < Double(width)
+            guard bounds.width > 0, bounds.width <= row.shape.widest ?? .infinity,
+                  bounds.maxY <= restSlack - row.shape.inkTop, middle - half > 0, middle + half < Double(width)
             else { continue }
             wanted += 1
             let under = inks.filter { Double($0.left) < middle + half && middle - half < Double($0.right) }

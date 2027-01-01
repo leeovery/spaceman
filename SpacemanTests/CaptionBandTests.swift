@@ -251,16 +251,9 @@ final class CaptionBandTests: XCTestCase {
     }
 
     /// A full-screen space's title that stands taller than "Desktop N", as an emoji or an accented capital does,
-    /// doesn't keep its row from a band, however many there are.
+    /// doesn't keep its row from a band, however many there are; nor does macOS's own word for a desktop, which in some
+    /// languages stands a little taller than it does in English.
     func testTallTitlesDontKeepTheirRowFromABand() throws {
-        func titled(_ row: CaptionRow, _ title: String, but plain: Set<String>) -> CaptionRow {
-            CaptionRow(
-                shape: row.shape, screen: row.screen, centre: row.centre, baseline: row.baseline,
-                places: row.places.map { place in
-                    CaptionRow.Place(key: place.key, middle: place.middle,
-                                     covers: plain.contains(place.key) ? place.covers : title, name: place.name)
-                })
-        }
         for (name, usual, top, title) in [("captions", namesRow([:]), 0, "😀 Music"),
                                           ("thumbnails", thumbnailsRow([:]), 112, "Écran")]
             as [(String, CaptionRow, CGFloat, String)] {
@@ -271,6 +264,30 @@ final class CaptionBandTests: XCTestCase {
                                  "\(title) on \(name), \(plain.count) plain")
             }
         }
+        let russian = titled(thumbnailsRow([:]), "Рабочий стол 1", but: [])
+        XCTAssertNoThrow(try CaptionBand(of: russian, in: image("thumbnails"), top: 112, scale: scale))
+    }
+
+    /// A row is judged by its captions together: one whose ink isn't where its text has it doesn't keep the row from a
+    /// band, and a row of them has none. "scans" has no capital, so "Desktop N"'s ink stands 2.5 above where its own
+    /// would.
+    func testOneCaptionOffItsPlaceDoesntKeepTheRowFromABand() throws {
+        let row = namesRow([:]), keys = row.places.map(\.key)
+        let one = titled(row, "scans", but: Set(keys.dropFirst())), all = titled(row, "scans", but: [])
+        XCTAssertNoThrow(try CaptionBand(of: one, in: image("captions"), top: 0, scale: scale))
+        XCTAssertThrowsError(try CaptionBand(of: all, in: image("captions"), top: 0, scale: scale)) { error in
+            XCTAssertEqual((error as? UnreadableBand)?.why.contains("down off its rest"), true)
+        }
+    }
+
+    /// `row` with every caption's text `title`, but for those of the spaces `plain`.
+    private func titled(_ row: CaptionRow, _ title: String, but plain: Set<String>) -> CaptionRow {
+        CaptionRow(
+            shape: row.shape, screen: row.screen, centre: row.centre, baseline: row.baseline,
+            places: row.places.map { place in
+                CaptionRow.Place(key: place.key, middle: place.middle,
+                                 covers: plain.contains(place.key) ? place.covers : title, name: place.name)
+            })
     }
 
     // MARK: - Plates on the names row
